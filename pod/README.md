@@ -24,7 +24,7 @@ This is a setup for a lab: plain HTTP, no Git over SSH, no backups, no object st
 
 ## Start, on any server
 
-`docker-compose.yml` is the only file needed (Docker Compose 2.26 or later).
+`docker-compose.yml` is the only file needed (Docker Compose 2.23 or later).
 
 ```bash
 echo "GITLAB_HOST=192.168.1.10" > .env

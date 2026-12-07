@@ -16,16 +16,10 @@ x-environment: &environment
   REGISTRY_PORT: ${REGISTRY_PORT:-5050}
   COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
 
+# The configuration is copied from its volume when a container starts: Docker fails to mount single
+# files of a volume again when it recreates a container
 x-rails-volumes: &rails-volumes
-  - {type: volume, source: config, target: /srv/gitlab/config/gitlab.yml, read_only: true, volume: {subpath: gitlab.yml}}
-  - {type: volume, source: config, target: /srv/gitlab/config/database.yml, read_only: true, volume: {subpath: database.yml}}
-  - {type: volume, source: config, target: /srv/gitlab/config/resque.yml, read_only: true, volume: {subpath: resque.yml}}
-  - {type: volume, source: config, target: /srv/gitlab/config/cable.yml, read_only: true, volume: {subpath: cable.yml}}
-  - {type: volume, source: config, target: /srv/gitlab/config/secrets.yml, read_only: true, volume: {subpath: secrets.yml}}
-  - {type: volume, source: config, target: /srv/gitlab/config/shell_secret, read_only: true, volume: {subpath: shell_secret}}
-  - {type: volume, source: config, target: /srv/gitlab/config/workhorse_secret, read_only: true, volume: {subpath: workhorse_secret}}
-  - {type: volume, source: config, target: /srv/gitlab/config/initial_root_password, read_only: true, volume: {subpath: initial_root_password}}
-  - {type: volume, source: config, target: /srv/gitlab/config/registry.key, read_only: true, volume: {subpath: registry.key}}
+  - config:/pod/config:ro
   - uploads:/srv/gitlab/public/uploads
   - shared:/srv/gitlab/shared
 
@@ -86,18 +80,15 @@ services:
     command:
       - /bin/bash
       - -c
-      - /scripts/db-migrate && /srv/gitlab/bin/rails runner /pod/bin/settings.rb && /srv/gitlab/bin/rails runner /pod/bin/runners.rb
+      - >-
+        cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret
+        workhorse_secret initial_root_password registry.key /srv/gitlab/config/ &&
+        /scripts/db-migrate &&
+        /srv/gitlab/bin/rails runner /pod/bin/settings.rb &&
+        /srv/gitlab/bin/rails runner /pod/bin/runners.rb
     environment: *environment
     volumes:
-      - {type: volume, source: config, target: /srv/gitlab/config/gitlab.yml, read_only: true, volume: {subpath: gitlab.yml}}
-      - {type: volume, source: config, target: /srv/gitlab/config/database.yml, read_only: true, volume: {subpath: database.yml}}
-      - {type: volume, source: config, target: /srv/gitlab/config/resque.yml, read_only: true, volume: {subpath: resque.yml}}
-      - {type: volume, source: config, target: /srv/gitlab/config/cable.yml, read_only: true, volume: {subpath: cable.yml}}
-      - {type: volume, source: config, target: /srv/gitlab/config/secrets.yml, read_only: true, volume: {subpath: secrets.yml}}
-      - {type: volume, source: config, target: /srv/gitlab/config/shell_secret, read_only: true, volume: {subpath: shell_secret}}
-      - {type: volume, source: config, target: /srv/gitlab/config/workhorse_secret, read_only: true, volume: {subpath: workhorse_secret}}
-      - {type: volume, source: config, target: /srv/gitlab/config/initial_root_password, read_only: true, volume: {subpath: initial_root_password}}
-      - {type: volume, source: config, target: /srv/gitlab/config/registry.key, read_only: true, volume: {subpath: registry.key}}
+      - config:/pod/config:ro
       - runnerconfig:/pod/runner
       - shared:/srv/gitlab/shared
     depends_on:
@@ -108,6 +99,7 @@ services:
   webservice:
     image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/webservice:${GITLAB_TAG:-custom-19.6}
     restart: always
+    command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       WORKER_PROCESSES: "2"
     volumes: *rails-volumes
@@ -117,6 +109,7 @@ services:
   sidekiq:
     image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/sidekiq:${GITLAB_TAG:-custom-19.6}
     restart: always
+    command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       SIDEKIQ_CONCURRENCY: "10"
     volumes: *rails-volumes
@@ -126,13 +119,13 @@ services:
   workhorse:
     image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/workhorse:${GITLAB_TAG:-custom-19.6}
     restart: always
+    command: [/bin/bash, -c, 'cp /pod/config/workhorse-config.toml /srv/gitlab/config/ && exec /scripts/start-workhorse']
     ports: ["${HTTP_PORT:-80}:8181"]
     environment:
       GITLAB_WORKHORSE_AUTH_BACKEND: http://webservice:8080
       GITLAB_WORKHORSE_SECRET_FILE: /pod/config/workhorse_secret
     volumes:
       - config:/pod/config:ro
-      - {type: volume, source: config, target: /srv/gitlab/config/workhorse-config.toml, read_only: true, volume: {subpath: workhorse-config.toml}}
       - uploads:/srv/gitlab/public/uploads
       - shared:/srv/gitlab/shared
     depends_on: [webservice]
