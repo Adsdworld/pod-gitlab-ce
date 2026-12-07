@@ -1,2 +1,3 @@
-app:
-  image: gitlab/gitlab-ce:latest
+# The compose file of this fork is in pod/: see pod/README.md
+include:
+  - pod/docker-compose.yml
