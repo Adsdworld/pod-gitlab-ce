@@ -1,3 +1,184 @@
-# The compose file of this fork is in pod/: see pod/README.md
-include:
-  - pod/docker-compose.yml
+# GitLab CE of https://github.com/Adsdworld/pod-gitlab-ce, without Omnibus.
+# This file is all a server needs, with the address of GitLab:
+#
+#   echo "GITLAB_HOST=192.168.1.10" > .env
+#   docker compose up -d
+#
+# Optional, in .env:
+#   GITLAB_TAG          version of our images: custom-19.6 (default), a release tag or a commit
+#   HTTP_PORT           80 by default
+#   COMPOSE_PROFILES    "registry" to also run the container registry, on REGISTRY_PORT (5050)
+name: pod-gitlab
+
+x-environment: &environment
+  GITLAB_HOST: ${GITLAB_HOST:?set GITLAB_HOST in .env}
+  HTTP_PORT: ${HTTP_PORT:-80}
+  REGISTRY_PORT: ${REGISTRY_PORT:-5050}
+  COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
+
+x-rails-volumes: &rails-volumes
+  - {type: volume, source: config, target: /srv/gitlab/config/gitlab.yml, read_only: true, volume: {subpath: gitlab.yml}}
+  - {type: volume, source: config, target: /srv/gitlab/config/database.yml, read_only: true, volume: {subpath: database.yml}}
+  - {type: volume, source: config, target: /srv/gitlab/config/resque.yml, read_only: true, volume: {subpath: resque.yml}}
+  - {type: volume, source: config, target: /srv/gitlab/config/cable.yml, read_only: true, volume: {subpath: cable.yml}}
+  - {type: volume, source: config, target: /srv/gitlab/config/secrets.yml, read_only: true, volume: {subpath: secrets.yml}}
+  - {type: volume, source: config, target: /srv/gitlab/config/shell_secret, read_only: true, volume: {subpath: shell_secret}}
+  - {type: volume, source: config, target: /srv/gitlab/config/workhorse_secret, read_only: true, volume: {subpath: workhorse_secret}}
+  - {type: volume, source: config, target: /srv/gitlab/config/initial_root_password, read_only: true, volume: {subpath: initial_root_password}}
+  - {type: volume, source: config, target: /srv/gitlab/config/registry.key, read_only: true, volume: {subpath: registry.key}}
+  - uploads:/srv/gitlab/public/uploads
+  - shared:/srv/gitlab/shared
+
+services:
+  setup:
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.6}
+    user: root
+    entrypoint: [/pod/bin/setup.sh]
+    environment: *environment
+    volumes:
+      - config:/pod/config
+      - runnerconfig:/pod/runner
+      - registrydata:/pod/registry
+
+  postgres:
+    image: postgres:17
+    command: [postgres, -c, max_locks_per_transaction=256, -c, max_connections=200]
+    restart: always
+    environment:
+      POSTGRES_USER: git
+      POSTGRES_PASSWORD_FILE: /pod/config/db_password
+      POSTGRES_DB: gitlabhq_production
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/init.sql
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - config:/pod/config:ro
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, pg_isready, -U, git, -d, gitlabhq_production]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: always
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 20
+
+  gitaly:
+    image: registry.gitlab.com/gitlab-org/build/cng/gitaly:${GITLAB_VERSION:-v19.6.2}
+    restart: always
+    environment:
+      GITALY_CONFIG_FILE: /pod/config/gitaly.toml
+    volumes:
+      - config:/pod/config:ro
+      - repositories:/home/git/repositories
+    depends_on:
+      setup: {condition: service_completed_successfully}
+
+  migrations:
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.6}
+    command:
+      - /bin/bash
+      - -c
+      - /scripts/db-migrate && /srv/gitlab/bin/rails runner /pod/bin/settings.rb && /srv/gitlab/bin/rails runner /pod/bin/runners.rb
+    environment: *environment
+    volumes:
+      - {type: volume, source: config, target: /srv/gitlab/config/gitlab.yml, read_only: true, volume: {subpath: gitlab.yml}}
+      - {type: volume, source: config, target: /srv/gitlab/config/database.yml, read_only: true, volume: {subpath: database.yml}}
+      - {type: volume, source: config, target: /srv/gitlab/config/resque.yml, read_only: true, volume: {subpath: resque.yml}}
+      - {type: volume, source: config, target: /srv/gitlab/config/cable.yml, read_only: true, volume: {subpath: cable.yml}}
+      - {type: volume, source: config, target: /srv/gitlab/config/secrets.yml, read_only: true, volume: {subpath: secrets.yml}}
+      - {type: volume, source: config, target: /srv/gitlab/config/shell_secret, read_only: true, volume: {subpath: shell_secret}}
+      - {type: volume, source: config, target: /srv/gitlab/config/workhorse_secret, read_only: true, volume: {subpath: workhorse_secret}}
+      - {type: volume, source: config, target: /srv/gitlab/config/initial_root_password, read_only: true, volume: {subpath: initial_root_password}}
+      - {type: volume, source: config, target: /srv/gitlab/config/registry.key, read_only: true, volume: {subpath: registry.key}}
+      - runnerconfig:/pod/runner
+      - shared:/srv/gitlab/shared
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      gitaly: {condition: service_started}
+
+  webservice:
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/webservice:${GITLAB_TAG:-custom-19.6}
+    restart: always
+    environment:
+      WORKER_PROCESSES: "2"
+    volumes: *rails-volumes
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+
+  sidekiq:
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/sidekiq:${GITLAB_TAG:-custom-19.6}
+    restart: always
+    environment:
+      SIDEKIQ_CONCURRENCY: "10"
+    volumes: *rails-volumes
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+
+  workhorse:
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/workhorse:${GITLAB_TAG:-custom-19.6}
+    restart: always
+    ports: ["${HTTP_PORT:-80}:8181"]
+    environment:
+      GITLAB_WORKHORSE_AUTH_BACKEND: http://webservice:8080
+      GITLAB_WORKHORSE_SECRET_FILE: /pod/config/workhorse_secret
+    volumes:
+      - config:/pod/config:ro
+      - {type: volume, source: config, target: /srv/gitlab/config/workhorse-config.toml, read_only: true, volume: {subpath: workhorse-config.toml}}
+      - uploads:/srv/gitlab/public/uploads
+      - shared:/srv/gitlab/shared
+    depends_on: [webservice]
+
+  runner:
+    image: gitlab/gitlab-runner:${RUNNER_VERSION:-latest}
+    restart: always
+    volumes:
+      - runnerconfig:/etc/gitlab-runner
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+
+  registry:
+    profiles: [registry]
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
+    restart: always
+    ports: ["${REGISTRY_PORT:-5050}:5000"]
+    environment:
+      CONFIG_TEMPLATE_DIRECTORY: /pod/config
+      CONFIG_DIRECTORY: /pod/config
+      CONFIG_FILENAME: registry.yml
+    volumes:
+      - config:/pod/config:ro
+      - registrydata:/var/lib/registry
+    depends_on:
+      registry-migrations: {condition: service_completed_successfully}
+
+  registry-migrations:
+    profiles: [registry]
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
+    entrypoint: [/bin/registry, database, migrate, up, /pod/config/registry.yml]
+    volumes: [config:/pod/config:ro]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+configs:
+  postgres-init:
+    content: CREATE DATABASE registry;
+
+volumes:
+  config:
+  runnerconfig:
+  pgdata:
+  redisdata:
+  repositories:
+  uploads:
+  shared:
+  registrydata:

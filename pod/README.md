@@ -1,7 +1,8 @@
 # pod-gitlab-ce
 
 GitLab CE 19.6.2 as separate containers with Docker Compose, in place of the Omnibus image. This branch
-holds the GitLab sources (to change them) and this directory (to run them). PostgreSQL and Redis are
+holds the GitLab sources (to change them) and the compose file at the root (to run
+them), with its scripts in `pod/`. PostgreSQL and Redis are
 the official images. The GitLab components run
 GitLab's Cloud Native images, or the ones built from these sources.
 
@@ -18,21 +19,26 @@ This is a setup for a lab: plain HTTP, no Git over SSH, no backups, no object st
 | `webservice`, `workhorse` | web interface and API |
 | `sidekiq` | background jobs |
 | `registry` | container registry, only with `COMPOSE_PROFILES=registry` |
-| `runner` | CI jobs: runners `container` and `bash` |
-| `migrations`, `registry-migrations`, `registry-volume` | run once at each start |
+| `runner` | CI jobs: runners `container` and `bash`, registered at the first start |
+| `setup`, `migrations`, `registry-migrations` | run once at each start |
 
-## Start
+## Start, on any server
+
+`docker-compose.yml` is the only file needed (Docker Compose 2.26 or later).
 
 ```bash
-cd pod
-cp .env.example .env      # set GITLAB_HOST
-./setup.sh                # secrets and configuration, in config/
+echo "GITLAB_HOST=192.168.1.10" > .env
 docker compose up -d      # the first start loads the database, count several minutes
+docker compose exec webservice cat /srv/gitlab/config/initial_root_password
 ```
 
-Sign in as `root` with the password of `config/initial_root_password`.
+Sign in as `root`. In `.env`, `GITLAB_TAG` chooses the version of the images, `HTTP_PORT` the web
+port, and `COMPOSE_PROFILES=registry` adds the container registry. Docker clients then need it in
+the `insecure-registries` of their daemon, as it is plain HTTP.
 
-Docker clients need the registry in the `insecure-registries` of their daemon, as it is plain HTTP.
+Secrets are generated in the `config` volume: back it up with the data volumes.
+
+The runner has the Docker socket of the host: its jobs can take control of the machine.
 
 ## Build from the sources
 
@@ -40,14 +46,7 @@ Docker clients need the registry in the `insecure-registries` of their daemon, a
 ./pod/build.sh                 # from the root of the repository
 ```
 
-Then set in `pod/.env` the images to use, and `docker compose up -d`:
-
-```
-WEBSERVICE_IMAGE=pod-gitlab/webservice:dev
-SIDEKIQ_IMAGE=pod-gitlab/sidekiq:dev
-TOOLBOX_IMAGE=pod-gitlab/toolbox:dev
-WORKHORSE_IMAGE=pod-gitlab/workhorse:dev
-```
+Then in `.env`: `GITLAB_IMAGES=pod-gitlab` and `GITLAB_TAG=dev`, and `docker compose up -d`.
 
 | Change | Taken by the build |
 |---|---|
@@ -60,21 +59,6 @@ WORKHORSE_IMAGE=pod-gitlab/workhorse:dev
 
 ## Images built by GitHub
 
-The workflow `.github/workflows/images.yml` builds each push on `custom/**` and publishes
-`ghcr.io/adsdworld/pod-gitlab-ce/<component>`, tagged with the commit and with the branch
-(`custom-19.6`). To run them, set in `pod/.env`:
-
-```
-WEBSERVICE_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/webservice:custom-19.6
-SIDEKIQ_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/sidekiq:custom-19.6
-TOOLBOX_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/toolbox:custom-19.6
-WORKHORSE_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/workhorse:custom-19.6
-```
-
-## Runners
-
-```bash
-./register-runners.sh
-```
-
-The runner has the Docker socket of the host: its jobs can take control of the machine.
+The workflow `.github/workflows/images.yml` builds each push on `custom/**` and each `v*` tag, and
+publishes `ghcr.io/adsdworld/pod-gitlab-ce/<component>`, tagged with the commit and with the branch
+or tag name (`custom-19.6`). The packages must be public, or the server signed in to ghcr.io.

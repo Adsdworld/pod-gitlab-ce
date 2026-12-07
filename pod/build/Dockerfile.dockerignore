@@ -1,7 +1,7 @@
 # Replaces the .dockerignore of GitLab, which leaves almost everything out
 .git
 **/node_modules
-pod/.env
+.env
 pod/config
 pod/runner
 # Runtime directories: links in the image

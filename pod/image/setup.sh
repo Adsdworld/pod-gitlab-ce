@@ -1,25 +1,30 @@
 #!/usr/bin/env bash
-# Generates, once, the secrets and the configuration of every component, from .env
+# First service of the compose file. Secrets are generated once and kept in the config volume, the
+# configuration files are written again at each start from them and from the environment.
 set -euo pipefail
-cd "$(dirname "$0")"
-[ -f .env ] || { echo "copy .env.example to .env and edit it first" >&2; exit 1; }
-[ -e config/secrets.yml ] && { echo "config/ already generated"; exit 0; }
-set -a; . ./.env; set +a
+dir=/pod/config
+cd "$dir"
+host=${GITLAB_HOST:?}
+http_port=${HTTP_PORT:-80}
+registry_port=${REGISTRY_PORT:-5050}
+
 rnd() { openssl rand -hex "${1:-32}"; }
-db_password=$(rnd 16)
-gitaly_token=$(rnd)
-mkdir -p config
-chmod 700 config
+secret() { # file command...
+  local file=$1
+  shift
+  [ -s "$file" ] || printf '%s' "$("$@")" > "$file"
+}
 
-echo "POSTGRES_PASSWORD=$db_password" >> .env
-chmod 600 .env
-printf '%s' "$(rnd 12)" > config/initial_root_password
-printf '%s' "$(rnd)" > config/shell_secret
-openssl rand -base64 32 | tr -d '\n' > config/workhorse_secret
-openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -subj /CN=gitlab-issuer \
-  -keyout config/registry.key -out config/registry.crt 2>/dev/null
+secret db_password rnd 16
+secret gitaly_token rnd
+secret registry_http_secret rnd
+secret initial_root_password rnd 12
+secret shell_secret rnd
+secret workhorse_secret openssl rand -base64 32
+[ -s registry.key ] || openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -subj /CN=gitlab-issuer \
+  -keyout registry.key -out registry.crt 2>/dev/null
 
-cat > config/secrets.yml <<Y
+[ -s secrets.yml ] || cat > secrets.yml <<Y
 production:
   secret_key_base: $(rnd 64)
   otp_key_base: $(rnd 64)
@@ -32,25 +37,26 @@ production:
 $(openssl genrsa 2048 2>/dev/null | sed 's/^/    /')
 Y
 
+db_password=$(cat db_password)
 database() {
   printf '  %s:\n    adapter: postgresql\n    encoding: unicode\n    database: gitlabhq_production\n' "$1"
   printf '    username: git\n    password: "%s"\n    host: postgres\n' "$db_password"
 }
-{ echo 'production:'; database main; database ci; echo '    database_tasks: false'; } > config/database.yml
-printf 'production:\n  url: redis://redis:6379\n' > config/resque.yml
-printf 'production:\n  adapter: redis\n  url: redis://redis:6379\n' > config/cable.yml
-printf '[redis]\nURL = "redis://redis:6379"\n' > config/workhorse-config.toml
+{ echo 'production:'; database main; database ci; echo '    database_tasks: false'; } > database.yml
+printf 'production:\n  url: redis://redis:6379\n' > resque.yml
+printf 'production:\n  adapter: redis\n  url: redis://redis:6379\n' > cable.yml
+printf '[redis]\nURL = "redis://redis:6379"\n' > workhorse-config.toml
 
-cat > config/gitlab.yml <<Y
+cat > gitlab.yml <<Y
 production: &base
   gitlab:
     usage_ping_enabled: false
-    host: $GITLAB_HOST
-    port: $HTTP_PORT
+    host: $host
+    port: $http_port
     https: false
-    ssh_host: $GITLAB_HOST
+    ssh_host: $host
   gitaly:
-    token: $gitaly_token
+    token: $(cat gitaly_token)
   repositories:
     storages:
       default:
@@ -62,40 +68,39 @@ production: &base
   monitoring:
     ip_whitelist: [127.0.0.0/8, 172.16.0.0/12]
 Y
-
 if [[ ,${COMPOSE_PROFILES:-}, == *,registry,* ]]; then
-  cat >> config/gitlab.yml <<Y
+  cat >> gitlab.yml <<Y
   registry:
     enabled: true
-    host: $GITLAB_HOST
-    port: $REGISTRY_PORT
+    host: $host
+    port: $registry_port
     api_url: http://registry:5000
     key: /srv/gitlab/config/registry.key
     issuer: gitlab-issuer
 Y
 fi
 
-cat > config/gitaly.toml <<Y
+cat > gitaly.toml <<Y
 bin_dir = "/usr/local/bin"
 listen_addr = "0.0.0.0:8075"
 [auth]
-token = "$gitaly_token"
+token = "$(cat gitaly_token)"
 [[storage]]
 name = "default"
 path = "/home/git/repositories"
 [gitlab]
 url = "http://workhorse:8181"
-secret_file = "/config/shell_secret"
+secret_file = "/pod/config/shell_secret"
 [logging]
 format = "json"
 dir = "/var/log/gitaly"
 Y
 
-cat > config/registry.yml <<Y
+cat > registry.yml <<Y
 version: 0.1
 http:
   addr: :5000
-  secret: $(rnd)
+  secret: $(cat registry_http_secret)
 storage:
   filesystem:
     rootdirectory: /var/lib/registry
@@ -111,11 +116,13 @@ database:
   sslmode: disable
 auth:
   token:
-    realm: http://$GITLAB_HOST:$HTTP_PORT/jwt/auth
+    realm: http://$host:$http_port/jwt/auth
     service: container_registry
     issuer: gitlab-issuer
-    rootcertbundle: /config/registry.crt
+    rootcertbundle: /pod/config/registry.crt
 Y
-# The containers run with other users, config/ itself stays closed on the host
-chmod 644 config/*
-echo "done. Root password: config/initial_root_password"
+
+# Read by containers with other users, the volume is only reachable through Docker
+chmod 644 ./*
+# git writes the runner configuration and the registry data
+chown 1000:1000 /pod/runner /pod/registry

@@ -44,7 +44,7 @@ compose:
   extends: .docker
   stage: verify
   script:
-    - cd pod && cp .env.example .env && sh -c 'apk add --no-cache openssl' && ./setup.sh && docker compose config -q
+    - GITLAB_HOST=gitlab.example docker compose config -q
 
 workhorse-vet:
   stage: test
@@ -69,7 +69,7 @@ smoke:
         docker run --rm --entrypoint cat "$IMAGE_PREFIX/$component:$CI_COMMIT_SHORT_SHA" /srv/gitlab/VERSION
       done
     - docker run --rm --entrypoint gitlab-workhorse "$IMAGE_PREFIX/workhorse:$CI_COMMIT_SHORT_SHA" -version
-    - docker run --rm --entrypoint ls "$IMAGE_PREFIX/webservice:$CI_COMMIT_SHORT_SHA" /srv/gitlab/public/assets/webpack/manifest.json
+    - docker run --rm --entrypoint ls "$IMAGE_PREFIX/webservice:$CI_COMMIT_SHORT_SHA" /srv/gitlab/public/assets/webpack/manifest.rspack.json
 
 release:
   extends: .docker
