@@ -58,6 +58,19 @@ WORKHORSE_IMAGE=pod-gitlab/workhorse:dev
 | `Gemfile.lock` | not yet, the build stops |
 | Gitaly, registry, GitLab Shell | no, their sources are other repositories |
 
+## Images built by GitHub
+
+The workflow `.github/workflows/images.yml` builds each push on `custom/**` and publishes
+`ghcr.io/adsdworld/pod-gitlab-ce/<component>`, tagged with the commit and with the branch
+(`custom-19.6`). To run them, set in `pod/.env`:
+
+```
+WEBSERVICE_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/webservice:custom-19.6
+SIDEKIQ_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/sidekiq:custom-19.6
+TOOLBOX_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/toolbox:custom-19.6
+WORKHORSE_IMAGE=ghcr.io/adsdworld/pod-gitlab-ce/workhorse:custom-19.6
+```
+
 ## Runners
 
 ```bash
