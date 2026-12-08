@@ -37,7 +37,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build
         run: |
-          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" IMAGE_TAG="$GITHUB_SHA" ./pod/build.sh
+          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" IMAGE_TAG="$GITHUB_SHA" ./.00-pod/build.sh
       - name: Push
         run: |
           tag=$(echo "$GITHUB_REF_NAME" | tr / -)

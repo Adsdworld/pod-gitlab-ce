@@ -12,5 +12,5 @@ tag=${IMAGE_TAG:-dev}
 [ $# -gt 0 ] || set -- webservice sidekiq toolbox workhorse
 
 for component in "$@"; do
-  docker buildx build --load -f pod/build/Dockerfile --target "$component" -t "$prefix/$component:$tag" .
+  docker buildx build --load -f .00-pod/build/Dockerfile --target "$component" -t "$prefix/$component:$tag" .
 done

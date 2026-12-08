@@ -4,9 +4,15 @@
 set -euo pipefail
 dir=/pod/config
 cd "$dir"
-host=${GITLAB_HOST:?}
-http_port=${HTTP_PORT:-80}
-registry_port=${REGISTRY_PORT:-5050}
+if [ -n "${DOMAIN:-}" ]; then
+  # behind Caddy, in HTTPS
+  host=gitlab.$DOMAIN http_port=443 https=true url=https://gitlab.$DOMAIN
+  registry_host=registry.$DOMAIN registry_port=443
+else
+  host=${GITLAB_HOST:?set GITLAB_HOST or DOMAIN} http_port=${HTTP_PORT:-8081} https=false
+  url=http://$host:$http_port
+  registry_host=$host registry_port=${REGISTRY_PORT:-5050}
+fi
 
 rnd() { openssl rand -hex "${1:-32}"; }
 secret() { # file command...
@@ -53,7 +59,7 @@ production: &base
     usage_ping_enabled: false
     host: $host
     port: $http_port
-    https: false
+    https: $https
     ssh_host: $host
   gitaly:
     token: $(cat gitaly_token)
@@ -72,7 +78,7 @@ if [[ ,${COMPOSE_PROFILES:-}, == *,registry,* ]]; then
   cat >> gitlab.yml <<Y
   registry:
     enabled: true
-    host: $host
+    host: $registry_host
     port: $registry_port
     api_url: http://registry:5000
     key: /srv/gitlab/config/registry.key
@@ -116,7 +122,7 @@ database:
   sslmode: disable
 auth:
   token:
-    realm: http://$host:$http_port/jwt/auth
+    realm: $url/jwt/auth
     service: container_registry
     issuer: gitlab-issuer
     rootcertbundle: /pod/config/registry.crt
@@ -125,4 +131,4 @@ Y
 # Read by containers with other users, the volume is only reachable through Docker
 chmod 644 ./*
 # git writes the runner configuration and the registry data
-chown 1000:1000 /pod/runner /pod/registry
+chown 1000:1000 /pod/runner /pod/registry /pod/oidc

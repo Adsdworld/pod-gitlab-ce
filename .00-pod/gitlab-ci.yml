@@ -1,5 +1,5 @@
 # Pipeline which delivers our GitLab. The root .gitlab-ci.yml is the one of GitLab itself: set
-# Settings > CI/CD > General pipelines > CI/CD configuration file to pod/gitlab-ci.yml
+# Settings > CI/CD > General pipelines > CI/CD configuration file to .00-pod/gitlab-ci.yml
 #
 #   verify  quick checks of what we change
 #   test    unit tests which need no database
@@ -58,7 +58,7 @@ build:
   timeout: 3h
   resource_group: image-build
   script:
-    - IMAGE_TAG="$CI_COMMIT_SHORT_SHA" ./pod/build.sh
+    - IMAGE_TAG="$CI_COMMIT_SHORT_SHA" ./.00-pod/build.sh
 
 smoke:
   extends: .docker
