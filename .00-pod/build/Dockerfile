@@ -35,7 +35,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential python3 git \
  && rm -rf /var/lib/apt/lists/*
 # our own files are left out: changing them does not compile the frontend again
-COPY --exclude=pod --exclude=.github --exclude=docker-compose.yml . /srv/gitlab/
+COPY --exclude=.00-pod --exclude=.github --exclude=docker-compose.yml . /srv/gitlab/
 WORKDIR /srv/gitlab
 # yarn and yarnpkg are links to the Yarn 1 of the node image, which is not copied
 RUN rm -f /opt/node/bin/yarn /opt/node/bin/yarnpkg \
@@ -58,7 +58,7 @@ COPY --from=sources --chown=git:git / /srv/gitlab/
 
 FROM ${CNG}/gitlab-toolbox-ce:${GITLAB_VERSION} AS toolbox
 # first start of the compose file: configuration, instance settings, runners
-COPY --chmod=0755 pod/image /pod/bin
+COPY --chmod=0755 .00-pod/image /pod/bin
 COPY --from=sources --chown=git:git / /srv/gitlab/
 
 FROM golang:${GO_VERSION}-bookworm AS workhorse-build

@@ -165,5 +165,5 @@ qa/caproni/caproni.local.yaml
 
 # pod
 /.env
-/pod/config/
-/pod/runner/
+/.00-pod/config/
+/.00-pod/runner/

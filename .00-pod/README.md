@@ -2,7 +2,7 @@
 
 GitLab CE 19.6.2 as separate containers with Docker Compose, in place of the Omnibus image. This branch
 holds the GitLab sources (to change them) and the compose file at the root (to run
-them), with its scripts in `pod/`. PostgreSQL and Redis are
+them), with its scripts in `.00-pod/`. PostgreSQL and Redis are
 the official images. The GitLab components run
 GitLab's Cloud Native images, or the ones built from these sources.
 
@@ -27,7 +27,7 @@ This is a setup for a lab: plain HTTP, no Git over SSH, no backups, no object st
 `docker-compose.yml` is the only file needed (Docker Compose 2.23 or later).
 
 ```bash
-export GITLAB_HOST=192.168.1.10
+export GITLAB_HOST=192.168.1.10   # or DOMAIN=example.com with the profile k8s
 docker compose up -d      # the first start loads the database, count several minutes
 docker compose exec webservice cat /srv/gitlab/config/initial_root_password
 ```
@@ -40,10 +40,47 @@ Secrets are generated in the `config` volume: back it up with the data volumes.
 
 The runner has the Docker socket of the host: its jobs can take control of the machine.
 
+## Kubernetes
+
+Add `k8s` to `COMPOSE_PROFILES` for three k3s servers (embedded etcd), Traefik for the applications,
+Headlamp, and Caddy in front. Each application declares `<name>.apps.$DOMAIN` in its `Ingress`.
+
+| Variable | Effect |
+|---|---|
+| `DOMAIN` | `gitlab.`, `registry.` and `*.apps.` under it, certificates from Let's Encrypt |
+| `LOCAL_CERTS` | `1` for certificates signed by Caddy, on a server not reachable from Internet |
+| `BEHIND_PROXY` | address of a proxy in front which handles HTTPS, Caddy then receives HTTP |
+| `HEADLAMP_PUBLIC` | `1` to also publish `headlamp.$DOMAIN` |
+| `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
+
+Without `DOMAIN`, only Headlamp is served, on `https://$GITLAB_HOST:8443`. The Kubernetes API
+listens on the server only, ports 6443 to 6445.
+
+```bash
+docker compose exec k3s-1 kubectl get nodes
+docker compose exec k3s-1 kubectl -n kube-system create token headlamp-admin   # full rights
+```
+
+With `DOMAIN`, the accounts of GitLab sign in to Kubernetes: on `headlamp.$DOMAIN` (needs
+`HEADLAMP_PUBLIC=1`), and on the API with their OpenID token. `root` and the members of the group
+`k8s-admins` (`K8S_ADMIN_GROUP`) have all rights, the others have none until a role binds
+`gitlab:<username>` or `gitlab:<group>`.
+
+Update one server at a time (`K3S_1_VERSION`, `K3S_2_VERSION`, `K3S_3_VERSION`), one minor version
+at most, and keep the variables afterwards:
+
+```bash
+docker compose exec k3s-1 kubectl drain k3s-2 --ignore-daemonsets --delete-emptydir-data
+K3S_2_VERSION=v1.34.2-k3s1 docker compose up -d --wait --no-deps k3s-2
+docker compose exec k3s-1 kubectl uncordon k3s-2
+```
+
+The k3s containers are privileged, and `up` raises `fs.inotify.max_user_instances` on the host.
+
 ## Build from the sources
 
 ```bash
-./pod/build.sh                 # from the root of the repository
+./.00-pod/build.sh                 # from the root of the repository
 ```
 
 Then `GITLAB_IMAGES=pod-gitlab GITLAB_TAG=dev docker compose up -d`.
