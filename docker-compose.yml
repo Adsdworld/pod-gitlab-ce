@@ -1,22 +1,20 @@
 # GitLab CE of https://github.com/Adsdworld/pod-gitlab-ce, without Omnibus.
-# This file is all a server needs, with the address of GitLab:
+# This file is all a server needs, with the domain of the stack. Everything is in HTTPS, through Caddy,
+# on port 443: gitlab., registry., headlamp. and *.apps. under the domain.
 #
-#   export GITLAB_HOST=192.168.1.10
+#   export DOMAIN=example.com
 #   docker compose up -d
 #
-# Optional environment variables:
+# Environment variables:
+#   DOMAIN              required
+#   LOCAL_CERTS         certificates signed by Caddy itself (default). Set it empty for Let's Encrypt
 #   GITLAB_TAG          version of our images: custom-19.6 (default), a release tag or a commit
-#   HTTP_PORT           80 by default, Caddy takes CADDY_HTTP_PORT, 81 by default
-#   DOMAIN              in place of GITLAB_HOST: gitlab., registry. and *.apps. under it
 name: pod-gitlab
 
 x-environment: &environment
-  GITLAB_HOST: ${GITLAB_HOST:-}
-  DOMAIN: ${DOMAIN:-}
-  LOCAL_CERTS: ${LOCAL_CERTS:-}
+  DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
+  LOCAL_CERTS: ${LOCAL_CERTS-1}
   RUNNER_NETWORK: ${COMPOSE_PROJECT_NAME}_default
-  HTTP_PORT: ${HTTP_PORT:-80}
-  REGISTRY_PORT: ${REGISTRY_PORT:-5050}
   K8S_ADMIN_GROUP: ${K8S_ADMIN_GROUP:-k8s-admins}
   K8S_VIEWER_GROUP: ${K8S_VIEWER_GROUP:-k8s-viewers}
 
@@ -33,8 +31,8 @@ x-k3s: &k3s
   tmpfs: [/run, /var/run]
   entrypoint: [/bin/sh, /k3s.sh]
   environment:
-    DOMAIN: ${DOMAIN:-}
-    LOCAL_CERTS: ${LOCAL_CERTS:-}
+    DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
+    LOCAL_CERTS: ${LOCAL_CERTS-1}
   configs:
     - source: k3s
       target: /k3s.sh
@@ -145,7 +143,6 @@ services:
     image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/workhorse:${GITLAB_TAG:-custom-19.6}
     restart: always
     command: [/bin/bash, -c, 'cp /pod/config/workhorse-config.toml /srv/gitlab/config/ && exec /scripts/start-workhorse']
-    ports: ["${HTTP_PORT:-80}:8181"]
     environment:
       GITLAB_WORKHORSE_AUTH_BACKEND: http://webservice:8080
       GITLAB_WORKHORSE_SECRET_FILE: /pod/config/workhorse_secret
@@ -168,7 +165,6 @@ services:
   registry:
     image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
     restart: always
-    ports: ["${REGISTRY_PORT:-5050}:5000"]
     environment:
       CONFIG_TEMPLATE_DIRECTORY: /pod/config
       CONFIG_DIRECTORY: /pod/config
@@ -198,7 +194,7 @@ services:
     <<: *k3s
     image: rancher/k3s:${K3S_1_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
     hostname: k3s-1
-    command: [server, --cluster-init, --token-file=/token/token, "--tls-san=${GITLAB_HOST:-gitlab.${DOMAIN:-}}", --tls-san=k3s-1]
+    command: [server, --cluster-init, --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-1]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_1_PORT:-6443}:6443"]
     volumes:
       - k3sdata1:/var/lib/rancher/k3s
@@ -217,7 +213,7 @@ services:
     <<: *k3s
     image: rancher/k3s:${K3S_2_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
     hostname: k3s-2
-    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=${GITLAB_HOST:-gitlab.${DOMAIN:-}}", --tls-san=k3s-2]
+    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-2]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_2_PORT:-6444}:6443"]
     volumes:
       - k3sdata2:/var/lib/rancher/k3s
@@ -236,7 +232,7 @@ services:
     <<: *k3s
     image: rancher/k3s:${K3S_3_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
     hostname: k3s-3
-    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=${GITLAB_HOST:-gitlab.${DOMAIN:-}}", --tls-san=k3s-3]
+    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-3]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_3_PORT:-6445}:6443"]
     volumes:
       - k3sdata3:/var/lib/rancher/k3s
@@ -255,16 +251,11 @@ services:
     image: caddy:2
     restart: always
     environment:
-      DOMAIN: ${DOMAIN:-}
-      BEHIND_PROXY: ${BEHIND_PROXY:-}
-      LOCAL_CERTS: ${LOCAL_CERTS:-}
-      HEADLAMP_PUBLIC: ${HEADLAMP_PUBLIC:-}
-      ADDRESS: ${GITLAB_HOST:-}
+      DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
+      LOCAL_CERTS: ${LOCAL_CERTS-1}
     command: [/bin/sh, /caddy.sh]
-    ports:
-      - "${CADDY_HTTP_PORT:-81}:80"
-      - "${CADDY_HTTPS_PORT:-443}:443"
-      - "${HEADLAMP_PORT:-8443}:8443"
+    # HTTPS only: the port 80 of Caddy is not published
+    ports: ["${CADDY_HTTPS_PORT:-443}:443"]
     configs:
       - source: caddy
         target: /caddy.sh
@@ -273,7 +264,7 @@ services:
     networks:
       default:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.5
-        aliases: ["gitlab.${DOMAIN:-localdomain}", "registry.${DOMAIN:-localdomain}"]
+        aliases: ["gitlab.${DOMAIN}", "registry.${DOMAIN}"]
 
 configs:
   caddy:
@@ -287,40 +278,20 @@ configs:
         fail_duration 10s
       }"
       site() { printf '%s {\n%s\n}\n' "$$1" "$$2" >> $$f; }
-      if [ -z "$$DOMAIN" ]; then
-        printf '{\n default_sni %s\n}\n' "$$ADDRESS" > $$f
-        site "https://$$ADDRESS:8443" "tls internal
-      reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080"
-      else
-        if [ -n "$$BEHIND_PROXY" ]; then
-          # HTTPS ends at the proxy in front, which is the only one trusted for the client address
-          printf '{\n auto_https off\n servers {\n  trusted_proxies static %s\n }\n}\n' "$$BEHIND_PROXY" > $$f
-          s=http://
-          up="{
-        header_up X-Forwarded-Proto https
-      }"
-          site "http://*.apps.$$DOMAIN" "$$apps"
-        else
-          # a certificate for each application at its first visit, only under apps.DOMAIN
-          local_certs=
+      local_certs=
       [ -z "$$LOCAL_CERTS" ] || local_certs=local_certs
+      # a certificate for each application at its first visit, only under apps.DOMAIN
       printf '{\n %s\n on_demand_tls {\n  ask http://localhost:9123\n }\n}\n' "$$local_certs" > $$f
-          s=
-          up=
-          re=$$(printf '%s' "$$DOMAIN" | sed 's/\./[.]/g')
-          printf 'http://localhost:9123 {\n @ok vars_regexp {query.domain} ^[a-z0-9-]+[.]apps[.]%s$$\n respond @ok 200\n respond 403\n}\n' "$$re" >> $$f
-          site "https://" "tls {
+      re=$$(printf '%s' "$$DOMAIN" | sed 's/\./[.]/g')
+      printf 'http://localhost:9123 {\n @ok vars_regexp {query.domain} ^[a-z0-9-]+[.]apps[.]%s$$\n respond @ok 200\n respond 403\n}\n' "$$re" >> $$f
+      site "https://" "tls {
         on_demand
       }
       $$apps"
-        fi
-        site "$${s}gitlab.$$DOMAIN" "reverse_proxy workhorse:8181 $$up"
-        site "$${s}registry.$$DOMAIN" "reverse_proxy registry:5000 $$up"
-        if [ -n "$$HEADLAMP_PUBLIC" ]; then
-          site "$${s}headlamp.$$DOMAIN" "reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080"
-        fi
-      fi
-      # the authority of Caddy, readable by those who have to trust it. Empty without LOCAL_CERTS
+      site "gitlab.$$DOMAIN" "reverse_proxy workhorse:8181"
+      site "registry.$$DOMAIN" "reverse_proxy registry:5000"
+      site "headlamp.$$DOMAIN" "reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080"
+      # the authority of Caddy, readable by those who have to trust it. Empty with Let's Encrypt
       : > /data/ca.crt
       chmod 644 /data/ca.crt
       if [ -n "$$LOCAL_CERTS" ]; then
@@ -328,21 +299,19 @@ configs:
          cat /data/caddy/pki/authorities/local/root.crt > /data/ca.crt) &
       fi
       exec caddy run --config $$f --adapter caddyfile
-  # With a domain, the API of Kubernetes accepts the accounts of GitLab
+  # The API of Kubernetes accepts the accounts of GitLab
   k3s:
     content: |
       #!/bin/sh
       set -eu
-      if [ -n "$$DOMAIN" ]; then
-        if [ -n "$$LOCAL_CERTS" ]; then
-          until [ -s /caddy/ca.crt ]; do sleep 1; done
-          set -- "$$@" --kube-apiserver-arg=oidc-ca-file=/caddy/ca.crt
-        fi
-        for a in issuer-url=https://gitlab.$$DOMAIN client-id=kubernetes username-claim=nickname \
-          username-prefix=gitlab: groups-claim=groups_direct groups-prefix=gitlab:; do
-          set -- "$$@" --kube-apiserver-arg=oidc-$$a
-        done
+      if [ -n "$$LOCAL_CERTS" ]; then
+        until [ -s /caddy/ca.crt ]; do sleep 1; done
+        set -- "$$@" --kube-apiserver-arg=oidc-ca-file=/caddy/ca.crt
       fi
+      for a in issuer-url=https://gitlab.$$DOMAIN client-id=kubernetes username-claim=nickname \
+        username-prefix=gitlab: groups-claim=groups_direct groups-prefix=gitlab:; do
+        set -- "$$@" --kube-apiserver-arg=oidc-$$a
+      done
       exec /bin/k3s "$$@"
   headlamp:
     content: |
@@ -386,7 +355,7 @@ configs:
         template:
           metadata: {labels: {app: headlamp}}
           spec:
-            hostAliases: [{ip: "${K8S_SUBNET_PREFIX:-172.30.99}.5", hostnames: ["gitlab.${DOMAIN:-localdomain}"]}]
+            hostAliases: [{ip: "${K8S_SUBNET_PREFIX:-172.30.99}.5", hostnames: ["gitlab.${DOMAIN}"]}]
             volumes: [{name: ca, hostPath: {path: /caddy/ca.crt, type: File}}]
             topologySpreadConstraints:
               - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: {matchLabels: {app: headlamp}}}

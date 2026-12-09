@@ -24,17 +24,23 @@ This is a setup for a lab: plain HTTP, no Git over SSH, no backups, no object st
 
 ## Start, on any server
 
-`docker-compose.yml` is the only file needed (Docker Compose 2.23 or later).
+`docker-compose.yml` is the only file needed (Docker Compose 2.23 or later). It needs a domain, and
+everything is in HTTPS on port 443, through Caddy: `gitlab.$DOMAIN`, `registry.$DOMAIN`,
+`headlamp.$DOMAIN` and `*.apps.$DOMAIN`. Nothing listens in HTTP.
 
 ```bash
-export GITLAB_HOST=192.168.1.10   # or DOMAIN=example.com
+export DOMAIN=example.com
 docker compose up -d      # the first start loads the database, count several minutes
 docker compose exec webservice cat /srv/gitlab/config/initial_root_password
 ```
 
-Sign in as `root`. Keep the variables set for every `docker compose` command. `GITLAB_TAG` chooses the version of the images, `HTTP_PORT` the web
-port, `REGISTRY_PORT` the one of the container registry. Docker clients need it in
-the `insecure-registries` of their daemon, as it is plain HTTP.
+Sign in as `root`. Keep `DOMAIN` set for every `docker compose` command. `GITLAB_TAG` chooses the version of the images.
+
+By default the certificates are signed by Caddy itself: browsers warn, and Docker clients need the
+registry in the `insecure-registries` of their daemon. The authority is the volume file
+`ca.crt` of Caddy (`docker compose cp caddy:/data/ca.crt .`). With `LOCAL_CERTS=` (set, empty), Caddy asks Let's Encrypt instead,
+for a domain that points to the server. The names have to resolve to the server, in DNS or in the
+`hosts` file of the clients.
 
 Secrets are generated in the `config` volume: back it up with the data volumes.
 
@@ -47,22 +53,18 @@ Headlamp, and Caddy in front. Each application declares `<name>.apps.$DOMAIN` in
 
 | Variable | Effect |
 |---|---|
-| `DOMAIN` | `gitlab.`, `registry.` and `*.apps.` under it, certificates from Let's Encrypt |
-| `LOCAL_CERTS` | `1` for certificates signed by Caddy, on a server not reachable from Internet |
-| `BEHIND_PROXY` | address of a proxy in front which handles HTTPS, Caddy then receives HTTP |
-| `HEADLAMP_PUBLIC` | `1` to also publish `headlamp.$DOMAIN` |
+| `DOMAIN` | required: `gitlab.`, `registry.`, `headlamp.` and `*.apps.` under it |
+| `LOCAL_CERTS` | certificates signed by Caddy, by default. Set it empty for Let's Encrypt |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 
-Without `DOMAIN`, only Headlamp is served, on `https://$GITLAB_HOST:8443`. The Kubernetes API
-listens on the server only, ports 6443 to 6445.
+The Kubernetes API listens on the server only, ports 6443 to 6445.
 
 ```bash
 docker compose exec k3s-1 kubectl get nodes
 docker compose exec k3s-1 kubectl -n kube-system create token headlamp-admin   # full rights
 ```
 
-With `DOMAIN`, the accounts of GitLab sign in to Kubernetes: on `headlamp.$DOMAIN` (needs
-`HEADLAMP_PUBLIC=1`), and on the API with their OpenID token. The members of the GitLab group
+The accounts of GitLab sign in to Kubernetes: on `headlamp.$DOMAIN`, and on the API with their OpenID token. The members of the GitLab group
 `k8s-admins` (`K8S_ADMIN_GROUP`) have all rights, those of `k8s-viewers` (`K8S_VIEWER_GROUP`) can read everything but
 the secrets. Both groups are created at the first start with `root` in them. The others have none until a role binds
 `gitlab:<username>` or `gitlab:<group>`.

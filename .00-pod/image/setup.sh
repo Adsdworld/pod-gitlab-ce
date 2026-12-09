@@ -4,15 +4,10 @@
 set -euo pipefail
 dir=/pod/config
 cd "$dir"
-if [ -n "${DOMAIN:-}" ]; then
-  # behind Caddy, in HTTPS
-  host=gitlab.$DOMAIN http_port=443 https=true url=https://gitlab.$DOMAIN
-  registry_host=registry.$DOMAIN registry_port=443
-else
-  host=${GITLAB_HOST:?set GITLAB_HOST or DOMAIN} http_port=${HTTP_PORT:-80} https=false
-  url=http://$host:$http_port
-  registry_host=$host registry_port=${REGISTRY_PORT:-5050}
-fi
+# behind Caddy, in HTTPS
+: "${DOMAIN:?set DOMAIN}"
+host=gitlab.$DOMAIN http_port=443 https=true url=https://gitlab.$DOMAIN
+registry_host=registry.$DOMAIN registry_port=443
 
 rnd() { openssl rand -hex "${1:-32}"; }
 secret() { # file command...
