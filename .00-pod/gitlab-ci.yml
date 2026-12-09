@@ -44,7 +44,7 @@ compose:
   extends: .docker
   stage: verify
   script:
-    - GITLAB_HOST=gitlab.example docker compose config -q
+    - DOMAIN=example.com docker compose config -q
 
 workhorse-vet:
   stage: test

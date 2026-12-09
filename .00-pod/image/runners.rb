@@ -2,12 +2,12 @@
 
 # Creates the "container" and "bash" instance runners once, and writes the runner configuration
 path = '/pod/runner/config.toml'
-domain = ENV.fetch('DOMAIN', '')
-url = domain.empty? ? "http://#{ENV.fetch('GITLAB_HOST')}:#{ENV.fetch('HTTP_PORT', '80')}" : "https://gitlab.#{domain}"
+domain = ENV.fetch('DOMAIN')
+url = "https://gitlab.#{domain}"
 # certificates signed by Caddy itself: the runner has to be told which authority to trust
-local_certs = !domain.empty? && !ENV.fetch('LOCAL_CERTS', '').empty?
+local_certs = !ENV.fetch('LOCAL_CERTS', '').empty?
 ca = local_certs ? "  tls-ca-file = \"/caddy/caddy/pki/authorities/local/root.crt\"\n" : ''
-network = domain.empty? ? '' : "    network_mode = \"#{ENV.fetch('RUNNER_NETWORK')}\"\n"
+network = "    network_mode = \"#{ENV.fetch('RUNNER_NETWORK')}\"\n"
 
 # The runners are created once, their address follows the environment
 if File.exist?(path)
