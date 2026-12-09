@@ -62,8 +62,9 @@ docker compose exec k3s-1 kubectl -n kube-system create token headlamp-admin   #
 ```
 
 With `DOMAIN`, the accounts of GitLab sign in to Kubernetes: on `headlamp.$DOMAIN` (needs
-`HEADLAMP_PUBLIC=1`), and on the API with their OpenID token. `root` and the members of the group
-`k8s-admins` (`K8S_ADMIN_GROUP`) have all rights, the others have none until a role binds
+`HEADLAMP_PUBLIC=1`), and on the API with their OpenID token. The members of the GitLab group
+`k8s-admins` (`K8S_ADMIN_GROUP`) have all rights, those of `k8s-viewers` (`K8S_VIEWER_GROUP`) can read everything but
+the secrets. Both groups are created at the first start with `root` in them. The others have none until a role binds
 `gitlab:<username>` or `gitlab:<group>`.
 
 Update one server at a time (`K3S_1_VERSION`, `K3S_2_VERSION`, `K3S_3_VERSION`), one minor version

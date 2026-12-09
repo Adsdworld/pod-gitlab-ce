@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # GitLab as the identity provider of Kubernetes: creates the OAuth application once and hands it to
-# Headlamp in a Secret, which k3s applies from its manifests directory
+# Headlamp in a Secret, which k3s applies from its manifests directory, and the groups of the Kubernetes
+# administrators (with root in it) and of the readers
 require 'json'
 
 # not headlamp.json: k3s names its addons after the file, and headlamp.yaml exists
@@ -9,6 +10,8 @@ path = '/pod/oidc/gitlab-oidc.json'
 return unless File.directory?(File.dirname(path))
 
 domain = ENV.fetch('DOMAIN', '')
+admin_group = ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins')
+viewer_group = ENV.fetch('K8S_VIEWER_GROUP', 'k8s-viewers')
 data = {}
 
 unless domain.empty?
@@ -21,6 +24,16 @@ unless domain.empty?
   previous = File.exist?(path) ? JSON.parse(File.read(path)).dig('stringData', 'HEADLAMP_CONFIG_OIDC_CLIENT_SECRET') : nil
   app.renew_secret if previous.nil? || app.new_record?
   app.save!
+
+  root = User.find_by!(username: 'root')
+  [admin_group, viewer_group].each do |name|
+    group = Group.find_by_full_path(name) ||
+      Groups::CreateService.new(root, name: name, path: name,
+        organization_id: Organizations::Organization.first.id).execute
+    raise "group #{name}: #{group.errors.full_messages.to_sentence}" if group.errors.any?
+
+    group.add_member(root, Gitlab::Access::OWNER) unless group.owners.include?(root)
+  end
 
   data = {
     HEADLAMP_CONFIG_OIDC_CLIENT_ID: app.uid,
