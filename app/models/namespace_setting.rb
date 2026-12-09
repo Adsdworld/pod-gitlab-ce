@@ -111,11 +111,12 @@ class NamespaceSetting < ApplicationRecord
   nullify_if_blank :step_up_auth_required_oauth_provider
 
   validates :domain, length: { maximum: MAX_DOMAIN_LENGTH }, allow_nil: true
-  # the length is checked first: the pattern is only run on a value which fits the column
   validates :domain,
     format: { with: DOMAIN_REGEX, message: ->(_object, _data) { _('must be a domain name such as example.com') } },
-    allow_nil: true,
-    if: -> { domain.to_s.length <= MAX_DOMAIN_LENGTH }
+    allow_nil: true
+  validates :domain,
+    absence: { message: ->(_object, _data) { _('can only be set on a top-level group') } },
+    if: -> { namespace&.has_parent? }
 
   before_validation :set_pipeline_variables_default_role, on: :create
 
@@ -147,6 +148,7 @@ class NamespaceSetting < ApplicationRecord
     enforce_granular_tokens
     granular_tokens_enforced_after
     ai_custom_instructions
+    domain
   ].freeze
 
   # matches the size set in the database constraint
@@ -177,13 +179,12 @@ class NamespaceSetting < ApplicationRecord
       .pluck(:namespace_id)
   end
 
-  # Only selected by .with_ancestors_inherited_settings. Returns nil otherwise so callers
-  # can fall back to querying instead of mistaking a missing column for "not scheduled".
-  # Stored lowercase, and empty when blank
   def domain=(value)
     super(value.to_s.strip.downcase.presence)
   end
 
+  # Only selected by .with_ancestors_inherited_settings. Returns nil otherwise so callers
+  # can fall back to querying instead of mistaking a missing column for "not scheduled".
   def self_or_ancestors_deletion_scheduled
     return unless has_attribute?(:self_or_ancestors_deletion_scheduled)
 
