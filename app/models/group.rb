@@ -194,6 +194,8 @@ class Group < Namespace
     :ai_custom_instructions,
     :ai_custom_instructions=,
     :default_branch_name,
+    :domain,
+    :domain=,
     :jobs_to_be_done,
     :new_user_signups_cap,
     :prevent_sharing_groups_outside_hierarchy,

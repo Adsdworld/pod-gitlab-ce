@@ -185,8 +185,11 @@ class GroupsController < Groups::ApplicationController
   end
 
   def edit_group_origin_location
-    if permitted_params.dig(:group, :redirect_target) == 'repository_settings'
+    case permitted_params.dig(:group, :redirect_target)
+    when 'repository_settings'
       group_settings_repository_path(@group, anchor: 'js-default-branch-name')
+    when 'group_overview'
+      group_path(@group)
     else
       edit_group_path(@group, anchor: permitted_params[:update_section])
     end

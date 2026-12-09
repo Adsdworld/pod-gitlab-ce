@@ -46,6 +46,7 @@ module Groups
           }
         ] },
         :default_branch_name,
+        :domain,
         :allow_mfa_for_subgroups,
         :resource_access_token_creation_allowed,
         :resource_access_token_notify_inherited,
