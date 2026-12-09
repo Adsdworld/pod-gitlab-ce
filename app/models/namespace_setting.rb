@@ -60,6 +60,10 @@ class NamespaceSetting < ApplicationRecord
       .joins(:namespace)
   }
 
+  MAX_DOMAIN_LENGTH = 253
+  # Labels of letters, digits and hyphens, and a last one which starts with a letter: not an IP address
+  DOMAIN_REGEX = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z/
+
   belongs_to :namespace, inverse_of: :namespace_settings
 
   enum :jobs_to_be_done, { basics: 0, move_repository: 1, code_storage: 2, exploring: 3, ci: 4, other: 5 }, suffix: true
@@ -105,6 +109,13 @@ class NamespaceSetting < ApplicationRecord
   nullify_if_blank :default_branch_name
 
   nullify_if_blank :step_up_auth_required_oauth_provider
+
+  validates :domain, length: { maximum: MAX_DOMAIN_LENGTH }, allow_nil: true
+  # the length is checked first: the pattern is only run on a value which fits the column
+  validates :domain,
+    format: { with: DOMAIN_REGEX, message: ->(_object, _data) { _('must be a domain name such as example.com') } },
+    allow_nil: true,
+    if: -> { domain.to_s.length <= MAX_DOMAIN_LENGTH }
 
   before_validation :set_pipeline_variables_default_role, on: :create
 
@@ -168,6 +179,11 @@ class NamespaceSetting < ApplicationRecord
 
   # Only selected by .with_ancestors_inherited_settings. Returns nil otherwise so callers
   # can fall back to querying instead of mistaking a missing column for "not scheduled".
+  # Stored lowercase, and empty when blank
+  def domain=(value)
+    super(value.to_s.strip.downcase.presence)
+  end
+
   def self_or_ancestors_deletion_scheduled
     return unless has_attribute?(:self_or_ancestors_deletion_scheduled)
 

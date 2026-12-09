@@ -198,6 +198,33 @@ RSpec.describe NamespaceSetting, feature_category: :groups_and_projects do
   end
 
   describe "validations" do
+    describe '#domain' do
+      it { is_expected.to allow_value(nil).for(:domain) }
+
+      %w[example.com cleanmyinbox.com a-b.example.co.uk xn--80ak6aa92e.com].each do |value|
+        it { is_expected.to allow_value(value).for(:domain) }
+      end
+
+      ['example', 'https://example.com', 'example.com/path', 'exa mple.com', '-example.com', 'example-.com', '192.168.1.10',
+        'example..com', 'example.c_m'].each do |value|
+        it { is_expected.not_to allow_value(value).for(:domain) }
+      end
+
+      it { is_expected.not_to allow_value("#{'a' * 250}.com").for(:domain) }
+
+      it 'stores the value in lowercase, without spaces around it' do
+        subject.domain = '  Example.COM '
+
+        expect(subject.domain).to eq('example.com')
+      end
+
+      it 'stores a blank value as nil' do
+        subject.domain = '   '
+
+        expect(subject.domain).to be_nil
+      end
+    end
+
     it 'validates the length of ai_custom_instructions' do
       is_expected.to validate_length_of(:ai_custom_instructions)
         .is_at_most(NamespaceSetting::MAX_AI_CUSTOM_INSTRUCTIONS_LENGTH)

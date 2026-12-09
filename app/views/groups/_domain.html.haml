@@ -1,0 +1,13 @@
+- domain = @group.domain
+- info = s_('GroupDomain|The domain name of this group, for example example.com.')
+
+- if can?(current_user, :admin_group, @group)
+  = gitlab_ui_form_for @group, url: group_path(@group), method: :put, html: { class: 'gl-flex gl-items-center gl-gap-2', data: { testid: 'group-domain-form' } } do |f|
+    = hidden_field_tag 'group[redirect_target]', 'group_overview', id: nil
+    = f.text_field :domain, class: 'form-control gl-form-input gl-w-auto', placeholder: 'example.com', maxlength: NamespaceSetting::MAX_DOMAIN_LENGTH, size: 24, autocomplete: 'off', aria: { label: s_('GroupDomain|Domain') }, data: { testid: 'group-domain-field' }
+    = render Pajamas::ButtonComponent.new(type: :submit, icon: 'check', button_options: { title: _('Save changes'), aria: { label: _('Save changes') }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body', testid: 'group-domain-save' } })
+    - if domain.present?
+      = render Pajamas::ButtonComponent.new(href: "https://#{domain}", target: '_blank', icon: 'external-link', button_options: { title: s_('GroupDomain|Open the domain in a new tab'), aria: { label: s_('GroupDomain|Open the domain in a new tab') }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body', testid: 'group-domain-link' } })
+    = render Pajamas::ButtonComponent.new(category: :tertiary, size: :small, icon: 'information-o', button_options: { title: info, aria: { label: info }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body' } })
+- elsif domain.present?
+  = link_to domain, "https://#{domain}", target: '_blank', rel: 'noopener noreferrer', class: 'gl-link', data: { testid: 'group-domain-link' }
