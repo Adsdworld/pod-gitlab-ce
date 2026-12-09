@@ -38,6 +38,10 @@ jobs:
       - name: Build
         run: |
           IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" IMAGE_TAG="$GITHUB_SHA" ./.00-pod/build.sh
+        env:
+          # repository variables (Settings > Secrets and variables > Actions), set to 1 to turn on
+          BUILD_STYLES: ${{ vars.BUILD_STYLES }}
+          BUILD_GEMS: ${{ vars.BUILD_GEMS }}
       - name: Push
         run: |
           tag=$(echo "$GITHUB_REF_NAME" | tr / -)

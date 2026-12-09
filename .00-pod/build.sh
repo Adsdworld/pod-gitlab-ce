@@ -4,6 +4,7 @@
 #
 #   ./build.sh [component...]      components: webservice sidekiq toolbox workhorse
 #   IMAGE_PREFIX and IMAGE_TAG name the images: pod-gitlab/<component>:dev by default
+#   BUILD_STYLES=1 compiles the stylesheets, BUILD_GEMS=1 installs a changed Gemfile.lock
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,5 +13,6 @@ tag=${IMAGE_TAG:-dev}
 [ $# -gt 0 ] || set -- webservice sidekiq toolbox workhorse
 
 for component in "$@"; do
-  docker buildx build --load -f .00-pod/build/Dockerfile --target "$component" -t "$prefix/$component:$tag" .
+  docker buildx build --load -f .00-pod/build/Dockerfile --build-arg BUILD_STYLES="${BUILD_STYLES:-0}" --build-arg BUILD_GEMS="${BUILD_GEMS:-0}" \
+    --target "$component" -t "$prefix/$component:$tag" .
 done
