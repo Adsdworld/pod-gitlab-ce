@@ -9,7 +9,7 @@ if [ -n "${DOMAIN:-}" ]; then
   host=gitlab.$DOMAIN http_port=443 https=true url=https://gitlab.$DOMAIN
   registry_host=registry.$DOMAIN registry_port=443
 else
-  host=${GITLAB_HOST:?set GITLAB_HOST or DOMAIN} http_port=${HTTP_PORT:-8081} https=false
+  host=${GITLAB_HOST:?set GITLAB_HOST or DOMAIN} http_port=${HTTP_PORT:-80} https=false
   url=http://$host:$http_port
   registry_host=$host registry_port=${REGISTRY_PORT:-5050}
 fi

@@ -27,7 +27,7 @@ This is a setup for a lab: plain HTTP, no Git over SSH, no backups, no object st
 `docker-compose.yml` is the only file needed (Docker Compose 2.23 or later).
 
 ```bash
-export GITLAB_HOST=192.168.1.10   # or DOMAIN=example.com with the profile k8s
+export GITLAB_HOST=192.168.1.10   # or DOMAIN=example.com
 docker compose up -d      # the first start loads the database, count several minutes
 docker compose exec webservice cat /srv/gitlab/config/initial_root_password
 ```
@@ -42,7 +42,7 @@ The runner has the Docker socket of the host: its jobs can take control of the m
 
 ## Kubernetes
 
-Add `k8s` to `COMPOSE_PROFILES` for three k3s servers (embedded etcd), Traefik for the applications,
+The stack also runs three k3s servers (embedded etcd), Traefik for the applications,
 Headlamp, and Caddy in front. Each application declares `<name>.apps.$DOMAIN` in its `Ingress`.
 
 | Variable | Effect |
