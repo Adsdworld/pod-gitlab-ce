@@ -14,6 +14,22 @@ admin_group = ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins')
 viewer_group = ENV.fetch('K8S_VIEWER_GROUP', 'k8s-viewers')
 data = {}
 
+# the groups exist with or without a domain, so that members are ready for when Kubernetes accepts them
+begin
+  root = User.find_by!(username: 'root')
+  [admin_group, viewer_group].each do |name|
+    group = Group.find_by_full_path(name) ||
+      Groups::CreateService.new(root, name: name, path: name,
+        organization_id: Organizations::Organization.first.id).execute
+    raise "group #{name}: #{group.errors.full_messages.to_sentence}" if group.errors.any?
+
+    group.add_member(root, Gitlab::Access::OWNER) unless group.owners.include?(root)
+  end
+rescue StandardError => e
+  # GitLab starts after this script: a failure here must not keep it down
+  warn "oidc: groups #{admin_group}, #{viewer_group} not ready: #{e.message}"
+end
+
 unless domain.empty?
   app = Authn::OauthApplication.find_by(uid: 'kubernetes') ||
     Authn::OauthApplication.new(uid: 'kubernetes', name: 'Kubernetes', trusted: true, confidential: true,
@@ -24,16 +40,6 @@ unless domain.empty?
   previous = File.exist?(path) ? JSON.parse(File.read(path)).dig('stringData', 'HEADLAMP_CONFIG_OIDC_CLIENT_SECRET') : nil
   app.renew_secret if previous.nil? || app.new_record?
   app.save!
-
-  root = User.find_by!(username: 'root')
-  [admin_group, viewer_group].each do |name|
-    group = Group.find_by_full_path(name) ||
-      Groups::CreateService.new(root, name: name, path: name,
-        organization_id: Organizations::Organization.first.id).execute
-    raise "group #{name}: #{group.errors.full_messages.to_sentence}" if group.errors.any?
-
-    group.add_member(root, Gitlab::Access::OWNER) unless group.owners.include?(root)
-  end
 
   data = {
     HEADLAMP_CONFIG_OIDC_CLIENT_ID: app.uid,
