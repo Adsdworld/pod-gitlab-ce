@@ -194,8 +194,6 @@ class Group < Namespace
     :ai_custom_instructions,
     :ai_custom_instructions=,
     :default_branch_name,
-    :domain,
-    :domain=,
     :jobs_to_be_done,
     :new_user_signups_cap,
     :prevent_sharing_groups_outside_hierarchy,
@@ -211,6 +209,7 @@ class Group < Namespace
   )
 
   delegate(
+    :domain,
     :force_pages_access_control,
     :force_pages_access_control=,
     :model_prompt_cache_enabled,

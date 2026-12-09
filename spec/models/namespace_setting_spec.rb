@@ -210,7 +210,15 @@ RSpec.describe NamespaceSetting, feature_category: :groups_and_projects do
         it { is_expected.not_to allow_value(value).for(:domain) }
       end
 
-      it { is_expected.not_to allow_value("#{'a' * 250}.com").for(:domain) }
+      it { is_expected.not_to allow_value(Array.new(4) { 'a' * 63 }.join('.') + '.com').for(:domain) }
+
+      it 'is refused on a subgroup' do
+        settings = create(:group, parent: create(:group)).namespace_settings
+        settings.domain = 'example.com'
+
+        expect(settings).not_to be_valid
+        expect(settings.errors[:domain]).to include('can only be set on a top-level group')
+      end
 
       it 'stores the value in lowercase, without spaces around it' do
         subject.domain = '  Example.COM '
