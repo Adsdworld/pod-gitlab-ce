@@ -84,6 +84,8 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 |---|---|
 | `DOMAIN` | required: `gitlab.`, `registry.`, `headlamp.` and `*.apps.` under it |
 | `LOCAL_CERTS` | certificates signed by Caddy, by default. Set it empty for Let's Encrypt, with a domain which points to the server |
+| `DUCKDNS_API_TOKEN` | Let's Encrypt with the DNS challenge on a DuckDNS `DOMAIN`: one wildcard certificate `*.$DOMAIN` for `gitlab.`, `registry.` and `headlamp.`, so their names stay out of the Certificate Transparency logs and no inbound port is needed. Needs `LOCAL_CERTS` set empty. The `*.apps.` names are not served in this mode: DuckDNS keeps one TXT value per domain, so a second wildcard needs a second DuckDNS domain |
+| `CADDY_IMAGE` | image of Caddy: `ghcr.io/adsdworld/container-caddy-duckdns:latest` by default, Caddy with the DuckDNS module (the official `caddy:2` works without `DUCKDNS_API_TOKEN`) |
 | `GITLAB_TAG` | version of our images: `custom-19.6` by default, a release tag or a commit |
 | `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups, `k8s-admins` and `k8s-viewers` |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |

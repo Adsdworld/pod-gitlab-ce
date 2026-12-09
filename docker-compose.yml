@@ -248,11 +248,12 @@ services:
       k3s-2: {condition: service_started}
 
   caddy:
-    image: caddy:2
+    image: ${CADDY_IMAGE:-ghcr.io/adsdworld/container-caddy-duckdns:latest}
     restart: always
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
       LOCAL_CERTS: ${LOCAL_CERTS-1}
+      DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN-}
     command: [/bin/sh, /caddy.sh]
     # HTTPS only: the port 80 of Caddy is not published
     ports: ["${CADDY_HTTPS_PORT:-443}:443"]
@@ -278,6 +279,31 @@ configs:
         fail_duration 10s
       }"
       site() { printf '%s {\n%s\n}\n' "$$1" "$$2" >> $$f; }
+      if [ -n "$$DUCKDNS_API_TOKEN" ]; then
+        LOCAL_CERTS=
+        cat > $$f <<EOF
+      {
+       acme_dns duckdns {env.DUCKDNS_API_TOKEN}
+      }
+      *.$$DOMAIN {
+       @gitlab host gitlab.$$DOMAIN
+       handle @gitlab {
+        reverse_proxy workhorse:8181
+       }
+       @registry host registry.$$DOMAIN
+       handle @registry {
+        reverse_proxy registry:5000
+       }
+       @headlamp host headlamp.$$DOMAIN
+       handle @headlamp {
+        reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080
+       }
+       handle {
+        abort
+       }
+      }
+      EOF
+      else
       local_certs=
       [ -z "$$LOCAL_CERTS" ] || local_certs=local_certs
       # a certificate for each application at its first visit, only under apps.DOMAIN
@@ -291,6 +317,7 @@ configs:
       site "gitlab.$$DOMAIN" "reverse_proxy workhorse:8181"
       site "registry.$$DOMAIN" "reverse_proxy registry:5000"
       site "headlamp.$$DOMAIN" "reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080"
+      fi
       # the authority of Caddy, readable by those who have to trust it. Empty with Let's Encrypt
       : > /data/ca.crt
       chmod 644 /data/ca.crt
