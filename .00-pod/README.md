@@ -44,6 +44,22 @@ of its host. Telemetry is off: service ping, version check, product usage data, 
 | Sign-in to Kubernetes with GitLab accounts, by group | Several domains, one per GitLab group, registered without restarting the stack |
 | Images built by GitHub from the sources | Starting the agents of the repository `agents` on Kubernetes |
 
+## Roadmap
+
+In this order, each step on the one before.
+
+1. **A domain on each GitLab group.** A text field in the header of a group, saved with the group. Only the owners
+   of a top-level group edit it. Nothing uses the value yet.
+2. **Caddy asks GitLab.** Caddy gets certificates for `*.apps.k3s.<domain>` of every group which has a domain,
+   without restarting the stack, instead of the single `*.apps.$DOMAIN` of today.
+3. **A deployment from the CI into Kubernetes.** A project describes its application (`gitlab-cd.yml`: pods,
+   ports, names) and a job deploys it into the namespace of its group. The runner gets credentials limited to
+   that namespace.
+4. **Rights follow the groups.** An `Ingress` may only use the names of the domain of its group, and the namespace
+   of a group is created when the group is.
+5. **The agents.** The directories of the repository `agents` start as pods on Kubernetes, with their firewall.
+6. **Showcase sites.** The bare domain and `www` of a group, which do not follow the `apps` pattern.
+
 ## Set it up
 
 You need a server with Docker Compose 2.23 or later, and a domain whose names resolve to it. For a test
