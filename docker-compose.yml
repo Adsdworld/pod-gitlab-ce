@@ -8,7 +8,7 @@
 #   GITLAB_TAG          version of our images: custom-19.6 (default), a release tag or a commit
 #   HTTP_PORT           8081 by default, Caddy takes 80
 #   DOMAIN              in place of GITLAB_HOST: gitlab., registry. and *.apps. under it
-#   COMPOSE_PROFILES    "registry" for the container registry, "k8s" for Kubernetes and Caddy
+#   COMPOSE_PROFILES    "k8s" for Kubernetes and Caddy
 name: pod-gitlab
 
 x-environment: &environment
@@ -18,7 +18,6 @@ x-environment: &environment
   RUNNER_NETWORK: ${COMPOSE_PROJECT_NAME}_default
   HTTP_PORT: ${HTTP_PORT:-8081}
   REGISTRY_PORT: ${REGISTRY_PORT:-5050}
-  COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
 
 # The configuration is copied from its volume when a container starts: Docker fails to mount single
 # files of a volume again when it recreates a container
@@ -167,7 +166,6 @@ services:
       migrations: {condition: service_completed_successfully}
 
   registry:
-    profiles: [registry]
     image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
     restart: always
     ports: ["${REGISTRY_PORT:-5050}:5000"]
@@ -182,7 +180,6 @@ services:
       registry-migrations: {condition: service_completed_successfully}
 
   registry-migrations:
-    profiles: [registry]
     image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
     entrypoint: [/bin/registry, database, migrate, up, /pod/config/registry.yml]
     volumes: [config:/pod/config:ro]
