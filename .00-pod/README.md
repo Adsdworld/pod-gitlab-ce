@@ -18,7 +18,7 @@ This is a setup for a lab: plain HTTP, no Git over SSH, no backups, no object st
 | `gitaly` | Git repositories |
 | `webservice`, `workhorse` | web interface and API |
 | `sidekiq` | background jobs |
-| `registry` | container registry, only with `COMPOSE_PROFILES=registry` |
+| `registry` | container registry |
 | `runner` | CI jobs: runners `container` and `bash`, registered at the first start |
 | `setup`, `migrations`, `registry-migrations` | run once at each start |
 
@@ -33,7 +33,7 @@ docker compose exec webservice cat /srv/gitlab/config/initial_root_password
 ```
 
 Sign in as `root`. Keep the variables set for every `docker compose` command. `GITLAB_TAG` chooses the version of the images, `HTTP_PORT` the web
-port, and `COMPOSE_PROFILES=registry` adds the container registry. Docker clients then need it in
+port, `REGISTRY_PORT` the one of the container registry. Docker clients need it in
 the `insecure-registries` of their daemon, as it is plain HTTP.
 
 Secrets are generated in the `config` volume: back it up with the data volumes.

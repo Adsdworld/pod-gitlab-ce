@@ -74,8 +74,7 @@ production: &base
   monitoring:
     ip_whitelist: [127.0.0.0/8, 172.16.0.0/12]
 Y
-if [[ ,${COMPOSE_PROFILES:-}, == *,registry,* ]]; then
-  cat >> gitlab.yml <<Y
+cat >> gitlab.yml <<Y
   registry:
     enabled: true
     host: $registry_host
@@ -84,7 +83,6 @@ if [[ ,${COMPOSE_PROFILES:-}, == *,registry,* ]]; then
     key: /srv/gitlab/config/registry.key
     issuer: gitlab-issuer
 Y
-fi
 
 cat > gitaly.toml <<Y
 bin_dir = "/usr/local/bin"
