@@ -18,7 +18,7 @@ begin
   [admin_group, viewer_group].each do |name|
     group = Group.find_by_full_path(name) ||
       Groups::CreateService.new(root, name: name, path: name,
-        organization_id: Organizations::Organization.first.id).execute
+        organization_id: Organizations::Organization.first.id).execute[:group]
     raise "group #{name}: #{group.errors.full_messages.to_sentence}" if group.errors.any?
 
     group.add_member(root, Gitlab::Access::OWNER) unless group.owners.include?(root)
