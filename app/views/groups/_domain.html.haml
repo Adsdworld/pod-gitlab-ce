@@ -11,3 +11,5 @@
     = render Pajamas::ButtonComponent.new(category: :tertiary, size: :small, icon: 'information-o', button_options: { title: info, aria: { label: info }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body' } })
 - elsif domain.present?
   = link_to domain, "https://#{domain}", target: '_blank', rel: 'noopener noreferrer', class: 'gl-link', data: { testid: 'group-domain-link' }
+- else
+  %span.gl-text-secondary{ data: { testid: 'group-domain-empty' } }= s_('GroupDomain|No domain')
