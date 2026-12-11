@@ -265,6 +265,10 @@ constraints(Projects::ProjectUrlConstraint.new) do
         resource :variables, only: [:show, :update]
         resources :triggers, only: [:index, :create, :update, :destroy]
 
+        resources :upstreams, only: [:create, :destroy] do
+          post :sync, on: :collection
+        end
+
         resource :mirror, only: [:show, :update] do
           member do
             get :ssh_host_keys, constraints: { format: :json }

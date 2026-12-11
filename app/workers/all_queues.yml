@@ -1366,6 +1366,16 @@
   :idempotent: true
   :tags: []
   :queue_namespace: :cronjob
+- :name: cronjob:projects_upstreams_sync_all
+  :worker_name: Projects::Upstreams::SyncAllWorker
+  :feature_category: :source_code_management
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace: :cronjob
 - :name: cronjob:prune_old_events
   :worker_name: PruneOldEventsWorker
   :feature_category: :user_profile
@@ -3023,6 +3033,16 @@
   :idempotent: true
   :tags: []
   :queue_namespace: :pipeline_processing
+- :name: projects_upstreams_sync
+  :worker_name: Projects::Upstreams::SyncWorker
+  :feature_category: :source_code_management
+  :has_external_dependencies: true
+  :urgency: :high
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
 - :name: repository_check:repository_check_batch
   :worker_name: RepositoryCheck::BatchWorker
   :feature_category: :source_code_management

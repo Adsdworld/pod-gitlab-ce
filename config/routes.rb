@@ -303,6 +303,8 @@ InitializerConnections.warn_if_database_connection do
 
         post '/mailgun/webhooks' => 'mailgun/webhooks#process_webhook'
 
+        post '/github_app/webhook' => 'github_app_webhooks#create'
+
         # Deprecated route for permanent failures
         # https://gitlab.com/gitlab-org/gitlab/-/issues/362606
         post '/members/mailgun/permanent_failures' => 'mailgun/webhooks#process_webhook'
