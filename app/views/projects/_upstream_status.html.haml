@@ -1,0 +1,32 @@
+- upstreams = ProjectUpstream.where(project_id: project.id).enabled.order(:id).to_a
+- failed = upstreams.select { |upstream| upstream.last_error.present? }
+- waiting = upstreams.select { |upstream| upstream.last_synced_at.nil? && upstream.last_error.blank? }
+- synced = upstreams - failed - waiting
+- manage = can?(current_user, :admin_project, project)
+
+- if upstreams.any?
+  - if waiting.any?
+    %meta{ 'http-equiv': 'refresh', content: '3' }
+    = render Pajamas::AlertComponent.new(variant: :info, dismissible: false, alert_options: { data: { testid: 'upstream-sync-waiting' } }) do |c|
+      - c.with_body do
+        = safe_format(_('First synchronization with %{repositories} in progress. This page refreshes by itself and shows the repository as soon as it is ready.'), repositories: waiting.map(&:repository).to_sentence)
+
+  - if failed.any?
+    = render Pajamas::AlertComponent.new(variant: :danger, dismissible: false, alert_options: { data: { testid: 'upstream-sync-failed' } }) do |c|
+      - c.with_body do
+        - failed.each do |upstream|
+          %p.gl-mb-2
+            - if manage
+              = safe_format(_('The synchronization with %{repository} failed: %{error}'), repository: upstream.repository, error: upstream.last_error)
+            - else
+              = safe_format(_('The synchronization with %{repository} failed. A maintainer can see why in the repository settings.'), repository: upstream.repository)
+        - if manage
+          = link_to _('Open the upstream settings'), project_settings_repository_path(project, anchor: 'js-upstreams'), class: 'gl-link'
+
+  - if synced.any?
+    %p.gl-text-subtle.gl-mb-4{ data: { testid: 'upstream-sync-ok' } }
+      = sprite_icon('github', css_class: 'gl-mr-2')
+      - synced.each_with_index do |upstream, index|
+        = ', ' if index.positive?
+        = link_to upstream.repository, "https://github.com/#{upstream.repository}", target: '_blank', rel: 'noopener noreferrer', class: 'gl-link'
+        = safe_format(_('synchronized %{time}'), time: time_ago_in_words(upstream.last_synced_at))
