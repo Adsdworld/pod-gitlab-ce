@@ -62,7 +62,7 @@ module API
           desc: 'Branches kept by the GitHub upstream synchronization after a conflict on the source or ' \
             'target branch of this merge request.'
         } do |merge_request, _options|
-        ::Gitlab::Upstreams::Conflicts.new(merge_request.target_project.repository)
+        ::Gitlab::Upstreams::Conflicts.for(merge_request.target_project.repository)
           .branches_of(merge_request.source_branch, merge_request.target_branch)
       end
       expose :upstream_conflict_of,
@@ -70,7 +70,7 @@ module API
           type: 'String',
           desc: 'Branch the source branch was split from by the GitHub upstream synchronization, or `null`.'
         } do |merge_request, _options|
-        ::Gitlab::Upstreams::Conflicts.new(merge_request.target_project.repository)
+        ::Gitlab::Upstreams::Conflicts.for(merge_request.target_project.repository)
           .base_of(merge_request.source_branch)
       end
       expose(:user_notes_count,
