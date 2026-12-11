@@ -104,10 +104,15 @@ services:
       - >-
         cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret
         workhorse_secret initial_root_password registry.key /srv/gitlab/config/ &&
+        state=$$( { ls /srv/gitlab/db/schema_migrations && cat /pod/bin/*.rb &&
+        echo "$$DOMAIN $$LOCAL_CERTS $$K8S_ADMIN_GROUP $$K8S_VIEWER_GROUP $$RUNNER_NETWORK"; } | sha256sum ) &&
+        if [ "$$state" = "$$(cat /srv/gitlab/shared/.pod-state 2>/dev/null)" ]; then
+        echo "pod-state: unchanged";
+        else
         /scripts/db-migrate &&
-        /srv/gitlab/bin/rails runner /pod/bin/settings.rb &&
-        /srv/gitlab/bin/rails runner /pod/bin/runners.rb &&
-        /srv/gitlab/bin/rails runner /pod/bin/oidc.rb
+        /srv/gitlab/bin/rails runner 'load "/pod/bin/settings.rb"; load "/pod/bin/runners.rb"; load "/pod/bin/oidc.rb"' &&
+        echo "$$state" > /srv/gitlab/shared/.pod-state;
+        fi
     environment: *environment
     volumes:
       - config:/pod/config:ro

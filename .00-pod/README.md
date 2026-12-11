@@ -80,6 +80,23 @@ signed it. Its authority is `ca.crt` in the data of Caddy (`docker compose cp ca
 runner and Kubernetes already trust it. Docker clients which pull from the registry need
 `registry.$DOMAIN` in the `insecure-registries` of their daemon.
 
+### Reset to a fresh stack
+
+```bash
+./.00-pod/reset.sh            # erases the data, keeps the certificates of Caddy
+./.00-pod/reset.sh --fresh    # also forgets the saved state: runs the migrations again
+```
+
+The first reset saves the volumes right after the migrations, in `snapshot.tar` next to the directory of
+the repository. The next ones restore it, which skips the migrations. The secrets, the initial password
+of `root` and the tokens of the runners are therefore the same after each reset, and the archive contains
+them. Use `--fresh` after a change of the PostgreSQL version. The script reads `.env` next to the
+directory of the repository, or in `STACK_DIR`. It pulls the repository and the images first, unless
+`NO_PULL` is set. The other arguments are passed to `docker compose up`.
+
+The migrations and the scripts which follow them only run when the schema, one of these scripts,
+`DOMAIN`, `LOCAL_CERTS` or the names of the groups change.
+
 | Variable | Effect |
 |---|---|
 | `DOMAIN` | required: `gitlab.`, `registry.`, `headlamp.` and `*.apps.` under it |
