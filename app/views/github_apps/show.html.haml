@@ -1,33 +1,86 @@
-- page_title _('GitHub App')
+- page_title _('GitHub connection')
 - header_title _('Projects'), dashboard_projects_path
 
-%h1.page-title.gl-text-size-h-display= _('GitHub App')
-%p.gl-text-subtle
-  = safe_format(_('The GitHub App of %{namespace} synchronizes the projects of this namespace and of its subgroups with GitHub. It belongs to this namespace only: nobody else can use it, and its private key is never shown.'), namespace: @namespace.full_path)
+%h1.page-title.gl-text-size-h-display= _('GitHub connection')
+
+.gl-mb-6.gl-max-w-80
+  %p
+    = _('To let GitLab work on your repositories, GitHub requires an App: a key that you create once, that you install on the repositories you choose, and that you can remove at any time. GitLab uses it to import GitHub repositories and to keep a GitLab project identical to its GitHub repository (branches, tags, force pushes and deletions).')
+  %p.gl-text-subtle
+    = _('An App belongs to one namespace, your own or a group you own. It serves the projects of that namespace and of its subgroups, and nobody else can use it. Its private key is stored encrypted and is never shown.')
+  %ol.gl-pl-5
+    %li= _('Create the App for a namespace, here, in one click.')
+    %li= _('Install it on GitHub, on the repositories this namespace may synchronize.')
+    %li= _('Import a repository, or add it as an upstream of a project.')
+
+%h2.gl-text-size-h2= _('Your namespaces')
+%table.table.gl-w-full.gl-mb-6
+  %thead
+    %tr
+      %th= _('Namespace')
+      %th= _('GitHub App')
+      %th
+  %tbody
+    - @namespaces.each do |namespace|
+      %tr{ class: ('gl-bg-strong' if namespace.id == @namespace.id) }
+        %td
+          = namespace.full_path
+          - if namespace.id == current_user.namespace.id
+            %span.gl-text-subtle= _('(you)')
+        %td
+          - if @apps[namespace.id]
+            %span.gl-text-success= safe_format(_('Connected, App %{id}'), id: @apps[namespace.id].app_id)
+          - else
+            %span.gl-text-subtle= _('Not connected')
+        %td.gl-text-right
+          = link_to (@apps[namespace.id] ? _('Manage') : _('Connect')), github_app_path(namespace_id: namespace.id), class: 'gl-button btn btn-default btn-sm'
+
+%h2.gl-text-size-h2= safe_format(_('GitHub App of %{namespace}'), namespace: @namespace.full_path)
 
 - if @app
-  .gl-mb-5
+  - if @github_error
+    .gl-alert.gl-alert-warning.gl-mb-5
+      = safe_format(_('GitLab could not read the App on GitHub: %{error}. Check that the key is still valid.'), error: @github_error)
+  - else
     %p
-      %strong= _('Registered')
-      = safe_format(_('GitHub App %{id}'), id: @app.app_id)
-    - if @install_url
-      %p= link_to _('Install it on your GitHub repositories'), @install_url, target: '_blank', rel: 'noopener noreferrer', class: 'gl-button btn btn-confirm'
-      %p.gl-text-subtle= _('Choose the repositories it may reach on GitHub. It can only synchronize those.')
+      %strong= @info['name']
+      = safe_format(_('(App %{id})'), id: @app.app_id)
+    %p
+      = link_to _('Manage the App on GitHub'), @settings_url, target: '_blank', rel: 'noopener noreferrer', class: 'gl-link'
+      = _('(name, permissions, delete)')
+    %h3.gl-text-size-h3= _('Repositories it can reach')
+    - if @repositories.empty?
+      .gl-alert.gl-alert-warning.gl-mb-4
+        = _('The App is not installed on any repository yet, so nothing can be synchronized.')
     - else
-      %p.gl-text-subtle= _('GitLab could not reach GitHub to build the installation link. Try again later.')
+      %ul.gl-pl-5
+        - @repositories.each do |repository|
+          %li= link_to repository, "https://github.com/#{repository}", target: '_blank', rel: 'noopener noreferrer', class: 'gl-link'
+    %p
+      = link_to _('Install it on more repositories'), @install_url, target: '_blank', rel: 'noopener noreferrer', class: 'gl-button btn btn-confirm'
+  .gl-mt-5
     = button_to _('Remove from GitLab'), github_app_path(namespace_id: @namespace.id), method: :delete, class: 'gl-button btn btn-danger btn-sm', data: { confirm: _('Remove this GitHub App from GitLab? Synchronization of the projects of this namespace stops. Nothing is deleted on GitHub.') }
 - else
+  %p= _('This namespace has no App yet. GitHub will show you what the App may do and ask you to confirm; you come back here when it is created.')
+  %h3.gl-text-size-h3= _('What the App will be allowed to do')
+  %ul.gl-pl-5.gl-mb-5
+    %li= _('Read and write the contents of the repositories you install it on: to read branches and tags, and to push them.')
+    %li= _('Read and write workflow files (GitHub Actions): without it, GitHub rejects a push that touches .github/workflows.')
+    %li= _('Read the metadata of the repositories: always required by GitHub.')
+    %li= _('Be told of each push, so that a change on GitHub reaches GitLab within seconds.')
+
   = form_tag github_app_path, method: :get, class: 'gl-max-w-80 gl-mb-6' do
     = hidden_field_tag :namespace_id, @namespace.id
     .form-group
       = label_tag :name, _('Name of the App on GitHub')
       = text_field_tag :name, @app_name, class: 'form-control gl-form-input'
+      .form-text.gl-text-subtle= _('GitHub requires a name that nobody else uses.')
     .form-group
       = label_tag :owner, _('GitHub organization')
       = text_field_tag :owner, @owner, class: 'form-control gl-form-input', placeholder: _('leave empty for your own GitHub account')
+      .form-text.gl-text-subtle= _('The App can only be installed on the repositories of the GitHub account or organization that creates it. To reach the repositories of an organization, create the App in that organization.')
     = submit_tag _('Update'), class: 'gl-button btn btn-default', name: nil
 
   = form_tag @form_url, method: :post, authenticity_token: false, enforce_utf8: false do
     = hidden_field_tag :manifest, @manifest, id: nil
-    %p.gl-text-subtle= _('GitHub shows what the App may do and asks you to confirm. You come back here when it is created.')
     = submit_tag _('Create the GitHub App'), class: 'gl-button btn btn-confirm', name: nil
