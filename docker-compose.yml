@@ -9,9 +9,14 @@
 #   DOMAIN              required
 #   LOCAL_CERTS         certificates signed by Caddy itself (default). Set it empty for Let's Encrypt
 #   GITLAB_TAG          version of our images: custom-19.6 (default), a release tag or a commit
-#   SHARED_DATA_DIR     folder of the host kept by the NFS server of the cluster. Set a path outside
-#                       the stack: the default is a Docker volume
-#   NFS_SERVER          address of another NFS server, to use it instead of the one of the stack
+#   SHARED_DATA_DIR     absolute path of a folder of the host kept by the NFS server of the cluster. Set it
+#                       outside the stack: the default is a Docker volume, removed with the others by a reset
+#   NFS_SERVER          address of another NFS server, to use instead of the one of the stack. It must
+#                       export its NFSv4 root on /, and the nfs service of the stack still starts
+#
+# Storage: k3s starts without local-path. The default StorageClass is "shared", one NFS share for every
+# node, exported to the three nodes only. It needs the nfsd module on the host, and the internet on the
+# first start (Helm chart of the NFS CSI driver, images of registry.k8s.io).
 name: pod-gitlab
 
 x-environment: &environment
@@ -195,9 +200,6 @@ services:
     entrypoint: [/bin/sh, -c, "[ $$(cat /proc/sys/fs/inotify/max_user_instances) -ge 512 ] || sysctl -w fs.inotify.max_user_instances=512; [ -s /token/token ] || head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1 > /token/token"]
     volumes: [k3stoken:/token]
 
-  # The storage of the cluster: one NFS share for every node, the default StorageClass is "shared".
-  # Its limits keep a runaway rpc.mountd from using the memory of the host.
-  # The host needs the nfsd module: modprobe nfsd
   nfs:
     image: erichough/nfs-server:2.2.1
     restart: always
@@ -207,11 +209,15 @@ services:
     ulimits:
       nofile: {soft: 1024, hard: 1024}
     environment:
-      NFS_EXPORT_0: "/export *(rw,sync,no_subtree_check,no_root_squash,fsid=0)"
+      NFS_EXPORT_0: "/export ${K8S_SUBNET_PREFIX:-172.30.99}.11(rw,sync,no_subtree_check,no_root_squash,fsid=0) ${K8S_SUBNET_PREFIX:-172.30.99}.12(rw,sync,no_subtree_check,no_root_squash,fsid=0) ${K8S_SUBNET_PREFIX:-172.30.99}.13(rw,sync,no_subtree_check,no_root_squash,fsid=0)"
       NFS_DISABLE_VERSION_3: "1"
     volumes:
       - ${SHARED_DATA_DIR:-nfsdata}:/export
       - /lib/modules:/lib/modules:ro
+    healthcheck:
+      test: [CMD, nc, -z, localhost, "2049"]
+      interval: 5s
+      retries: 20
     networks:
       default:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.20
@@ -234,6 +240,7 @@ services:
     depends_on:
       k3s-token: {condition: service_completed_successfully}
       caddy: {condition: service_started}
+      nfs: {condition: service_healthy}
 
   k3s-2:
     <<: *k3s
