@@ -11,7 +11,7 @@ main() {
   fi
   if [ -z "${NO_PULL-}" ]; then
     git -C "$src" pull --ff-only
-    dc pull
+    dc pull --ignore-buildable
   fi
   project=$(dc config | sed -n 's/^name: //p')
   : "${project:?}"
@@ -39,7 +39,7 @@ main() {
 }
 
 dc() {
-  docker compose --env-file "$root/.env" -f "$src/docker-compose.yml" "$@"
+  docker compose --env-file "$root/.env" -f "$src/docker-compose.yml" ${EXTRA_COMPOSE:+-f "$EXTRA_COMPOSE"} "$@"
 }
 
 wait_for() {
