@@ -9,6 +9,9 @@
 #   DOMAIN              required
 #   LOCAL_CERTS         certificates signed by Caddy itself (default). Set it empty for Let's Encrypt
 #   GITLAB_TAG          version of our images: custom-19.6 (default), a release tag or a commit
+#   SHARED_DATA_DIR     folder of the host kept by the NFS server of the cluster. Set a path outside
+#                       the stack: the default is a Docker volume
+#   NFS_SERVER          address of another NFS server, to use it instead of the one of the stack
 name: pod-gitlab
 
 x-environment: &environment
@@ -38,6 +41,8 @@ x-k3s: &k3s
       target: /k3s.sh
     - source: headlamp
       target: /var/lib/rancher/k3s/server/manifests/headlamp.yaml
+    - source: nfs
+      target: /var/lib/rancher/k3s/server/manifests/nfs.yaml
   healthcheck:
     test: [CMD, kubectl, get, --raw, /readyz]
     interval: 5s
@@ -190,11 +195,32 @@ services:
     entrypoint: [/bin/sh, -c, "[ $$(cat /proc/sys/fs/inotify/max_user_instances) -ge 512 ] || sysctl -w fs.inotify.max_user_instances=512; [ -s /token/token ] || head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1 > /token/token"]
     volumes: [k3stoken:/token]
 
+  # The storage of the cluster: one NFS share for every node, the default StorageClass is "shared".
+  # Its limits keep a runaway rpc.mountd from using the memory of the host.
+  # The host needs the nfsd module: modprobe nfsd
+  nfs:
+    image: erichough/nfs-server:2.2.1
+    restart: always
+    privileged: true
+    mem_limit: 512m
+    memswap_limit: 512m
+    ulimits:
+      nofile: {soft: 1024, hard: 1024}
+    environment:
+      NFS_EXPORT_0: "/export *(rw,sync,no_subtree_check,no_root_squash,fsid=0)"
+      NFS_DISABLE_VERSION_3: "1"
+    volumes:
+      - ${SHARED_DATA_DIR:-nfsdata}:/export
+      - /lib/modules:/lib/modules:ro
+    networks:
+      default:
+        ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.20
+
   k3s-1:
     <<: *k3s
     image: rancher/k3s:${K3S_1_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
     hostname: k3s-1
-    command: [server, --cluster-init, --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-1]
+    command: [server, --cluster-init, --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-1, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_1_PORT:-6443}:6443"]
     volumes:
       - k3sdata1:/var/lib/rancher/k3s
@@ -213,7 +239,7 @@ services:
     <<: *k3s
     image: rancher/k3s:${K3S_2_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
     hostname: k3s-2
-    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-2]
+    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-2, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_2_PORT:-6444}:6443"]
     volumes:
       - k3sdata2:/var/lib/rancher/k3s
@@ -232,7 +258,7 @@ services:
     <<: *k3s
     image: rancher/k3s:${K3S_3_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
     hostname: k3s-3
-    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-3]
+    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-3, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_3_PORT:-6445}:6443"]
     volumes:
       - k3sdata3:/var/lib/rancher/k3s
@@ -402,6 +428,31 @@ configs:
         type: NodePort
         selector: {app: headlamp}
         ports: [{port: 80, targetPort: 4466, nodePort: 30080}]
+  nfs:
+    content: |
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata: {name: csi-driver-nfs, namespace: kube-system}
+      spec:
+        repo: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
+        chart: csi-driver-nfs
+        version: v4.11.0
+        targetNamespace: kube-system
+        valuesContent: |-
+          controller: {replicas: 1}
+      ---
+      apiVersion: storage.k8s.io/v1
+      kind: StorageClass
+      metadata:
+        name: shared
+        annotations: {storageclass.kubernetes.io/is-default-class: "true"}
+      provisioner: nfs.csi.k8s.io
+      parameters:
+        server: ${NFS_SERVER:-${K8S_SUBNET_PREFIX:-172.30.99}.20}
+        share: /
+      reclaimPolicy: Retain
+      volumeBindingMode: Immediate
+      mountOptions: [nfsvers=4.2]
   postgres-init:
     content: CREATE DATABASE registry;
 
@@ -420,6 +471,7 @@ volumes:
   k3stoken:
   oidc:
   caddydata:
+  nfsdata:
 
 networks:
   default:
