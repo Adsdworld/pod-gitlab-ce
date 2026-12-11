@@ -357,6 +357,7 @@ configs:
     content: |
       #!/bin/sh
       set -eu
+      mount --make-rshared /
       if [ -n "$$LOCAL_CERTS" ]; then
         until [ -s /caddy/ca.crt ]; do sleep 1; done
         set -- "$$@" --kube-apiserver-arg=oidc-ca-file=/caddy/ca.crt
