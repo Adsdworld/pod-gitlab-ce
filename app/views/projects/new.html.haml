@@ -32,7 +32,7 @@
               = render 'project_templates', f: f, project: @project
 
     #import-project-pane.tab-pane.js-toggle-container
-      - if import_sources_enabled?
+      - if import_sources_enabled? || (current_user.can_admin_all_resources? && GithubSyncApp.exists?)
         = render 'import_project_pane', destination_namespace_id: @namespace&.id
       - else
         .nothing-here-block

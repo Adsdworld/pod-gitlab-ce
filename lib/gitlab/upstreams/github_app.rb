@@ -16,6 +16,10 @@ module Gitlab
         installation_token(installation, [repository.split('/').last])
       end
 
+      def installation_url
+        "#{request(:get, '/app')['html_url']}/installations/new"
+      end
+
       def repositories
         request(:get, '/app/installations').flat_map do |installation|
           token = installation_token(installation['id'])
