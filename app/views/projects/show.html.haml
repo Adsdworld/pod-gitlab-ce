@@ -8,6 +8,7 @@
   = auto_discovery_link_tag(:atom, project_path(@project, rss_url_options), title: "#{@project.name} activity")
 
 = render partial: 'flash_messages', locals: { project: @project }
+= render partial: 'upstream_status', locals: { project: @project }
 
 = render 'clusters_deprecation_alert'
 = render "projects/last_push"

@@ -72,9 +72,9 @@ module Import
 
     def success_message(repository, sync)
       if sync
-        format(_('%{repository} is being imported and will stay synchronized with GitHub.'), repository: repository)
+        format(_('The first synchronization with %{repository} has started. The repository fills in within a few seconds, then stays synchronized.'), repository: repository)
       else
-        format(_('%{repository} is being imported. It is not synchronized with GitHub.'), repository: repository)
+        format(_('The import of %{repository} has started. It is not synchronized with GitHub afterwards.'), repository: repository)
       end
     end
 

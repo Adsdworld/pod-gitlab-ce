@@ -5,6 +5,7 @@
 - @force_show_panel_header = true
 
 = render partial: 'flash_messages', locals: { project: @project }
+= render partial: 'upstream_status', locals: { project: @project }
 = render 'clusters_deprecation_alert'
 
 - mirror_status = render_if_exists "projects/home_mirror"
