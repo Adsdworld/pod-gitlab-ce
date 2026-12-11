@@ -500,6 +500,10 @@ remove_unaccepted_member_invites_worker:
   class: RemoveUnacceptedMemberInvitesWorker
   cron: "10 15 * * *"
 
+projects_upstreams_sync_all_worker:
+  class: Projects::Upstreams::SyncAllWorker
+  cron: "* * * * *"
+
 remove_unreferenced_lfs_objects_worker:
   class: RemoveUnreferencedLfsObjectsWorker
   cron: "20 0 * * *"

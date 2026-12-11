@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+class GithubAppWebhooksController < ApplicationController
+  respond_to :json
+
+  skip_before_action :authenticate_user!
+  skip_before_action :verify_authenticity_token
+
+  before_action :authenticate_signature!
+
+  feature_category :source_code_management
+
+  urgency :high
+
+  def create
+    return head :ok if request.headers['X-GitHub-Event'] == 'ping'
+
+    repository = Gitlab::Json.parse(request.raw_post).dig('repository', 'full_name').to_s.downcase
+    ids = ProjectUpstream.enabled.where('lower(repository) = ?', repository).distinct.pluck(:project_id)
+    ids.each { |id| Projects::Upstreams::SyncWorker.perform_async(id) }
+
+    head :accepted
+  rescue JSON::ParserError
+    head :bad_request
+  end
+
+  private
+
+  def authenticate_signature!
+    secret = GithubSyncApp.first&.webhook_secret
+    return head :unauthorized if secret.blank?
+
+    expected = "sha256=#{OpenSSL::HMAC.hexdigest('SHA256', secret, request.raw_post)}"
+    given = request.headers['X-Hub-Signature-256'].to_s
+    head :unauthorized unless ActiveSupport::SecurityUtils.secure_compare(expected, given)
+  end
+end

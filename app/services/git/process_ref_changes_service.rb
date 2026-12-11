@@ -9,10 +9,18 @@ module Git
       process_changes_by_action(:tag, changes.tag_changes)
       warn_if_over_process_limit(changes.branch_changes + changes.tag_changes)
 
+      sync_upstreams
+
       perform_housekeeping
     end
 
     private
+
+    def sync_upstreams
+      return unless ProjectUpstream.exists?(project_id: project.id)
+
+      Projects::Upstreams::SyncWorker.perform_async(project.id)
+    end
 
     def process_changes_by_action(ref_type, changes)
       changes_by_action = group_changes_by_action(changes)

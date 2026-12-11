@@ -1,0 +1,12 @@
+---
+table_name: project_upstream_refs
+classes:
+- ProjectUpstreamRef
+feature_categories:
+- source_code_management
+description: Last value of each ref synchronized with an upstream
+milestone: '19.6'
+gitlab_schema: gitlab_main_org
+sharding_key:
+  project_id: projects
+table_size: small

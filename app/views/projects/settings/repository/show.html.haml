@@ -15,6 +15,7 @@
 - if can?(current_user, :admin_project, @project)
   = render_if_exists "projects/settings/repository/github_updates", project: @project
   = render "projects/mirrors/mirror_repos"
+  = render "projects/upstreams/upstreams"
 
   -# Protected branches & tags use a lot of nested partials.
   -# The shared parts of the views can be found in the `shared` directory.

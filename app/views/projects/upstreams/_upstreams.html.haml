@@ -1,0 +1,58 @@
+- expanded = expanded_by_default?
+- upstreams = ProjectUpstream.where(project_id: @project.id).order(:id)
+- manage = current_user.can_admin_all_resources?
+- known = upstreams.map(&:repository)
+- choices = []
+- if manage
+  - begin
+    - choices = Gitlab::Upstreams::GithubApp.new.repositories - known
+  - rescue StandardError
+    - choices = nil
+
+= render ::Layouts::SettingsBlockComponent.new(_('GitHub upstreams'),
+  id: 'js-upstreams',
+  expanded: expanded) do |c|
+  - c.with_description do
+    = _('GitHub repositories kept identical to this project: branches and tags, force pushes and deletions included. When both sides change the same branch, GitLab keeps the name and the other version is kept in a branch named <name>-conflict-N.')
+  - c.with_body do
+    - if upstreams.empty?
+      %p.gl-text-subtle= _('No upstream. This project is not synchronized with GitHub.')
+    - else
+      %table.table.gl-w-full
+        %thead
+          %tr
+            %th= _('Repository')
+            %th= _('Last synchronization')
+            %th= _('Status')
+            %th
+        %tbody
+          - upstreams.each do |upstream|
+            %tr
+              %td= link_to upstream.repository, "https://github.com/#{upstream.repository}", target: '_blank', rel: 'noopener noreferrer'
+              %td= upstream.last_synced_at ? time_ago_with_tooltip(upstream.last_synced_at) : _('Never')
+              %td
+                - if upstream.last_error.present?
+                  %span.gl-text-danger= upstream.last_error
+                - else
+                  %span.gl-text-success= _('Synchronized')
+              %td.gl-text-right
+                - if manage
+                  = button_to _('Remove'), project_upstream_path(@project, upstream), method: :delete, class: 'gl-button btn btn-danger btn-sm', form: { class: 'gl-inline-block' }, data: { confirm: _('Remove this upstream? Nothing is deleted on GitHub.') }
+    - if manage
+      .gl-mt-5
+        = button_to _('Synchronize now'), sync_project_upstreams_path(@project), method: :post, class: 'gl-button btn btn-default btn-sm', form: { class: 'gl-inline-block' }
+      %h4.gl-mt-6= _('Add an upstream')
+      = form_with url: project_upstreams_path(@project), method: :post, class: 'gl-flex gl-items-end gl-gap-3' do
+        .form-group.gl-mb-0
+          = label_tag :repository, _('GitHub repository'), class: 'label-light'
+          - if choices.nil?
+            = text_field_tag :repository, nil, class: 'form-control gl-form-input gl-form-input-xl', placeholder: 'owner/name', required: true
+          - else
+            = select_tag :repository, options_for_select(choices), include_blank: true, required: true, class: 'form-control gl-form-input gl-form-input-xl'
+        = submit_tag _('Add upstream'), class: 'gl-button btn btn-confirm'
+      - if choices.nil?
+        %p.gl-text-subtle.gl-mt-3= _('The GitHub App could not be reached: type the repository by hand.')
+      - elsif choices.empty?
+        %p.gl-text-subtle.gl-mt-3= _('The GitHub App sees no other repository. Install it on more repositories on GitHub.')
+    - else
+      %p.gl-text-subtle.gl-mt-5= _('Only administrators of the instance can add or remove upstreams.')

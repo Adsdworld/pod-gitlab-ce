@@ -360,6 +360,7 @@ module API
       mount ::API::ProjectEvents
       mount ::API::ProjectExport
       mount ::API::ProjectHooks
+      mount ::API::ProjectUpstreams
       mount ::API::ProjectImport
       mount ::API::ProjectJobTokenScope
       mount ::API::ProjectPackages

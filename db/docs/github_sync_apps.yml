@@ -1,0 +1,10 @@
+---
+table_name: github_sync_apps
+classes:
+- GithubSyncApp
+feature_categories:
+- source_code_management
+description: Credentials of the GitHub App which synchronizes the upstreams
+milestone: '19.6'
+gitlab_schema: gitlab_main_cell_setting
+table_size: small
