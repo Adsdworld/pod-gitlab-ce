@@ -140,3 +140,12 @@ Dépôt : relais Python supprimé (`.00-pod/sync/`), route Caddy `sync.` retiré
 
 Non fait, volontairement : le serveur n'a pas été touché (la session de stress y tourne) ; le marqueur `db/schema_migrations` et `structure.sql` ne sont pas ajoutés, car le snapshot de la branche `boot-time` est abandonné et un marqueur sans les tables dans `structure.sql` ferait croire la migration appliquée.
 À faire sur le serveur après le rapport de stress : créer `sync-config/app-id`, copier `seed.sh`, retirer `sync/`, supprimer la modification locale de `src/docker-compose.yml`, pousser la branche avant un reset (l'image est construite depuis le dépôt), puis tester `reset.sh` + `seed.sh` de bout en bout.
+
+## Test de bout en bout du reset (11/12/2026)
+
+`reset.sh` (reconstruction complète) puis `seed.sh` sur la pile : le seed crée le jeton, enregistre l'App GitHub, crée les groupes et projets, protège `main` en autorisant le force push et ajoute les upstreams par l'API. Résultat : `main` identique des deux côtés (`c4bf38fb`), synchro GitHub vers GitLab 4,6 s (webhook réel), GitLab vers GitHub 1,6 s (création) et 2,6 s (suppression), branches de test supprimées des deux côtés.
+
+À savoir :
+- Les images GitLab viennent de ghcr.io, construites par le workflow `Images` à chaque push sur `custom/**` (environ 14 min). Un reset lancé avant la fin de cette construction tire l'ancienne image, sans la synchro (404 sur `/github_sync_app`).
+- Au premier essai, le conteneur `migrations` a échoué une fois dans le seed GitLab (`Could not save CI JWT signing key`) ; relancé tel quel, il est passé. Non reproduit, cause inconnue.
+- Décisions de l'utilisateur : les branches protégées restent de la responsabilité de chaque hébergeur ; la course entre refetch et push est acceptée ; un force push vers un ancêtre est perdu sans conflit.
