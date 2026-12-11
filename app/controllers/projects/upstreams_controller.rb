@@ -3,7 +3,7 @@
 module Projects
   class UpstreamsController < Projects::ApplicationController
     before_action :authorize_admin_project!
-    before_action :authorize_instance_admin!
+    before_action :authorize_upstreams!
 
     feature_category :source_code_management
     urgency :low
@@ -31,8 +31,8 @@ module Projects
 
     private
 
-    def authorize_instance_admin!
-      access_denied! unless current_user.can_admin_all_resources?
+    def authorize_upstreams!
+      access_denied! unless Gitlab::Upstreams::Access.use?(current_user, project.namespace)
     end
 
     def done(flash_options)

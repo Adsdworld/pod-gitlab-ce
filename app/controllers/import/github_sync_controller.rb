@@ -3,7 +3,6 @@
 module Import
   class GithubSyncController < ApplicationController
     before_action :authenticate_user!
-    before_action :authorize_instance_admin!
     before_action :load_namespace
 
     feature_category :importers
@@ -33,17 +32,21 @@ module Import
 
     private
 
-    def authorize_instance_admin!
-      access_denied! unless current_user.can_admin_all_resources?
-    end
-
     def load_namespace
       @namespace = Namespace.find_by_id(params[:namespace_id]) || current_user.namespace
       access_denied! unless can?(current_user, :create_projects, @namespace)
+      access_denied! unless Gitlab::Upstreams::Access.use?(current_user, @namespace)
+
+      @app = GithubSyncApp.for_namespace(@namespace)
     end
 
     def installation_token(repository)
-      Gitlab::Upstreams::GithubApp.new.token_for(repository)
+      unless @app
+        fail_with(_('No GitHub App is registered for this namespace.'))
+        return
+      end
+
+      Gitlab::Upstreams::GithubApp.new(@app).token_for(repository)
     rescue Gitlab::Upstreams::GithubApp::Error => e
       @install_url = install_url
       fail_with(format(_('GitHub does not give GitLab access to %{repository}: %{error}'), repository: repository, error: e.message))
@@ -51,7 +54,7 @@ module Import
     end
 
     def install_url
-      Gitlab::Upstreams::GithubApp.new.installation_url
+      Gitlab::Upstreams::GithubApp.new(@app).installation_url
     rescue StandardError
       nil
     end

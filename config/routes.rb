@@ -304,6 +304,9 @@ InitializerConnections.warn_if_database_connection do
         post '/mailgun/webhooks' => 'mailgun/webhooks#process_webhook'
 
         post '/github_app/webhook' => 'github_app_webhooks#create'
+        get '/github_app' => 'github_apps#show', as: :github_app
+        delete '/github_app' => 'github_apps#destroy'
+        get '/github_app/callback' => 'github_apps#callback', as: :github_app_callback
 
         # Deprecated route for permanent failures
         # https://gitlab.com/gitlab-org/gitlab/-/issues/362606

@@ -20,7 +20,9 @@ class GithubAppWebhooksController < ApplicationController
 
     repository = payload['repository']['full_name'].to_s.downcase
     ids = ProjectUpstream.enabled.where('lower(repository) = ?', repository).distinct.pluck(:project_id)
-    ids.each { |id| Projects::Upstreams::SyncWorker.perform_async(id) }
+    Project.id_in(ids).each do |project|
+      Projects::Upstreams::SyncWorker.perform_async(project.id) if GithubSyncApp.for_project(project)&.id == @app.id
+    end
 
     head :accepted
   rescue JSON::ParserError
@@ -30,7 +32,8 @@ class GithubAppWebhooksController < ApplicationController
   private
 
   def authenticate_signature!
-    secret = GithubSyncApp.first&.webhook_secret
+    @app = GithubSyncApp.find_by(app_id: request.headers['X-GitHub-Hook-Installation-Target-ID'].to_s.to_i)
+    secret = @app&.webhook_secret
     return head :unauthorized if secret.blank?
 
     expected = "sha256=#{OpenSSL::HMAC.hexdigest('SHA256', secret, request.raw_post)}"

@@ -44,7 +44,13 @@ module Projects
         tokens = {}
         return [remotes, tokens] if upstreams.empty?
 
-        app = Gitlab::Upstreams::GithubApp.new
+        begin
+          app
+        rescue Gitlab::Upstreams::GithubApp::Error => e
+          upstreams.each { |upstream| record_error(upstream, e, nil) }
+          return [remotes, tokens]
+        end
+
         upstreams.each do |upstream|
           token = app.token_for(upstream.repository)
           remotes[upstream.id] = fetch(upstream, token)
@@ -53,6 +59,10 @@ module Projects
           record_error(upstream, e, token)
         end
         [remotes, tokens]
+      end
+
+      def app
+        @app ||= Gitlab::Upstreams::GithubApp.for_project(@project)
       end
 
       def fetch(upstream, token)
@@ -108,7 +118,7 @@ module Projects
 
       def mirror(upstream, token, targets, differing)
         deleted, differing = differing.partition { |_, target| target.nil? }.map(&:to_h)
-        deleted.each_key { |name| Gitlab::Upstreams::GithubApp.new.delete_ref(upstream.repository, name, token) }
+        deleted.each_key { |name| app.delete_ref(upstream.repository, name, token) }
 
         branches = differing.keys.filter_map { |name| name.delete_prefix('refs/heads/') if heads?(name) }
         branches = targets.filter_map { |name, sha| name.delete_prefix('refs/heads/') if sha && heads?(name) }.first(1) if

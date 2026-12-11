@@ -1,0 +1,33 @@
+- page_title _('GitHub App')
+- header_title _('Projects'), dashboard_projects_path
+
+%h1.page-title.gl-text-size-h-display= _('GitHub App')
+%p.gl-text-subtle
+  = safe_format(_('The GitHub App of %{namespace} synchronizes the projects of this namespace and of its subgroups with GitHub. It belongs to this namespace only: nobody else can use it, and its private key is never shown.'), namespace: @namespace.full_path)
+
+- if @app
+  .gl-mb-5
+    %p
+      %strong= _('Registered')
+      = safe_format(_('GitHub App %{id}'), id: @app.app_id)
+    - if @install_url
+      %p= link_to _('Install it on your GitHub repositories'), @install_url, target: '_blank', rel: 'noopener noreferrer', class: 'gl-button btn btn-confirm'
+      %p.gl-text-subtle= _('Choose the repositories it may reach on GitHub. It can only synchronize those.')
+    - else
+      %p.gl-text-subtle= _('GitLab could not reach GitHub to build the installation link. Try again later.')
+    = button_to _('Remove from GitLab'), github_app_path(namespace_id: @namespace.id), method: :delete, class: 'gl-button btn btn-danger btn-sm', data: { confirm: _('Remove this GitHub App from GitLab? Synchronization of the projects of this namespace stops. Nothing is deleted on GitHub.') }
+- else
+  = form_tag github_app_path, method: :get, class: 'gl-max-w-80 gl-mb-6' do
+    = hidden_field_tag :namespace_id, @namespace.id
+    .form-group
+      = label_tag :name, _('Name of the App on GitHub')
+      = text_field_tag :name, @app_name, class: 'form-control gl-form-input'
+    .form-group
+      = label_tag :owner, _('GitHub organization')
+      = text_field_tag :owner, @owner, class: 'form-control gl-form-input', placeholder: _('leave empty for your own GitHub account')
+    = submit_tag _('Update'), class: 'gl-button btn btn-default', name: nil
+
+  = form_tag @form_url, method: :post, authenticity_token: false, enforce_utf8: false do
+    = hidden_field_tag :manifest, @manifest, id: nil
+    %p.gl-text-subtle= _('GitHub shows what the App may do and asks you to confirm. You come back here when it is created.')
+    = submit_tag _('Create the GitHub App'), class: 'gl-button btn btn-confirm', name: nil

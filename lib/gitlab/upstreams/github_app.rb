@@ -6,8 +6,16 @@ module Gitlab
       API = 'https://api.github.com'
       Error = Class.new(StandardError)
 
-      def initialize(app = GithubSyncApp.first)
-        @app = app || raise(Error, 'no GitHub App is registered')
+      def self.for_namespace(namespace)
+        new(GithubSyncApp.for_namespace(namespace))
+      end
+
+      def self.for_project(project)
+        new(GithubSyncApp.for_project(project))
+      end
+
+      def initialize(app)
+        @app = app || raise(Error, 'no GitHub App is registered for this namespace')
       end
 
       def token_for(repository)

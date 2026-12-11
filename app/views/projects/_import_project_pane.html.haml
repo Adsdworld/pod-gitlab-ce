@@ -12,8 +12,10 @@
         link_options: { class: 'js-import-github js-import-project-btn',
           data: { platform: 'github', **tracking_attrs_data('import_project', 'click_button', 'github') } })
 
-    - if current_user.can_admin_all_resources? && GithubSyncApp.exists?
-      = render Import::ActionCardComponent.new(title: _('GitHub repository, synchronized'), description: s_('ImportProjects|One repository, kept identical to GitHub'),
+    - if github_sync_available?(namespace_id)
+      - ready = github_sync_ready?(namespace_id)
+      = render Import::ActionCardComponent.new(title: _('GitHub repository, synchronized'),
+        description: ready ? s_('ImportProjects|One repository, kept identical to GitHub') : s_('ImportProjects|Connect GitHub to this namespace first'),
         icon: 'github', href: new_import_github_sync_path(namespace_id: namespace_id),
         link_options: { data: { testid: 'new-project-import-github-sync-button' } })
 
