@@ -66,7 +66,7 @@ module Projects
       end
 
       def refs_under(prefixes)
-        @raw.list_refs(prefixes).to_h { |ref| [ref.name, ref.target] }
+        @raw.list_refs(prefixes).to_h { |ref| [ref.name.dup.force_encoding(Encoding::UTF_8), ref.target] }
       end
 
       def ancestor?(from, to)
