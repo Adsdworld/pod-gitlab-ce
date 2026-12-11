@@ -26,8 +26,11 @@ module Gitlab
       def delete_ref(repository, ref, token)
         path = ref.split('/').map { |part| ERB::Util.url_encode(part) }.join('/')
 
-        Gitlab::HTTP.delete("#{API}/repos/#{repository}/git/#{path}",
+        response = Gitlab::HTTP.delete("#{API}/repos/#{repository}/git/#{path}",
           headers: { 'Authorization' => "Bearer #{token}", 'User-Agent' => 'gitlab-upstreams' })
+        return if response.success? || [404, 422].include?(response.code)
+
+        raise Error, "GitHub answered #{response.code} to the deletion of #{ref}"
       end
 
       private
