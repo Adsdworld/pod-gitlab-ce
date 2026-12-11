@@ -15,7 +15,10 @@ class GithubAppWebhooksController < ApplicationController
   def create
     return head :ok if request.headers['X-GitHub-Event'] == 'ping'
 
-    repository = Gitlab::Json.parse(request.raw_post).dig('repository', 'full_name').to_s.downcase
+    payload = Gitlab::Json.parse(request.raw_post)
+    return head :bad_request unless payload.is_a?(Hash) && payload['repository'].is_a?(Hash)
+
+    repository = payload['repository']['full_name'].to_s.downcase
     ids = ProjectUpstream.enabled.where('lower(repository) = ?', repository).distinct.pluck(:project_id)
     ids.each { |id| Projects::Upstreams::SyncWorker.perform_async(id) }
 
