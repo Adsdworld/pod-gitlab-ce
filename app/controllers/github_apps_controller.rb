@@ -13,8 +13,10 @@ class GithubAppsController < ApplicationController
     @namespace = namespace_from_params
     authorize_registration!(@namespace)
 
-    @app = GithubSyncApp.find_by(namespace_id: @namespace.id)
-    return load_install_url if @app
+    @namespaces = manageable_namespaces
+    @apps = GithubSyncApp.where(namespace_id: @namespaces.map(&:id)).index_by(&:namespace_id)
+    @app = @apps[@namespace.id] || GithubSyncApp.find_by(namespace_id: @namespace.id)
+    return load_details if @app
 
     @owner = params[:owner].to_s.strip[/\A[A-Za-z0-9-]+\z/]
     @app_name = params[:name].presence || default_name(@namespace)
@@ -54,10 +56,25 @@ class GithubAppsController < ApplicationController
     access_denied! unless Gitlab::Upstreams::Access.register?(current_user, namespace)
   end
 
-  def load_install_url
-    @install_url = Gitlab::Upstreams::GithubApp.new(@app).installation_url
-  rescue Gitlab::Upstreams::GithubApp::Error
-    @install_url = nil
+  def manageable_namespaces
+    groups = current_user.can_admin_all_resources? ? Group.where(parent_id: nil) : current_user.owned_groups
+    [current_user.namespace, *groups.order(:path).to_a].uniq
+  end
+
+  def load_details
+    github = Gitlab::Upstreams::GithubApp.new(@app)
+    @info = github.info
+    @install_url = "#{@info['html_url']}/installations/new"
+    @settings_url = settings_url(@info)
+    @repositories = github.repositories
+  rescue Gitlab::Upstreams::GithubApp::Error => e
+    @github_error = e.message
+  end
+
+  def settings_url(info)
+    owner = info['owner'] || {}
+    base = owner['type'] == 'Organization' ? "https://github.com/organizations/#{owner['login']}" : 'https://github.com'
+    "#{base}/settings/apps/#{info['slug']}"
   end
 
   def verifier
