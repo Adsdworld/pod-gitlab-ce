@@ -1,11 +1,10 @@
 #!/bin/bash
 set -euo pipefail
-cd /srv/pod-gitlab-ce
+cd "${STACK_DIR:-/srv/pod-gitlab-ce}"
 . ./.env
 host=gitlab.$DOMAIN
 api=https://$host/api/v4
 config=sync-config
-dc() { docker compose --env-file .env -f src/docker-compose.yml -f sync/compose.yml "$@"; }
 token=
 
 call() {
@@ -21,14 +20,15 @@ until [ "$(curl -s -o /dev/null -m 10 -w '%{http_code}' --resolve "$host:443:127
 
 token=$(cat $config/gitlab.token 2>/dev/null || true)
 if [ -z "$token" ] || ! call "$api/user" >/dev/null 2>&1; then
-  echo "creating the GitLab token of the relay"
-  token=$(docker exec -w /srv/gitlab pod-gitlab-webservice-1 bin/rails runner "u = User.find_by_username!('root'); a = { name: 'sync', scopes: %w[api write_repository], expires_at: 360.days.from_now }; a[:organization] = u.organization if PersonalAccessToken.column_names.include?('organization_id'); puts u.personal_access_tokens.create!(a).token" 2>/dev/null | tail -n1)
+  echo "creating the GitLab token of the seed"
+  token=$(docker exec -w /srv/gitlab pod-gitlab-webservice-1 bin/rails runner "u = User.find_by_username!('root'); a = { name: 'seed', scopes: %w[api], expires_at: 360.days.from_now }; a[:organization] = u.organization if PersonalAccessToken.column_names.include?('organization_id'); puts u.personal_access_tokens.create!(a).token" 2>/dev/null | tail -n1)
   (umask 077 && printf '%s' "$token" > $config/gitlab.token)
 fi
 
-call "$api/hooks" | grep -q 'http://sync:8000/gitlab' ||
-  printf '%s' "$(cat $config/webhook.secret)" |
-  call -X POST "$api/hooks" -d url=http://sync:8000/gitlab -d push_events=true -d tag_push_events=true -d enable_ssl_verification=false --data-urlencode token@- >/dev/null
+echo "registering the GitHub App"
+call -X PUT "$api/github_sync_app" -d "app_id=$(cat $config/app-id)" \
+  --data-urlencode "private_key@$config/github-app.pem" \
+  --data-urlencode "webhook_secret@$config/webhook.secret" >/dev/null
 
 while read -r -u3 project upstream _; do
   [ -n "${upstream:-}" ] || continue
@@ -44,13 +44,7 @@ while read -r -u3 project upstream _; do
   else
     call -X POST "$api/projects/$id/protected_branches" -d name=main -d allow_force_push=true >/dev/null
   fi
-  for mirror in $(call "$api/projects/$id/remote_mirrors" | grep -o '"id":[0-9]*' | cut -d: -f2); do
-    call -X DELETE "$api/projects/$id/remote_mirrors/$mirror" >/dev/null
-  done
+  call "$api/projects/$id/upstreams" | grep -qi "\"repository\":\"$upstream\"" ||
+    call -X POST "$api/projects/$id/upstreams" -d "repository=$upstream" >/dev/null
   echo "$project <-> $upstream"
 done 3< $config/links
-
-dc up -d --build sync >/dev/null
-dc restart sync >/dev/null
-sleep 15
-dc logs --since 20s sync
