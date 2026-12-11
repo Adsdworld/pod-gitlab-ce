@@ -12,6 +12,8 @@ end
 namespace :import do
   resources :history, only: [:index], controller: :history
 
+  resource :github_sync, only: [:new, :create], controller: :github_sync
+
   resource :url, only: [:new], controller: :url do
     post :validate
   end
