@@ -15,7 +15,7 @@ main() {
   fi
   project=$(dc config | sed -n 's/^name: //p')
   : "${project:?}"
-  dc down --remove-orphans
+  dc down -t 1 --remove-orphans
   docker volume ls -q -f "label=com.docker.compose.project=$project" |
     grep -vx "${project}_caddydata" | xargs -r docker volume rm
 
@@ -26,14 +26,11 @@ main() {
     restored=1
   fi
 
-  dc up -d migrations
-  migrations=$(dc ps -aq migrations)
-  if [ "$(docker wait "$migrations")" != 0 ]; then
-    docker logs --tail 50 "$migrations"
-    exit 1
-  fi
+  dc up -d migrations registry-migrations
+  wait_for migrations
 
-  if [ -z "$restored" ] || ! docker logs "$migrations" 2>/dev/null | grep -q '^pod-state: unchanged'; then
+  if [ -z "$restored" ] || ! docker logs "$(dc ps -aq migrations)" 2>/dev/null | grep -q '^pod-state: unchanged'; then
+    wait_for registry-migrations
     dc stop postgres gitaly
     archive "umask 077 && tar -cpf /snapshot/snapshot.tar.tmp -C /volumes . && mv /snapshot/snapshot.tar.tmp /snapshot/snapshot.tar"
   fi
@@ -43,6 +40,14 @@ main() {
 
 dc() {
   docker compose --env-file "$root/.env" -f "$src/docker-compose.yml" "$@"
+}
+
+wait_for() {
+  container=$(dc ps -aq "$1")
+  if [ "$(docker wait "$container")" != 0 ]; then
+    docker logs --tail 50 "$container"
+    exit 1
+  fi
 }
 
 archive() {
