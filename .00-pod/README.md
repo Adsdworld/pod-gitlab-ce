@@ -92,7 +92,8 @@ the repository. The next ones restore it, which skips the migrations. The secret
 of `root` and the tokens of the runners are therefore the same after each reset, and the archive contains
 them. Use `--fresh` after a change of the PostgreSQL version. The script reads `.env` next to the
 directory of the repository, or in `STACK_DIR`. It pulls the repository and the images first, unless
-`NO_PULL` is set. The other arguments are passed to `docker compose up`.
+`NO_PULL` is set. `EXTRA_COMPOSE` adds a second compose file. The other arguments are passed to
+`docker compose up`.
 
 The migrations and the scripts which follow them only run when the schema, one of these scripts,
 `DOMAIN`, `LOCAL_CERTS` or the names of the groups change.
