@@ -1,11 +1,12 @@
 - expanded = expanded_by_default?
 - upstreams = ProjectUpstream.where(project_id: @project.id).order(:id)
-- manage = current_user.can_admin_all_resources?
+- app = GithubSyncApp.for_project(@project)
+- manage = Gitlab::Upstreams::Access.use?(current_user, @project.namespace)
 - known = upstreams.map(&:repository)
 - choices = []
-- if manage
+- if manage && app
   - begin
-    - choices = Gitlab::Upstreams::GithubApp.new.repositories - known
+    - choices = Gitlab::Upstreams::GithubApp.new(app).repositories - known
   - rescue StandardError
     - choices = nil
 
@@ -38,7 +39,14 @@
               %td.gl-text-right
                 - if manage
                   = button_to _('Remove'), project_upstream_path(@project, upstream), method: :delete, class: 'gl-button btn btn-danger btn-sm', form: { class: 'gl-inline-block' }, data: { confirm: _('Remove this upstream? Nothing is deleted on GitHub.') }
-    - if manage
+    - if manage && app.nil?
+      .gl-alert.gl-alert-warning.gl-mt-5
+        = _('No GitHub App is registered for the namespace of this project, so nothing can be synchronized.')
+        - if Gitlab::Upstreams::Access.register?(current_user, @project.namespace)
+          = link_to _('Connect GitHub'), github_app_path(namespace_id: @project.namespace.id), class: 'gl-link'
+        - else
+          = _('Ask an owner of the namespace to connect GitHub.')
+    - elsif manage
       .gl-mt-5
         = button_to _('Synchronize now'), sync_project_upstreams_path(@project), method: :post, class: 'gl-button btn btn-default btn-sm', form: { class: 'gl-inline-block' }
       %h4.gl-mt-6= _('Add an upstream')
@@ -55,4 +63,4 @@
       - elsif choices.empty?
         %p.gl-text-subtle.gl-mt-3= _('The GitHub App sees no other repository. Install it on more repositories on GitHub.')
     - else
-      %p.gl-text-subtle.gl-mt-5= _('Only administrators of the instance can add or remove upstreams.')
+      %p.gl-text-subtle.gl-mt-5= _('Maintainers of the namespace can add or remove upstreams.')
