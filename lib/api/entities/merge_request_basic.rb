@@ -56,6 +56,23 @@ module API
       end
       expose :target_branch, documentation: { type: 'String', desc: 'Name of the target branch.' }
       expose :source_branch, documentation: { type: 'String', desc: 'Name of the source branch.' }
+      expose :upstream_conflict_branches,
+        documentation: {
+          type: '[String]',
+          desc: 'Branches kept by the GitHub upstream synchronization after a conflict on the source or ' \
+            'target branch of this merge request.'
+        } do |merge_request, _options|
+        ::Gitlab::Upstreams::Conflicts.new(merge_request.target_project.repository)
+          .branches_of(merge_request.source_branch, merge_request.target_branch)
+      end
+      expose :upstream_conflict_of,
+        documentation: {
+          type: 'String',
+          desc: 'Branch the source branch was split from by the GitHub upstream synchronization, or `null`.'
+        } do |merge_request, _options|
+        ::Gitlab::Upstreams::Conflicts.new(merge_request.target_project.repository)
+          .base_of(merge_request.source_branch)
+      end
       expose(:user_notes_count,
         documentation: { type: 'Integer',
                          desc: 'Number of user comments on the merge request.' }) do |merge_request, options|
