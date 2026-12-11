@@ -129,3 +129,7 @@ Code : API `GET|POST /projects/:id/upstreams`, `DELETE /projects/:id/upstreams/:
 | Page de réglages sans session | redirigée vers la connexion |
 
 Page vérifiée dans le navigateur (session administrateur) : tableau des upstreams, dernière synchro, statut, boutons Supprimer, Synchroniser maintenant, liste déroulante des dépôts visibles par l'App. Le formulaire d'ajout de la page n'a pas été soumis (il aurait lié website-A à website-B) ; l'ajout est testé par l'API.
+
+## Résultat de l'étape 4 (11/12/2026)
+
+Décision : les conflits sont visibles dans les métadonnées de l'API des merge requests, pas dans l'interface. `MergeRequestBasic` expose `upstream_conflict_branches` (branches `<source|cible>-conflict-N` existantes) et `upstream_conflict_of` (branche dont la source est un conflit, ou `null`). Rien n'est stocké : calcul à chaque appel depuis les noms de branches (`Gitlab::Upstreams::Conflicts`). Vérifié avec une vraie MR `spike-m-conflict-1` vers `spike-m` : champs présents à la création, à la lecture et dans la liste.
