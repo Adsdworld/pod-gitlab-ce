@@ -55,3 +55,10 @@ check 'deletion against a commit', run(hub: { TOPIC => 'a' }, upstreams: { 1 => 
 check 'refused push is not reapplied after a revert', run(hub: m('a'), upstreams: { 1 => m('a'), 2 => m('b') },
   last: { MAIN => { 1 => ['a', 'b'], 2 => ['b', 'b'] } }), m('a')
 check 'emptied hub deletes nothing', run(hub: {}, upstreams: { 1 => m('b') }, last: m('b')), m('b')
+check 'new upstream with another main does not overwrite the hub',
+  Gitlab::Upstreams::Planner.new(hub: m('x'), upstreams: { 1 => m('x'), 2 => m('y') },
+    state: { 1 => { MAIN => %w[x x] }, 2 => {} }, ancestor: ANCESTOR).plan,
+  m('x').merge("#{MAIN}-conflict-1" => 'y'), [["#{MAIN}-conflict-1", 'y']]
+check 'new upstream ahead of the hub fast forwards',
+  Gitlab::Upstreams::Planner.new(hub: m('a'), upstreams: { 1 => m('a'), 2 => m('b') },
+    state: { 1 => { MAIN => %w[a a] }, 2 => {} }, ancestor: ANCESTOR).plan, m('b')

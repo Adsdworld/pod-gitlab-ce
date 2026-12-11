@@ -41,7 +41,14 @@ module Gitlab
         @upstreams.each do |id, refs|
           changed << [id, refs[name]] if refs[name] != @state.dig(id, name)&.first
         end
+        changed.unshift([:hub, @hub[name]]) if unseen_upstream_value?(name, base, changed)
         changed
+      end
+
+      def unseen_upstream_value?(name, base, changed)
+        return false if base.nil? || @hub[name].nil? || changed.any? { |id, _| id == :hub }
+
+        changed.any? { |id, value| id != :hub && value && @state.dig(id, name).nil? }
       end
 
       def settle(name, base, changed)
