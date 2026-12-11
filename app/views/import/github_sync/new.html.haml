@@ -1,0 +1,27 @@
+- page_title _('Import a GitHub repository')
+- header_title _('Projects'), dashboard_projects_path
+
+%h1.page-title.gl-text-size-h-display= _('Import a GitHub repository')
+%p.gl-text-subtle
+  = safe_format(_('The project is created in %{namespace}. Nothing is ever changed or deleted on GitHub by the import itself.'), namespace: @namespace.full_path)
+
+- if @install_url
+  .gl-alert.gl-alert-warning.gl-mb-5
+    = _('Install the GitHub App on this repository, then submit the form again.')
+    = link_to _('Install the GitHub App'), @install_url, target: '_blank', rel: 'noopener noreferrer', class: 'gl-link'
+
+= form_tag import_github_sync_path, method: :post, class: 'gl-max-w-80' do
+  = hidden_field_tag :namespace_id, @namespace.id
+  .form-group
+    = label_tag :repository, _('GitHub repository')
+    = text_field_tag :repository, @repository_input, class: 'form-control gl-form-input', placeholder: 'owner/name', required: true, autofocus: true
+    .form-text.gl-text-subtle= _('owner/name, or the URL of the repository on GitHub.')
+  .form-group
+    .gl-form-checkbox.custom-control.custom-checkbox
+      = check_box_tag :sync, '1', params.fetch(:sync, '1') == '1', class: 'custom-control-input'
+      = label_tag :sync, class: 'custom-control-label' do
+        %span= _('Keep synchronized with GitHub (recommended)')
+        %p.help-text.gl-mb-0= _('Branches, tags, force pushes and deletions are kept identical on both sides. Without it, the repository is imported once.')
+  .gl-mt-5
+    = submit_tag _('Import'), class: 'gl-button btn btn-confirm'
+    = link_to _('Cancel'), new_project_path(namespace_id: @namespace.id), class: 'gl-button btn btn-default gl-ml-3'
