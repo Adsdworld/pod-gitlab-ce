@@ -298,13 +298,6 @@ configs:
        handle @headlamp {
         reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080
        }
-       @sync {
-        host sync.$$DOMAIN
-        path /github
-       }
-       handle @sync {
-        reverse_proxy sync:8000
-       }
        handle {
         abort
        }

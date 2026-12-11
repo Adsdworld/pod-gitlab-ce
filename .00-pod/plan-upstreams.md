@@ -133,3 +133,10 @@ Page vérifiée dans le navigateur (session administrateur) : tableau des upstre
 ## Résultat de l'étape 4 (11/12/2026)
 
 Décision : les conflits sont visibles dans les métadonnées de l'API des merge requests, pas dans l'interface. `MergeRequestBasic` expose `upstream_conflict_branches` (branches `<source|cible>-conflict-N` existantes) et `upstream_conflict_of` (branche dont la source est un conflit, ou `null`). Rien n'est stocké : calcul à chaque appel depuis les noms de branches (`Gitlab::Upstreams::Conflicts`). Vérifié avec une vraie MR `spike-m-conflict-1` vers `spike-m` : champs présents à la création, à la lecture et dans la liste.
+
+## Résultat de l'étape 5 (11/12/2026)
+
+Dépôt : relais Python supprimé (`.00-pod/sync/`), route Caddy `sync.` retirée de `docker-compose.yml`, nouveau `.00-pod/seed.sh` : après un reset, il crée le jeton de seed, enregistre l'App GitHub par `PUT /github_sync_app` (ID dans `sync-config/app-id`, clé dans `sync-config/github-app.pem`, secret dans `sync-config/webhook.secret`), crée groupes et projets depuis `sync-config/links`, protège `main` en autorisant le force push, puis ajoute les upstreams par l'API. Plus de hook système ni de service à reconstruire.
+
+Non fait, volontairement : le serveur n'a pas été touché (la session de stress y tourne) ; le marqueur `db/schema_migrations` et `structure.sql` ne sont pas ajoutés, car le snapshot de la branche `boot-time` est abandonné et un marqueur sans les tables dans `structure.sql` ferait croire la migration appliquée.
+À faire sur le serveur après le rapport de stress : créer `sync-config/app-id`, copier `seed.sh`, retirer `sync/`, supprimer la modification locale de `src/docker-compose.yml`, pousser la branche avant un reset (l'image est construite depuis le dépôt), puis tester `reset.sh` + `seed.sh` de bout en bout.
