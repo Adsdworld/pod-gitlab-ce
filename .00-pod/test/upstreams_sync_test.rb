@@ -7,6 +7,7 @@ name = 'Adsdworld/website-A'
 
 app = GithubSyncApp.first || GithubSyncApp.create!(app_id: Integer(ENV.fetch('APP_ID')),
   private_key: File.read('/tmp/sync-app.pem'), webhook_secret: File.read('/tmp/sync-secret').strip)
+existing = ProjectUpstream.exists?(project: project, repository: name)
 upstream = ProjectUpstream.find_or_create_by!(project: project, repository: name)
 token = Gitlab::Upstreams::GithubApp.new(app).token_for(name)
 
@@ -84,5 +85,5 @@ puts "events=#{events.uniq}"
 
 namespace = repository.raw.list_refs(["refs/upstreams/"]).map(&:name)
 repository.raw.delete_refs(*namespace) if namespace.any?
-upstream.destroy!
+upstream.destroy! unless existing
 puts "left: upstreams=#{ProjectUpstream.count} refs=#{ProjectUpstreamRef.count} apps=#{GithubSyncApp.count}"
