@@ -309,6 +309,7 @@ module API
       mount ::API::GroupPackages
       mount ::API::GroupPlaceholderReassignments
       mount ::API::GroupVariables
+      mount ::API::GroupZulipOrganization
       mount ::API::Glql
       mount ::API::HelmPackages
       mount ::API::ImportBitbucket
