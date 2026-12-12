@@ -4,7 +4,7 @@ module Gitlab
   module Zulip
     module Config
       PATH = 'shared/pod/zulip.json'
-      SUBDOMAIN_REGEX = /\A[a-z0-9][a-z0-9-]+[a-z0-9]\z/
+      SUBDOMAIN_REGEX = /\A[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?\z/
 
       def self.settings
         file = Rails.root.join(PATH)

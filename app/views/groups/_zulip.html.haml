@@ -11,6 +11,11 @@
       - if !organization && Gitlab::Zulip::Config.creatable?(@group)
         = render Pajamas::ButtonComponent.new(href: group_zulip_organization_path(@group), method: :post, button_options: { data: { testid: 'group-zulip-create' } }) do
           = s_('GroupZulip|Create Zulip')
+      - elsif !organization && Gitlab::Zulip::Config.enabled?
+        - reason = s_('GroupZulip|A Zulip organization can be created when the group URL has only letters, digits and hyphens, up to 40 characters')
+        %span{ title: reason, data: { toggle: 'tooltip', placement: 'bottom', container: 'body', testid: 'group-zulip-unavailable' } }
+          = render Pajamas::ButtonComponent.new(disabled: true) do
+            = s_('GroupZulip|Create Zulip')
       - if organization&.status_pending?
         %span.gl-text-secondary{ data: { testid: 'group-zulip-pending' } }= s_('GroupZulip|Being created…')
       - if organization&.status_failed?
