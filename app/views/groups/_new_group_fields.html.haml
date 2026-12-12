@@ -13,6 +13,13 @@
     = render 'shared/visibility_level', f: f, visibility_level: default_group_visibility, can_change_visibility_level: true, form_model: @group, with_label: false
 
 - unless parent
+  - if Gitlab::Zulip::Config.enabled?
+    .row
+      .form-group.gl-form-group.gl-col-sm-12
+        = render Pajamas::CheckboxTagComponent.new(name: :create_zulip_organization, value: '1', checkbox_options: { data: { testid: 'create-zulip-checkbox' } }) do |c|
+          - c.with_label do
+            = s_('GroupZulip|Create the Zulip organization of this group')
+
   - if Gitlab.config.mattermost.enabled
     .row
       = render 'create_chat_team', f: f

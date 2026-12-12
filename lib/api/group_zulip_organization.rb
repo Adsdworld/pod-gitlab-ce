@@ -36,10 +36,14 @@ module API
         success Entity
         failure [{ code: 400, message: 'Bad request' }, { code: 403, message: 'Forbidden' }]
       end
-      params { requires :url, type: String, desc: 'The HTTPS address of the organization' }
+      params do
+        optional :url, type: String, desc: 'The HTTPS address of the organization to link'
+        optional :create, type: Boolean, desc: 'Create the organization on the Zulip of the instance'
+        exactly_one_of :url, :create
+      end
       put ':id/zulip_organization' do
-        result = ::Namespaces::ZulipOrganizations::LinkService.new(group: top_level_group!,
-          current_user: current_user, params: { url: params[:url] }).execute
+        service = params[:create] ? ::Namespaces::ZulipOrganizations::CreateService : ::Namespaces::ZulipOrganizations::LinkService
+        result = service.new(group: top_level_group!, current_user: current_user, params: { url: params[:url] }).execute
 
         forbidden! if result.reason == :forbidden
         render_api_error!(result.message, 400) if result.error?

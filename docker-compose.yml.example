@@ -32,6 +32,7 @@ x-rails-volumes: &rails-volumes
   - config:/pod/config:ro
   - uploads:/srv/gitlab/public/uploads
   - shared:/srv/gitlab/shared
+  - apphosts:/pod/apphosts
 
 x-k3s: &k3s
   restart: always
@@ -65,6 +66,7 @@ services:
       - runnerconfig:/pod/runner
       - registrydata:/pod/registry
       - oidc:/pod/oidc
+      - apphosts:/pod/apphosts
 
   postgres:
     image: postgres:17
@@ -127,6 +129,7 @@ services:
       - runnerconfig:/pod/runner
       - shared:/srv/gitlab/shared
       - oidc:/pod/oidc
+      - apphosts:/pod/apphosts
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -512,12 +515,14 @@ configs:
         ref=main
         oidc=
         groups=
+        provision=
         if [ "$$address" != "$$1" ]; then
           for option in $$(printf '%s' "$${1#*\?}" | tr '&' ' '); do
             case $$option in
               ref=*) ref=$${option#ref=} ;;
               oidc=/*) oidc=$${option#oidc=} ;;
               groups=*:*) groups=$${option#groups=} ;;
+              provision=/*) provision=$${option#provision=} ;;
               *) echo "$$1: unknown option $$option"; return 1 ;;
             esac
           done
@@ -623,6 +628,9 @@ configs:
           else
             echo "$$ns: GitLab has not made its application, see the logs of the service migrations"
           fi
+        fi
+        if [ -n "$$provision" ] && [ -s "/oidc/$$ns.provision" ]; then
+          kubectl apply -f "/oidc/$$ns.provision" > /dev/null
         fi
         group_host=
         if [ -n "$$groups" ]; then
