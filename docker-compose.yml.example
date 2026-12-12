@@ -118,7 +118,9 @@ services:
         /srv/gitlab/bin/rails runner /pod/bin/settings.rb &&
         /srv/gitlab/bin/rails runner /pod/bin/runners.rb &&
         /srv/gitlab/bin/rails runner /pod/bin/oidc.rb
-    environment: *environment
+    environment:
+      <<: *environment
+      FLUX_REPOS: ${FLUX_REPOS-}
     volumes:
       - config:/pod/config:ro
       - runnerconfig:/pod/runner
@@ -291,6 +293,7 @@ services:
     volumes:
       - k3sdata1:/var/lib/rancher/k3s:ro
       - ${FLUX_KEYS_DIR:-/srv/flux-keys}:/keys:ro
+      - oidc:/oidc:ro
     configs:
       - source: flux
         target: /flux.sh
@@ -298,6 +301,7 @@ services:
       k3s-1: {condition: service_healthy}
       k3s-2: {condition: service_healthy}
       k3s-3: {condition: service_healthy}
+      migrations: {condition: service_completed_successfully}
 
   caddy:
     image: ${CADDY_IMAGE:-ghcr.io/adsdworld/container-caddy-duckdns:latest}
@@ -500,9 +504,18 @@ configs:
       lower() { printf '%s' "$$1" | tr 'A-Z' 'a-z'; }
 
       deploy() {
-        address=$${1%%\?ref=*}
+        address=$${1%%\?*}
         ref=main
-        [ "$$address" = "$$1" ] || ref=$${1#*\?ref=}
+        oidc=
+        if [ "$$address" != "$$1" ]; then
+          for option in $$(printf '%s' "$${1#*\?}" | tr '&' ' '); do
+            case $$option in
+              ref=*) ref=$${option#ref=} ;;
+              oidc=/*) oidc=$${option#oidc=} ;;
+              *) echo "$$1: unknown option $$option"; return 1 ;;
+            esac
+          done
+        fi
         case $$ref in
           ''|-*|*[!A-Za-z0-9._/-]*) echo "$$1: $$ref is not a branch name"; return 1 ;;
         esac
@@ -543,16 +556,6 @@ configs:
         name: $$ns
         labels: {pod-gitlab/flux-tenant: "true"}
         annotations: {pod-gitlab/flux-repo: "$$url", pod-gitlab/apps-domain: "$$apps_domain"}
-      ---
-      apiVersion: v1
-      kind: ConfigMap
-      metadata: {name: stack, namespace: $$ns}
-      data:
-        values.yaml: |
-          stack:
-            domain: "$$DOMAIN"
-            appsDomain: "$$apps_domain"
-            host: "$$host"
       ---
       apiVersion: v1
       kind: ServiceAccount
@@ -602,6 +605,17 @@ configs:
             --dry-run=client -o yaml | kubectl apply -f - > /dev/null
           decryption='decryption: {provider: sops, secretRef: {name: sops-age}}'
         fi
+
+        issuer=
+        if [ -n "$$oidc" ]; then
+          if [ -s "/oidc/$$ns.client" ]; then
+            kubectl apply -f "/oidc/$$ns.client" > /dev/null
+            issuer=https://gitlab.$$DOMAIN
+          else
+            echo "$$ns: GitLab has not made its application, see the logs of the service migrations"
+          fi
+        fi
+        kubectl -n "$$ns" create configmap stack --dry-run=client -o yaml --from-literal=values.yaml="$$(printf 'stack:\n  domain: "%s"\n  appsDomain: "%s"\n  host: "%s"\n  issuer: "%s"\n' "$$DOMAIN" "$$apps_domain" "$$host" "$$issuer")" | kubectl apply -f - > /dev/null
 
         kubectl apply -f - > /dev/null <<EOF
       apiVersion: source.toolkit.fluxcd.io/v1
