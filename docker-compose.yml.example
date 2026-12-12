@@ -1,6 +1,6 @@
 # GitLab CE of https://github.com/Adsdworld/pod-gitlab-ce, without Omnibus.
 # This file is all a server needs, with the domain of the stack. Everything is in HTTPS, through Caddy,
-# on port 443: gitlab., registry., headlamp. and *.apps. under the domain.
+# on port 443: gitlab., registry., headlamp. and *.<owner>.apps.k3s. under the domain.
 #
 #   export DOMAIN=example.com
 #   docker compose up -d
@@ -306,6 +306,7 @@ services:
       DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
       LOCAL_CERTS: ${LOCAL_CERTS-1}
       DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN-}
+      FLUX_REPOS: ${FLUX_REPOS-}
     command: [/bin/sh, /caddy.sh]
     # HTTPS only: the port 80 of Caddy is not published
     ports: ["${CADDY_HTTPS_PORT:-443}:443"]
@@ -445,6 +446,37 @@ configs:
             message: external addresses are not allowed
       ---
       apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata: {name: flux-tenant-ingresses}
+      spec:
+        failurePolicy: Fail
+        matchConstraints:
+          resourceRules:
+            - apiGroups: [networking.k8s.io]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [ingresses]
+        validations:
+          - expression: >-
+              has(object.spec.rules) && !has(object.spec.defaultBackend)
+              && object.spec.rules.all(r, has(r.host)
+              && r.host.endsWith('.' + namespaceObject.metadata.annotations['pod-gitlab/apps-domain']))
+              && (!has(object.spec.tls) || object.spec.tls.all(t, has(t.hosts)
+              && t.hosts.all(h, h.endsWith('.' + namespaceObject.metadata.annotations['pod-gitlab/apps-domain']))))
+            messageExpression: >-
+              'the names of an Ingress must end with .' + namespaceObject.metadata.annotations['pod-gitlab/apps-domain']
+      ---
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata: {name: flux-tenant-ingresses}
+      spec:
+        policyName: flux-tenant-ingresses
+        validationActions: [Deny]
+        matchResources:
+          namespaceSelector:
+            matchLabels: {pod-gitlab/flux-tenant: "true"}
+      ---
+      apiVersion: admissionregistration.k8s.io/v1
       kind: ValidatingAdmissionPolicyBinding
       metadata: {name: flux-tenant-pods}
       spec:
@@ -501,13 +533,16 @@ configs:
           return 1
         fi
 
+        apps_domain=$$(lower "$$owner").apps.k3s.$$DOMAIN
+        host=$$(lower "$$name" | tr -c 'a-z0-9-' '-' | sed 's/-*$$//').$$apps_domain
+
         kubectl apply -f - > /dev/null <<EOF
       apiVersion: v1
       kind: Namespace
       metadata:
         name: $$ns
         labels: {pod-gitlab/flux-tenant: "true"}
-        annotations: {pod-gitlab/flux-repo: "$$url"}
+        annotations: {pod-gitlab/flux-repo: "$$url", pod-gitlab/apps-domain: "$$apps_domain"}
       ---
       apiVersion: v1
       kind: ConfigMap
@@ -516,6 +551,8 @@ configs:
         values.yaml: |
           stack:
             domain: "$$DOMAIN"
+            appsDomain: "$$apps_domain"
+            host: "$$host"
       ---
       apiVersion: v1
       kind: ServiceAccount
@@ -616,6 +653,9 @@ configs:
         fail_duration 10s
       }"
       site() { printf '%s {\n%s\n}\n' "$$1" "$$2" >> $$f; }
+      owners=$$(printf '%s' "$${FLUX_REPOS-}" | tr ',' '\n' \
+        | sed -E 's/\?.*//; s#^[a-z]+://##; s#//.*##; s#/+$$##; s#\.git$$##; s#/[^/]*$$##; s#.*[/:]##' \
+        | tr 'A-Z' 'a-z' | grep -E '^[a-z0-9-]+$$' | sort -u) || true
       if [ -n "$$DUCKDNS_API_TOKEN" ]; then
         LOCAL_CERTS=
         cat > $$f <<EOF
@@ -639,17 +679,17 @@ configs:
         abort
        }
       }
-      *.apps.$$DOMAIN {
-       $$apps
-      }
       EOF
+      for o in $$owners; do
+        site "*.$$o.apps.k3s.$$DOMAIN" "$$apps"
+      done
       else
       local_certs=
       [ -z "$$LOCAL_CERTS" ] || local_certs=local_certs
-      # a certificate for each application at its first visit, only under apps.DOMAIN
+      # a certificate for each application at its first visit, only under <owner>.apps.k3s.DOMAIN
       printf '{\n %s\n on_demand_tls {\n  ask http://localhost:9123\n }\n}\n' "$$local_certs" > $$f
       re=$$(printf '%s' "$$DOMAIN" | sed 's/\./[.]/g')
-      printf 'http://localhost:9123 {\n @ok vars_regexp {query.domain} ^[a-z0-9-]+[.]apps[.]%s$$\n respond @ok 200\n respond 403\n}\n' "$$re" >> $$f
+      printf 'http://localhost:9123 {\n @ok vars_regexp {query.domain} ^[a-z0-9-]+[.][a-z0-9-]+[.]apps[.]k3s[.]%s$$\n respond @ok 200\n respond 403\n}\n' "$$re" >> $$f
       site "https://" "tls {
         on_demand
       }
