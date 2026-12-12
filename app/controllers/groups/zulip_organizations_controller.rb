@@ -6,6 +6,13 @@ class Groups::ZulipOrganizationsController < Groups::ApplicationController
 
   feature_category :groups_and_projects
 
+  def create
+    result = Namespaces::ZulipOrganizations::CreateService.new(group: group, current_user: current_user).execute
+
+    flash[:alert] = result.message if result.error?
+    redirect_to group_path(group)
+  end
+
   def update
     result = Namespaces::ZulipOrganizations::LinkService.new(group: group, current_user: current_user,
       params: { url: params.require(:zulip_organization)[:url] }).execute
