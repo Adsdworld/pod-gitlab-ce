@@ -1,6 +1,7 @@
 import leaveByUrl, { NAMESPACE_TYPES } from '~/namespaces/leave_by_url';
 import { initGroupsShowApp } from '~/groups/show';
 import { initGroupReadme } from '~/groups/init_group_readme';
+import { initZulipOrganization } from '~/groups/zulip_organization';
 import initReadMore from '~/read_more';
 import { initGroupActions } from '~/groups/show/actions';
 import { addShortcutsExtension } from '~/behaviors/shortcuts';
@@ -12,5 +13,6 @@ initNotificationsDropdown();
 initGroupsShowApp();
 initReadMore();
 initGroupReadme();
+initZulipOrganization();
 initGroupActions();
 leaveByUrl(NAMESPACE_TYPES.GROUP);
