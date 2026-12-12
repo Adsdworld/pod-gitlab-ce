@@ -70,10 +70,20 @@ without a real domain, put the names in the `hosts` file of the machines which u
 ```
 
 ```bash
-export DOMAIN=pod.test     # required, keep it set for every `docker compose` command
+git clone --depth 1 -b custom/19.6 https://github.com/Adsdworld/pod-gitlab-ce
+cd pod-gitlab-ce
+cp docker-compose.yml.example docker-compose.yml
+cp .env.example .env && chmod 600 .env
+nano .env                  # set DOMAIN, see the variables below
 docker compose up -d       # the first start loads the database, count several minutes
 docker compose exec webservice cat /srv/gitlab/config/initial_root_password
 ```
+
+`docker-compose.yml` and `.env` are yours: git ignores them. After a `git pull`, compare them with the two
+examples.
+
+The NFS server of the cluster needs the `nfsd` module of the host kernel. It loads it itself, there is nothing
+to do on the host.
 
 Then open `https://gitlab.$DOMAIN` and sign in as `root`. The browser warns about the certificate: Caddy
 signed it. Its authority is `ca.crt` in the data of Caddy (`docker compose cp caddy:/data/ca.crt .`); the
@@ -89,6 +99,8 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `GITLAB_TAG` | version of our images: `custom-19.6` by default, a release tag or a commit |
 | `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups, `k8s-admins` and `k8s-viewers` |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
+| `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`). Without it the data is in a Docker volume, removed with the others by a reset |
+| `NFS_SERVER` | address of another NFS server, to use instead of the one of the stack |
 
 Secrets are generated in the `config` volume: back it up with the data volumes.
 
@@ -103,7 +115,7 @@ docker compose exec k3s-1 kubectl get nodes                # three nodes Ready
 ## What to read, in this order
 
 1. **This file**, for the shape of the stack.
-2. **`docker-compose.yml`**, at the root. The header lists the variables; then the services. The
+2. **`docker-compose.yml.example`**, at the root. The header lists the variables; then the services. The
    `configs:` at the end hold the scripts of Caddy (`caddy`) and of k3s (`k3s`), and the Kubernetes manifests
    of Headlamp and of the rights (`headlamp`).
 3. **`.00-pod/image/setup.sh`**: the first service. It generates the secrets once and writes
