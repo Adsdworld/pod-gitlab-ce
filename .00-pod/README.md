@@ -117,11 +117,12 @@ docker compose exec k3s-1 kubectl get nodes                # three nodes Ready
 ## Applications from Git (Flux)
 
 ```
-FLUX_REPOS=ssh://git@github.com/owner/repo.git//folder,https://github.com/owner/public-repo
+FLUX_REPOS=ssh://git@github.com/owner/repo.git//folder,https://github.com/owner/public-repo//k8s?ref=custom/1.0
 ```
 
 A list of repositories, separated by commas. After `//` comes the folder of the repository to apply, its root
-without it. The branch is `main`. At each `docker compose up`, once the three nodes are ready, the service `flux`
+without it, and after `?ref=` the branch, `main` without it. Each namespace holds a ConfigMap `stack` whose
+`values.yaml` gives `stack.domain`, for the `valuesFrom` of a HelmRelease. At each `docker compose up`, once the three nodes are ready, the service `flux`
 installs Flux and tells it to follow each repository. Then Flux applies what the repository says, and keeps doing it.
 
 The keys of a repository are in `FLUX_KEYS_DIR`, outside the stack, so that a reset keeps them:
