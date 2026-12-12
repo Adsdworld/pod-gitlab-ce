@@ -259,7 +259,7 @@ services:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.12
     depends_on:
       # started, not healthy: after a restart no server is healthy before two of them run
-      k3s-1: {condition: service_started}
+      k3s-1: {condition: service_healthy}
 
   k3s-3:
     <<: *k3s
@@ -278,7 +278,7 @@ services:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.13
     depends_on:
       # started, not healthy: after a restart no server is healthy before two of them run
-      k3s-2: {condition: service_started}
+      k3s-2: {condition: service_healthy}
 
   flux:
     image: ghcr.io/fluxcd/flux-cli:${FLUX_VERSION:-v2.10.2}
@@ -286,6 +286,7 @@ services:
     entrypoint: [/bin/sh, /flux.sh]
     environment:
       FLUX_REPOS: ${FLUX_REPOS-}
+      DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
       K8S_SUBNET_PREFIX: ${K8S_SUBNET_PREFIX:-172.30.99}
     volumes:
       - k3sdata1:/var/lib/rancher/k3s:ro
@@ -467,8 +468,14 @@ configs:
       lower() { printf '%s' "$$1" | tr 'A-Z' 'a-z'; }
 
       deploy() {
-        scheme=$${1%%://*}
-        rest=$${1#*://}
+        address=$${1%%\?ref=*}
+        ref=main
+        [ "$$address" = "$$1" ] || ref=$${1#*\?ref=}
+        case $$ref in
+          ''|-*|*[!A-Za-z0-9._/-]*) echo "$$1: $$ref is not a branch name"; return 1 ;;
+        esac
+        scheme=$${address%%://*}
+        rest=$${address#*://}
         path=
         case $$rest in
           *//*) path=$${rest#*//} rest=$${rest%%//*} ;;
@@ -501,6 +508,14 @@ configs:
         name: $$ns
         labels: {pod-gitlab/flux-tenant: "true"}
         annotations: {pod-gitlab/flux-repo: "$$url"}
+      ---
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: stack, namespace: $$ns}
+      data:
+        values.yaml: |
+          stack:
+            domain: "$$DOMAIN"
       ---
       apiVersion: v1
       kind: ServiceAccount
@@ -558,7 +573,7 @@ configs:
       spec:
         interval: 1m
         url: $$url
-        ref: {branch: main}
+        ref: {branch: "$$ref"}
         $$secret
       ---
       apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -573,7 +588,7 @@ configs:
         sourceRef: {kind: GitRepository, name: flux-repo}
         $$decryption
       EOF
-        echo "$$ns: follows $$url $$path"
+        echo "$$ns: follows $$url $$path on $$ref"
       }
 
       failed=0
@@ -624,6 +639,9 @@ configs:
         abort
        }
       }
+      *.apps.$$DOMAIN {
+       $$apps
+      }
       EOF
       else
       local_certs=
@@ -671,6 +689,7 @@ configs:
       spec:
         valuesContent: |-
           deployment: {replicas: 3}
+          ports: {web: {forwardedHeaders: {trustedIPs: [10.42.0.0/16]}}}
       ---
       apiVersion: v1
       kind: ServiceAccount
