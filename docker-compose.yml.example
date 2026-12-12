@@ -280,6 +280,24 @@ services:
       # started, not healthy: after a restart no server is healthy before two of them run
       k3s-2: {condition: service_started}
 
+  flux:
+    image: ghcr.io/fluxcd/flux-cli:${FLUX_VERSION:-v2.10.2}
+    user: root
+    entrypoint: [/bin/sh, /flux.sh]
+    environment:
+      FLUX_REPOS: ${FLUX_REPOS-}
+      K8S_SUBNET_PREFIX: ${K8S_SUBNET_PREFIX:-172.30.99}
+    volumes:
+      - k3sdata1:/var/lib/rancher/k3s:ro
+      - ${FLUX_KEYS_DIR:-/srv/flux-keys}:/keys:ro
+    configs:
+      - source: flux
+        target: /flux.sh
+    depends_on:
+      k3s-1: {condition: service_healthy}
+      k3s-2: {condition: service_healthy}
+      k3s-3: {condition: service_healthy}
+
   caddy:
     image: ${CADDY_IMAGE:-ghcr.io/adsdworld/container-caddy-duckdns:latest}
     restart: always
@@ -301,6 +319,277 @@ services:
         aliases: ["gitlab.${DOMAIN}", "registry.${DOMAIN}"]
 
 configs:
+  flux:
+    content: |
+      set -eu
+      if [ -z "$$FLUX_REPOS" ]; then
+        echo "FLUX_REPOS is empty, nothing to deploy"
+        exit 0
+      fi
+
+      export KUBECONFIG=/tmp/kubeconfig
+      sed 's|server: https://127.0.0.1:[0-9]*|server: https://k3s-1:6443|' /var/lib/rancher/k3s/server/cred/admin.kubeconfig > $$KUBECONFIG
+
+      mkdir -p /tmp/flux
+      flux install --export --components=source-controller,kustomize-controller,helm-controller > /tmp/flux/flux.yaml
+      cat > /tmp/flux/kustomization.yaml <<'EOF'
+      resources: [flux.yaml]
+      patches:
+        - target: {kind: Deployment, name: "(kustomize|helm)-controller"}
+          patch: |
+            - op: add
+              path: /spec/template/spec/containers/0/args/-
+              value: --no-cross-namespace-refs=true
+            - op: add
+              path: /spec/template/spec/containers/0/args/-
+              value: --default-service-account=flux
+        - target: {kind: Deployment, name: kustomize-controller}
+          patch: |
+            - op: add
+              path: /spec/template/spec/containers/0/args/-
+              value: --no-remote-bases=true
+      EOF
+      kubectl apply -k /tmp/flux > /dev/null
+      kubectl -n flux-system rollout status deploy/source-controller deploy/kustomize-controller deploy/helm-controller --timeout=300s
+
+      kubectl apply -f - > /dev/null <<'EOF'
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata: {name: flux-tenant}
+      rules:
+        - apiGroups: [""]
+          resources: [configmaps, secrets, services, serviceaccounts, persistentvolumeclaims, pods, pods/log, events]
+          verbs: ["*"]
+        - apiGroups: [apps]
+          resources: [deployments, statefulsets, daemonsets, replicasets, controllerrevisions]
+          verbs: ["*"]
+        - apiGroups: [batch]
+          resources: [jobs, cronjobs]
+          verbs: ["*"]
+        - apiGroups: [networking.k8s.io]
+          resources: [ingresses]
+          verbs: ["*"]
+        - apiGroups: [policy]
+          resources: [poddisruptionbudgets]
+          verbs: ["*"]
+        - apiGroups: [autoscaling]
+          resources: [horizontalpodautoscalers]
+          verbs: ["*"]
+        - apiGroups: [rbac.authorization.k8s.io]
+          resources: [roles, rolebindings]
+          verbs: ["*"]
+        - apiGroups: [events.k8s.io]
+          resources: [events]
+          verbs: ["*"]
+        - apiGroups: [source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
+          resources: ["*"]
+          verbs: ["*"]
+      ---
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata: {name: flux-tenant-pods}
+      spec:
+        failurePolicy: Fail
+        matchConstraints:
+          resourceRules:
+            - apiGroups: [""]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [pods, pods/ephemeralcontainers]
+        variables:
+          - name: containers
+            expression: >-
+              object.spec.containers
+              + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+              + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+        validations:
+          - expression: >-
+              !(has(object.spec.hostNetwork) && object.spec.hostNetwork)
+              && !(has(object.spec.hostPID) && object.spec.hostPID)
+              && !(has(object.spec.hostIPC) && object.spec.hostIPC)
+            message: the namespaces of the host are not allowed
+          - expression: >-
+              !has(object.spec.volumes) || object.spec.volumes.all(v,
+              has(v.persistentVolumeClaim) || has(v.configMap) || has(v.secret) || has(v.emptyDir)
+              || has(v.projected) || has(v.downwardAPI))
+            message: only claims, configmaps, secrets and empty directories can be mounted
+          - expression: >-
+              variables.containers.all(c, !has(c.securityContext) || (
+              !(has(c.securityContext.privileged) && c.securityContext.privileged)
+              && !has(c.securityContext.procMount)
+              && (!has(c.securityContext.capabilities) || !has(c.securityContext.capabilities.add)
+              || c.securityContext.capabilities.add.all(x, x in ['NET_ADMIN', 'NET_BIND_SERVICE']))))
+            message: privileged containers and capabilities other than NET_ADMIN are not allowed
+          - expression: >-
+              variables.containers.all(c, !has(c.ports) || c.ports.all(p, !has(p.hostPort) || p.hostPort == 0))
+            message: ports of the host are not allowed
+          - expression: "!has(object.spec.securityContext) || !has(object.spec.securityContext.sysctls)"
+            message: sysctls are not allowed
+      ---
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata: {name: flux-tenant-services}
+      spec:
+        failurePolicy: Fail
+        matchConstraints:
+          resourceRules:
+            - apiGroups: [""]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [services]
+        validations:
+          - expression: "!has(object.spec.type) || object.spec.type == 'ClusterIP'"
+            message: only ClusterIP services are allowed
+          - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
+            message: external addresses are not allowed
+      ---
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata: {name: flux-tenant-pods}
+      spec:
+        policyName: flux-tenant-pods
+        validationActions: [Deny]
+        matchResources:
+          namespaceSelector:
+            matchLabels: {pod-gitlab/flux-tenant: "true"}
+      ---
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata: {name: flux-tenant-services}
+      spec:
+        policyName: flux-tenant-services
+        validationActions: [Deny]
+        matchResources:
+          namespaceSelector:
+            matchLabels: {pod-gitlab/flux-tenant: "true"}
+      EOF
+
+      lower() { printf '%s' "$$1" | tr 'A-Z' 'a-z'; }
+
+      deploy() {
+        scheme=$${1%%://*}
+        rest=$${1#*://}
+        path=
+        case $$rest in
+          *//*) path=$${rest#*//} rest=$${rest%%//*} ;;
+        esac
+        url=$$scheme://$$rest
+        case $$scheme in
+          ssh|https) ;;
+          *) echo "$$1: the address must start with ssh:// or https://"; return 1 ;;
+        esac
+        trimmed=$${rest%/}
+        trimmed=$${trimmed%.git}
+        name=$${trimmed##*/}
+        parent=$${trimmed%/*}
+        owner=$${parent##*/}
+        ns=$$(lower "$$owner-$$name" | tr -c 'a-z0-9-' '-' | cut -c1-63 | sed 's/-*$$//')
+        case $$ns in
+          kube-*|flux-*) echo "$$1: the namespace $$ns is reserved"; return 1 ;;
+        esac
+        echo "$$ns" >> /tmp/wanted
+        keys=/keys/$$(lower "$$owner")/$$(lower "$$name")
+        if [ "$$scheme" = ssh ] && [ ! -s "$$keys/deploy-key" ]; then
+          echo "$$ns: no deploy key, expected $$keys/deploy-key under FLUX_KEYS_DIR"
+          return 1
+        fi
+
+        kubectl apply -f - > /dev/null <<EOF
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: $$ns
+        labels: {pod-gitlab/flux-tenant: "true"}
+        annotations: {pod-gitlab/flux-repo: "$$url"}
+      ---
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: {name: flux, namespace: $$ns}
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata: {name: flux, namespace: $$ns}
+      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: flux-tenant}
+      subjects: [{kind: ServiceAccount, name: flux, namespace: $$ns}]
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata: {name: owner, namespace: $$ns}
+      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
+      subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "gitlab:$$owner"}]
+      ---
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: tenant, namespace: $$ns}
+      spec:
+        podSelector: {}
+        policyTypes: [Ingress, Egress]
+        ingress:
+          - from:
+              - podSelector: {}
+              - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+        egress:
+          - to: [{podSelector: {}}]
+          - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+            ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+          - to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except: [10.42.0.0/16, 10.43.0.0/16, $$K8S_SUBNET_PREFIX.0/24]
+      EOF
+
+        if [ "$$scheme" = ssh ]; then
+          flux create secret git flux-repo --namespace="$$ns" --url="$$url" --private-key-file="$$keys/deploy-key" > /dev/null
+          secret='secretRef: {name: flux-repo}'
+        else
+          secret=
+        fi
+        decryption=
+        if [ -s "$$keys/age.agekey" ]; then
+          kubectl -n "$$ns" create secret generic sops-age --from-file=age.agekey="$$keys/age.agekey" \
+            --dry-run=client -o yaml | kubectl apply -f - > /dev/null
+          decryption='decryption: {provider: sops, secretRef: {name: sops-age}}'
+        fi
+
+        kubectl apply -f - > /dev/null <<EOF
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      metadata: {name: flux-repo, namespace: $$ns}
+      spec:
+        interval: 1m
+        url: $$url
+        ref: {branch: main}
+        $$secret
+      ---
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata: {name: flux-repo, namespace: $$ns}
+      spec:
+        interval: 5m
+        path: ./$$path
+        prune: true
+        serviceAccountName: flux
+        targetNamespace: $$ns
+        sourceRef: {kind: GitRepository, name: flux-repo}
+        $$decryption
+      EOF
+        echo "$$ns: follows $$url $$path"
+      }
+
+      failed=0
+      rm -f /tmp/wanted
+      touch /tmp/wanted
+      for entry in $$(printf '%s' "$$FLUX_REPOS" | tr ',' ' '); do
+        set +e
+        (set -e; deploy "$$entry")
+        [ $$? -eq 0 ] || failed=1
+        set -e
+      done
+
+      for ns in $$(kubectl get namespaces -l pod-gitlab/flux-tenant=true -o jsonpath='{.items[*].metadata.name}'); do
+        grep -qx "$$ns" /tmp/wanted || echo "$$ns: no longer in FLUX_REPOS, left as it is (kubectl delete namespace $$ns to remove it)"
+      done
+      exit $$failed
   caddy:
     content: |
       #!/bin/sh
