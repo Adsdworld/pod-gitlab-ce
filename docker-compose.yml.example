@@ -321,7 +321,7 @@ services:
     configs:
       - source: caddy
         target: /caddy.sh
-    volumes: [caddydata:/data]
+    volumes: [caddydata:/data, apphosts:/apphosts:ro]
     # the names of the stack lead to Caddy from inside it too
     networks:
       default:
@@ -511,15 +511,20 @@ configs:
         address=$${1%%\?*}
         ref=main
         oidc=
+        groups=
         if [ "$$address" != "$$1" ]; then
           for option in $$(printf '%s' "$${1#*\?}" | tr '&' ' '); do
             case $$option in
               ref=*) ref=$${option#ref=} ;;
               oidc=/*) oidc=$${option#oidc=} ;;
+              groups=*:*) groups=$${option#groups=} ;;
               *) echo "$$1: unknown option $$option"; return 1 ;;
             esac
           done
         fi
+        case $$groups in
+          *[!a-z0-9:-]*|:*|*:|*:*:*|*:*[!0-9]*) echo "$$1: $$groups is not <service>:<port>"; return 1 ;;
+        esac
         case $$ref in
           ''|-*|*[!A-Za-z0-9._/-]*) echo "$$1: $$ref is not a branch name"; return 1 ;;
         esac
@@ -619,7 +624,26 @@ configs:
             echo "$$ns: GitLab has not made its application, see the logs of the service migrations"
           fi
         fi
-        kubectl -n "$$ns" create configmap stack --dry-run=client -o yaml --from-literal=values.yaml="$$(printf 'stack:\n  domain: "%s"\n  appsDomain: "%s"\n  host: "%s"\n  issuer: "%s"\n' "$$DOMAIN" "$$apps_domain" "$$host" "$$issuer")" | kubectl apply -f - > /dev/null
+        group_host=
+        if [ -n "$$groups" ]; then
+          service=$${groups%:*}
+          port=$${groups#*:}
+          group_host="$$service.{}.apps.k3s.$$DOMAIN"
+          re=$$(printf '%s' "$$DOMAIN" | sed 's/\./[.]/g')
+          kubectl apply -f - > /dev/null <<EOF
+      apiVersion: traefik.io/v1alpha1
+      kind: IngressRoute
+      metadata: {name: stack-groups, namespace: $$ns}
+      spec:
+        entryPoints: [web]
+        routes:
+          - match: HostRegexp(\`^$$service[.][a-z0-9-]+[.]apps[.]k3s[.]$$re\$$\`)
+            kind: Rule
+            priority: 10000
+            services: [{name: $$service, port: $$port}]
+      EOF
+        fi
+        kubectl -n "$$ns" create configmap stack --dry-run=client -o yaml --from-literal=values.yaml="$$(printf 'stack:\n  domain: "%s"\n  appsDomain: "%s"\n  host: "%s"\n  issuer: "%s"\n  groupHost: "%s"\n' "$$DOMAIN" "$$apps_domain" "$$host" "$$issuer" "$$group_host")" | kubectl apply -f - > /dev/null
 
         kubectl apply -f - > /dev/null <<EOF
       apiVersion: source.toolkit.fluxcd.io/v1
@@ -674,6 +698,11 @@ configs:
       owners=$$(printf '%s' "$${FLUX_REPOS-}" | tr ',' '\n' \
         | sed -E 's/\?.*//; s#^[a-z]+://##; s#//.*##; s#/+$$##; s#\.git$$##; s#/[^/]*$$##; s#.*[/:]##' \
         | tr 'A-Z' 'a-z' | grep -E '^[a-z0-9-]+$$' | sort -u) || true
+      # the groups which have applications of their own, one name by line
+      groups() {
+        tr 'A-Z' 'a-z' < /apphosts/groups 2> /dev/null | grep -E '^[a-z0-9-]+$$' | sort -u || true
+      }
+      write() {
       if [ -n "$$DUCKDNS_API_TOKEN" ]; then
         LOCAL_CERTS=
         cat > $$f <<EOF
@@ -698,7 +727,7 @@ configs:
        }
       }
       EOF
-      for o in $$owners; do
+      for o in $$(printf '%s\n%s\n' "$$owners" "$$current" | sort -u); do
         site "*.$$o.apps.k3s.$$DOMAIN" "$$apps"
       done
       else
@@ -716,6 +745,16 @@ configs:
       site "registry.$$DOMAIN" "reverse_proxy registry:5000"
       site "headlamp.$$DOMAIN" "reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080"
       fi
+      }
+      current=$$(groups)
+      write
+      (while sleep 10; do
+         new=$$(groups)
+         [ "$$new" != "$$current" ] || continue
+         current=$$new
+         write
+         caddy reload --config $$f --adapter caddyfile || echo "caddy: the new names were not loaded"
+       done) &
       # the authority of Caddy, readable by those who have to trust it. Empty with Let's Encrypt
       : > /data/ca.crt
       chmod 644 /data/ca.crt
@@ -854,6 +893,7 @@ volumes:
   k3sdata2:
   k3sdata3:
   k3stoken:
+  apphosts:
   k3sjoin:
   oidc:
   caddydata:
