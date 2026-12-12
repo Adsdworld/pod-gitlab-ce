@@ -18,6 +18,7 @@ begin
   [admin_group, viewer_group].each do |name|
     group = Group.find_by_full_path(name) ||
       Groups::CreateService.new(root, name: name, path: name,
+        visibility_level: Gitlab::VisibilityLevel::INTERNAL,
         organization_id: Organizations::Organization.first.id).execute[:group]
     raise "group #{name}: #{group.errors.full_messages.to_sentence}" if group.errors.any?
 
@@ -49,3 +50,38 @@ secret = { apiVersion: 'v1', kind: 'Secret', metadata: { name: 'headlamp-oidc', 
            stringData: data }
 File.write(path, JSON.generate(secret), perm: 0o600)
 puts "oidc: application kubernetes ready for headlamp.#{domain}"
+
+# one application for each repository of FLUX_REPOS which asks for it with ?oidc=<path>, handed to its namespace by
+# the service flux of the compose file
+slug = ->(value) { value.downcase.gsub(/[^a-z0-9-]/, '-') }
+ENV.fetch('FLUX_REPOS', '').split(/[,\s]+/).each do |entry|
+  address, query = entry.split('?', 2)
+  callback = query.to_s.split('&').find { |part| part.start_with?('oidc=/') }&.delete_prefix('oidc=')
+  next unless callback
+
+  begin
+    owner, name = address.sub(%r{\A[a-z]+://}, '').sub(%r{//.*}, '').sub(%r{/+\z}, '').sub(/\.git\z/, '')
+      .split(%r{[/:]}).last(2)
+    namespace = slug.call("#{owner}-#{name}")[0, 63].sub(/-+\z/, '')
+    host = "#{slug.call(name).sub(/-+\z/, '')}.#{owner.downcase}.apps.k3s.#{domain}"
+
+    client = Authn::OauthApplication.find_by(uid: namespace) ||
+      Authn::OauthApplication.new(uid: namespace, name: namespace, trusted: true, confidential: true,
+        organization: Organizations::Organization.first)
+    client.redirect_uri = "https://#{host}#{callback}"
+    client.scopes = 'openid profile email'
+
+    file = "/pod/oidc/#{namespace}.client"
+    known = File.exist?(file) ? JSON.parse(File.read(file)).dig('stringData', 'client_secret') : nil
+    client.renew_secret if known.nil? || client.new_record?
+    client.save!
+
+    File.write(file, JSON.generate(apiVersion: 'v1', kind: 'Secret',
+      metadata: { name: 'stack-oidc', namespace: namespace },
+      stringData: { client_id: client.uid, client_secret: client.plaintext_secret || known,
+                    issuer: "https://gitlab.#{domain}" }), perm: 0o600)
+    puts "oidc: application #{namespace} ready for #{host}"
+  rescue StandardError => e
+    warn "oidc: #{entry}: #{e.message}"
+  end
+end
