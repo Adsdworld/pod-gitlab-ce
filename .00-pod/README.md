@@ -101,6 +101,8 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 | `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`). Without it the data is in a Docker volume, removed with the others by a reset |
 | `NFS_SERVER` | address of another NFS server, to use instead of the one of the stack |
+| `FLUX_REPOS` | Git repositories which Flux deploys into Kubernetes, see below. Empty: Flux is not installed |
+| `FLUX_KEYS_DIR` | folder of the host with the keys of those repositories, `/srv/flux-keys` by default |
 
 Secrets are generated in the `config` volume: back it up with the data volumes.
 
@@ -110,6 +112,47 @@ Secrets are generated in the `config` volume: back it up with the data volumes.
 docker compose ps                                          # every service healthy, or exited with 0 for the one-shot ones
 curl -k https://gitlab.$DOMAIN/users/sign_in               # 200
 docker compose exec k3s-1 kubectl get nodes                # three nodes Ready
+```
+
+## Applications from Git (Flux)
+
+```
+FLUX_REPOS=ssh://git@github.com/owner/repo.git//folder,https://github.com/owner/public-repo
+```
+
+A list of repositories, separated by commas. After `//` comes the folder of the repository to apply, its root
+without it. The branch is `main`. At each `docker compose up`, once the three nodes are ready, the service `flux`
+installs Flux and tells it to follow each repository. Then Flux applies what the repository says, and keeps doing it.
+
+The keys of a repository are in `FLUX_KEYS_DIR`, outside the stack, so that a reset keeps them:
+
+```
+/srv/flux-keys/<owner>/<repo>/deploy-key    private SSH key, its public half a read-only deploy key of the repository
+/srv/flux-keys/<owner>/<repo>/age.agekey    optional, decrypts the SOPS secrets of the repository
+```
+
+`<owner>` and `<repo>` are in lower case. A public `https` repository needs no deploy key. The host key of the Git
+server is recorded the first time it is reached.
+
+### One namespace for each repository
+
+A repository is confined to the namespace `<owner>-<repo>`, in lower case:
+
+- Flux applies it with rights on that namespace only, without references to another one;
+- its pods cannot be privileged, mount the host or an NFS server, nor add a capability other than `NET_ADMIN`;
+- its services are `ClusterIP`;
+- its pods reach each other, the DNS and the outside, but not the other namespaces, the NFS server or the API;
+- the members of the GitLab group `<owner>` can read it, without the secrets.
+
+It cannot install objects of the whole cluster, such as definitions of custom resources. Its `Ingress` hosts are
+not restricted yet. A secret encrypted with SOPS must name its namespace. A repository removed from the list is
+left as it is: `kubectl delete namespace <name>` removes it.
+
+The runner of GitLab has the Docker socket of the host: whoever can run a CI job passes over all of this.
+
+```bash
+docker compose logs flux
+docker compose exec k3s-1 kubectl get gitrepositories,kustomizations,helmreleases -A
 ```
 
 ## What to read, in this order
