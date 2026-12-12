@@ -806,6 +806,7 @@ configs:
       parameters:
         server: ${NFS_SERVER:-${K8S_SUBNET_PREFIX:-172.30.99}.20}
         share: /
+        subDir: $${pvc.metadata.namespace}/$${pvc.metadata.name}
       reclaimPolicy: Retain
       volumeBindingMode: Immediate
       mountOptions: [nfsvers=4.2]
