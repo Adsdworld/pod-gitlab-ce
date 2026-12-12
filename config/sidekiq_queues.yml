@@ -901,6 +901,8 @@
   - 1
 - - namespaces_zulip_organizations_provision
   - 1
+- - namespaces_zulip_organizations_sync_user_state
+  - 1
 - - namespaces_invalidate_descendants_cache
   - 1
 - - namespaces_process_sync_events
