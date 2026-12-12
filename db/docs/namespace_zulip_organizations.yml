@@ -1,0 +1,12 @@
+---
+table_name: namespace_zulip_organizations
+classes:
+- Namespaces::ZulipOrganization
+feature_categories:
+- groups_and_projects
+description: Zulip organization of a top-level group
+milestone: '19.6'
+gitlab_schema: gitlab_main_org
+sharding_key:
+  namespace_id: namespaces
+table_size: small

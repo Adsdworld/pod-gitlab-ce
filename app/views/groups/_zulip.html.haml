@@ -1,0 +1,15 @@
+- organization = @group.zulip_organization
+- info = s_('GroupZulip|The Zulip organization of this group, for example https://zulip.example.com.')
+
+- if can?(current_user, :admin_group, @group)
+  = gitlab_ui_form_for :zulip_organization, url: group_zulip_organization_path(@group), method: :put, html: { class: 'gl-flex gl-items-center gl-gap-2', data: { testid: 'group-zulip-form' } } do |f|
+    = f.text_field :url, value: organization&.url, class: 'form-control gl-form-input gl-w-auto', placeholder: 'https://zulip.example.com', maxlength: Namespaces::ZulipOrganization::MAX_URL_LENGTH, size: 24, autocomplete: 'off', aria: { label: s_('GroupZulip|Zulip organization address') }, data: { testid: 'group-zulip-field' }
+    = render Pajamas::ButtonComponent.new(type: :submit, icon: 'check', button_options: { title: _('Save changes'), aria: { label: _('Save changes') }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body', testid: 'group-zulip-save' } })
+    - if organization
+      = render Pajamas::ButtonComponent.new(href: organization.url, target: '_blank', icon: 'external-link', button_options: { title: s_('GroupZulip|Open Zulip in a new tab'), aria: { label: s_('GroupZulip|Open Zulip in a new tab') }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body', testid: 'group-zulip-link' } })
+      = render Pajamas::ButtonComponent.new(href: group_zulip_organization_path(@group), method: :delete, category: :tertiary, icon: 'remove', button_options: { title: s_('GroupZulip|Unlink Zulip'), aria: { label: s_('GroupZulip|Unlink Zulip') }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body', testid: 'group-zulip-unlink' } })
+    = render Pajamas::ButtonComponent.new(category: :tertiary, size: :small, icon: 'information-o', button_options: { title: info, aria: { label: info }, data: { toggle: 'tooltip', placement: 'bottom', container: 'body' } })
+- elsif organization
+  = link_to organization.url, organization.url, target: '_blank', rel: 'noopener noreferrer', class: 'gl-link', data: { testid: 'group-zulip-link' }
+- else
+  %span.gl-text-secondary{ data: { testid: 'group-zulip-empty' } }= s_('GroupZulip|No Zulip organization')
