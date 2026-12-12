@@ -18,6 +18,7 @@ begin
   [admin_group, viewer_group].each do |name|
     group = Group.find_by_full_path(name) ||
       Groups::CreateService.new(root, name: name, path: name,
+        visibility_level: Gitlab::VisibilityLevel::INTERNAL,
         organization_id: Organizations::Organization.first.id).execute[:group]
     raise "group #{name}: #{group.errors.full_messages.to_sentence}" if group.errors.any?
 
