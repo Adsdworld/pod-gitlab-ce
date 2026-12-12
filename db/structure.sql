@@ -712,6 +712,29 @@ BEGIN
 END;
 $_$;
 
+CREATE TABLE namespace_zulip_organizations (
+    id bigint NOT NULL,
+    namespace_id bigint NOT NULL,
+    created_by_id bigint,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    source smallint DEFAULT 0 NOT NULL,
+    status smallint DEFAULT 0 NOT NULL,
+    url text NOT NULL,
+    last_error text,
+    CONSTRAINT check_b672262206 CHECK ((char_length(last_error) <= 255)),
+    CONSTRAINT check_d06af29d3e CHECK ((char_length(url) <= 255))
+);
+
+CREATE SEQUENCE namespace_zulip_organizations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE namespace_zulip_organizations_id_seq OWNED BY namespace_zulip_organizations.id;
+
 CREATE TABLE namespaces (
     id bigint NOT NULL,
     name character varying NOT NULL,
@@ -38868,6 +38891,8 @@ ALTER TABLE ONLY namespace_state_propagations ALTER COLUMN id SET DEFAULT nextva
 
 ALTER TABLE ONLY namespace_statistics ALTER COLUMN id SET DEFAULT nextval('namespace_statistics_id_seq'::regclass);
 
+ALTER TABLE ONLY namespace_zulip_organizations ALTER COLUMN id SET DEFAULT nextval('namespace_zulip_organizations_id_seq'::regclass);
+
 ALTER TABLE ONLY namespaces ALTER COLUMN id SET DEFAULT nextval('namespaces_id_seq'::regclass);
 
 ALTER TABLE ONLY namespaces_consents ALTER COLUMN id SET DEFAULT nextval('namespaces_consents_id_seq'::regclass);
@@ -40195,6 +40220,9 @@ ALTER TABLE ONLY gitlab_partitions_static.namespace_descendants_30
 
 ALTER TABLE ONLY gitlab_partitions_static.namespace_descendants_31
     ADD CONSTRAINT namespace_descendants_31_pkey PRIMARY KEY (namespace_id);
+
+ALTER TABLE ONLY namespace_zulip_organizations
+    ADD CONSTRAINT namespace_zulip_organizations_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY p_ci_pipeline_iids
     ADD CONSTRAINT p_ci_pipeline_iids_pkey PRIMARY KEY (project_id, iid);
@@ -44373,6 +44401,12 @@ CREATE INDEX index_0d837a5dda ON gitlab_partitions_static.analytics_cycle_analyt
 CREATE INDEX index_0e98daa03c ON gitlab_partitions_static.analytics_cycle_analytics_issue_stage_events_04 USING btree (stage_event_hash_id, group_id, end_event_timestamp, issue_id);
 
 CREATE INDEX index_0f28a65451 ON gitlab_partitions_static.analytics_cycle_analytics_merge_request_stage_events_09 USING btree (stage_event_hash_id, group_id, start_event_timestamp, merge_request_id) WHERE ((end_event_timestamp IS NULL) AND (state_id = 1));
+
+CREATE INDEX index_namespace_zulip_organizations_on_created_by_id ON namespace_zulip_organizations USING btree (created_by_id);
+
+CREATE UNIQUE INDEX index_namespace_zulip_organizations_on_namespace_id ON namespace_zulip_organizations USING btree (namespace_id);
+
+CREATE UNIQUE INDEX index_namespace_zulip_organizations_on_url ON namespace_zulip_organizations USING btree (url);
 
 CREATE INDEX index_vr_pkg_maven_cache_rem_entries_on_requiring_cleanup ON ONLY virtual_registries_packages_maven_cache_remote_entries USING btree (group_id, iid, downloaded_at) WHERE (status = 0);
 
@@ -59239,6 +59273,9 @@ ALTER TABLE ONLY work_item_select_field_values
 ALTER TABLE ONLY namespace_settings
     ADD CONSTRAINT fk_20cf0eb2f9 FOREIGN KEY (default_compliance_framework_id) REFERENCES compliance_management_frameworks(id) ON DELETE SET NULL;
 
+ALTER TABLE ONLY namespace_zulip_organizations
+    ADD CONSTRAINT fk_213552e939 FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE SET NULL;
+
 ALTER TABLE ONLY packages_nuget_metadata
     ADD CONSTRAINT fk_21569c0856 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
 
@@ -60210,6 +60247,9 @@ ALTER TABLE ONLY duo_workflows_workflow_workflows
 
 ALTER TABLE ONLY custom_dashboard_versions
     ADD CONSTRAINT fk_6b53f240d7 FOREIGN KEY (updated_by_id) REFERENCES users(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY namespace_zulip_organizations
+    ADD CONSTRAINT fk_6b8da14328 FOREIGN KEY (namespace_id) REFERENCES namespaces(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY observability_project_o11y_settings
     ADD CONSTRAINT fk_6b996fb6f9 FOREIGN KEY (namespace_id) REFERENCES namespaces(id) ON DELETE CASCADE;

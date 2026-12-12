@@ -7,6 +7,7 @@
 .home-panel-buttons.gl-flex.gl-items-center.gl-gap-3{ class: "@md/panel:gl-justify-end", data: { testid: 'group-buttons' } }
   - if @group.root?
     = render 'groups/domain'
+    = render 'groups/zulip'
   - if current_user.admin?
     = render Pajamas::ButtonComponent.new(href: [:admin, @group], icon: 'admin', button_options: { title: _('View group in admin area'), data: { toggle: 'tooltip', placement: 'bottom', container: 'body' } })
   - if @notification_setting
