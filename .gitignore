@@ -165,5 +165,6 @@ qa/caproni/caproni.local.yaml
 
 # pod
 /.env
+/docker-compose.yml
 /.00-pod/config/
 /.00-pod/runner/
