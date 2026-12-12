@@ -23,6 +23,12 @@ RSpec.describe Namespaces::ZulipOrganizations::AccessFinder, feature_category: :
     )
   end
 
+  it 'does not make an administrator the owner of a group they only develop' do
+    user.update!(admin: true)
+
+    expect(access).to include({ url: joined.zulip_organization.url, role: 'member' })
+  end
+
   it 'ignores an address that was linked by hand' do
     owned.zulip_organization.update!(source: :linked)
 

@@ -9,7 +9,7 @@ module Namespaces
 
       def execute
         organizations.filter_map do |organization|
-          level = organization.namespace.max_member_access_for_user(user)
+          level = organization.namespace.max_member_access_for_user(user, only_concrete_membership: true)
           next unless level >= Gitlab::Access::GUEST
 
           { url: organization.url, role: level >= Gitlab::Access::OWNER ? 'owner' : 'member' }
