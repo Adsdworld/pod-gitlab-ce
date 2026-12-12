@@ -23,7 +23,7 @@ module Namespaces
         ::Gitlab::Zulip::Client.new.create_organization(subdomain: ::Gitlab::Zulip::Config.subdomain(group),
           name: group.name, owner: organization.created_by || group.owners.first)
         organization.update!(status: :ready, last_error: nil)
-      rescue ::Gitlab::Zulip::Client::Error => e
+      rescue ::Gitlab::Zulip::Client::Error, SystemCallError => e
         organization.update!(status: :failed, last_error: e.message.truncate(255))
       end
     end
