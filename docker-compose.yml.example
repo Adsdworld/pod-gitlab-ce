@@ -52,6 +52,7 @@ x-k3s: &k3s
     test: [CMD, kubectl, get, --raw, /readyz]
     interval: 5s
     retries: 60
+    start_period: 10m
 
 services:
   setup:
@@ -233,6 +234,7 @@ services:
     volumes:
       - k3sdata1:/var/lib/rancher/k3s
       - k3stoken:/token:ro
+      - k3sjoin:/join
       - caddydata:/caddy:ro
       - oidc:/var/lib/rancher/k3s/server/manifests/gitlab
     # etcd keeps the address of its members: it must not change when a container is recreated
@@ -253,6 +255,7 @@ services:
     volumes:
       - k3sdata2:/var/lib/rancher/k3s
       - k3stoken:/token:ro
+      - k3sjoin:/join
       - caddydata:/caddy:ro
       - oidc:/var/lib/rancher/k3s/server/manifests/gitlab
     # etcd keeps the address of its members: it must not change when a container is recreated
@@ -261,7 +264,7 @@ services:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.12
     depends_on:
       # started, not healthy: after a restart no server is healthy before two of them run
-      k3s-1: {condition: service_healthy}
+      k3s-1: {condition: service_started}
 
   k3s-3:
     <<: *k3s
@@ -272,6 +275,7 @@ services:
     volumes:
       - k3sdata3:/var/lib/rancher/k3s
       - k3stoken:/token:ro
+      - k3sjoin:/join
       - caddydata:/caddy:ro
       - oidc:/var/lib/rancher/k3s/server/manifests/gitlab
     # etcd keeps the address of its members: it must not change when a container is recreated
@@ -280,7 +284,7 @@ services:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.13
     depends_on:
       # started, not healthy: after a restart no server is healthy before two of them run
-      k3s-2: {condition: service_healthy}
+      k3s-2: {condition: service_started}
 
   flux:
     image: ghcr.io/fluxcd/flux-cli:${FLUX_VERSION:-v2.10.2}
@@ -726,6 +730,16 @@ configs:
       #!/bin/sh
       set -eu
       mount --make-rshared /
+      node=$$(hostname)
+      (until kubectl get --raw /readyz > /dev/null 2>&1; do sleep 2; done; touch "/join/$$node") &
+      case $$node in
+        k3s-2) previous=k3s-1 ;;
+        k3s-3) previous=k3s-2 ;;
+        *) previous= ;;
+      esac
+      if [ -n "$$previous" ] && [ ! -d /var/lib/rancher/k3s/server/db/etcd ]; then
+        until [ -f "/join/$$previous" ]; do sleep 2; done
+      fi
       if [ -n "$$LOCAL_CERTS" ]; then
         until [ -s /caddy/ca.crt ]; do sleep 1; done
         set -- "$$@" --kube-apiserver-arg=oidc-ca-file=/caddy/ca.crt
@@ -840,6 +854,7 @@ volumes:
   k3sdata2:
   k3sdata3:
   k3stoken:
+  k3sjoin:
   oidc:
   caddydata:
   nfsdata:
