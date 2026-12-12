@@ -9,6 +9,8 @@
       = render Pajamas::ButtonComponent.new(href: group_zulip_organization_path(@group), method: :post, button_options: { data: { testid: 'group-zulip-create' } }) do
         = s_('GroupZulip|Create Zulip')
     - if organization&.status_pending?
+      - content_for :meta_tags do
+        %meta{ 'http-equiv': 'refresh', content: '3' }
       %span.gl-text-secondary{ data: { testid: 'group-zulip-pending' } }= s_('GroupZulip|Being created…')
     - if organization&.status_failed?
       = render Pajamas::ButtonComponent.new(href: group_zulip_organization_path(@group), method: :post, icon: 'retry', button_options: { title: organization.last_error, data: { toggle: 'tooltip', testid: 'group-zulip-retry' } }) do

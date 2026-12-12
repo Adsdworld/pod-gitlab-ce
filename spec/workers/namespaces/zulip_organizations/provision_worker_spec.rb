@@ -18,13 +18,22 @@ RSpec.describe Namespaces::ZulipOrganizations::ProvisionWorker, feature_category
     expect(organization.reload).to be_status_ready
   end
 
-  it 'keeps the error of Zulip' do
+  it 'keeps a refusal of Zulip' do
     expect_next_instance_of(Gitlab::Zulip::Client) do |client|
-      expect(client).to receive(:create_organization).and_raise(Gitlab::Zulip::Client::Error, 'refused')
+      expect(client).to receive(:create_organization).and_raise(Gitlab::Zulip::Client::Rejected, 'refused')
     end
 
     described_class.new.perform(organization.id)
 
     expect(organization.reload).to have_attributes(status: 'failed', last_error: 'refused')
+  end
+
+  it 'stays pending and is retried when Zulip cannot be reached' do
+    expect_next_instance_of(Gitlab::Zulip::Client) do |client|
+      expect(client).to receive(:create_organization).and_raise(Gitlab::Zulip::Client::Error, 'down')
+    end
+
+    expect { described_class.new.perform(organization.id) }.to raise_error(Gitlab::Zulip::Client::Error)
+    expect(organization.reload).to have_attributes(status: 'pending', last_error: 'down')
   end
 end
