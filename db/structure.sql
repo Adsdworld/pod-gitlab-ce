@@ -22199,6 +22199,26 @@ CREATE SEQUENCE ghost_user_migrations_id_seq
 
 ALTER SEQUENCE ghost_user_migrations_id_seq OWNED BY ghost_user_migrations.id;
 
+CREATE TABLE github_sync_apps (
+    id bigint NOT NULL,
+    app_id bigint NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    private_key jsonb NOT NULL,
+    webhook_secret jsonb NOT NULL,
+    namespace_id bigint,
+    created_by_id bigint
+);
+
+CREATE SEQUENCE github_sync_apps_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE github_sync_apps_id_seq OWNED BY github_sync_apps.id;
+
 CREATE TABLE gitlab_subscription_histories (
     id bigint NOT NULL,
     gitlab_subscription_created_at timestamp with time zone,
@@ -30718,6 +30738,51 @@ CREATE TABLE project_uploads (
     CONSTRAINT check_d5b2a170a1 CHECK ((project_id IS NOT NULL))
 );
 
+CREATE TABLE project_upstream_refs (
+    id bigint NOT NULL,
+    project_upstream_id bigint NOT NULL,
+    project_id bigint NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    ref text NOT NULL,
+    sha text,
+    hub_sha text,
+    CONSTRAINT check_9f3f0697b7 CHECK ((char_length(ref) <= 1024)),
+    CONSTRAINT check_c4a66e4bfc CHECK ((char_length(sha) <= 64)),
+    CONSTRAINT check_ece6dff169 CHECK ((char_length(hub_sha) <= 64))
+);
+
+CREATE SEQUENCE project_upstream_refs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE project_upstream_refs_id_seq OWNED BY project_upstream_refs.id;
+
+CREATE TABLE project_upstreams (
+    id bigint NOT NULL,
+    project_id bigint NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    last_synced_at timestamp with time zone,
+    enabled boolean DEFAULT true NOT NULL,
+    repository text NOT NULL,
+    last_error text,
+    CONSTRAINT check_ab076936e7 CHECK ((char_length(last_error) <= 1024)),
+    CONSTRAINT check_df51664c74 CHECK ((char_length(repository) <= 255))
+);
+
+CREATE SEQUENCE project_upstreams_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE project_upstreams_id_seq OWNED BY project_upstreams.id;
+
 CREATE TABLE project_wiki_repositories (
     id bigint NOT NULL,
     project_id bigint NOT NULL,
@@ -38493,6 +38558,8 @@ ALTER TABLE ONLY geo_nodes ALTER COLUMN id SET DEFAULT nextval('geo_nodes_id_seq
 
 ALTER TABLE ONLY ghost_user_migrations ALTER COLUMN id SET DEFAULT nextval('ghost_user_migrations_id_seq'::regclass);
 
+ALTER TABLE ONLY github_sync_apps ALTER COLUMN id SET DEFAULT nextval('github_sync_apps_id_seq'::regclass);
+
 ALTER TABLE ONLY gitlab_subscription_histories ALTER COLUMN id SET DEFAULT nextval('gitlab_subscription_histories_id_seq'::regclass);
 
 ALTER TABLE ONLY gitlab_subscriptions ALTER COLUMN id SET DEFAULT nextval('gitlab_subscriptions_id_seq'::regclass);
@@ -39112,6 +39179,10 @@ ALTER TABLE ONLY project_topic_upload_states ALTER COLUMN id SET DEFAULT nextval
 ALTER TABLE ONLY project_topics ALTER COLUMN id SET DEFAULT nextval('project_topics_id_seq'::regclass);
 
 ALTER TABLE ONLY project_upload_states ALTER COLUMN id SET DEFAULT nextval('project_upload_states_id_seq'::regclass);
+
+ALTER TABLE ONLY project_upstream_refs ALTER COLUMN id SET DEFAULT nextval('project_upstream_refs_id_seq'::regclass);
+
+ALTER TABLE ONLY project_upstreams ALTER COLUMN id SET DEFAULT nextval('project_upstreams_id_seq'::regclass);
 
 ALTER TABLE ONLY project_wiki_repositories ALTER COLUMN id SET DEFAULT nextval('project_wiki_repositories_id_seq'::regclass);
 
@@ -42081,6 +42152,9 @@ ALTER TABLE ONLY geo_nodes
 ALTER TABLE ONLY ghost_user_migrations
     ADD CONSTRAINT ghost_user_migrations_pkey PRIMARY KEY (id);
 
+ALTER TABLE ONLY github_sync_apps
+    ADD CONSTRAINT github_sync_apps_pkey PRIMARY KEY (id);
+
 ALTER TABLE ONLY gitlab_subscription_histories
     ADD CONSTRAINT gitlab_subscription_histories_pkey PRIMARY KEY (id);
 
@@ -43304,6 +43378,12 @@ ALTER TABLE ONLY project_upload_states
 
 ALTER TABLE ONLY project_uploads
     ADD CONSTRAINT project_uploads_pkey PRIMARY KEY (id, model_type);
+
+ALTER TABLE ONLY project_upstream_refs
+    ADD CONSTRAINT project_upstream_refs_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY project_upstreams
+    ADD CONSTRAINT project_upstreams_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY project_wiki_repositories
     ADD CONSTRAINT project_wiki_repositories_pkey PRIMARY KEY (id);
@@ -49936,6 +50016,10 @@ CREATE INDEX index_gin_ci_pending_builds_on_namespace_traversal_ids ON ci_pendin
 
 CREATE INDEX index_gin_sec_namespace_mirrors_on_traversal_ids ON sec_namespace_mirrors USING gin (traversal_ids);
 
+CREATE UNIQUE INDEX index_github_sync_apps_on_app_id ON github_sync_apps USING btree (app_id);
+
+CREATE UNIQUE INDEX index_github_sync_apps_on_namespace_id ON github_sync_apps USING btree (namespace_id);
+
 CREATE INDEX index_gitlab_subscription_histories_on_end_date ON gitlab_subscription_histories USING btree (end_date);
 
 CREATE INDEX index_gitlab_subscription_histories_on_gitlab_subscription_id ON gitlab_subscription_histories USING btree (gitlab_subscription_id);
@@ -52053,6 +52137,12 @@ CREATE INDEX index_project_upload_states_pending_verification ON project_upload_
 CREATE UNIQUE INDEX index_project_uploads_on_id ON project_uploads USING btree (id);
 
 CREATE INDEX index_project_uploads_on_project_id_and_id ON project_uploads USING btree (project_id, id);
+
+CREATE INDEX index_project_upstream_refs_on_project_id ON project_upstream_refs USING btree (project_id);
+
+CREATE UNIQUE INDEX index_project_upstream_refs_on_project_upstream_id_and_ref ON project_upstream_refs USING btree (project_upstream_id, ref);
+
+CREATE UNIQUE INDEX index_project_upstreams_on_project_id_and_repository ON project_upstreams USING btree (project_id, repository);
 
 CREATE UNIQUE INDEX index_project_user_callouts_feature ON user_project_callouts USING btree (user_id, feature_name, project_id);
 
@@ -58945,6 +59035,9 @@ ALTER TABLE ONLY namespace_cluster_agent_mappings
 ALTER TABLE ONLY ai_catalog_items
     ADD CONSTRAINT fk_128a8d1e59 FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY github_sync_apps
+    ADD CONSTRAINT fk_12a844c36c FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE SET NULL;
+
 ALTER TABLE ONLY cluster_agent_url_configurations
     ADD CONSTRAINT fk_12d4a33b65 FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL;
 
@@ -61060,6 +61153,9 @@ ALTER TABLE ONLY merge_request_metrics
 ALTER TABLE ONLY packages_nuget_dependency_link_metadata
     ADD CONSTRAINT fk_ae9b989220 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY github_sync_apps
+    ADD CONSTRAINT fk_aed20a129a FOREIGN KEY (namespace_id) REFERENCES namespaces(id) ON DELETE CASCADE;
+
 ALTER TABLE ONLY cd_rollout_incoming_events
     ADD CONSTRAINT fk_aed5d1966b FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
 
@@ -61339,6 +61435,9 @@ ALTER TABLE ONLY user_group_callouts
 ALTER TABLE ONLY targeted_message_dismissals
     ADD CONSTRAINT fk_c3ccbe51e2 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY project_upstream_refs
+    ADD CONSTRAINT fk_c3ee99411c FOREIGN KEY (project_upstream_id) REFERENCES project_upstreams(id) ON DELETE CASCADE;
+
 ALTER TABLE ONLY dependency_list_export_part_upload_states
     ADD CONSTRAINT fk_c4038b8586 FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
 
@@ -61549,6 +61648,9 @@ ALTER TABLE ONLY boards_epic_user_preferences
 ALTER TABLE ONLY catalog_bundled_resource_components
     ADD CONSTRAINT fk_d3c7ceb004 FOREIGN KEY (catalog_bundled_resource_id) REFERENCES catalog_bundled_resources(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY project_upstreams
+    ADD CONSTRAINT fk_d3ca5b8269 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
+
 ALTER TABLE ONLY user_admin_roles
     ADD CONSTRAINT fk_d3e201cb93 FOREIGN KEY (admin_role_id) REFERENCES admin_roles(id) ON DELETE CASCADE;
 
@@ -61749,6 +61851,9 @@ ALTER TABLE ONLY note_duo_metadata
 
 ALTER TABLE ONLY approval_merge_request_rules
     ADD CONSTRAINT fk_e33a9aaf67 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY project_upstream_refs
+    ADD CONSTRAINT fk_e3421335d9 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY cd_version_set_entries
     ADD CONSTRAINT fk_e3b06cd466 FOREIGN KEY (artifact_source_id) REFERENCES cd_artifact_sources(id) ON DELETE CASCADE;
