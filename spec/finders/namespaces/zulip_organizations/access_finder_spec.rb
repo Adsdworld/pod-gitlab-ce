@@ -23,8 +23,8 @@ RSpec.describe Namespaces::ZulipOrganizations::AccessFinder, feature_category: :
     )
   end
 
-  it 'ignores an address linked by someone who is not an administrator' do
-    owned.zulip_organization.update!(source: :linked, created_by: user)
+  it 'ignores an address that was linked by hand' do
+    owned.zulip_organization.update!(source: :linked)
 
     expect(access.pluck(:url)).to eq([joined.zulip_organization.url])
   end
