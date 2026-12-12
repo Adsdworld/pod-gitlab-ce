@@ -17,7 +17,7 @@ Branches: `upstream/19.6` is the release as published, `custom/19.6` is the rele
 Internet / LAN ──▶  Caddy  ──┬─▶ gitlab.$DOMAIN     ─▶ workhorse ─▶ webservice, sidekiq ─▶ gitaly, postgres, redis
                              ├─▶ registry.$DOMAIN   ─▶ container registry
                              ├─▶ headlamp.$DOMAIN   ─▶ Kubernetes dashboard
-                             └─▶ *.apps.$DOMAIN     ─▶ Traefik, inside k3s ─▶ your applications
+                             └─▶ *.<owner>.apps.k3s.$DOMAIN ─▶ Traefik, inside k3s ─▶ your applications
 
  runner ── runs the CI jobs, with the Docker socket of the host
  k3s-1, k3s-2, k3s-3 ── Kubernetes, three servers with embedded etcd
@@ -28,7 +28,7 @@ Internet / LAN ──▶  Caddy  ──┬─▶ gitlab.$DOMAIN     ─▶ workh
 - **One name per use**, all under `DOMAIN`. The names have to resolve to the server.
 - **GitLab is the identity provider.** Its accounts sign in to GitLab and to Kubernetes (OpenID). Who may
   do what in Kubernetes is decided by two GitLab groups, `k8s-admins` and `k8s-viewers`.
-- **Kubernetes is where applications run.** An application declares `<name>.apps.$DOMAIN` in its
+- **Kubernetes is where applications run.** An application declares `<name>.<owner>.apps.k3s.$DOMAIN` in its
   `Ingress`; Traefik routes it and Caddy gets its certificate the first time the name is visited.
 - **The images are ours.** GitHub builds them from these sources and publishes them on ghcr.io, so the
   server only needs the compose file.
@@ -50,8 +50,8 @@ In this order, each step on the one before.
 
 1. **A domain on each GitLab group.** A text field in the header of a group, saved with the group. Only the owners
    of a top-level group edit it. Nothing uses the value yet.
-2. **Caddy asks GitLab.** Caddy gets certificates for `*.apps.k3s.<domain>` of every group which has a domain,
-   without restarting the stack, instead of the single `*.apps.$DOMAIN` of today.
+2. **Caddy asks GitLab.** Caddy gets certificates for the applications of every group which has a domain,
+   without restarting the stack, instead of the owners of `FLUX_REPOS` only.
 3. **A deployment from the CI into Kubernetes.** A project describes its application (`gitlab-cd.yml`: pods,
    ports, names) and a job deploys it into the namespace of its group. The runner gets credentials limited to
    that namespace.
@@ -92,9 +92,9 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 
 | Variable | Effect |
 |---|---|
-| `DOMAIN` | required: `gitlab.`, `registry.`, `headlamp.` and `*.apps.` under it |
+| `DOMAIN` | required: `gitlab.`, `registry.`, `headlamp.` and `*.<owner>.apps.k3s.` under it |
 | `LOCAL_CERTS` | certificates signed by Caddy, by default. Set it empty for Let's Encrypt, with a domain which points to the server |
-| `DUCKDNS_API_TOKEN` | Let's Encrypt with the DNS challenge on a DuckDNS `DOMAIN`: one wildcard certificate `*.$DOMAIN` for `gitlab.`, `registry.` and `headlamp.`, so their names stay out of the Certificate Transparency logs and no inbound port is needed. Needs `LOCAL_CERTS` set empty. The `*.apps.` names are not served in this mode: DuckDNS keeps one TXT value per domain, so a second wildcard needs a second DuckDNS domain |
+| `DUCKDNS_API_TOKEN` | Let's Encrypt with the DNS challenge on a DuckDNS `DOMAIN`: one wildcard certificate `*.$DOMAIN` for `gitlab.`, `registry.` and `headlamp.`, so their names stay out of the Certificate Transparency logs and no inbound port is needed. Needs `LOCAL_CERTS` set empty. One more wildcard `*.<owner>.apps.k3s.$DOMAIN` for each owner of `FLUX_REPOS`. DuckDNS keeps one TXT value per domain, so wildcards asked at the same time may need a retry of Caddy |
 | `CADDY_IMAGE` | image of Caddy: `ghcr.io/adsdworld/container-caddy-duckdns:latest` by default, Caddy with the DuckDNS module (the official `caddy:2` works without `DUCKDNS_API_TOKEN`) |
 | `GITLAB_TAG` | version of our images: `custom-19.6` by default, a release tag or a commit |
 | `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups, `k8s-admins` and `k8s-viewers` |
@@ -122,7 +122,9 @@ FLUX_REPOS=ssh://git@github.com/owner/repo.git//folder,https://github.com/owner/
 
 A list of repositories, separated by commas. After `//` comes the folder of the repository to apply, its root
 without it, and after `?ref=` the branch, `main` without it. Each namespace holds a ConfigMap `stack` whose
-`values.yaml` gives `stack.domain`, for the `valuesFrom` of a HelmRelease. At each `docker compose up`, once the three nodes are ready, the service `flux`
+`values.yaml` gives `stack.domain`, `stack.appsDomain` (`<owner>.apps.k3s.$DOMAIN`) and `stack.host`
+(`<repository>.<owner>.apps.k3s.$DOMAIN`), for the `valuesFrom` of a HelmRelease. The names of the `Ingress` of a
+repository must end with its `appsDomain`. At each `docker compose up`, once the three nodes are ready, the service `flux`
 installs Flux and tells it to follow each repository. Then Flux applies what the repository says, and keeps doing it.
 
 The keys of a repository are in `FLUX_KEYS_DIR`, outside the stack, so that a reset keeps them:
