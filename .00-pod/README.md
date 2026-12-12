@@ -121,7 +121,9 @@ FLUX_REPOS=ssh://git@github.com/owner/repo.git//folder,https://github.com/owner/
 ```
 
 A list of repositories, separated by commas. After `//` comes the folder of the repository to apply, its root
-without it, and after `?ref=` the branch, `main` without it. Each namespace holds a ConfigMap `stack` whose
+without it. After `?` come options separated by `&`: `ref=<branch>`, `main` without it, and `oidc=<path>` for the
+sign-in with GitLab: GitLab gets an application whose redirection is `https://<stack.host><path>`, and the namespace
+a Secret `stack-oidc` with `client_id`, `client_secret` and `issuer`; `stack.issuer` is then set. Each namespace holds a ConfigMap `stack` whose
 `values.yaml` gives `stack.domain`, `stack.appsDomain` (`<owner>.apps.k3s.$DOMAIN`) and `stack.host`
 (`<repository>.<owner>.apps.k3s.$DOMAIN`), for the `valuesFrom` of a HelmRelease. The names of the `Ingress` of a
 repository must end with its `appsDomain`. At each `docker compose up`, once the three nodes are ready, the service `flux`
