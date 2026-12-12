@@ -3,6 +3,14 @@
 = form_errors(@group)
 = render 'shared/groups/group_name_and_path_fields', f: f, autofocus: true, new_subgroup: !!parent
 
+- unless parent
+  .row
+    .form-group.gl-form-group.gl-col-sm-12
+      = f.label :domain, s_('GroupDomain|Domain'), class: 'label-bold'
+      = f.text_field :domain, class: 'form-control gl-form-input gl-form-input-xl', placeholder: 'example.com', maxlength: NamespaceSetting::MAX_DOMAIN_LENGTH, autocomplete: 'off', data: { testid: 'group-domain-field' }
+      %p.form-text.gl-text-subtle
+        = s_('GroupDomain|The domain name of this group, for example example.com.')
+
 .row
   .form-group.gl-form-group.gl-col-sm-12
     %label.label-bold
