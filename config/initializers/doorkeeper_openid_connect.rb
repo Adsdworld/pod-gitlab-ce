@@ -87,6 +87,9 @@ Doorkeeper::OpenidConnect.configure do
       o.claim(:groups_direct, response: [:id_token]) do |user|
         user.direct_groups_full_paths
       end
+      o.claim(:zulip_organizations, response: [:user_info]) do |user|
+        Namespaces::ZulipOrganizations::AccessFinder.new(user).execute.presence
+      end
       o.claim('https://gitlab.org/claims/groups/owner') do |user|
         user.owned_groups.joins(:route).with_route
         .allow_cross_joins_across_databases(url: "https://gitlab.com/gitlab-org/gitlab/-/issues/420046")

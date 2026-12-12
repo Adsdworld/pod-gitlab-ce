@@ -440,6 +440,7 @@ class User < ApplicationRecord
   before_save :ensure_namespace_correct # in case validation is skipped
   after_update :username_changed_hook, if: :saved_change_to_username?
   after_destroy :post_destroy_hook
+  after_destroy :sync_zulip_state
   after_destroy :remove_key_cache
   after_save if: -> { (saved_change_to_email? || saved_change_to_confirmed_at?) && confirmed? } do
     email_to_confirm = self.emails.find_by(email: self.email)
@@ -671,6 +672,10 @@ class User < ApplicationRecord
       !Gitlab::Database.read_only?
     end
 
+    after_transition any => any do |user|
+      user.sync_zulip_state
+    end
+
     # rubocop: disable CodeReuse/ServiceClass
     after_transition any => :blocked do |user|
       user.run_after_commit do
@@ -876,6 +881,14 @@ class User < ApplicationRecord
 
   def preferred_language
     read_attribute('preferred_language').presence || Gitlab::CurrentSettings.default_preferred_language
+  end
+
+  def sync_zulip_state
+    user_id = id
+    address = email
+    run_after_commit do
+      ::Namespaces::ZulipOrganizations::SyncUserStateWorker.perform_async(user_id, address)
+    end
   end
 
   def active_for_authentication?

@@ -7,11 +7,20 @@ module Gitlab
       Rejected = Class.new(Error)
 
       def create_organization(subdomain:, name:, owner:)
-        settings = Config.settings
-        response = Gitlab::HTTP.post(settings['api_url'],
-          headers: { 'Authorization' => "Bearer #{settings['secret']}" },
-          body: { subdomain: subdomain, name: name, owner_email: owner.email, owner_name: owner.name },
-          allow_local_requests: true, timeout: 30)
+        post(Config.settings['api_url'],
+          { subdomain: subdomain, name: name, owner_email: owner.email, owner_name: owner.name })
+      end
+
+      def set_user_state(email:, active:)
+        post(Config.settings['api_url'].sub(%r{organizations\z}, 'users'), { email: email, active: active.to_s })
+      end
+
+      private
+
+      def post(url, body)
+        response = Gitlab::HTTP.post(url,
+          headers: { 'Authorization' => "Bearer #{Config.settings['secret']}" },
+          body: body, allow_local_requests: true, timeout: 30)
 
         return if response.success?
 
