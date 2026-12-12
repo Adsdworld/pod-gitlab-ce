@@ -4,6 +4,7 @@ module Gitlab
   module Zulip
     class Client
       Error = Class.new(StandardError)
+      Rejected = Class.new(Error)
 
       def create_organization(subdomain:, name:, owner:)
         settings = Config.settings
@@ -14,7 +15,8 @@ module Gitlab
 
         return if response.success?
 
-        raise Error, "Zulip answered #{response.code}: #{response.parsed_response.try(:[], 'msg')}"
+        error = response.code.between?(400, 499) && response.code != 429 ? Rejected : Error
+        raise error, "Zulip answered #{response.code}: #{response.parsed_response.try(:[], 'msg')}"
       rescue *Gitlab::HTTP::HTTP_ERRORS => e
         raise Error, "Zulip cannot be reached: #{e.message}"
       end
