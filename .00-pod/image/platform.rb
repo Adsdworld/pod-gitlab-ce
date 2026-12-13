@@ -31,6 +31,8 @@ begin
     raise result[:message] unless result[:status] == :success
   end
 
+  project.ci_cd_settings.update!(pipeline_variables_minimum_override_role: :maintainer)
+
   agent = project.cluster_agents.find_by_name('platform') ||
     Clusters::Agents::CreateService.new(project, root, { name: 'platform' }).execute[:cluster_agent]
 
