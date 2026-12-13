@@ -392,7 +392,7 @@ configs:
           - to:
               - ipBlock:
                   cidr: 0.0.0.0/0
-                  except: [10.42.0.0/16, 10.43.0.0/16, $SUBNET.0/24]
+                  except: [10.42.0.0/16, 10.43.0.0/16, $$SUBNET.0/24]
       EOF
   flux:
     content: |
