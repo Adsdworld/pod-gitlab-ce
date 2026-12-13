@@ -1,32 +1,20 @@
 apiVersion: v1
+kind: Namespace
+metadata: {name: __CONNECTORS__}
+---
+apiVersion: v1
 kind: ServiceAccount
-metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+metadata: {name: gitlab-agent, namespace: __CONNECTORS__}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: gitlab-viewer, namespace: __CONNECTORS__}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: flux-tenant}
-subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __NAMESPACE__}]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata: {name: gitlab-agent-leases, namespace: __NAMESPACE__}
-rules:
-  - apiGroups: [coordination.k8s.io]
-    resources: [leases]
-    verbs: ["*"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata: {name: gitlab-agent-leases, namespace: __NAMESPACE__}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: gitlab-agent-leases}
-subjects:
-  - {kind: ServiceAccount, name: gitlab-agent, namespace: __NAMESPACE__}
-  - {kind: ServiceAccount, name: gitlab-viewer, namespace: __NAMESPACE__}
----
-apiVersion: v1
-kind: ServiceAccount
-metadata: {name: gitlab-viewer, namespace: __NAMESPACE__}
+subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __CONNECTORS__}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -49,21 +37,56 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: {name: gitlab-viewer, namespace: __NAMESPACE__}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: gitlab-viewer}
-subjects: [{kind: ServiceAccount, name: gitlab-viewer, namespace: __NAMESPACE__}]
+subjects: [{kind: ServiceAccount, name: gitlab-viewer, namespace: __CONNECTORS__}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: gitlab-agent-leases, namespace: __CONNECTORS__}
+rules:
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: ["*"]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: gitlab-agent-leases, namespace: __CONNECTORS__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: gitlab-agent-leases}
+subjects:
+  - {kind: ServiceAccount, name: gitlab-agent, namespace: __CONNECTORS__}
+  - {kind: ServiceAccount, name: gitlab-viewer, namespace: __CONNECTORS__}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: rollout, namespace: __CONNECTORS__}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: rollout, namespace: __CONNECTORS__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rollout}
+subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __CONNECTORS__}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
-metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+metadata: {name: connectors, namespace: __CONNECTORS__}
 spec:
-  podSelector: {matchExpressions: [{key: app, operator: In, values: [gitlab-agent, gitlab-viewer]}]}
-  policyTypes: [Egress]
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
   egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
     - to: [{ipBlock: {cidr: __SUBNET__.0/24}}]
       ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 6443}]
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+metadata: {name: gitlab-agent, namespace: __CONNECTORS__}
 spec:
   replicas: 1
   selector: {matchLabels: {app: gitlab-agent}}
@@ -85,7 +108,7 @@ spec:
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: gitlab-viewer, namespace: __NAMESPACE__}
+metadata: {name: gitlab-viewer, namespace: __CONNECTORS__}
 spec:
   replicas: 1
   selector: {matchLabels: {app: gitlab-viewer}}
