@@ -1473,6 +1473,8 @@
   - 1
 - - snowplow
   - 1
+- - sprints_sync
+  - 1
 - - ssh_keys_update_last_used_at
   - 1
 - - status_page_publish

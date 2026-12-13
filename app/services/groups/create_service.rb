@@ -86,6 +86,7 @@ module Groups
 
     def after_successful_creation_hook
       handle_crm_settings_update
+      ::Sprints::SyncWorker.schedule(@group)
     end
 
     def remove_unallowed_params

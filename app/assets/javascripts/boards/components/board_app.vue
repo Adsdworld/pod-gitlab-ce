@@ -12,6 +12,7 @@ import { listsQuery, FilterFields, GroupByParamType } from 'ee_else_ce/boards/co
 import { formatBoardLists, filterVariables, FiltersInfo } from 'ee_else_ce/boards/boards_util';
 import activeBoardItemQuery from 'ee_else_ce/boards/graphql/client/active_board_item.query.graphql';
 import errorQuery from '../graphql/client/error.query.graphql';
+import { withSprintMilestone } from '../sprint';
 import { setError } from '../graphql/cache_updates';
 
 export default {
@@ -26,23 +27,24 @@ export default {
     BoardSettingsSidebar,
     BoardTopBar,
   },
-  inject: [
-    'fullPath',
-    'initialBoardId',
-    'initialFilterParams',
-    'isIssueBoard',
-    'isGroupBoard',
-    'issuableType',
-    'boardType',
-    'hasCustomFieldsFeature',
-  ],
+  inject: {
+    fullPath: 'fullPath',
+    initialBoardId: 'initialBoardId',
+    initialFilterParams: 'initialFilterParams',
+    sprintMilestoneTitle: { default: '' },
+    isIssueBoard: 'isIssueBoard',
+    isGroupBoard: 'isGroupBoard',
+    issuableType: 'issuableType',
+    boardType: 'boardType',
+    hasCustomFieldsFeature: 'hasCustomFieldsFeature',
+  },
   data() {
     return {
       activeBoardItem: undefined,
       boardLists: {},
       activeListId: '',
       boardId: this.initialBoardId,
-      filterParams: { ...this.initialFilterParams },
+      filterParams: withSprintMilestone({ ...this.initialFilterParams }, this.sprintMilestoneTitle),
       addColumnFormVisible: false,
       isShowingEpicsSwimlanes: false,
       error: null,

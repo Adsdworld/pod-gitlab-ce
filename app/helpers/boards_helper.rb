@@ -23,7 +23,13 @@ module BoardsHelper
       multiple_boards_available: multiple_boards_available?.to_s,
       board_base_url: board_base_url,
       wi: work_items_data(board_namespace, current_user)
-    }
+    }.merge(sprint_board_data)
+  end
+
+  def sprint_board_data
+    return {} unless ::Gitlab::Sprint.enabled? && board.name == ::Gitlab::Sprint::BOARD_NAME
+
+    { sprint_milestone_title: ::Gitlab::Sprint.current.title }
   end
 
   def board_namespace
