@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: flux-tenant}
+subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __NAMESPACE__}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: gitlab-agent-leases, namespace: __NAMESPACE__}
+rules:
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: gitlab-agent-leases, namespace: __NAMESPACE__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: gitlab-agent-leases}
+subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __NAMESPACE__}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+spec:
+  podSelector: {matchLabels: {app: gitlab-agent}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: __SUBNET__.0/24}}]
+      ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 6443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gitlab-agent}}
+  template:
+    metadata: {labels: {app: gitlab-agent}}
+    spec:
+      serviceAccountName: gitlab-agent
+      hostAliases: [{ip: __SUBNET__.5, hostnames: [gitlab.__DOMAIN__]}]
+      containers:
+        - name: agentk
+          image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.2
+          args: [--token-file=/etc/agentk/token, "--kas-address=wss://gitlab.__DOMAIN__/-/kubernetes-agent/"]
+          env:
+            - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+            - {name: SERVICE_ACCOUNT_NAME, valueFrom: {fieldRef: {fieldPath: spec.serviceAccountName}}}
+          volumeMounts: [{name: token, mountPath: /etc/agentk, readOnly: true}]
+      volumes: [{name: token, secret: {secretName: gitlab-agent-token}}]

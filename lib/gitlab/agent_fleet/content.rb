@@ -42,6 +42,9 @@ module Gitlab
         root = "instances/#{instance}"
         {
           'README.md' => fleet_readme,
+          '.gitlab-ci.yml' => fleet_pipeline,
+          ".gitlab/agents/#{::Gitlab::AgentFleet::Cluster::FLEET_AGENT}/config.yaml" => fleet_agent_config,
+          'flux.yaml' => flux_objects,
           '.sops.yaml' => sops_rules,
           "#{root}/kustomization.yaml" => yaml(
             'apiVersion' => 'kustomize.config.k8s.io/v1beta1', 'kind' => 'Kustomization',
@@ -55,6 +58,46 @@ module Gitlab
         }
       end
 
+      def namespace
+        ::Gitlab::AgentFleet::Cluster.namespace_for(fleet.namespace)
+      end
+
+      def fleet_pipeline
+        yaml('flux' => {
+          'image' => { 'name' => ::Gitlab::AgentFleet::Cluster::IMAGE, 'entrypoint' => [''] },
+          'rules' => [{ 'if' => '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $FLEET_NAMESPACE' }],
+          'script' => [
+            "kubectl config use-context \"$CI_PROJECT_PATH:#{::Gitlab::AgentFleet::Cluster::FLEET_AGENT}\"",
+            "timeout 600 sh -c 'until kubectl -n \"$FLEET_NAMESPACE\" get gitrepositories > /dev/null 2>&1; do sleep 10; done'",
+            'kubectl -n "$FLEET_NAMESPACE" create secret generic sops-age --from-literal=age.agekey="$SOPS_AGE_KEY" ' \
+              '--dry-run=client -o yaml | kubectl apply -f -',
+            'kubectl -n "$FLEET_NAMESPACE" create secret generic flux-read --from-literal=username="$FLEET_READ_USER" ' \
+              '--from-literal=password="$FLEET_READ_TOKEN" --dry-run=client -o yaml | kubectl apply -f -',
+            'kubectl -n "$FLEET_NAMESPACE" create secret generic agents-read --from-literal=username="$AGENTS_READ_USER" ' \
+              '--from-literal=password="$AGENTS_READ_TOKEN" --dry-run=client -o yaml | kubectl apply -f -',
+            'kubectl -n "$FLEET_NAMESPACE" apply -f flux.yaml'
+          ]
+        })
+      end
+
+      def flux_objects
+        repository = {
+          'apiVersion' => 'source.toolkit.fluxcd.io/v1', 'kind' => 'GitRepository',
+          'metadata' => { 'name' => 'flux-repo' },
+          'spec' => { 'interval' => '1m', 'url' => fleet.fleet_project.http_url_to_repo,
+                      'ref' => { 'branch' => 'main' }, 'secretRef' => { 'name' => 'flux-read' } }
+        }
+        kustomization = {
+          'apiVersion' => 'kustomize.toolkit.fluxcd.io/v1', 'kind' => 'Kustomization',
+          'metadata' => { 'name' => 'flux-repo' },
+          'spec' => { 'interval' => '5m', 'path' => "./instances/#{instance}", 'prune' => true,
+                      'serviceAccountName' => 'flux', 'targetNamespace' => namespace,
+                      'sourceRef' => { 'kind' => 'GitRepository', 'name' => 'flux-repo' },
+                      'decryption' => { 'provider' => 'sops', 'secretRef' => { 'name' => 'sops-age' } } }
+        }
+        yaml(repository) + yaml(kustomization)
+      end
+
       def sops_rules
         yaml('creation_rules' => [{
           'path_regex' => '.*\.sops\.yaml$', 'encrypted_regex' => '^(data|stringData)$', 'age' => public_key
@@ -63,7 +106,8 @@ module Gitlab
 
       def claude_secret
         values = yaml('claude' => { 'tokens' => [fleet.token].compact })
-        yaml('apiVersion' => 'v1', 'kind' => 'Secret', 'metadata' => { 'name' => 'claude-tokens' },
+        yaml('apiVersion' => 'v1', 'kind' => 'Secret',
+          'metadata' => { 'name' => 'claude-tokens', 'namespace' => namespace },
           'type' => 'Opaque', 'stringData' => { 'values.yaml' => values })
       end
 
@@ -223,6 +267,19 @@ module Gitlab
           ```
 
           Never commit a key, nor a secret which is not encrypted.
+
+          ## Deployment
+
+          The job `flux` of `.gitlab-ci.yml` registers this project in the Flux of the namespace of the fleet,
+          through the GitLab agent `fleet`. Flux then follows `main`: a merged change is applied without a new job.
+        TEXT
+      end
+
+      def fleet_agent_config
+        <<~TEXT
+          ci_access:
+            projects:
+              - id: #{fleet.fleet_project.full_path}
         TEXT
       end
     end
