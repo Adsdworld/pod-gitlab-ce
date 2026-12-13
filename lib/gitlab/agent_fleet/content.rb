@@ -132,7 +132,7 @@ module Gitlab
         yaml('apiVersion' => 'kustomize.toolkit.fluxcd.io/v1', 'kind' => 'Kustomization',
           'metadata' => { 'name' => 'agent-config-hello-world' },
           'spec' => { 'interval' => '5m', 'sourceRef' => { 'kind' => 'GitRepository', 'name' => 'agents' },
-                      'path' => './hello-world', 'prune' => true })
+                      'path' => './hello-world', 'prune' => true, 'targetNamespace' => namespace })
       end
 
       def defaults
