@@ -170,7 +170,7 @@ services:
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       WORKER_PROCESSES: "2"
-      DEFAULT_LABELS: "${DEFAULT_LABELS-priorité::haute,priorité::moyenne,priorité::basse,type::bug,type::fonctionnalité,type::documentation,rust,typescript,python,go}"
+      DEFAULT_LABELS: "${DEFAULT_LABELS-priorité::haute,priorité::moyenne,priorité::basse,type::bug,type::fonctionnalité,type::documentation,type::support,type::commercial,type::technique,client,rust,typescript,python,go}"
       SCOPED_LABELS: ${SCOPED_LABELS-1}
       BOARD_LABELS: "${BOARD_LABELS-statut::disponible,statut::en cours,statut::en attente}"
       SPRINT_TIME_ZONE: ${SPRINT_TIME_ZONE-Europe/Paris}
@@ -184,7 +184,7 @@ services:
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       SIDEKIQ_CONCURRENCY: "10"
-      DEFAULT_LABELS: "${DEFAULT_LABELS-priorité::haute,priorité::moyenne,priorité::basse,type::bug,type::fonctionnalité,type::documentation,rust,typescript,python,go}"
+      DEFAULT_LABELS: "${DEFAULT_LABELS-priorité::haute,priorité::moyenne,priorité::basse,type::bug,type::fonctionnalité,type::documentation,type::support,type::commercial,type::technique,client,rust,typescript,python,go}"
       SCOPED_LABELS: ${SCOPED_LABELS-1}
       BOARD_LABELS: "${BOARD_LABELS-statut::disponible,statut::en cours,statut::en attente}"
       SPRINT_TIME_ZONE: ${SPRINT_TIME_ZONE-Europe/Paris}
