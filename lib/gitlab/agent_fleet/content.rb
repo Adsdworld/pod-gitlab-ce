@@ -90,7 +90,8 @@ module Gitlab
               '--from-literal=password="$FLEET_READ_TOKEN" --dry-run=client -o yaml | kubectl apply -f -',
             'kubectl -n "$FLEET_NAMESPACE" create secret generic agents-read --from-literal=username="$AGENTS_READ_USER" ' \
               '--from-literal=password="$AGENTS_READ_TOKEN" --dry-run=client -o yaml | kubectl apply -f -',
-            'kubectl -n "$FLEET_NAMESPACE" apply -f flux.yaml'
+            'kubectl -n "$FLEET_NAMESPACE" apply -f flux.yaml',
+            'kubectl -n "$FLEET_NAMESPACE" rollout status deploy/gitlab-viewer --timeout=300s'
           ]
         })
       end
