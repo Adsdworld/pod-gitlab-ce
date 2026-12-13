@@ -131,7 +131,8 @@ services:
         /scripts/db-migrate &&
         /srv/gitlab/bin/rails runner /pod/bin/settings.rb &&
         /srv/gitlab/bin/rails runner /pod/bin/runners.rb &&
-        /srv/gitlab/bin/rails runner /pod/bin/oidc.rb
+        /srv/gitlab/bin/rails runner /pod/bin/oidc.rb &&
+        /srv/gitlab/bin/rails runner /pod/bin/platform.rb
     environment:
       <<: *environment
       FLUX_REPOS: ${FLUX_REPOS-}
@@ -316,6 +317,8 @@ services:
     configs:
       - source: flux
         target: /flux.sh
+      - source: tenant
+        target: /tenant.sh
     depends_on:
       k3s-1: {condition: service_healthy}
       k3s-2: {condition: service_healthy}
@@ -344,14 +347,56 @@ services:
         aliases: ["gitlab.${DOMAIN}", "registry.${DOMAIN}"]
 
 configs:
+  tenant:
+    content: |
+      set -eu
+      APPS_DOMAIN=$$(printf '%s' "$$OWNER" | tr 'A-Z' 'a-z').apps.k3s.$$DOMAIN
+      kubectl apply -f - > /dev/null <<EOF
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: $$NS
+        labels: {pod-gitlab/flux-tenant: "true"}
+        annotations: {pod-gitlab/flux-repo: "$$URL", pod-gitlab/apps-domain: "$$APPS_DOMAIN"}
+      ---
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: {name: flux, namespace: $$NS}
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata: {name: flux, namespace: $$NS}
+      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: flux-tenant}
+      subjects: [{kind: ServiceAccount, name: flux, namespace: $$NS}]
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata: {name: owner, namespace: $$NS}
+      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
+      subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "gitlab:$$OWNER"}]
+      ---
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: tenant, namespace: $$NS}
+      spec:
+        podSelector: {}
+        policyTypes: [Ingress, Egress]
+        ingress:
+          - from:
+              - podSelector: {}
+              - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+        egress:
+          - to: [{podSelector: {}}]
+          - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+            ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+          - to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except: [10.42.0.0/16, 10.43.0.0/16, $SUBNET.0/24]
+      EOF
   flux:
     content: |
       set -eu
-      if [ -z "$$FLUX_REPOS" ]; then
-        echo "FLUX_REPOS is empty, nothing to deploy"
-        exit 0
-      fi
-
       export KUBECONFIG=/tmp/kubeconfig
       sed 's|server: https://127.0.0.1:[0-9]*|server: https://k3s-1:6443|' /var/lib/rancher/k3s/server/cred/admin.kubeconfig > $$KUBECONFIG
 
@@ -520,6 +565,54 @@ configs:
             matchLabels: {pod-gitlab/flux-tenant: "true"}
       EOF
 
+      kubectl -n flux-system create configmap stack-tenant --from-file=tenant.sh=/tenant.sh \
+        --from-literal=domain="$$DOMAIN" --from-literal=subnet="$$K8S_SUBNET_PREFIX" \
+        --dry-run=client -o yaml | kubectl apply -f - > /dev/null
+      export DOMAIN SUBNET="$$K8S_SUBNET_PREFIX"
+
+      if [ -s /oidc/platform.agent ]; then
+        kubectl apply -f - > /dev/null <<EOF
+      apiVersion: v1
+      kind: Namespace
+      metadata: {name: gitlab-agent}
+      ---
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: {name: gitlab-agent, namespace: gitlab-agent}
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata: {name: gitlab-agent-platform}
+      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+      subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: gitlab-agent}]
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: gitlab-agent, namespace: gitlab-agent}
+      spec:
+        replicas: 1
+        selector: {matchLabels: {app: gitlab-agent}}
+        template:
+          metadata: {labels: {app: gitlab-agent}}
+          spec:
+            serviceAccountName: gitlab-agent
+            hostAliases: [{ip: "$$K8S_SUBNET_PREFIX.5", hostnames: ["gitlab.$$DOMAIN"]}]
+            containers:
+              - name: agentk
+                image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.2
+                args: [--token-file=/etc/agentk/token, "--kas-address=wss://gitlab.$$DOMAIN/-/kubernetes-agent/"]
+                env:
+                  - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+                  - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+                  - {name: SERVICE_ACCOUNT_NAME, valueFrom: {fieldRef: {fieldPath: spec.serviceAccountName}}}
+                volumeMounts: [{name: token, mountPath: /etc/agentk, readOnly: true}]
+            volumes: [{name: token, secret: {secretName: gitlab-agent-token}}]
+      EOF
+        kubectl -n gitlab-agent create secret generic gitlab-agent-token --from-file=token=/oidc/platform.agent \
+          --dry-run=client -o yaml | kubectl apply -f - > /dev/null
+        echo "gitlab-agent: the agent of the pipelines of the stack is installed"
+      fi
+
       lower() { printf '%s' "$$1" | tr 'A-Z' 'a-z'; }
 
       deploy() {
@@ -575,49 +668,7 @@ configs:
         apps_domain=$$(lower "$$owner").apps.k3s.$$DOMAIN
         host=$$(lower "$$name" | tr -c 'a-z0-9-' '-' | sed 's/-*$$//').$$apps_domain
 
-        kubectl apply -f - > /dev/null <<EOF
-      apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: $$ns
-        labels: {pod-gitlab/flux-tenant: "true"}
-        annotations: {pod-gitlab/flux-repo: "$$url", pod-gitlab/apps-domain: "$$apps_domain"}
-      ---
-      apiVersion: v1
-      kind: ServiceAccount
-      metadata: {name: flux, namespace: $$ns}
-      ---
-      apiVersion: rbac.authorization.k8s.io/v1
-      kind: RoleBinding
-      metadata: {name: flux, namespace: $$ns}
-      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: flux-tenant}
-      subjects: [{kind: ServiceAccount, name: flux, namespace: $$ns}]
-      ---
-      apiVersion: rbac.authorization.k8s.io/v1
-      kind: RoleBinding
-      metadata: {name: owner, namespace: $$ns}
-      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
-      subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "gitlab:$$owner"}]
-      ---
-      apiVersion: networking.k8s.io/v1
-      kind: NetworkPolicy
-      metadata: {name: tenant, namespace: $$ns}
-      spec:
-        podSelector: {}
-        policyTypes: [Ingress, Egress]
-        ingress:
-          - from:
-              - podSelector: {}
-              - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
-        egress:
-          - to: [{podSelector: {}}]
-          - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
-            ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
-          - to:
-              - ipBlock:
-                  cidr: 0.0.0.0/0
-                  except: [10.42.0.0/16, 10.43.0.0/16, $$K8S_SUBNET_PREFIX.0/24]
-      EOF
+        NS="$$ns" URL="$$url" OWNER="$$owner" sh /tenant.sh
 
         if [ "$$scheme" = ssh ]; then
           flux create secret git flux-repo --namespace="$$ns" --url="$$url" --private-key-file="$$keys/deploy-key" > /dev/null
