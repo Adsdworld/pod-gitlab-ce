@@ -11,6 +11,7 @@ module Boards
         return ServiceResponse.error(message: "You don't have the permission to create a board for this resource.")
       end
 
+      name_sprint_board
       create_board!
     end
 
@@ -18,6 +19,12 @@ module Boards
 
     def can_create_board?
       parent_board_collection.empty? || parent.multiple_issue_boards_available?
+    end
+
+    def name_sprint_board
+      return unless ::Gitlab::Sprint.enabled? && parent_board_collection.empty?
+
+      params[:name] ||= ::Gitlab::Sprint::BOARD_NAME
     end
 
     def create_board!
@@ -30,6 +37,7 @@ module Boards
       board.tap do |created_board|
         created_board.lists.create(list_type: :backlog)
         created_board.lists.create(list_type: :closed)
+        ::Boards::AddLabelColumnsService.new(created_board).execute
       end
 
       ServiceResponse.success(payload: { board: board })

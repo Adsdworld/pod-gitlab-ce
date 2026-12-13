@@ -388,6 +388,45 @@ describe('BoardFilteredSearch', () => {
     });
   });
 
+  describe('on the sprint board', () => {
+    const milestoneToken = (data) => ({
+      type: TOKEN_TYPE_MILESTONE,
+      value: { data, operator: '=' },
+    });
+    const lastSubmitted = () => wrapper.emitted('submit-filters').at(-1)[0];
+    const filter = (values) => findFilteredSearch().vm.$emit('on-filter', values);
+
+    beforeEach(() => {
+      setWindowLocation('http://test.host/');
+      updateHistory.mockImplementation(({ url }) => setWindowLocation(url));
+      createComponent({
+        initialFilterParams: { milestoneTitle: '26.50' },
+        provide: { sprintMilestoneTitle: '26.50' },
+      });
+    });
+
+    it('keeps the milestone of the sprint out of the URL', () => {
+      filter([milestoneToken('26.50')]);
+
+      expect(updateHistory.mock.calls.at(-1)[0].url).toBe('http://test.host/');
+      expect(lastSubmitted()).toEqual({ milestoneTitle: '26.50' });
+    });
+
+    it('writes another milestone in the URL', () => {
+      filter([milestoneToken('27.10')]);
+
+      expect(updateHistory.mock.calls.at(-1)[0].url).toBe(
+        'http://test.host/?milestone_title=27.10',
+      );
+    });
+
+    it('does not select the milestone of the sprint again once removed', () => {
+      filter([]);
+
+      expect(lastSubmitted()).toEqual({});
+    });
+  });
+
   describe('when iteration is passed a wildcard value with a cadence id', () => {
     const url = (arg) => `http://test.host/?iteration_id=${arg}&iteration_cadence_id=1349`;
 

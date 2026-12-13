@@ -3330,8 +3330,8 @@ class Project < ApplicationRecord
   end
 
   # Overridden in EE::Project
-  def licensed_feature_available?(_feature)
-    false
+  def licensed_feature_available?(feature)
+    feature == :scoped_labels && ::Gitlab::ScopedLabels.enabled?
   end
 
   def licensed_features
