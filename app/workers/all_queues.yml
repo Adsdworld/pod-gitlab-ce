@@ -3033,6 +3033,16 @@
   :idempotent: true
   :tags: []
   :queue_namespace: :pipeline_processing
+- :name: namespaces_agent_fleets_provision
+  :worker_name: Namespaces::AgentFleets::ProvisionWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace: 
 - :name: namespaces_zulip_organizations_provision
   :worker_name: Namespaces::ZulipOrganizations::ProvisionWorker
   :feature_category: :groups_and_projects
