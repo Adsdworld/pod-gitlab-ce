@@ -127,6 +127,7 @@ module Namespaces
           ::Clusters::Agents::CreateService.new(project, user, { name: name }).execute[:cluster_agent]
         raise Error, 'The GitLab agent of the fleet was not created' unless agent&.persisted?
 
+        agent.agent_tokens.find_each(&:revoked!)
         result = ::Clusters::AgentTokens::CreateService.new(agent: agent, current_user: user,
           params: { name: 'fleet' }).execute
         raise Error, result.message if result.error?
@@ -141,7 +142,7 @@ module Namespaces
                       FLEET_URL: fleet.fleet_project.http_url_to_repo, FLEET_AGENT_TOKEN: token }
         result = ::Ci::CreatePipelineService.new(platform, ::User.find_by_username!('root'),
           ref: platform.default_branch_or_main,
-          variables_attributes: variables.map { |key, value| { key: key.to_s, secret_value: value } })
+          variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
           .execute(:api, ignore_skip_ci: true)
         raise Error, "platform: #{result.message}" if result.error?
       end
