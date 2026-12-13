@@ -29,6 +29,7 @@ module Gitlab
       def agents
         {
           'README.md' => agents_readme,
+          '.claude/skills/create-agent/SKILL.md' => create_agent_skill,
           'hello-world/bible.md' => hello_world_bible,
           'hello-world/kustomization.yaml' => yaml(
             'apiVersion' => 'kustomize.config.k8s.io/v1beta1', 'kind' => 'Kustomization',
@@ -133,10 +134,58 @@ module Gitlab
 
           ## Add an agent
 
+          Claude Code, opened on this project, has the skill `create-agent` for this.
+
           1. Create a folder named after the agent, with a `bible.md`: its rules, given to every run.
           2. Add a `kustomization.yaml` which builds the ConfigMap `agent-config-<agent>` from these files, as in
              `hello-world`.
           3. In `agents-fleet`, add the agent to the instance which has to run it.
+        TEXT
+      end
+
+      def create_agent_skill
+        <<~TEXT
+          ---
+          name: create-agent
+          description: Add an agent to the catalogue of this group and, when asked, run it on an instance of the fleet.
+          ---
+
+          # Create an agent
+
+          An agent is a folder of this project, and it runs only where the project `agents-fleet` says so. Ask what the
+          agent does, when it runs and what it may touch, before writing anything.
+
+          ## In this project
+
+          1. Choose a name in lower case, with digits and hyphens only.
+          2. Create `<agent>/bible.md`: what it is for, what it does on each run, what it must never do, and where it
+             writes what it did. It is given to every run.
+          3. Create `<agent>/kustomization.yaml`:
+
+             ```yaml
+             apiVersion: kustomize.config.k8s.io/v1beta1
+             kind: Kustomization
+             generatorOptions:
+               disableNameSuffixHash: true
+             configMapGenerator:
+               - name: agent-config-<agent>
+                 files:
+                   - bible.md
+             ```
+
+             Add `prompt.md`, the message of each run, and `mcp.json`, its MCP servers, to `files` when the agent has
+             them. Never write a token, a password or a key in this project.
+
+          ## In the project `agents-fleet`
+
+          For the instance which has to run it, under `instances/<instance>/`:
+
+          1. Copy `agents/hello-world.yaml` to `agents/<agent>.yaml` and replace `hello-world` with the name of the
+             agent. Set `interval`, in seconds, and `model` under `values` when they differ from `defaults.yaml`.
+          2. Add a `Kustomization` for `./<agent>` to `agent-configs.yaml`, like the one of `hello-world`.
+          3. Add `agents/<agent>.yaml` to the resources of `kustomization.yaml`.
+
+          Propose each change as a merge request: `main` of both projects is for maintainers.
         TEXT
       end
 
