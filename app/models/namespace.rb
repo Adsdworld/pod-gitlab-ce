@@ -711,8 +711,8 @@ class Namespace < ApplicationRecord
   end
 
   # Overridden in EE::Namespace
-  def licensed_feature_available?(_feature)
-    false
+  def licensed_feature_available?(feature)
+    feature == :scoped_labels && ::Gitlab::ScopedLabels.enabled?
   end
 
   def full_path_before_last_save

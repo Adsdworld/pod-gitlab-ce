@@ -22,6 +22,7 @@ module BoardsHelper
       has_missing_boards: has_missing_boards?.to_s,
       multiple_boards_available: multiple_boards_available?.to_s,
       board_base_url: board_base_url,
+      scoped_labels: ::Gitlab::ScopedLabels.enabled?.to_s,
       wi: work_items_data(board_namespace, current_user)
     }.merge(sprint_board_data)
   end

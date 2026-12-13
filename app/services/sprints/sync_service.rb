@@ -13,8 +13,8 @@ module Sprints
     def execute
       return unless ::Gitlab::Sprint.enabled?
 
-      create_milestones
       rename_default_boards
+      create_milestones
       carry_over_open_issues
     end
 
@@ -50,7 +50,10 @@ module Sprints
       boards = Board.where(project_id: project_ids)
       boards = boards.or(Board.where(group_id: group_ids)) if group?
 
-      boards.where(name: ::Gitlab::Sprint::DEFAULT_BOARD_NAME).update_all(name: ::Gitlab::Sprint::BOARD_NAME)
+      boards.where(name: ::Gitlab::Sprint::DEFAULT_BOARD_NAME).find_each do |board|
+        ::Boards::AddLabelColumnsService.new(board).execute
+        board.update_column(:name, ::Gitlab::Sprint::BOARD_NAME)
+      end
     end
 
     def carry_over_open_issues

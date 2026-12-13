@@ -37,6 +37,7 @@ module Boards
       board.tap do |created_board|
         created_board.lists.create(list_type: :backlog)
         created_board.lists.create(list_type: :closed)
+        ::Boards::AddLabelColumnsService.new(created_board).execute
       end
 
       ServiceResponse.success(payload: { board: board })
