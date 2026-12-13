@@ -5,9 +5,10 @@ module Gitlab
     class Content
       CHART_URL = 'https://github.com/Adsdworld/container-agent-claude.git'
 
-      def initialize(fleet:, public_key:)
+      def initialize(fleet:, public_key:, backup_token: nil)
         @fleet = fleet
         @public_key = public_key
+        @backup_token = backup_token
       end
 
       def files(project)
@@ -20,7 +21,7 @@ module Gitlab
 
       private
 
-      attr_reader :fleet, :public_key
+      attr_reader :fleet, :public_key, :backup_token
 
       def instance
         ENV['POD_AGENT_INSTANCE'].presence || 'default'
@@ -49,12 +50,13 @@ module Gitlab
           "#{root}/kustomization.yaml" => yaml(
             'apiVersion' => 'kustomize.config.k8s.io/v1beta1', 'kind' => 'Kustomization',
             'resources' => %w[sources.yaml agent-configs.yaml defaults.yaml secrets/claude.sops.yaml
-              agents/hello-world.yaml]),
+              secrets/backup.sops.yaml agents/hello-world.yaml]),
           "#{root}/sources.yaml" => sources,
           "#{root}/agent-configs.yaml" => agent_configs,
           "#{root}/defaults.yaml" => defaults,
           "#{root}/agents/hello-world.yaml" => hello_world_release,
-          "#{root}/secrets/claude.sops.yaml" => ::Gitlab::AgentFleet::Keys.encrypt(claude_secret, public_key)
+          "#{root}/secrets/claude.sops.yaml" => ::Gitlab::AgentFleet::Keys.encrypt(claude_secret, public_key),
+          "#{root}/secrets/backup.sops.yaml" => ::Gitlab::AgentFleet::Keys.encrypt(backup_secret, public_key)
         }
       end
 
@@ -106,10 +108,18 @@ module Gitlab
       end
 
       def claude_secret
-        values = yaml('claude' => { 'tokens' => [fleet.token].compact })
+        secret('claude-tokens', 'claude' => { 'tokens' => [fleet.token].compact })
+      end
+
+      def backup_secret
+        secret('backup-token', 'backup' => { 'enabled' => true,
+          'remoteUrl' => fleet.data_project.http_url_to_repo, 'token' => backup_token })
+      end
+
+      def secret(name, values)
         yaml('apiVersion' => 'v1', 'kind' => 'Secret',
-          'metadata' => { 'name' => 'claude-tokens', 'namespace' => namespace },
-          'type' => 'Opaque', 'stringData' => { 'values.yaml' => values })
+          'metadata' => { 'name' => name, 'namespace' => namespace },
+          'type' => 'Opaque', 'stringData' => { 'values.yaml' => yaml(values) })
       end
 
       def sources
@@ -151,7 +161,8 @@ module Gitlab
                                      'sourceRef' => { 'kind' => 'GitRepository', 'name' => 'agent-claude-chart' } } },
             'valuesFrom' => [
               { 'kind' => 'ConfigMap', 'name' => 'instance-defaults', 'valuesKey' => 'values.yaml' },
-              { 'kind' => 'Secret', 'name' => 'claude-tokens', 'valuesKey' => 'values.yaml' }
+              { 'kind' => 'Secret', 'name' => 'claude-tokens', 'valuesKey' => 'values.yaml' },
+              { 'kind' => 'Secret', 'name' => 'backup-token', 'valuesKey' => 'values.yaml' }
             ],
             'values' => { 'enabled' => true, 'agent' => 'hello-world',
                           'config' => { 'existingConfigMap' => 'agent-config-hello-world' } }
@@ -239,7 +250,11 @@ module Gitlab
           # agents-data
 
           The state of the agents, one branch for each agent and instance, `<agent>/<instance>`. It is written by the
-          backup of the agents, not by hand.
+          backup of the agents, not by hand: a second container copies `/agent/data` here every five minutes, and an
+          agent which starts with an empty volume takes it back from its branch.
+
+          It writes with the access token `agents-backup` of this project, which expires after one year. Make a new one
+          before, and put it in `secrets/backup.sops.yaml` of `agents-fleet`.
         TEXT
       end
 
