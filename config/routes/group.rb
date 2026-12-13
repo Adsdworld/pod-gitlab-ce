@@ -96,7 +96,7 @@ constraints(Namespaces::GroupUrlConstraint.new) do
     end
 
     resource :variables, only: [:show, :update]
-    resource :zulip_organization, only: [:update, :destroy]
+    resource :zulip_organization, only: [:show, :create, :update, :destroy]
 
     resources :children, only: [:index]
 

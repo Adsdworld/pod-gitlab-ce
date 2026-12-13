@@ -3,6 +3,14 @@
 = form_errors(@group)
 = render 'shared/groups/group_name_and_path_fields', f: f, autofocus: true, new_subgroup: !!parent
 
+- unless parent
+  .row
+    .form-group.gl-form-group.gl-col-sm-12
+      = f.label :domain, s_('GroupDomain|Domain'), class: 'label-bold'
+      = f.text_field :domain, class: 'form-control gl-form-input gl-form-input-xl', placeholder: 'example.com', maxlength: NamespaceSetting::MAX_DOMAIN_LENGTH, autocomplete: 'off', data: { testid: 'group-domain-field' }
+      %p.form-text.gl-text-subtle
+        = s_('GroupDomain|The domain name of this group, for example example.com.')
+
 .row
   .form-group.gl-form-group.gl-col-sm-12
     %label.label-bold
@@ -13,6 +21,13 @@
     = render 'shared/visibility_level', f: f, visibility_level: default_group_visibility, can_change_visibility_level: true, form_model: @group, with_label: false
 
 - unless parent
+  - if Gitlab::Zulip::Config.enabled?
+    .row
+      .form-group.gl-form-group.gl-col-sm-12
+        = render Pajamas::CheckboxTagComponent.new(name: :create_zulip_organization, value: '1', checkbox_options: { data: { testid: 'create-zulip-checkbox' } }) do |c|
+          - c.with_label do
+            = s_('GroupZulip|Create the Zulip organization of this group')
+
   - if Gitlab.config.mattermost.enabled
     .row
       = render 'create_chat_team', f: f

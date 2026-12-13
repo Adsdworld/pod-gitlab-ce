@@ -6,6 +6,19 @@ class Groups::ZulipOrganizationsController < Groups::ApplicationController
 
   feature_category :groups_and_projects
 
+  def show
+    Gitlab::PollingInterval.set_header(response, interval: 2_000) if group.zulip_organization&.status_pending?
+
+    render partial: 'groups/zulip'
+  end
+
+  def create
+    result = Namespaces::ZulipOrganizations::CreateService.new(group: group, current_user: current_user).execute
+
+    flash[:alert] = result.message if result.error?
+    redirect_to group_path(group)
+  end
+
   def update
     result = Namespaces::ZulipOrganizations::LinkService.new(group: group, current_user: current_user,
       params: { url: params.require(:zulip_organization)[:url] }).execute

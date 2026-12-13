@@ -96,6 +96,7 @@ class GroupsController < Groups::ApplicationController
 
     if response.success?
       successful_creation_hooks
+      create_zulip_organization
 
       notice = if @group.chat_team.present?
                  format(
@@ -182,6 +183,13 @@ class GroupsController < Groups::ApplicationController
       @group.reset
       render action: "edit"
     end
+  end
+
+  def create_zulip_organization
+    return unless Gitlab::Utils.to_boolean(params[:create_zulip_organization])
+
+    result = Namespaces::ZulipOrganizations::CreateService.new(group: @group, current_user: current_user).execute
+    flash[:alert] = result.message if result.error?
   end
 
   def edit_group_origin_location
