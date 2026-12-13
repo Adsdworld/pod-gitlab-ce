@@ -95,9 +95,17 @@ RUN rm -rf /srv/gitlab/public/assets/webpack
 COPY --from=assets --chown=git:git /webpack /srv/gitlab/public/assets/webpack
 USER git
 
+FROM debian:bookworm-slim AS secrets-tools
+ADD --checksum=sha256:e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b \
+    https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64 /tools/sops
+ADD --checksum=sha256:63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd \
+    https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz /tmp/age.tar.gz
+RUN tar -xzf /tmp/age.tar.gz -C /tmp && cp /tmp/age/age-keygen /tools/ && chmod 755 /tools/*
+
 FROM ${CNG}/gitlab-sidekiq-ce:${GITLAB_VERSION} AS sidekiq
 COPY --from=bundle --chown=git:git / /
 COPY --from=sources --chown=git:git / /srv/gitlab/
+COPY --from=secrets-tools /tools/ /usr/local/bin/
 
 FROM ${CNG}/gitlab-toolbox-ce:${GITLAB_VERSION} AS toolbox
 # first start of the compose file: configuration, instance settings, runners
