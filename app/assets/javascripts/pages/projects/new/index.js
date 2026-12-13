@@ -11,3 +11,9 @@ initReadmeCheckboxToggle();
 initNewProjectCreation();
 initNewProjectUrlSelect();
 initDeploymentTargetSelect();
+
+document.addEventListener('change', ({ target }) => {
+  if (target.matches('.js-agent-fleet-subgroup-toggle')) {
+    document.querySelector('.js-agent-fleet-subgroup').classList.toggle('hidden', !target.checked);
+  }
+});
