@@ -9089,6 +9089,22 @@ CREATE TABLE gitlab_partitions_static.issue_search_data_63 (
     namespace_id bigint
 );
 
+CREATE TABLE namespace_agent_fleets (
+    id bigint NOT NULL,
+    namespace_id bigint NOT NULL,
+    created_by_id bigint,
+    agents_project_id bigint,
+    data_project_id bigint,
+    fleet_project_id bigint,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    provider smallint DEFAULT 0 NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    last_error text,
+    token jsonb,
+    CONSTRAINT check_9963878680 CHECK ((char_length(last_error) <= 255))
+);
+
 CREATE TABLE namespace_descendants (
     namespace_id bigint NOT NULL,
     self_and_descendant_group_ids bigint[] DEFAULT ARRAY[]::bigint[] NOT NULL,
@@ -25932,6 +25948,15 @@ CREATE TABLE namespace_ai_user_memories (
     CONSTRAINT check_89f2fa259e CHECK ((char_length(content) <= 4000))
 );
 
+CREATE SEQUENCE namespace_agent_fleets_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE namespace_agent_fleets_id_seq OWNED BY namespace_agent_fleets.id;
+
 CREATE SEQUENCE namespace_ai_user_memories_id_seq
     START WITH 1
     INCREMENT BY 1
@@ -38873,6 +38898,8 @@ ALTER TABLE ONLY mobile_device_push_subscriptions ALTER COLUMN id SET DEFAULT ne
 
 ALTER TABLE ONLY namespace_admin_notes ALTER COLUMN id SET DEFAULT nextval('namespace_admin_notes_id_seq'::regclass);
 
+ALTER TABLE ONLY namespace_agent_fleets ALTER COLUMN id SET DEFAULT nextval('namespace_agent_fleets_id_seq'::regclass);
+
 ALTER TABLE ONLY namespace_ai_user_memories ALTER COLUMN id SET DEFAULT nextval('namespace_ai_user_memories_id_seq'::regclass);
 
 ALTER TABLE ONLY namespace_bans ALTER COLUMN id SET DEFAULT nextval('namespace_bans_id_seq'::regclass);
@@ -40121,6 +40148,9 @@ ALTER TABLE ONLY gitlab_partitions_static.issue_search_data_62
 
 ALTER TABLE ONLY gitlab_partitions_static.issue_search_data_63
     ADD CONSTRAINT issue_search_data_63_pkey PRIMARY KEY (project_id, issue_id);
+
+ALTER TABLE ONLY namespace_agent_fleets
+    ADD CONSTRAINT namespace_agent_fleets_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY namespace_descendants
     ADD CONSTRAINT namespace_descendants_pkey PRIMARY KEY (namespace_id);
@@ -44401,6 +44431,16 @@ CREATE INDEX index_0d837a5dda ON gitlab_partitions_static.analytics_cycle_analyt
 CREATE INDEX index_0e98daa03c ON gitlab_partitions_static.analytics_cycle_analytics_issue_stage_events_04 USING btree (stage_event_hash_id, group_id, end_event_timestamp, issue_id);
 
 CREATE INDEX index_0f28a65451 ON gitlab_partitions_static.analytics_cycle_analytics_merge_request_stage_events_09 USING btree (stage_event_hash_id, group_id, start_event_timestamp, merge_request_id) WHERE ((end_event_timestamp IS NULL) AND (state_id = 1));
+
+CREATE INDEX index_namespace_agent_fleets_on_agents_project_id ON namespace_agent_fleets USING btree (agents_project_id);
+
+CREATE INDEX index_namespace_agent_fleets_on_created_by_id ON namespace_agent_fleets USING btree (created_by_id);
+
+CREATE INDEX index_namespace_agent_fleets_on_data_project_id ON namespace_agent_fleets USING btree (data_project_id);
+
+CREATE INDEX index_namespace_agent_fleets_on_fleet_project_id ON namespace_agent_fleets USING btree (fleet_project_id);
+
+CREATE UNIQUE INDEX index_namespace_agent_fleets_on_namespace_id ON namespace_agent_fleets USING btree (namespace_id);
 
 CREATE INDEX index_namespace_zulip_organizations_on_created_by_id ON namespace_zulip_organizations USING btree (created_by_id);
 
@@ -59195,6 +59235,9 @@ ALTER TABLE ONLY project_statistics
 ALTER TABLE ONLY workforce_people
     ADD CONSTRAINT fk_19d5f9fea3 FOREIGN KEY (workforce_hierarchy_id) REFERENCES workforce_hierarchies(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY namespace_agent_fleets
+    ADD CONSTRAINT fk_1a1cf425b2 FOREIGN KEY (agents_project_id) REFERENCES projects(id) ON DELETE SET NULL;
+
 ALTER TABLE ONLY abuse_report_events
     ADD CONSTRAINT fk_1bb749b148 FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
 
@@ -59711,6 +59754,9 @@ ALTER TABLE ONLY packages_pypi_file_metadata
 ALTER TABLE ONLY wiki_page_slugs
     ADD CONSTRAINT fk_3d71295ac9 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY namespace_agent_fleets
+    ADD CONSTRAINT fk_3e31e13660 FOREIGN KEY (namespace_id) REFERENCES namespaces(id) ON DELETE CASCADE;
+
 ALTER TABLE ONLY security_orchestration_policy_rule_schedules
     ADD CONSTRAINT fk_3e78b9a150 FOREIGN KEY (namespace_id) REFERENCES namespaces(id) ON DELETE CASCADE;
 
@@ -60031,6 +60077,9 @@ ALTER TABLE ONLY work_item_custom_statuses
 
 ALTER TABLE ONLY cd_rollouts
     ADD CONSTRAINT fk_59158cc42d FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY namespace_agent_fleets
+    ADD CONSTRAINT fk_592a61ef8f FOREIGN KEY (fleet_project_id) REFERENCES projects(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY oauth_access_grants
     ADD CONSTRAINT fk_59cdb2323c FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
@@ -61379,6 +61428,9 @@ ALTER TABLE ONLY security_policy_dismissals
 ALTER TABLE ONLY wiki_page_meta_user_mentions
     ADD CONSTRAINT fk_bc155eba89 FOREIGN KEY (wiki_page_meta_id) REFERENCES wiki_page_meta(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY namespace_agent_fleets
+    ADD CONSTRAINT fk_bc16ad45eb FOREIGN KEY (data_project_id) REFERENCES projects(id) ON DELETE SET NULL;
+
 ALTER TABLE ONLY organization_detail_upload_states
     ADD CONSTRAINT fk_bc48ea7546 FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
 
@@ -61498,6 +61550,9 @@ ALTER TABLE ONLY issue_tracker_data
 
 ALTER TABLE ONLY sbom_occurrences_vulnerabilities
     ADD CONSTRAINT fk_c677cb859e FOREIGN KEY (sbom_occurrence_id) REFERENCES sbom_occurrences(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY namespace_agent_fleets
+    ADD CONSTRAINT fk_c71544691e FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY issues
     ADD CONSTRAINT fk_c78fbacd64 FOREIGN KEY (namespace_id) REFERENCES namespaces(id) ON DELETE CASCADE;

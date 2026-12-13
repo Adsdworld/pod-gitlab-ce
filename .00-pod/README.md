@@ -161,6 +161,20 @@ docker compose logs flux
 docker compose exec k3s-1 kubectl get gitrepositories,kustomizations,helmreleases -A
 ```
 
+## Agents fleets
+
+`POST /api/v4/groups/<group>/agent_fleet` creates the three projects of a fleet in a group: `agents` (how each
+agent behaves), `agents-data` (their state) and `agents-fleet` (which one runs, with which secrets). A maintainer
+or an owner of the group can do it. The parameters are optional: `token`, a Claude token; `subgroup`, the path of a
+subgroup to create the fleet in.
+
+The key of the fleet is the CI/CD variable `SOPS_AGE_KEY` of `agents-fleet`, protected, and `main` of `agents` and
+`agents-fleet` is for maintainers only. `POD_AGENT_INSTANCE` names the instance of the stack in `agents-fleet`.
+
+The New project page of a group has a card which does the same. The pipelines of the project `platform` of the administrators of Kubernetes prepare the namespace of the fleet,
+then the job `flux` of `agents-fleet` registers it in Flux. The data of the agents are saved in `agents-data` with
+an access token of this project, which expires after one year.
+
 ## What to read, in this order
 
 1. **This file**, for the shape of the stack.
@@ -190,7 +204,7 @@ the images are built again, not when the compose file restarts.
 | `webservice`, `workhorse` | web interface and API |
 | `sidekiq` | background jobs |
 | `registry` | container registry |
-| `runner` | CI jobs: runners `container` and `bash`, registered at the first start |
+| `runner` | CI jobs: runners `container`, which also takes the jobs without a tag, and `bash`, registered at the first start |
 | `caddy` | the only entry, HTTPS on 443 |
 | `k3s-1`, `k3s-2`, `k3s-3` | Kubernetes, with Traefik and Headlamp |
 | `setup`, `migrations`, `registry-migrations`, `k3s-token` | run once at each start |

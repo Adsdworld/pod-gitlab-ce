@@ -893,6 +893,8 @@
   - 1
 - - namespaces_cascade_duo_settings
   - 1
+- - namespaces_agent_fleets_provision
+  - 1
 - - namespaces_cascade_web_based_commit_signing_enabled
   - 1
 - - namespaces_free_user_cap_group_over_limit_notification

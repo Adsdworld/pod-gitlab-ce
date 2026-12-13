@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+# The project of the Kubernetes administrators whose pipelines prepare the namespaces of the agents fleets, its
+# GitLab agent with rights on the whole cluster, and the token of this agent, handed to k3s by the service flux
+require 'json'
+
+path = '/pod/oidc/platform.agent'
+return unless File.directory?(File.dirname(path))
+
+begin
+  root = User.find_by!(username: 'root')
+  group = Group.find_by_full_path(ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins'))
+  project = Gitlab::AgentFleet::Cluster.platform_project || Projects::CreateService.new(root,
+    name: Gitlab::AgentFleet::Cluster::PLATFORM_PROJECT, path: Gitlab::AgentFleet::Cluster::PLATFORM_PROJECT,
+    namespace_id: group.id, organization_id: group.organization_id,
+    visibility_level: Gitlab::VisibilityLevel::PRIVATE, auto_devops_attributes: { enabled: false }).execute
+  raise project.errors.full_messages.to_sentence unless project.persisted?
+
+  branch = project.default_branch_or_main
+  actions = Dir.glob('/pod/bin/platform/**/*', File::FNM_DOTMATCH).select { |file| File.file?(file) }.filter_map do |file|
+    name = file.delete_prefix('/pod/bin/platform/')
+    content = File.read(file).gsub('__AGENT__', "#{project.full_path}:platform")
+    blob = project.empty_repo? ? nil : project.repository.blob_at(branch, name)
+    next if blob && blob.data == content
+
+    { action: blob ? :update : :create, file_path: name, content: content }
+  end
+  if actions.any?
+    result = Files::MultiService.new(project, root, branch_name: branch, start_branch: branch,
+      commit_message: 'Update the pipeline of the stack', actions: actions).execute
+    raise result[:message] unless result[:status] == :success
+  end
+
+  project.ci_cd_settings.update!(pipeline_variables_minimum_override_role: :maintainer)
+
+  agent = project.cluster_agents.find_by_name('platform') ||
+    Clusters::Agents::CreateService.new(project, root, { name: 'platform' }).execute[:cluster_agent]
+
+  unless File.size?(path)
+    result = Clusters::AgentTokens::CreateService.new(agent: agent, current_user: root,
+      params: { name: 'stack' }).execute
+    raise result.message if result.error?
+
+    File.write(path, result.payload[:secret], perm: 0o600)
+  end
+  puts "fleets: the project #{project.full_path} is ready"
+rescue StandardError => e
+  warn "fleets: the project of the pipelines is not ready: #{e.message}"
+end
