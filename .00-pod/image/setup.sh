@@ -22,6 +22,9 @@ secret registry_http_secret rnd
 secret initial_root_password rnd 12
 secret shell_secret rnd
 secret workhorse_secret openssl rand -base64 32
+secret kas_secret openssl rand -base64 32
+secret kas_private_secret openssl rand -base64 32
+secret kas_websocket_secret openssl rand -base64 72
 [ -s registry.key ] || openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -subj /CN=gitlab-issuer \
   -keyout registry.key -out registry.crt 2>/dev/null
 
@@ -68,6 +71,12 @@ production: &base
     secret_file: /srv/gitlab/config/workhorse_secret
   monitoring:
     ip_whitelist: [127.0.0.0/8, 172.16.0.0/12]
+  gitlab_kas:
+    enabled: true
+    secret_file: /pod/config/kas_secret
+    external_url: wss://$host/-/kubernetes-agent/
+    internal_url: grpc://kas:8153
+    external_k8s_proxy_url: $url/-/kubernetes-agent/k8s-proxy/
 Y
 cat >> gitlab.yml <<Y
   registry:
@@ -77,6 +86,24 @@ cat >> gitlab.yml <<Y
     api_url: http://registry:5000
     key: /srv/gitlab/config/registry.key
     issuer: gitlab-issuer
+Y
+
+cat > kas.yaml <<Y
+gitlab:
+  address: http://workhorse:8181
+  authentication_secret_file: /pod/config/kas_secret
+agent:
+  listen: {network: tcp, address: "0.0.0.0:8150", websocket: true}
+  kubernetes_api:
+    listen: {network: tcp, address: "0.0.0.0:8154"}
+    url_path_prefix: /k8s-proxy/
+    websocket_token_secret_file: /pod/config/kas_websocket_secret
+api:
+  listen: {network: tcp, address: "0.0.0.0:8153", authentication_secret_file: /pod/config/kas_secret}
+private_api:
+  listen: {network: tcp, address: "0.0.0.0:8155", authentication_secret_file: /pod/config/kas_private_secret}
+redis:
+  server: {address: redis:6379}
 Y
 
 cat > gitaly.toml <<Y
