@@ -9,6 +9,7 @@ import NewNamespacePage from '~/vue_shared/new_namespace/new_namespace_page.vue'
 import NewProjectPushTipPopover from './new_project_push_tip_popover.vue';
 
 const CI_CD_PANEL = 'cicd_for_external_repo';
+const AGENT_FLEET_PANEL = 'create_agents_fleet';
 const IMPORT_PROJECT_PANEL = 'import_project';
 const PANELS = [
   {
@@ -48,6 +49,16 @@ const PANELS = [
     title: s__('ProjectsNew|Run CI/CD for external repository'),
     description: s__('ProjectsNew|Connect your external repository to GitLab CI/CD.'),
     imageSrc: PROJECT_RUN_CICD_PIPELINES_SVG_URL,
+  },
+  {
+    key: 'agent_fleet',
+    name: AGENT_FLEET_PANEL,
+    selector: '#agent-fleet-pane',
+    title: s__('ProjectsNew|Create an agents fleet'),
+    description: s__(
+      'ProjectsNew|Create the three projects of a fleet of agents, with the key of their secrets.',
+    ),
+    imageSrc: PROJECT_CREATE_NEW_SVG_URL,
   },
 ];
 
@@ -104,6 +115,11 @@ export default {
       required: false,
       default: true,
     },
+    canCreateAgentFleet: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
 
   computed: {
@@ -118,11 +134,11 @@ export default {
       return breadcrumbs;
     },
     availablePanels() {
-      if (this.isCiCdAvailable && this.canImportProjects) {
-        return PANELS;
-      }
-
       return PANELS.filter((panel) => {
+        if (!this.canCreateAgentFleet && panel.name === AGENT_FLEET_PANEL) {
+          return false;
+        }
+
         if (!this.canImportProjects && panel.name === IMPORT_PROJECT_PANEL) {
           return false;
         }
