@@ -151,6 +151,7 @@ services:
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       SIDEKIQ_CONCURRENCY: "10"
+      POD_AGENT_INSTANCE: ${POD_AGENT_INSTANCE:-default}
     volumes: *rails-volumes
     depends_on:
       migrations: {condition: service_completed_successfully}
