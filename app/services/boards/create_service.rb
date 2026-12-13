@@ -11,6 +11,7 @@ module Boards
         return ServiceResponse.error(message: "You don't have the permission to create a board for this resource.")
       end
 
+      name_sprint_board
       create_board!
     end
 
@@ -18,6 +19,12 @@ module Boards
 
     def can_create_board?
       parent_board_collection.empty? || parent.multiple_issue_boards_available?
+    end
+
+    def name_sprint_board
+      return unless ::Gitlab::Sprint.enabled? && parent_board_collection.empty?
+
+      params[:name] ||= ::Gitlab::Sprint::BOARD_NAME
     end
 
     def create_board!

@@ -91,6 +91,7 @@ function mountBoardApp(el) {
       fullPath,
       groupPath: wiGroupPath,
       initialFilterParams,
+      sprintMilestoneTitle: el.dataset.sprintMilestoneTitle || '',
       boardBaseUrl: el.dataset.boardBaseUrl,
       boardType,
       isGroup: boardType === NAMESPACE_GROUP,

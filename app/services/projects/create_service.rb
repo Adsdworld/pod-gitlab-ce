@@ -139,6 +139,7 @@ module Projects
       end
 
       @project.track_project_repository
+      ::Sprints::SyncWorker.schedule(@project)
 
       create_project_settings
 
