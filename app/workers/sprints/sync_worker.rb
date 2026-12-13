@@ -12,8 +12,12 @@ module Sprints
 
     PARENT_CLASSES = %w[Group Project].freeze
 
+    def self.needed?
+      ::Gitlab::Sprint.enabled? || ::Labels::AddDefaultLabelsService.titles.any?
+    end
+
     def self.schedule(parent)
-      return unless ::Gitlab::Sprint.enabled?
+      return unless needed?
 
       eligible = parent.is_a?(Group) ? parent.root? : parent.personal?
       perform_async(parent.is_a?(Group) ? 'Group' : 'Project', parent.id) if eligible
@@ -25,6 +29,7 @@ module Sprints
       parent = parent_class.constantize.find_by_id(parent_id)
       return unless parent
 
+      ::Labels::AddDefaultLabelsService.new(parent).execute
       SyncService.new(parent).execute
     end
   end

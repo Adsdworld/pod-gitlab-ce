@@ -12,7 +12,7 @@ module Sprints
     feature_category :planning_views
 
     def perform
-      return unless ::Gitlab::Sprint.enabled?
+      return unless SyncWorker.needed?
 
       Group.where(parent_id: nil).find_each { |group| SyncWorker.schedule(group) }
       Project.joins(:namespace).where(namespaces: { type: 'User' }).find_each { |project| SyncWorker.schedule(project) }

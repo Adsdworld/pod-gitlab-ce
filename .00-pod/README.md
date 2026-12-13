@@ -100,6 +100,7 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `SPRINT_TIME_ZONE` | time zone of the weekly sprints, `Europe/Paris` by default. Each top-level group and personal project gets one milestone `YY.WW` per ISO week, five years ahead, the board "Sprint planning" selects the one of the current week, and open issues of past weeks move to it. Empty: no sprints |
 | `SCOPED_LABELS` | exclusive labels, on by default: adding `key::value` to an issue or a merge request removes the other label of the same `key`. Empty: off |
 | `BOARD_LABELS` | label columns of a new board, `statut::disponible,statut::en cours,statut::en attente` by default, created on the top-level group or the personal project. Empty: no columns |
+| `DEFAULT_LABELS` | labels created on each top-level group and personal project: priorities, types and languages by default. A removed label does not come back while one label of the list remains. Empty: none |
 | `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups, `k8s-admins` and `k8s-viewers` |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 | `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`), one folder `<namespace>/<claim>` for each volume: a volume asked again under the same name, after a reset too, finds its data. Without it the data is in a Docker volume, removed with the others by a reset |
