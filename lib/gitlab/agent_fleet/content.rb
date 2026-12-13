@@ -64,6 +64,7 @@ module Gitlab
 
       def fleet_pipeline
         yaml('flux' => {
+          'tags' => ['container'],
           'image' => { 'name' => ::Gitlab::AgentFleet::Cluster::IMAGE, 'entrypoint' => [''] },
           'rules' => [{ 'if' => '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $FLEET_NAMESPACE' }],
           'script' => [
