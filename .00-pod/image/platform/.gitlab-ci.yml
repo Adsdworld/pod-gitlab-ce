@@ -14,4 +14,6 @@ prepare-fleet:
     - NS="$FLEET_NAMESPACE" OWNER="$FLEET_OWNER" URL="$FLEET_URL" sh tenant.sh
     - sed -e "s/__NAMESPACE__/$FLEET_NAMESPACE/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" fleet-agent.yaml | kubectl apply -f -
     - kubectl -n "$FLEET_NAMESPACE" create secret generic gitlab-agent-token --from-literal=token="$FLEET_AGENT_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
+    - kubectl -n "$FLEET_NAMESPACE" create secret generic gitlab-viewer-token --from-literal=token="$FLEET_VIEWER_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
     - kubectl -n "$FLEET_NAMESPACE" rollout status deploy/gitlab-agent --timeout=300s
+    - kubectl -n "$FLEET_NAMESPACE" rollout status deploy/gitlab-viewer --timeout=300s

@@ -45,6 +45,7 @@ module Gitlab
           'README.md' => fleet_readme,
           '.gitlab-ci.yml' => fleet_pipeline,
           ".gitlab/agents/#{::Gitlab::AgentFleet::Cluster::FLEET_AGENT}/config.yaml" => fleet_agent_config,
+          ".gitlab/agents/#{::Gitlab::AgentFleet::Cluster::VIEWER_AGENT}/config.yaml" => viewer_agent_config,
           'flux.yaml' => flux_objects,
           '.sops.yaml' => sops_rules,
           "#{root}/kustomization.yaml" => yaml(
@@ -69,6 +70,17 @@ module Gitlab
           'tags' => ['container'],
           'image' => { 'name' => ::Gitlab::AgentFleet::Cluster::IMAGE, 'entrypoint' => [''] },
           'rules' => [{ 'if' => '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $FLEET_NAMESPACE' }],
+          'environment' => {
+            'name' => ::Gitlab::AgentFleet::Cluster::ENVIRONMENT,
+            'kubernetes' => {
+              'agent' => "#{fleet.fleet_project.full_path}:#{::Gitlab::AgentFleet::Cluster::VIEWER_AGENT}",
+              'dashboard' => {
+                'namespace' => namespace,
+                'flux_resource_path' =>
+                  "kustomize.toolkit.fluxcd.io/v1/namespaces/#{namespace}/kustomizations/flux-repo"
+              }
+            }
+          },
           'script' => [
             "kubectl config use-context \"$CI_PROJECT_PATH:#{::Gitlab::AgentFleet::Cluster::FLEET_AGENT}\"",
             "timeout 600 sh -c 'until kubectl -n \"$FLEET_NAMESPACE\" get gitrepositories > /dev/null 2>&1; do sleep 10; done'",
@@ -288,12 +300,27 @@ module Gitlab
 
           The job `flux` of `.gitlab-ci.yml` registers this project in the Flux of the namespace of the fleet,
           through the GitLab agent `fleet`. Flux then follows `main`: a merged change is applied without a new job.
+
+          ## What runs
+
+          Operate > Environments > `production` shows the pods, their logs and the state of Flux. It reads through the
+          GitLab agent `viewer`, which changes nothing and reads no secret, for the developers of this project. The
+          agent `fleet`, which has the rights to deploy, is for the pipelines of the protected branches only.
         TEXT
       end
 
       def fleet_agent_config
         <<~TEXT
           ci_access:
+            projects:
+              - id: #{fleet.fleet_project.full_path}
+                protected_branches_only: true
+        TEXT
+      end
+
+      def viewer_agent_config
+        <<~TEXT
+          user_access:
             projects:
               - id: #{fleet.fleet_project.full_path}
         TEXT

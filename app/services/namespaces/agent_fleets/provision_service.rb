@@ -90,7 +90,10 @@ module Namespaces
         read_access(project, 'FLEET')
         read_access(fleet.agents_project, 'AGENTS')
         set_variable('FLEET_NAMESPACE', namespace, masked: false)
-        prepare_namespace(agent_token(project)) if project.empty_repo?
+        return unless project.empty_repo?
+
+        prepare_namespace(agent_token(project, ::Gitlab::AgentFleet::Cluster::FLEET_AGENT),
+          agent_token(project, ::Gitlab::AgentFleet::Cluster::VIEWER_AGENT))
       end
 
       def namespace
@@ -121,25 +124,25 @@ module Namespaces
         raise Error, "#{key}: #{variable.errors.full_messages.to_sentence}" unless variable.persisted?
       end
 
-      def agent_token(project)
-        name = ::Gitlab::AgentFleet::Cluster::FLEET_AGENT
+      def agent_token(project, name)
         agent = project.cluster_agents.find_by_name(name) ||
           ::Clusters::Agents::CreateService.new(project, user, { name: name }).execute[:cluster_agent]
-        raise Error, 'The GitLab agent of the fleet was not created' unless agent&.persisted?
+        raise Error, "The GitLab agent #{name} of the fleet was not created" unless agent&.persisted?
 
         agent.agent_tokens.find_each(&:revoked!)
         result = ::Clusters::AgentTokens::CreateService.new(agent: agent, current_user: user,
-          params: { name: 'fleet' }).execute
+          params: { name: name }).execute
         raise Error, result.message if result.error?
 
         result.payload[:secret]
       end
 
-      def prepare_namespace(token)
+      def prepare_namespace(token, viewer_token)
         platform = ::Gitlab::AgentFleet::Cluster.platform_project
         root_group = fleet.namespace.root_ancestor
         variables = { FLEET_NAMESPACE: namespace, FLEET_OWNER: root_group.path,
-                      FLEET_URL: fleet.fleet_project.http_url_to_repo, FLEET_AGENT_TOKEN: token }
+                      FLEET_URL: fleet.fleet_project.http_url_to_repo, FLEET_AGENT_TOKEN: token,
+                      FLEET_VIEWER_TOKEN: viewer_token }
         result = ::Ci::CreatePipelineService.new(platform, ::User.find_by_username!('root'),
           ref: platform.default_branch_or_main,
           variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
