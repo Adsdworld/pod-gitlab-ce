@@ -161,6 +161,18 @@ docker compose logs flux
 docker compose exec k3s-1 kubectl get gitrepositories,kustomizations,helmreleases -A
 ```
 
+## Agents fleets
+
+`POST /api/v4/groups/<group>/agent_fleet` creates the three projects of a fleet in a group: `agents` (how each
+agent behaves), `agents-data` (their state) and `agents-fleet` (which one runs, with which secrets). A maintainer
+or an owner of the group can do it. The parameters are optional: `token`, a Claude token; `subgroup`, the path of a
+subgroup to create the fleet in.
+
+The key of the fleet is the CI/CD variable `SOPS_AGE_KEY` of `agents-fleet`, protected, and `main` of `agents` and
+`agents-fleet` is for maintainers only. `POD_AGENT_INSTANCE` names the instance of the stack in `agents-fleet`.
+
+Nothing deploys a fleet on Kubernetes yet.
+
 ## What to read, in this order
 
 1. **This file**, for the shape of the stack.
