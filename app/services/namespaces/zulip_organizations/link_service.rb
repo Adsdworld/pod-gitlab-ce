@@ -10,7 +10,13 @@ module Namespaces
         organization.assign_attributes(namespace: group, url: params[:url], source: :linked, status: :ready,
           last_error: nil, created_by: current_user)
 
-        return ServiceResponse.success(payload: { organization: organization }) if organization.save
+        if organization.save
+          if ::Gitlab::Zulip::Config.hosted?(group, organization.url)
+            ::Gitlab::Zulip::Hosts.add(::Gitlab::Zulip::Config.subdomain(group))
+          end
+
+          return ServiceResponse.success(payload: { organization: organization })
+        end
 
         ServiceResponse.error(message: organization.errors.full_messages.to_sentence, reason: :invalid,
           payload: { organization: organization })

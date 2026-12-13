@@ -3033,6 +3033,26 @@
   :idempotent: true
   :tags: []
   :queue_namespace: :pipeline_processing
+- :name: namespaces_zulip_organizations_provision
+  :worker_name: Namespaces::ZulipOrganizations::ProvisionWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: true
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
+- :name: namespaces_zulip_organizations_sync_user_state
+  :worker_name: Namespaces::ZulipOrganizations::SyncUserStateWorker
+  :feature_category: :user_management
+  :has_external_dependencies: true
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
 - :name: projects_upstreams_sync
   :worker_name: Projects::Upstreams::SyncWorker
   :feature_category: :source_code_management

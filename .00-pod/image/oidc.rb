@@ -85,3 +85,33 @@ ENV.fetch('FLUX_REPOS', '').split(/[,\s]+/).each do |entry|
     warn "oidc: #{entry}: #{e.message}"
   end
 end
+
+# the repository of FLUX_REPOS with ?groups=<service>:<port>&provision=<path> creates the organizations of the groups:
+# GitLab reads where and with which secret in shared/pod/zulip.json, the same secret goes to its namespace
+ENV.fetch('FLUX_REPOS', '').split(/[,\s]+/).each do |entry|
+  address, query = entry.split('?', 2)
+  options = query.to_s.split('&').filter_map { |part| part.split('=', 2) if part.include?('=') }.to_h
+  next unless options['provision']&.start_with?('/') && options['groups']
+
+  begin
+    owner, name = address.sub(%r{\A[a-z]+://}, '').sub(%r{//.*}, '').sub(%r{/+\z}, '').sub(/\.git\z/, '')
+      .split(%r{[/:]}).last(2)
+    namespace = slug.call("#{owner}-#{name}")[0, 63].sub(/-+\z/, '')
+    host = "#{slug.call(name).sub(/-+\z/, '')}.#{owner.downcase}.apps.k3s.#{domain}"
+    service = options['groups'].split(':').first
+
+    file = "/pod/oidc/#{namespace}.provision"
+    secret = File.exist?(file) ? JSON.parse(File.read(file)).dig('stringData', 'secret') : SecureRandom.hex(32)
+    File.write(file, JSON.generate(apiVersion: 'v1', kind: 'Secret',
+      metadata: { name: 'stack-provision', namespace: namespace }, stringData: { secret: secret }), perm: 0o600)
+
+    FileUtils.mkdir_p('/srv/gitlab/shared/pod')
+    File.write('/srv/gitlab/shared/pod/zulip.json', JSON.generate(
+      host_pattern: "#{service}.{}.apps.k3s.#{domain}",
+      api_url: "https://#{host}#{options['provision']}",
+      secret: secret), perm: 0o600)
+    puts "zulip: organizations are created on #{host}"
+  rescue StandardError => e
+    warn "zulip: #{entry}: #{e.message}"
+  end
+end
