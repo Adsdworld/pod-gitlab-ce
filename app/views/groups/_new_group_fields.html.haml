@@ -24,7 +24,7 @@
   - if Gitlab::Zulip::Config.enabled?
     .row
       .form-group.gl-form-group.gl-col-sm-12
-        = render Pajamas::CheckboxTagComponent.new(name: :create_zulip_organization, value: '1', checkbox_options: { data: { testid: 'create-zulip-checkbox' } }) do |c|
+        = render Pajamas::CheckboxTagComponent.new(name: :create_zulip_organization, value: '1', checked: Gitlab::Utils.to_boolean(params[:create_zulip_organization]), checkbox_options: { data: { testid: 'create-zulip-checkbox' } }) do |c|
           - c.with_label do
             = s_('GroupZulip|Create the Zulip organization of this group')
 
