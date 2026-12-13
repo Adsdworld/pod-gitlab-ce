@@ -171,7 +171,9 @@ subgroup to create the fleet in.
 The key of the fleet is the CI/CD variable `SOPS_AGE_KEY` of `agents-fleet`, protected, and `main` of `agents` and
 `agents-fleet` is for maintainers only. `POD_AGENT_INSTANCE` names the instance of the stack in `agents-fleet`.
 
-The New project page of a group has a card which does the same. Nothing deploys a fleet on Kubernetes yet.
+The New project page of a group has a card which does the same. The pipelines of the project `platform` of the administrators of Kubernetes prepare the namespace of the fleet,
+then the job `flux` of `agents-fleet` registers it in Flux. The data of the agents are saved in `agents-data` with
+an access token of this project, which expires after one year.
 
 ## What to read, in this order
 

@@ -18,7 +18,7 @@ module Namespaces
 
         create_projects
         PROTECTED_PROJECTS.each { |name| protect(fleet.public_send(name)) }
-        content = ::Gitlab::AgentFleet::Content.new(fleet: fleet, public_key: public_key)
+        content = ::Gitlab::AgentFleet::Content.new(fleet: fleet, public_key: public_key, backup_token: backup_token)
         prepare_deployment if ::Gitlab::AgentFleet::Cluster.platform_project
         ::Namespaces::AgentFleet::PROJECTS.each_key { |name| commit(fleet.public_send(name), content, name) }
         fleet.update!(status: :ready, token: nil, last_error: nil)
@@ -145,6 +145,17 @@ module Namespaces
           variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
           .execute(:api, ignore_skip_ci: true)
         raise Error, "platform: #{result.message}" if result.error?
+      end
+
+      def backup_token
+        return unless fleet.fleet_project.empty_repo?
+
+        result = ::ResourceAccessTokens::CreateService.new(user, fleet.data_project,
+          { name: 'agents-backup', scopes: ['write_repository'], access_level: ::Gitlab::Access::DEVELOPER,
+            expires_at: 364.days.from_now.to_date }).execute
+        raise Error, "agents-data: #{result.message}" unless result.success?
+
+        result.payload[:access_token].token
       end
 
       def commit(project, content, name)
