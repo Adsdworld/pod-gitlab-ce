@@ -170,6 +170,8 @@ services:
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       WORKER_PROCESSES: "2"
+      SCOPED_LABELS: ${SCOPED_LABELS-1}
+      BOARD_LABELS: "${BOARD_LABELS-statut::disponible,statut::en cours,statut::en attente}"
       SPRINT_TIME_ZONE: ${SPRINT_TIME_ZONE-Europe/Paris}
     volumes: *rails-volumes
     depends_on:
@@ -181,6 +183,8 @@ services:
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       SIDEKIQ_CONCURRENCY: "10"
+      SCOPED_LABELS: ${SCOPED_LABELS-1}
+      BOARD_LABELS: "${BOARD_LABELS-statut::disponible,statut::en cours,statut::en attente}"
       SPRINT_TIME_ZONE: ${SPRINT_TIME_ZONE-Europe/Paris}
       POD_AGENT_INSTANCE: ${POD_AGENT_INSTANCE:-default}
     volumes: *rails-volumes

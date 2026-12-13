@@ -51,6 +51,7 @@ module Issuable # rubocop:disable Gitlab/BoundedContexts -- existing module we n
         candidate_label_ids = new_label_ids - existing_label_ids
         assignable_label_ids = available_labels_service.filter_assignable_label_ids(candidate_label_ids)
         new_label_ids &= existing_label_ids | assignable_label_ids
+        new_label_ids = ::Gitlab::ScopedLabels.exclude(new_label_ids, new_label_ids - existing_label_ids)
 
         restore_removed_locked_labels(new_label_ids)
       end
