@@ -33,6 +33,7 @@ import {
   setError,
 } from '../graphql/cache_updates';
 import { getBoardListTitleId, shouldCloneCard, moveItemVariables } from '../boards_util';
+import projectMilestonesQuery from '../graphql/project_milestones.query.graphql';
 import BoardCard from './board_card.vue';
 import BoardCutLine from './board_cut_line.vue';
 
@@ -58,15 +59,16 @@ export default {
     GlIcon,
   },
   mixins: [Tracking.mixin()],
-  inject: [
-    'isEpicBoard',
-    'isIssueBoard',
-    'isGroupBoard',
-    'disabled',
-    'fullPath',
-    'boardType',
-    'issuableType',
-  ],
+  inject: {
+    isEpicBoard: 'isEpicBoard',
+    isIssueBoard: 'isIssueBoard',
+    isGroupBoard: 'isGroupBoard',
+    disabled: 'disabled',
+    fullPath: 'fullPath',
+    boardType: 'boardType',
+    issuableType: 'issuableType',
+    sprintMilestoneTitle: { default: '' },
+  },
   props: {
     list: {
       type: Object,
@@ -756,6 +758,7 @@ export default {
         // boardListItems must be loaded before we read boardListItems[0] below, otherwise
         // moveAfterId is silently omitted and the new item is persisted without a relative_position.
         await this.waitForListToLoad();
+        const issueInput = await this.withSprintMilestoneId(input);
 
         await this.$apollo.mutate({
           mutation: listIssuablesQueries[this.issuableType].createMutation,
@@ -763,7 +766,7 @@ export default {
             input: this.isEpicBoard
               ? input
               : {
-                  ...input,
+                  ...issueInput,
                   moveAfterId: this.boardListItems[0]?.id,
                   iterationId: this.list.iteration?.id,
                 },
@@ -814,6 +817,20 @@ export default {
           this.setActiveWorkItem(issuable);
         }
       }
+    },
+    async withSprintMilestoneId(input) {
+      if (!this.sprintMilestoneTitle || input.milestoneId) {
+        return input;
+      }
+
+      const title = this.filterParams.milestoneTitle || this.sprintMilestoneTitle;
+      const { data } = await this.$apollo.query({
+        query: projectMilestonesQuery,
+        variables: { fullPath: input.projectPath, searchTitle: title, includeAncestors: true },
+      });
+      const milestone = data.project?.milestones.edges.find(({ node }) => node.title === title);
+
+      return { ...input, milestoneId: milestone?.node.id };
     },
     waitForListToLoad() {
       if (!this.$apollo.queries.currentList.loading) {

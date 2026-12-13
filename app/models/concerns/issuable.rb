@@ -650,7 +650,7 @@ module Issuable
   end
 
   def allows_scoped_labels?
-    false
+    ::Gitlab::ScopedLabels.enabled?
   end
 
   # Convert this Issuable class name to a format usable by Ability definitions

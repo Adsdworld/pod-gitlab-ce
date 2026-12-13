@@ -329,7 +329,7 @@ module MergeRequestsHelper
       autocomplete_users_path: autocomplete_users_path,
       dashboard_labels_path: dashboard_labels_path(format: :json, include_ancestor_groups: true),
       dashboard_milestones_path: dashboard_milestones_path(format: :json),
-      has_scoped_labels_feature: 'false',
+      has_scoped_labels_feature: ::Gitlab::ScopedLabels.enabled?.to_s,
       initial_sort: default_merge_request_sort || current_user&.user_preference&.merge_requests_sort,
       is_public_visibility_restricted:
         Gitlab::CurrentSettings.restricted_visibility_levels&.include?(Gitlab::VisibilityLevel::PUBLIC).to_s,

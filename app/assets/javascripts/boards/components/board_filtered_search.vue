@@ -28,6 +28,7 @@ import FilteredSearchBar from '~/vue_shared/components/filtered_search_bar/filte
 import workItemTypesConfigurationQuery from '~/work_items/graphql/work_item_types_configuration.query.graphql';
 import { convertOldTypeTokenEnumToGid } from '~/work_items/list/utils';
 import { AssigneeFilterType, GroupByParamType } from 'ee_else_ce/boards/constants';
+import { withSprintMilestone } from '../sprint';
 
 const customFieldRegex = /custom-field\[([0-9]+)\]/g;
 
@@ -45,7 +46,12 @@ export default {
     search: __('Search'),
   },
   components: { FilteredSearchBar },
-  inject: ['fullPath', 'initialFilterParams', 'hasCustomFieldsFeature'],
+  inject: {
+    fullPath: 'fullPath',
+    initialFilterParams: 'initialFilterParams',
+    hasCustomFieldsFeature: 'hasCustomFieldsFeature',
+    sprintMilestoneTitle: { default: '' },
+  },
   props: {
     isSwimlanesOn: {
       type: Boolean,
@@ -70,6 +76,7 @@ export default {
   data() {
     return {
       filterParams: this.initialFilterParams,
+      sprintMilestoneRemoved: false,
       filteredSearchKey: 0,
       workItemTypesConfiguration: [],
     };
@@ -460,7 +467,8 @@ export default {
           'label_name[]': labelName,
           assignee_username: assigneeUsername,
           assignee_id: assigneeId,
-          milestone_title: milestoneTitle,
+          milestone_title:
+            milestoneTitle === this.sprintMilestoneTitle ? undefined : milestoneTitle,
           iteration_id: iteration,
           iteration_cadence_id: cadence,
           search,
@@ -505,10 +513,12 @@ export default {
   methods: {
     formattedFilterParams() {
       const rawFilterParams = queryToObject(window.location.search, { gatherArrays: true });
-      const filtersCopy = convertObjectPropsToCamelCase(rawFilterParams, {});
-      this.filterParams = filtersCopy;
+      const filtersFromUrl = convertObjectPropsToCamelCase(rawFilterParams, {});
+      this.filterParams = this.sprintMilestoneRemoved
+        ? filtersFromUrl
+        : withSprintMilestone(filtersFromUrl, this.sprintMilestoneTitle);
 
-      return filtersCopy;
+      return this.filterParams;
     },
     // eslint-disable-next-line vue/no-unused-properties -- updateTokens() is called via $refs by ee/boards/components/board_filtered_search.vue
     updateTokens() {
@@ -520,6 +530,8 @@ export default {
     },
     applyFilters(filters) {
       this.filterParams = this.getFilterParams(filters);
+      this.sprintMilestoneRemoved =
+        !this.filterParams.milestoneTitle && !this.filterParams.not.milestoneTitle;
 
       updateHistory({
         url: setUrlParams(this.urlParams, {
