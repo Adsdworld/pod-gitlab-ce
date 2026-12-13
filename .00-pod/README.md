@@ -202,7 +202,7 @@ the images are built again, not when the compose file restarts.
 | `webservice`, `workhorse` | web interface and API |
 | `sidekiq` | background jobs |
 | `registry` | container registry |
-| `runner` | CI jobs: runners `container` and `bash`, registered at the first start |
+| `runner` | CI jobs: runners `container`, which also takes the jobs without a tag, and `bash`, registered at the first start |
 | `caddy` | the only entry, HTTPS on 443 |
 | `k3s-1`, `k3s-2`, `k3s-3` | Kubernetes, with Traefik and Headlamp |
 | `setup`, `migrations`, `registry-migrations`, `k3s-token` | run once at each start |
