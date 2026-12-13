@@ -1,0 +1,15 @@
+.js-agent-fleet{ data: { endpoint: (group_agent_fleet_path(fleet.namespace, partial: true) if fleet.status_pending?) } }
+  - if fleet.status_pending?
+    %p{ data: { testid: 'agent-fleet-pending' } }= s_('GroupAgentFleet|Being created…')
+  - elsif fleet.status_failed?
+    %p.gl-text-danger{ data: { testid: 'agent-fleet-error' } }= fleet.last_error
+    = render Pajamas::ButtonComponent.new(href: group_agent_fleet_path(fleet.namespace), method: :post, icon: 'retry') do
+      = s_('GroupAgentFleet|Retry')
+  - else
+    %p{ data: { testid: 'agent-fleet-ready' } }= s_('GroupAgentFleet|The fleet is ready. It is not deployed on Kubernetes yet.')
+
+  %ul
+    - Namespaces::AgentFleet::PROJECTS.each_key do |name|
+      - project = fleet.public_send(name)
+      - if project
+        %li= link_to project.full_path, project_path(project), class: 'gl-link'

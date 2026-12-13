@@ -25,7 +25,7 @@ executors = {
 }
 
 blocks = executors.map do |tag, executor|
-  params = { runner_type: 'instance_type', description: tag, tag_list: [tag], run_untagged: false }
+  params = { runner_type: 'instance_type', description: tag, tag_list: [tag], run_untagged: tag == 'container' }
   result = Ci::Runners::CreateRunnerService.new(user: root, params: params).execute
   abort result.errors.join(', ') if result.error?
 
