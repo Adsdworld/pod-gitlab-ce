@@ -8,7 +8,7 @@ module Gitlab
       VIEWER_AGENT = 'viewer'
       ENVIRONMENT = 'production'
       IMAGE = 'ghcr.io/fluxcd/flux-cli:v2.10.2'
-      MAX_NAMESPACE_LENGTH = 63
+      MAX_NAMESPACE_LENGTH = 56
 
       class << self
         def namespace_for(group)
