@@ -1,0 +1,23 @@
+- fleet = group.agent_fleet
+
+- if fleet
+  %p.gl-mt-3
+    = link_to s_('GroupAgentFleet|This group already has an agents fleet'), group_agent_fleet_path(group), class: 'gl-link'
+
+= form_tag group_agent_fleet_path(group), method: :post, class: 'gl-mt-3', data: { testid: 'agent-fleet-form' } do
+  .form-group
+    = check_box_tag :in_subgroup, '1', false, class: 'js-agent-fleet-subgroup-toggle'
+    = label_tag :in_subgroup, s_('GroupAgentFleet|Create it in a subgroup'), class: 'gl-mb-0 gl-ml-2'
+  .form-group.js-agent-fleet-subgroup.hidden
+    = label_tag :subgroup, s_('GroupAgentFleet|Subgroup name')
+    = text_field_tag :subgroup, nil, class: 'form-control gl-form-input gl-w-auto', placeholder: 'fleet', autocomplete: 'off'
+  .form-group
+    = label_tag :provider, s_('GroupAgentFleet|Provider')
+    = select_tag :provider, options_for_select([['Anthropic', 'anthropic'], [s_('GroupAgentFleet|Gemini (coming soon)'), 'gemini']], selected: 'anthropic', disabled: 'gemini'), class: 'form-control gl-form-select gl-w-auto'
+  .form-group
+    = label_tag :token, s_('GroupAgentFleet|Claude token (optional)')
+    = password_field_tag :token, nil, class: 'form-control gl-form-input', maxlength: Namespaces::AgentFleet::MAX_TOKEN_LENGTH, autocomplete: 'new-password'
+    %p.gl-text-secondary.gl-mt-2
+      = s_('GroupAgentFleet|Made with claude setup-token. Without it, you can add it later in the secrets of the fleet.')
+  = render Pajamas::ButtonComponent.new(type: :submit, variant: :confirm, button_options: { data: { testid: 'agent-fleet-create' } }) do
+    = s_('GroupAgentFleet|Create agents fleet')

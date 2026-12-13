@@ -3,6 +3,14 @@
 module Namespaces
   module AgentFleets
     class CreateService
+      def self.allowed?(group, user)
+        return false unless user
+
+        Ability.allowed?(user, :admin_group, group) ||
+          (group.max_member_access_for_user(user) >= ::Gitlab::Access::MAINTAINER &&
+            Ability.allowed?(user, :create_projects, group))
+      end
+
       def initialize(group:, current_user:, params: {})
         @group = group
         @current_user = current_user
@@ -69,9 +77,7 @@ module Namespaces
       end
 
       def maintainer?(target)
-        Ability.allowed?(current_user, :admin_group, target) ||
-          target.max_member_access_for_user(current_user) >= ::Gitlab::Access::MAINTAINER &&
-            Ability.allowed?(current_user, :create_projects, target)
+        self.class.allowed?(target, current_user)
       end
 
       def forbidden
