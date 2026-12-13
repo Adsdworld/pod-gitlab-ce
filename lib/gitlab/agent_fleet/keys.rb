@@ -10,7 +10,7 @@ module Gitlab
 
       class << self
         def generate
-          run(%w[age-keygen])[SECRET] || raise(Error, 'age-keygen gave no key')
+          run(%w[age-keygen -pq=false])[SECRET] || raise(Error, 'age-keygen gave no key')
         end
 
         def public_key(secret)
