@@ -90,6 +90,8 @@ module Projects
       def link_environment(agent)
         environment = record.environment || project.environments.find_by_slug(record.environment_slug)
         return unless environment
+        # an agent chosen elsewhere (environment:kubernetes:agent of the CI, or by hand) is left as it is
+        return if environment.cluster_agent_id && environment.cluster_agent_id != agent.id
         return if environment.cluster_agent_id == agent.id && environment.kubernetes_namespace == record.namespace
 
         environment.update(cluster_agent: agent, kubernetes_namespace: record.namespace)
