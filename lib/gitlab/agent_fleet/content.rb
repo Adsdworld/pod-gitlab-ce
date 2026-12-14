@@ -4,6 +4,10 @@ module Gitlab
   module AgentFleet
     class Content
       CHART_URL = 'https://github.com/Adsdworld/container-agent-claude.git'
+      IMAGE = 'alpine/k8s:1.34.1'
+      ENVIRONMENT = 'production'
+      # what SOPS encrypts in the files of secrets: the values of the chart which hold a token
+      SECRET_KEYS_REGEX = '^(claude|backup)$'
 
       def initialize(fleet:, public_key:, backup_token: nil)
         @fleet = fleet
@@ -39,147 +43,111 @@ module Gitlab
         }
       end
 
+      # The deployment is in the repository, like for any project of an environment: .gitlab-ci.yml runs deploy.sh on the
+      # default branch, through the agent that the platform creates for the environment production. Nothing in the
+      # cluster follows the repository: a fleet which is imported elsewhere deploys with its first pipeline.
       def fleet_files
         root = "instances/#{instance}"
         {
           'README.md' => fleet_readme,
           '.gitlab-ci.yml' => fleet_pipeline,
-          ".gitlab/agents/#{::Gitlab::AgentFleet::Cluster::FLEET_AGENT}/config.yaml" => fleet_agent_config,
-          ".gitlab/agents/#{::Gitlab::AgentFleet::Cluster::VIEWER_AGENT}/config.yaml" => viewer_agent_config,
-          'flux.yaml' => flux_objects,
+          'deploy.sh' => deploy_script,
           '.sops.yaml' => sops_rules,
-          "#{root}/kustomization.yaml" => yaml(
-            'apiVersion' => 'kustomize.config.k8s.io/v1beta1', 'kind' => 'Kustomization',
-            'resources' => %w[sources.yaml agent-configs.yaml defaults.yaml secrets/claude.sops.yaml
-              secrets/backup.sops.yaml agents/hello-world.yaml]),
-          "#{root}/sources.yaml" => sources,
-          "#{root}/agent-configs.yaml" => agent_configs,
           "#{root}/defaults.yaml" => defaults,
-          "#{root}/agents/hello-world.yaml" => hello_world_release,
-          "#{root}/secrets/claude.sops.yaml" => ::Gitlab::AgentFleet::Keys.encrypt(claude_secret, public_key),
-          "#{root}/secrets/backup.sops.yaml" => ::Gitlab::AgentFleet::Keys.encrypt(backup_secret, public_key)
+          "#{root}/agents/hello-world.yaml" => hello_world_values,
+          "#{root}/secrets/claude.sops.yaml" => encrypt(claude_values),
+          "#{root}/secrets/backup.sops.yaml" => encrypt(backup_values)
         }
       end
 
-      def namespace
-        ::Gitlab::AgentFleet::Cluster.namespace_for(fleet.namespace)
+      def encrypt(values)
+        ::Gitlab::AgentFleet::Keys.encrypt(values, public_key, regex: SECRET_KEYS_REGEX)
       end
 
       def fleet_pipeline
-        yaml('flux' => {
-          'tags' => ['container'],
-          'image' => { 'name' => ::Gitlab::AgentFleet::Cluster::IMAGE, 'entrypoint' => [''] },
-          'rules' => [{ 'if' => '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $FLEET_NAMESPACE' }],
-          'environment' => {
-            'name' => ::Gitlab::AgentFleet::Cluster::ENVIRONMENT,
-            'kubernetes' => {
-              'agent' => "#{fleet.fleet_project.full_path}:#{::Gitlab::AgentFleet::Cluster::VIEWER_AGENT}",
-              'dashboard' => {
-                'namespace' => namespace,
-                'flux_resource_path' =>
-                  "kustomize.toolkit.fluxcd.io/v1/namespaces/#{namespace}/kustomizations/flux-repo"
-              }
-            }
-          },
-          'script' => [
-            "kubectl config use-context \"$CI_PROJECT_PATH:#{::Gitlab::AgentFleet::Cluster::FLEET_AGENT}\"",
-            "timeout 600 sh -c 'until kubectl -n \"$FLEET_NAMESPACE\" get gitrepositories > /dev/null 2>&1; do sleep 10; done'",
-            'kubectl -n "$FLEET_NAMESPACE" create secret generic sops-age --from-literal=age.agekey="$SOPS_AGE_KEY" ' \
-              '--dry-run=client -o yaml | kubectl apply -f -',
-            'kubectl -n "$FLEET_NAMESPACE" create secret generic flux-read --from-literal=username="$FLEET_READ_USER" ' \
-              '--from-literal=password="$FLEET_READ_TOKEN" --dry-run=client -o yaml | kubectl apply -f -',
-            'kubectl -n "$FLEET_NAMESPACE" create secret generic agents-read --from-literal=username="$AGENTS_READ_USER" ' \
-              '--from-literal=password="$AGENTS_READ_TOKEN" --dry-run=client -o yaml | kubectl apply -f -',
-            'kubectl -n "$FLEET_NAMESPACE" apply -f flux.yaml',
-            "timeout 600 sh -c 'until kubectl -n \"gitlab-$FLEET_NAMESPACE\" rollout status deploy/gitlab-viewer; do sleep 5; done'"
-          ]
-        })
+        yaml(
+          'default' => { 'tags' => ['container'] },
+          'variables' => { 'CHART_URL' => CHART_URL, 'CHART_REF' => 'main',
+                           'AGENTS_URL' => fleet.agents_project.http_url_to_repo },
+          'stages' => %w[deploy],
+          'deploy:production' => {
+            'stage' => 'deploy',
+            'image' => IMAGE,
+            'environment' => { 'name' => ENVIRONMENT },
+            'rules' => [{ 'if' => '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }],
+            'script' => ['apk add --no-cache git sops', 'sh deploy.sh']
+          })
       end
 
-      def flux_objects
-        repository = {
-          'apiVersion' => 'source.toolkit.fluxcd.io/v1', 'kind' => 'GitRepository',
-          'metadata' => { 'name' => 'flux-repo' },
-          'spec' => { 'interval' => '1m', 'url' => fleet.fleet_project.http_url_to_repo,
-                      'ref' => { 'branch' => 'main' }, 'secretRef' => { 'name' => 'flux-read' } }
-        }
-        kustomization = {
-          'apiVersion' => 'kustomize.toolkit.fluxcd.io/v1', 'kind' => 'Kustomization',
-          'metadata' => { 'name' => 'flux-repo' },
-          'spec' => { 'interval' => '5m', 'path' => "./instances/#{instance}", 'prune' => true,
-                      'serviceAccountName' => 'flux', 'targetNamespace' => namespace,
-                      'sourceRef' => { 'kind' => 'GitRepository', 'name' => 'flux-repo' },
-                      'decryption' => { 'provider' => 'sops', 'secretRef' => { 'name' => 'sops-age' } } }
-        }
-        yaml(repository) + yaml(kustomization)
+      def deploy_script
+        <<~'SH'
+          #!/bin/sh
+          # Deploys every agent of every instance of this fleet into the namespace of the environment, then removes
+          # the releases which are not in the repository any more. Needs the variables SOPS_AGE_KEY, AGENTS_READ_USER
+          # and AGENTS_READ_TOKEN (Settings > CI/CD > Variables) and CHART_URL, CHART_REF, AGENTS_URL (.gitlab-ci.yml).
+          set -eu
+
+          NS="p$CI_PROJECT_ID-$CI_ENVIRONMENT_SLUG"
+          kubectl config use-context "$CI_PROJECT_PATH:$NS"
+
+          work=$(mktemp -d)
+          git clone --quiet --depth 1 --branch "$CHART_REF" "$CHART_URL" "$work/chart"
+          git clone --quiet --depth 1 "https://$AGENTS_READ_USER:$AGENTS_READ_TOKEN@${AGENTS_URL#https://}" "$work/agents"
+
+          expected=""
+          for dir in instances/*/; do
+            instance=$(basename "$dir")
+            # the secrets are values files encrypted with SOPS; the paths have no space
+            values=""
+            for file in "$dir"secrets/*.sops.yaml; do
+              plain="$work/$instance-$(basename "$file")"
+              sops decrypt "$file" > "$plain"
+              values="$values -f $plain"
+            done
+            for file in "$dir"agents/*.yaml; do
+              agent=$(basename "$file" .yaml)
+              release="$agent-$instance"
+              kubectl -n "$NS" apply -k "$work/agents/$agent"
+              # shellcheck disable=SC2086
+              helm upgrade --install "$release" "$work/chart/chart/agent-claude" -n "$NS" \
+                -f "${dir}defaults.yaml" $values -f "$file" --wait --timeout 5m
+              expected="$expected $release"
+            done
+          done
+
+          for release in $(helm list -n "$NS" -q); do
+            case " $expected " in
+              *" $release "*) ;;
+              *) helm uninstall "$release" -n "$NS" ;;
+            esac
+          done
+        SH
       end
 
       def sops_rules
         yaml('creation_rules' => [{
-          'path_regex' => '.*\.sops\.yaml$', 'encrypted_regex' => '^(data|stringData)$', 'age' => public_key
+          'path_regex' => '.*\.sops\.yaml$', 'encrypted_regex' => SECRET_KEYS_REGEX, 'age' => public_key
         }])
       end
 
-      def claude_secret
-        secret('claude-tokens', 'claude' => { 'tokens' => [fleet.token].compact })
+      def claude_values
+        yaml('claude' => { 'tokens' => [fleet.token].compact })
       end
 
-      def backup_secret
-        secret('backup-token', 'backup' => { 'enabled' => true,
-          'remoteUrl' => fleet.data_project.http_url_to_repo, 'token' => backup_token })
-      end
-
-      def secret(name, values)
-        yaml('apiVersion' => 'v1', 'kind' => 'Secret',
-          'metadata' => { 'name' => name, 'namespace' => namespace },
-          'type' => 'Opaque', 'stringData' => { 'values.yaml' => yaml(values) })
-      end
-
-      def sources
-        chart = {
-          'apiVersion' => 'source.toolkit.fluxcd.io/v1', 'kind' => 'GitRepository',
-          'metadata' => { 'name' => 'agent-claude-chart' },
-          'spec' => { 'interval' => '5m', 'url' => CHART_URL, 'ref' => { 'branch' => 'main' },
-                      'ignore' => "/*\n!/chart\n" }
-        }
-        agents = {
-          'apiVersion' => 'source.toolkit.fluxcd.io/v1', 'kind' => 'GitRepository',
-          'metadata' => { 'name' => 'agents' },
-          'spec' => { 'interval' => '1m', 'url' => fleet.agents_project.http_url_to_repo,
-                      'ref' => { 'branch' => 'main' }, 'secretRef' => { 'name' => 'agents-read' } }
-        }
-        yaml(chart) + yaml(agents)
-      end
-
-      def agent_configs
-        yaml('apiVersion' => 'kustomize.toolkit.fluxcd.io/v1', 'kind' => 'Kustomization',
-          'metadata' => { 'name' => 'agent-config-hello-world' },
-          'spec' => { 'interval' => '5m', 'sourceRef' => { 'kind' => 'GitRepository', 'name' => 'agents' },
-                      'path' => './hello-world', 'prune' => true, 'targetNamespace' => namespace })
+      def backup_values
+        yaml('backup' => { 'enabled' => true, 'remoteUrl' => fleet.data_project.http_url_to_repo,
+                           'token' => backup_token })
       end
 
       def defaults
-        values = yaml('instance' => instance, 'timezone' => 'UTC', 'model' => 'haiku',
+        yaml('instance' => instance, 'timezone' => 'UTC', 'model' => 'haiku',
           'storage' => { 'className' => 'shared', 'size' => '1Gi' })
-        yaml('apiVersion' => 'v1', 'kind' => 'ConfigMap', 'metadata' => { 'name' => 'instance-defaults' },
-          'data' => { 'values.yaml' => values })
       end
 
-      def hello_world_release
-        yaml('apiVersion' => 'helm.toolkit.fluxcd.io/v2', 'kind' => 'HelmRelease',
-          'metadata' => { 'name' => "hello-world-#{instance}" },
-          'spec' => {
-            'interval' => '5m',
-            'chart' => { 'spec' => { 'chart' => './chart/agent-claude',
-                                     'sourceRef' => { 'kind' => 'GitRepository', 'name' => 'agent-claude-chart' } } },
-            'valuesFrom' => [
-              { 'kind' => 'ConfigMap', 'name' => 'instance-defaults', 'valuesKey' => 'values.yaml' },
-              { 'kind' => 'Secret', 'name' => 'claude-tokens', 'valuesKey' => 'values.yaml' },
-              { 'kind' => 'Secret', 'name' => 'backup-token', 'valuesKey' => 'values.yaml' }
-            ],
-            'values' => { 'enabled' => true, 'agent' => 'hello-world',
-                          'config' => { 'existingConfigMap' => 'agent-config-hello-world' } }
-          })
+      # Values of the release of an agent: the chart is the same for all of them
+      def hello_world_values
+        yaml('enabled' => true, 'agent' => 'hello-world',
+          'config' => { 'existingConfigMap' => 'agent-config-hello-world' })
       end
 
       def yaml(data)
@@ -208,7 +176,7 @@ module Gitlab
           1. Create a folder named after the agent, with a `bible.md`: its rules, given to every run.
           2. Add a `kustomization.yaml` which builds the ConfigMap `agent-config-<agent>` from these files, as in
              `hello-world`.
-          3. In `agents-fleet`, add the agent to the instance which has to run it.
+          3. In `agents-fleet`, add the file of the agent to the instance which has to run it.
         TEXT
       end
 
@@ -250,9 +218,9 @@ module Gitlab
           For the instance which has to run it, under `instances/<instance>/`:
 
           1. Copy `agents/hello-world.yaml` to `agents/<agent>.yaml` and replace `hello-world` with the name of the
-             agent. Set `interval`, in seconds, and `model` under `values` when they differ from `defaults.yaml`.
-          2. Add a `Kustomization` for `./<agent>` to `agent-configs.yaml`, like the one of `hello-world`.
-          3. Add `agents/<agent>.yaml` to the resources of `kustomization.yaml`.
+             agent (its `agent:` value and the ConfigMap `agent-config-<agent>`). Set `model` when it differs from
+             `defaults.yaml`.
+          2. Nothing else: the pipeline installs every file of `agents/`.
 
           Propose each change as a merge request: `main` of both projects is for maintainers.
         TEXT
@@ -280,13 +248,14 @@ module Gitlab
 
           ## An agent on an instance
 
-          `instances/#{instance}/agents/<agent>.yaml` is a Flux `HelmRelease` of the chart `agent-claude`. Set
-          `enabled: false` to stop it, `model` to change its model. Add the file to `kustomization.yaml`.
+          `instances/#{instance}/agents/<agent>.yaml` holds the values of the release of the chart `agent-claude` for that
+          agent. Set `enabled: false` to stop it, `model` to change its model. The file name is the name of the agent,
+          which is a folder of the project `agents`.
 
           ## Secrets
 
-          The files `*.sops.yaml` are encrypted with [SOPS](https://github.com/getsops/sops) for the key of this fleet.
-          The maintainers of this project find it in Settings > CI/CD > Variables, `SOPS_AGE_KEY`.
+          The files `*.sops.yaml` are values of the chart encrypted with [SOPS](https://github.com/getsops/sops) for the
+          key of this fleet. The maintainers of this project find it in Settings > CI/CD > Variables, `SOPS_AGE_KEY`.
 
           To give or change a Claude token, made with `claude setup-token`:
 
@@ -299,31 +268,16 @@ module Gitlab
 
           ## Deployment
 
-          The job `flux` of `.gitlab-ci.yml` registers this project in the Flux of the namespace of the fleet,
-          through the GitLab agent `fleet`. Flux then follows `main`: a merged change is applied without a new job.
+          The job `deploy:production` of `.gitlab-ci.yml` runs `deploy.sh` at each merge into `main`: it installs the
+          agents of every instance with Helm, and removes the ones which are not in the repository any more. The agent
+          of the environment `production`, which GitLab creates with the first deployment, gives it the rights of the
+          namespace `p<project id>-production` only. Nothing in the cluster follows this repository: to apply a change,
+          merge it. The variables `SOPS_AGE_KEY`, `AGENTS_READ_USER` and `AGENTS_READ_TOKEN` of the project are the only
+          thing to set again when the project is imported into another group.
 
           ## What runs
 
-          Operate > Environments > `production` shows the pods, their logs and the state of Flux. It reads through the
-          GitLab agent `viewer`, which changes nothing and reads no secret, for the developers of this project. The
-          agent `fleet`, which has the rights to deploy, is for the pipelines of the protected branches only.
-        TEXT
-      end
-
-      def fleet_agent_config
-        <<~TEXT
-          ci_access:
-            projects:
-              - id: #{fleet.fleet_project.full_path}
-                protected_branches_only: true
-        TEXT
-      end
-
-      def viewer_agent_config
-        <<~TEXT
-          user_access:
-            projects:
-              - id: #{fleet.fleet_project.full_path}
+          Operate > Environments > `production` shows the pods and their logs, for the developers of this project.
         TEXT
       end
     end
