@@ -10,6 +10,7 @@ import NewProjectPushTipPopover from './new_project_push_tip_popover.vue';
 
 const CI_CD_PANEL = 'cicd_for_external_repo';
 const AGENT_FLEET_PANEL = 'create_agents_fleet';
+const APP_TEMPLATE_PANEL = 'create_app_template';
 const IMPORT_PROJECT_PANEL = 'import_project';
 const PANELS = [
   {
@@ -57,6 +58,16 @@ const PANELS = [
     title: s__('ProjectsNew|Create an agents fleet'),
     description: s__(
       'ProjectsNew|Create the three projects of a fleet of agents, with the key of their secrets.',
+    ),
+    imageSrc: PROJECT_CREATE_NEW_SVG_URL,
+  },
+  {
+    key: 'app_template',
+    name: APP_TEMPLATE_PANEL,
+    selector: '#app-template-pane',
+    title: s__('ProjectsNew|Create an app with environments'),
+    description: s__(
+      'ProjectsNew|A web page served by nginx, with production, develop, preview and custom environments.',
     ),
     imageSrc: PROJECT_CREATE_NEW_SVG_URL,
   },
@@ -115,6 +126,11 @@ export default {
       required: false,
       default: true,
     },
+    canCreateAppTemplate: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     canCreateAgentFleet: {
       type: Boolean,
       required: false,
@@ -135,6 +151,10 @@ export default {
     },
     availablePanels() {
       return PANELS.filter((panel) => {
+        if (!this.canCreateAppTemplate && panel.name === APP_TEMPLATE_PANEL) {
+          return false;
+        }
+
         if (!this.canCreateAgentFleet && panel.name === AGENT_FLEET_PANEL) {
           return false;
         }

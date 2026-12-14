@@ -1,0 +1,10 @@
+%p.gl-text-subtle
+  = s_('AppTemplate|A web page served by nginx, with its environments on Kubernetes: production, develop, preview and custom. Production is deployed by the first pipeline.')
+= form_tag group_app_template_path(group), method: :post, class: 'gl-mt-3', data: { testid: 'app-template-form' } do
+  .form-group
+    = label_tag :name, s_('AppTemplate|Name of the app')
+    = text_field_tag :name, nil, class: 'form-control gl-form-input', required: true, maxlength: 60, autocomplete: 'off', data: { testid: 'app-template-name' }
+    %small.form-text.gl-text-subtle
+      = s_('AppTemplate|Letters and digits. It gives the address of the app and the name of the project.')
+  = render Pajamas::ButtonComponent.new(type: :submit, variant: :confirm, button_options: { data: { testid: 'app-template-create' } }) do
+    = s_('AppTemplate|Create the app')

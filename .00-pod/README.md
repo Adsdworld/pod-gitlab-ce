@@ -306,3 +306,11 @@ or tag name (`custom-19.6`). The packages must be public, or the server signed i
 `BUILD_STYLES` and `BUILD_GEMS` are read from the variables of the repository (Settings, Secrets and
 variables, Actions). `docker compose up` does not pull a tag which is already on the server: use
 `docker compose pull` to get the new images.
+
+## App template (new project page)
+
+The card **Create an app with environments** of the page of a new project (in a group, for its maintainers) creates a
+project from `lib/gitlab/environment_agent/template`: an nginx page, with the environments production, develop,
+preview and custom (see Environment agents). The markers `__APP__`, `__GROUP__` and `__DOMAIN__` are replaced when the
+files are committed; the first commit on the default branch starts the pipeline, which deploys production.
+Service: `Projects::AppTemplates::CreateService`.
