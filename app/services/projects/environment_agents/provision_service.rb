@@ -83,7 +83,8 @@ module Projects
         raise Error, token.message if token.error?
 
         variables = ::Gitlab::EnvironmentAgent::Cluster.pipeline_variables(action: 'apply',
-          namespace: record.namespace, agent_name: record.agent_name, token: token.payload[:secret])
+          namespace: record.namespace, agent_name: record.agent_name, owner: record.project.root_ancestor.path,
+          token: token.payload[:secret])
         result = ::Ci::CreatePipelineService.new(platform, user, ref: platform.default_branch_or_main,
           variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
           .execute(:api, ignore_skip_ci: true)

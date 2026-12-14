@@ -25,6 +25,9 @@ x-environment: &environment
   RUNNER_NETWORK: ${COMPOSE_PROJECT_NAME}_default
   K8S_ADMIN_GROUP: ${K8S_ADMIN_GROUP:-k8s-admins}
   K8S_VIEWER_GROUP: ${K8S_VIEWER_GROUP:-k8s-viewers}
+  K8S_ENVIRONMENT_AGENTS: ${K8S_ENVIRONMENT_AGENTS:-}
+  K8S_PROTECTED_ENVIRONMENTS: ${K8S_PROTECTED_ENVIRONMENTS:-production}
+  K8S_PURGE_ON_DELETE: ${K8S_PURGE_ON_DELETE:-}
 
 # The configuration is copied from its volume when a container starts: Docker fails to mount single
 # files of a volume again when it recreates a container

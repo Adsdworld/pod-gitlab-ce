@@ -29,11 +29,6 @@ module Gitlab
           protected_slugs.include?(slug)
         end
 
-        # Default environments, comma separated, pre-provisioned for every project (informational for now).
-        def default_environments
-          ENV.fetch('K8S_DEFAULT_ENVIRONMENTS', 'preproduction,production').split(',').map(&:strip).compact_blank
-        end
-
         # Namespaces are kept on delete unless K8S_PURGE_ON_DELETE=true, so data survives a mistake.
         def purge_on_delete?
           ENV['K8S_PURGE_ON_DELETE'] == 'true'
@@ -46,9 +41,10 @@ module Gitlab
         end
 
         # Actions: apply, suspend, delete. Variables read by the platform pipeline job (see .00-pod/image/platform/.gitlab-ci.yml).
-        def pipeline_variables(action:, namespace:, agent_name:, token: nil)
+        def pipeline_variables(action:, namespace:, agent_name:, owner: nil, token: nil)
           vars = { ENV_AGENT_ACTION: action, ENV_AGENT_NAMESPACE: namespace, ENV_AGENT_NAME: agent_name }
           vars[:ENV_AGENT_TOKEN] = token if token
+          vars[:ENV_AGENT_OWNER] = owner if owner
           vars[:ENV_AGENT_PURGE] = 'true' if action == 'delete' && purge_on_delete?
           vars
         end

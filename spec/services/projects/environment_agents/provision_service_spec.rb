@@ -34,7 +34,7 @@ RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: 
       'ci_access' => { 'projects' => [{ 'id' => project.full_path, 'environments' => ['production'],
                                         'protected_branches_only' => true }] })
     expect(platform.ci_pipelines.last.variables.map(&:key))
-      .to include('ENV_AGENT_ACTION', 'ENV_AGENT_NAMESPACE', 'ENV_AGENT_NAME', 'ENV_AGENT_TOKEN')
+      .to include('ENV_AGENT_ACTION', 'ENV_AGENT_NAMESPACE', 'ENV_AGENT_NAME', 'ENV_AGENT_OWNER', 'ENV_AGENT_TOKEN')
   end
 
   it 'does not restrict the agent of an environment that is not protected' do
