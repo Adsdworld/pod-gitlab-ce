@@ -103,7 +103,8 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `SCOPED_LABELS` | exclusive labels, on by default: adding `key::value` to an issue or a merge request removes the other label of the same `key`. Empty: off |
 | `BOARD_LABELS` | label columns of a new board, `statut::disponible,statut::en cours,statut::en attente` by default, created on the top-level group or the personal project. Empty: no columns |
 | `DEFAULT_LABELS` | labels created on each top-level group and personal project: priorities, types and languages by default. A removed label does not come back while one label of the list remains. Empty: none |
-| `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups, `k8s-admins` and `k8s-viewers` |
+| `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups whose members administer or see the cluster, `k8s-admins` and `k8s-viewers`: users, nothing else |
+| `K8S_PLATFORM_GROUP` | name of the group of the project `platform` (its pipelines prepare the namespaces, with rights on the whole cluster), `k8s-platform` by default: root is its only member. A project found in `K8S_ADMIN_GROUP` by an earlier version is moved there at the start |
 | `K8S_ENVIRONMENT_AGENTS` | `false` turns off the agents of the environments, see Environment agents. On by default |
 | `K8S_PROTECTED_ENVIRONMENTS` | environments, comma separated, whose agent only serves protected branches, `production` by default |
 | `K8S_MAX_ENVIRONMENTS` | environments of one project which may have an agent at the same time, `10` by default. Stopped and deleted environments do not count. Over it, the deploying job fails and says so in its log |
