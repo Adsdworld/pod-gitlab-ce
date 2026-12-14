@@ -75,6 +75,7 @@ module Projects
 
       def suspend(agent)
         agent&.agent_tokens&.find_each(&:revoked!)
+        revoke_registry_token
         run_pipeline('suspend')
         state&.update!(status: :pending)
       end
@@ -83,9 +84,16 @@ module Projects
         state&.update!(status: :deleting)
         remove_config
         agent&.agent_tokens&.find_each(&:revoked!)
+        revoke_registry_token
         run_pipeline('delete')
         destroy_agent(agent)
         state&.destroy!
+      end
+
+      def revoke_registry_token
+        return unless project && state
+
+        ::Projects::EnvironmentAgents::RegistryTokenService.new(state, user: user).revoke
       end
 
       def state

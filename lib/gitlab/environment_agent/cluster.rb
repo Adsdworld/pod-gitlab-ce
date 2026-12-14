@@ -12,6 +12,9 @@ module Gitlab
       CONNECTION_TIMEOUT = 10.minutes
       POLL_INTERVAL = 15.seconds
       DEFAULT_MAX_ENVIRONMENTS = 10
+      # Deploy token (read_registry) which lets the namespace of an environment pull the images of its project.
+      REGISTRY_TOKEN_TTL = 30.days
+      REGISTRY_RENEW_BEFORE = 10.days
 
       class << self
         def platform_project
@@ -70,10 +73,15 @@ module Gitlab
         end
 
         # Actions: apply, suspend, delete. Variables read by the platform pipeline job (see .00-pod/image/platform/.gitlab-ci.yml).
-        def pipeline_variables(action:, namespace:, agent_name:, owner: nil, token: nil)
+        def pipeline_variables(action:, namespace:, agent_name:, owner: nil, token: nil, registry: nil)
           vars = { ENV_AGENT_ACTION: action, ENV_AGENT_NAMESPACE: namespace, ENV_AGENT_NAME: agent_name }
           vars[:ENV_AGENT_TOKEN] = token if token
           vars[:ENV_AGENT_OWNER] = owner if owner
+          if registry
+            vars[:ENV_AGENT_REGISTRY] = registry.registry
+            vars[:ENV_AGENT_REGISTRY_USER] = registry.user
+            vars[:ENV_AGENT_REGISTRY_TOKEN] = registry.password
+          end
           vars[:ENV_AGENT_PURGE] = 'true' if action == 'delete' && purge_on_delete?
           vars
         end

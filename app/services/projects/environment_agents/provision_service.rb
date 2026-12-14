@@ -96,7 +96,8 @@ module Projects
 
         variables = ::Gitlab::EnvironmentAgent::Cluster.pipeline_variables(action: 'apply',
           namespace: record.namespace, agent_name: record.agent_name, owner: project.root_ancestor.path,
-          token: token.payload[:secret])
+          token: token.payload[:secret],
+          registry: ::Projects::EnvironmentAgents::RegistryTokenService.new(record, user: user).issue)
         result = ::Ci::CreatePipelineService.new(platform, user, ref: platform.default_branch_or_main,
           variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
           .execute(:api, ignore_skip_ci: true)
