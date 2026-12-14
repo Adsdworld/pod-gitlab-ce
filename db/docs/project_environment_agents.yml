@@ -1,0 +1,12 @@
+---
+table_name: project_environment_agents
+classes:
+- Projects::EnvironmentAgent
+feature_categories:
+- groups_and_projects
+description: State of the Kubernetes GitLab agent and namespace of one environment of a project
+milestone: '19.6'
+gitlab_schema: gitlab_main_org
+sharding_key:
+  project_id: projects
+table_size: small

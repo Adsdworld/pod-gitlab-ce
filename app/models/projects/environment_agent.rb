@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+module Projects
+  # State of the Kubernetes agent of one (project, environment) pair.
+  # The row outlives the Environment record (environment_id is nullified) so that the
+  # cluster side can be torn down after the environment is deleted.
+  class EnvironmentAgent < ApplicationRecord
+    self.table_name = 'project_environment_agents'
+
+    belongs_to :project
+    belongs_to :environment, optional: true
+    belongs_to :cluster_agent, class_name: 'Clusters::Agent', optional: true
+
+    # pending: waiting to be provisioned, ready: agent and namespace usable,
+    # failed: retries exhausted, deleting: environment gone, cluster side being removed
+    enum :status, { pending: 0, ready: 1, failed: 2, deleting: 3 }, prefix: true
+
+    validates :environment_slug, presence: true, length: { maximum: 255 },
+      uniqueness: { scope: :project_id }
+    validates :namespace, presence: true, length: { maximum: 63 }
+
+    scope :for_project, ->(project) { where(project_id: project.id) }
+
+    # Returns the row of the environment, creating it as pending when missing.
+    def self.for_environment!(environment)
+      slug = environment.slug
+      find_or_create_by!(project_id: environment.project_id, environment_slug: slug) do |agent|
+        agent.environment_id = environment.id
+        agent.namespace = ::Gitlab::EnvironmentAgent::Naming.namespace(environment.project_id, slug)
+      end
+    end
+
+    def agent_name
+      ::Gitlab::EnvironmentAgent::Naming.agent_name(project_id, environment_slug)
+    end
+
+    def kube_context
+      ::Gitlab::EnvironmentAgent::Naming.kube_context(project.full_path, project_id, environment_slug)
+    end
+  end
+end
