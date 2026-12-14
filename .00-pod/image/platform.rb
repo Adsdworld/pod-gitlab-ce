@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The project of the Kubernetes administrators whose pipelines prepare the namespaces of the agents fleets, its
+# The project of the Kubernetes administrators whose pipelines prepare the namespaces of the environments, its
 # GitLab agent with rights on the whole cluster, and the token of this agent, handed to k3s by the service flux
 require 'json'
 
@@ -10,8 +10,8 @@ return unless File.directory?(File.dirname(path))
 begin
   root = User.find_by!(username: 'root')
   group = Group.find_by_full_path(ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins'))
-  project = Gitlab::AgentFleet::Cluster.platform_project || Projects::CreateService.new(root,
-    name: Gitlab::AgentFleet::Cluster::PLATFORM_PROJECT, path: Gitlab::AgentFleet::Cluster::PLATFORM_PROJECT,
+  project = Gitlab::EnvironmentAgent::Cluster.platform_project || Projects::CreateService.new(root,
+    name: Gitlab::EnvironmentAgent::Cluster::PLATFORM_PROJECT, path: Gitlab::EnvironmentAgent::Cluster::PLATFORM_PROJECT,
     namespace_id: group.id, organization_id: group.organization_id,
     visibility_level: Gitlab::VisibilityLevel::PRIVATE, auto_devops_attributes: { enabled: false }).execute
   raise project.errors.full_messages.to_sentence unless project.persisted?

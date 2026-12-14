@@ -7,6 +7,8 @@ module Gitlab
     # default branch: GitLab authorizes an agent for the projects of its own top-level group only. The platform
     # project runs the pipelines that prepare the cluster.
     module Cluster
+      # The project of the Kubernetes administrators (group K8S_ADMIN_GROUP): its pipelines prepare the cluster
+      PLATFORM_PROJECT = 'platform'
       DEFAULT_PROTECTED = 'production'
       CONFIG_DIRECTORY = '.gitlab/agents'
       CONNECTION_TIMEOUT = 10.minutes
@@ -18,7 +20,11 @@ module Gitlab
 
       class << self
         def platform_project
-          ::Gitlab::AgentFleet::Cluster.platform_project
+          ::Project.find_by_full_path(platform_path)
+        end
+
+        def platform_path
+          "#{ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins')}/#{PLATFORM_PROJECT}"
         end
 
         # The user the services act as in the platform project: its owner (root), who can push to its protected
