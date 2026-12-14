@@ -17,12 +17,10 @@ module Gitlab
           ::Gitlab::AgentFleet::Cluster.platform_project
         end
 
-        # The internal admin is no member of the platform project, and its branch is protected: without a role
-        # the commits of the agents configuration are refused. Idempotent.
-        def ensure_maintainer(platform, user)
-          return if platform.team.member?(user, ::Gitlab::Access::MAINTAINER)
-
-          platform.add_maintainer(user)
+        # The user the services act as in the platform project: its owner (root), who can push to its protected
+        # branch. The internal admin bot cannot, whatever its role: it is refused to push code.
+        def service_user(platform)
+          platform.first_owner
         end
 
         def config_path(agent_name)

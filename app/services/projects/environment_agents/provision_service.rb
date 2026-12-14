@@ -13,7 +13,7 @@ module Projects
 
       def initialize(record, user: nil)
         @record = record
-        @user = user || ::Users::Internal.in_organization(record.project.organization_id).admin_bot
+        @user = user
       end
 
       def execute
@@ -22,13 +22,16 @@ module Projects
 
       private
 
-      attr_reader :record, :user
+      attr_reader :record
+
+      def user
+        @user ||= ::Gitlab::EnvironmentAgent::Cluster.service_user(platform)
+      end
 
       def run
         raise Error, 'The platform project does not exist' unless platform
         return await_connection if record.status_provisioning?
 
-        ::Gitlab::EnvironmentAgent::Cluster.ensure_maintainer(platform, user)
         agent = ensure_agent
         commit_config
         deploy(agent)
