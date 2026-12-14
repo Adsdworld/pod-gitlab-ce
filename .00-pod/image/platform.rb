@@ -25,6 +25,16 @@ begin
 
     { action: blob ? :update : :create, file_path: name, content: content }
   end
+  # What this script wrote once and the stack does not have any more: files are only ever added or updated above, so
+  # they are removed here. The agents of the environments are registered in their own project: this project holds the
+  # configuration of its own agent only.
+  unless project.empty_repo?
+    obsolete = project.repository.ls_files(branch).select do |name|
+      name == 'fleet-agent.yaml' ||
+        (name.match?(%r{\A\.gitlab/agents/[^/]+/config\.yaml\z}) && name != '.gitlab/agents/platform/config.yaml')
+    end
+    actions += obsolete.map { |name| { action: :delete, file_path: name } }
+  end
   if actions.any?
     result = Files::MultiService.new(project, root, branch_name: branch, start_branch: branch,
       commit_message: 'Update the pipeline of the stack', actions: actions).execute
