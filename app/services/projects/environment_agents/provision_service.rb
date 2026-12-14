@@ -26,6 +26,7 @@ module Projects
           agent = record.cluster_agent
           next unless agent&.project_id == project.id
 
+          publish_group
           link_environment(agent)
           commit_config
         end
@@ -44,6 +45,7 @@ module Projects
         return await_connection if record.status_provisioning?
 
         ::Gitlab::EnvironmentAgent::Cluster.ensure_maintainer(project, user)
+        publish_group
         agent = ensure_agent
         link_environment(agent)
         commit_config
@@ -56,6 +58,11 @@ module Projects
       # that prepare the cluster (GitLab authorizes an agent for the projects of its own top-level group only).
       def project
         record.project
+      end
+
+      # Caddy serves *.<group>.apps.k3s.<domain>, with a certificate, for the groups of this list only
+      def publish_group
+        ::Gitlab::AppHosts.add(project.root_ancestor.path.downcase)
       end
 
       def platform

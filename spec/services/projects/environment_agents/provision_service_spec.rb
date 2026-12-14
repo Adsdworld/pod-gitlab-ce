@@ -70,6 +70,12 @@ RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: 
     expect(environment.reload).to have_attributes(cluster_agent: own, kubernetes_namespace: 'fleet')
   end
 
+  it 'lists the group of the project for Caddy' do
+    expect(::Gitlab::AppHosts).to receive(:add).with(project.root_ancestor.path.downcase).at_least(:once)
+
+    service.execute
+  end
+
   describe '#sync' do
     it 'links an environment and rewrites the configuration of an agent which runs already' do
       service.execute

@@ -25,7 +25,7 @@ module Namespaces
         return unless organization&.source_created? && !organization.status_ready?
 
         group = organization.namespace
-        ::Gitlab::Zulip::Hosts.add(::Gitlab::Zulip::Config.subdomain(group))
+        ::Gitlab::AppHosts.add(::Gitlab::Zulip::Config.subdomain(group))
         ::Gitlab::Zulip::Client.new.create_organization(subdomain: ::Gitlab::Zulip::Config.subdomain(group),
           name: group.name, owner: organization.created_by || group.owners.first)
         organization.update!(status: :ready, last_error: nil)

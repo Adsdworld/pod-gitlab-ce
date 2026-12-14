@@ -12,7 +12,7 @@ module Namespaces
 
         if organization.save
           if ::Gitlab::Zulip::Config.hosted?(group, organization.url)
-            ::Gitlab::Zulip::Hosts.add(::Gitlab::Zulip::Config.subdomain(group))
+            ::Gitlab::AppHosts.add(::Gitlab::Zulip::Config.subdomain(group))
           end
 
           return ServiceResponse.success(payload: { organization: organization })
