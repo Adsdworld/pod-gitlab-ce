@@ -35,14 +35,26 @@ check:manifests:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
-# An image for every branch, so that any of them can be shown with `preview`
+# An image for every branch, so that any of them can be shown with `preview`. BuildKit without root and without the
+# Docker socket: the job is a pod of the runner of the group. The layers are cached in the registry, so a build which
+# changes little is quick.
 build:image:
   stage: build
-  image: docker:27-cli
+  image:
+    name: moby/buildkit:rootless
+    entrypoint: [""]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
   script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" .
-    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - mkdir -p "$HOME/.docker"
+    - AUTH="$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 -w0)"
+    - printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" "$AUTH" > "$HOME/.docker/config.json"
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 --local context=. --local dockerfile=. \
+        --import-cache "type=registry,ref=$IMAGE:buildcache" \
+        --export-cache "type=registry,ref=$IMAGE:buildcache,mode=max" \
+        --output "type=image,name=$IMAGE:$CI_COMMIT_SHORT_SHA,push=true"
   rules:
     - if: $CI_COMMIT_BRANCH
 
