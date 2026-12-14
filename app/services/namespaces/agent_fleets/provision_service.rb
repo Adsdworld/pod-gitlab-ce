@@ -19,7 +19,7 @@ module Namespaces
         create_projects
         PROTECTED_PROJECTS.each { |name| protect(fleet.public_send(name)) }
         content = ::Gitlab::AgentFleet::Content.new(fleet: fleet, public_key: public_key, backup_token: backup_token)
-        prepare_deployment if ::Gitlab::EnvironmentAgent::Cluster.platform_project
+        read_access(fleet.agents_project, 'AGENTS')
         ::Namespaces::AgentFleet::PROJECTS.each_key { |name| commit(fleet.public_send(name), content, name) }
         fleet.update!(status: :ready, token: nil, last_error: nil)
       end
@@ -85,21 +85,6 @@ module Namespaces
         variable
       end
 
-      def prepare_deployment
-        project = fleet.fleet_project
-        read_access(project, 'FLEET')
-        read_access(fleet.agents_project, 'AGENTS')
-        set_variable('FLEET_NAMESPACE', namespace, masked: false)
-        return unless project.empty_repo?
-
-        prepare_namespace(agent_token(project, ::Gitlab::AgentFleet::Cluster::FLEET_AGENT),
-          agent_token(project, ::Gitlab::AgentFleet::Cluster::VIEWER_AGENT))
-      end
-
-      def namespace
-        ::Gitlab::AgentFleet::Cluster.namespace_for(fleet.namespace)
-      end
-
       def read_access(project, prefix)
         return if fleet.fleet_project.variables.find_by_key("#{prefix}_READ_TOKEN")
 
@@ -122,32 +107,6 @@ module Namespaces
                              environment_scope: '*' }
         }).execute
         raise Error, "#{key}: #{variable.errors.full_messages.to_sentence}" unless variable.persisted?
-      end
-
-      def agent_token(project, name)
-        agent = project.cluster_agents.find_by_name(name) ||
-          ::Clusters::Agents::CreateService.new(project, user, { name: name }).execute[:cluster_agent]
-        raise Error, "The GitLab agent #{name} of the fleet was not created" unless agent&.persisted?
-
-        agent.agent_tokens.find_each(&:revoked!)
-        result = ::Clusters::AgentTokens::CreateService.new(agent: agent, current_user: user,
-          params: { name: name }).execute
-        raise Error, result.message if result.error?
-
-        result.payload[:secret]
-      end
-
-      def prepare_namespace(token, viewer_token)
-        platform = ::Gitlab::EnvironmentAgent::Cluster.platform_project
-        root_group = fleet.namespace.root_ancestor
-        variables = { FLEET_NAMESPACE: namespace, FLEET_OWNER: root_group.path,
-                      FLEET_URL: fleet.fleet_project.http_url_to_repo, FLEET_AGENT_TOKEN: token,
-                      FLEET_VIEWER_TOKEN: viewer_token }
-        result = ::Ci::CreatePipelineService.new(platform, ::User.find_by_username!('root'),
-          ref: platform.default_branch_or_main,
-          variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
-          .execute(:api, ignore_skip_ci: true)
-        raise Error, "platform: #{result.message}" if result.error?
       end
 
       def backup_token
