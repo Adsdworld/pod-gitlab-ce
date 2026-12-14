@@ -462,11 +462,16 @@ class ProjectPresenter < Gitlab::View::Presenter::Delegated
 
   def kubernetes_cluster_anchor_data
     if can_instantiate_cluster?
-      if clusters.empty?
+      # the agents of the project count too: it is the way to connect a cluster now, the clusters are the legacy one
+      if clusters.empty? && project.cluster_agents.empty?
         AnchorData.new(false, content_tag(:span, statistic_icon('plus', 'info') + _('Add Kubernetes cluster')), project_clusters_path(project), nil, nil, nil,
           { event_tracking: 'click_kubernetes_cluster_on_project_overview', event_label: 'add' })
       else
-        cluster_link = clusters.count == 1 ? project_cluster_path(project, clusters.first) : project_clusters_path(project)
+        cluster_link = if clusters.count == 1 && project.cluster_agents.empty?
+                         project_cluster_path(project, clusters.first)
+                       else
+                         project_clusters_path(project)
+                       end
 
         AnchorData.new(false, _('Kubernetes'), cluster_link, 'btn-default', nil, nil,
           { event_tracking: 'click_kubernetes_cluster_on_project_overview', event_label: 'view' })
