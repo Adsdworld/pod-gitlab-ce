@@ -260,8 +260,8 @@ Anyone who can push CI configuration can create an environment.
   A job selects it with `kubectl config use-context <project path>:p<project id>-<environment>`.
 - The registry of GitLab refuses anonymous pulls of private projects and the agent does not set that up, so each
   environment has a deploy token (`env-agent-<agent>`, `read_registry` only, valid 30 days) stored by the platform job
-  as the image pull secret `registry` of the namespace and of its default service account. It is replaced a day
-  before the last ten days of its life by a daily job (`RegistryRenewalWorker`, 03:30), and revoked with the environment.
+  as the image pull secret `registry` of the namespace and of its default service account. It is replaced, by a daily job
+  (`RegistryRenewalWorker`, 03:30), once less than ten days are left, and revoked with the environment.
 - The platform job `env-agent` creates the namespace (labelled like the tenants: the same admission rules) and runs agentk
   in `gl-<namespace>`, which can reach GitLab, unlike the applications.
 - Stopping an environment scales agentk down and revokes its token: the namespace and its data stay, and the next
