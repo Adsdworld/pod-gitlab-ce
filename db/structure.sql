@@ -29953,6 +29953,31 @@ CREATE VIEW project_design_management_routes_view AS
      JOIN projects p ON ((dr.project_id = p.id)))
      JOIN routes r ON (((p.id = r.source_id) AND ((r.source_type)::text = 'Project'::text))));
 
+CREATE TABLE project_environment_agents (
+    id bigint NOT NULL,
+    project_id bigint NOT NULL,
+    environment_id bigint,
+    cluster_agent_id bigint,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    status smallint DEFAULT 0 NOT NULL,
+    environment_slug text NOT NULL,
+    namespace text NOT NULL,
+    last_error text,
+    CONSTRAINT check_3d9a0cf2a1 CHECK ((char_length(environment_slug) <= 255)),
+    CONSTRAINT check_7be6b2c05d CHECK ((char_length(namespace) <= 63)),
+    CONSTRAINT check_c0a4f1d9e8 CHECK ((char_length(last_error) <= 255))
+);
+
+CREATE SEQUENCE project_environment_agents_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE project_environment_agents_id_seq OWNED BY project_environment_agents.id;
+
 CREATE TABLE project_error_tracking_settings (
     project_id bigint NOT NULL,
     enabled boolean DEFAULT false NOT NULL,
@@ -39186,6 +39211,8 @@ ALTER TABLE ONLY project_data_transfers ALTER COLUMN id SET DEFAULT nextval('pro
 
 ALTER TABLE ONLY project_deploy_tokens ALTER COLUMN id SET DEFAULT nextval('project_deploy_tokens_id_seq'::regclass);
 
+ALTER TABLE ONLY project_environment_agents ALTER COLUMN id SET DEFAULT nextval('project_environment_agents_id_seq'::regclass);
+
 ALTER TABLE ONLY project_export_jobs ALTER COLUMN id SET DEFAULT nextval('project_export_jobs_id_seq'::regclass);
 
 ALTER TABLE ONLY project_features ALTER COLUMN id SET DEFAULT nextval('project_features_id_seq'::regclass);
@@ -43331,6 +43358,9 @@ ALTER TABLE ONLY project_data_transfers
 
 ALTER TABLE ONLY project_deploy_tokens
     ADD CONSTRAINT project_deploy_tokens_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY project_environment_agents
+    ADD CONSTRAINT project_environment_agents_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY project_error_tracking_settings
     ADD CONSTRAINT project_error_tracking_settings_pkey PRIMARY KEY (project_id);
@@ -52034,6 +52064,12 @@ CREATE INDEX index_project_deploy_tokens_on_deploy_token_id ON project_deploy_to
 
 CREATE UNIQUE INDEX index_project_deploy_tokens_on_project_id_and_deploy_token_id ON project_deploy_tokens USING btree (project_id, deploy_token_id);
 
+CREATE INDEX index_project_environment_agents_on_cluster_agent_id ON project_environment_agents USING btree (cluster_agent_id);
+
+CREATE INDEX index_project_environment_agents_on_environment_id ON project_environment_agents USING btree (environment_id);
+
+CREATE UNIQUE INDEX index_project_environment_agents_on_project_id_and_slug ON project_environment_agents USING btree (project_id, environment_slug);
+
 CREATE UNIQUE INDEX index_project_export_job_relation ON project_relation_exports USING btree (project_export_job_id, relation);
 
 CREATE UNIQUE INDEX index_project_export_jobs_on_jid_and_project_id ON project_export_jobs USING btree (jid, project_id);
@@ -59685,6 +59721,9 @@ ALTER TABLE ONLY ai_catalog_mcp_server_blocks
 ALTER TABLE ONLY import_export_uploads
     ADD CONSTRAINT fk_38e11735aa FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL;
 
+ALTER TABLE ONLY project_environment_agents
+    ADD CONSTRAINT fk_391aca0193 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
+
 ALTER TABLE ONLY approval_group_rules_users
     ADD CONSTRAINT fk_3995d73930 FOREIGN KEY (group_id) REFERENCES namespaces(id) ON DELETE CASCADE;
 
@@ -60239,6 +60278,9 @@ ALTER TABLE ONLY merge_requests
 
 ALTER TABLE ONLY approval_group_rules
     ADD CONSTRAINT fk_64450bea52 FOREIGN KEY (security_orchestration_policy_configuration_id) REFERENCES security_orchestration_policy_configurations(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY project_environment_agents
+    ADD CONSTRAINT fk_645d6cb15a FOREIGN KEY (cluster_agent_id) REFERENCES cluster_agents(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY organization_detail_upload_states
     ADD CONSTRAINT fk_64983a3c33 FOREIGN KEY (organization_detail_upload_id) REFERENCES organization_detail_uploads(id) ON DELETE CASCADE;
@@ -61052,6 +61094,9 @@ ALTER TABLE ONLY ci_cost_settings
 
 ALTER TABLE ONLY approval_policy_rule_project_links
     ADD CONSTRAINT fk_9ed5cf0600 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY project_environment_agents
+    ADD CONSTRAINT fk_9f16c267c8 FOREIGN KEY (environment_id) REFERENCES environments(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY packages_rpm_metadata
     ADD CONSTRAINT fk_9f1814eb36 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;

@@ -52,7 +52,9 @@ In this order, each step on the one before.
    of a top-level group edit it. Nothing uses the value yet.
 2. **Caddy asks GitLab.** Caddy gets certificates for the applications of every group which has a domain,
    without restarting the stack, instead of the owners of `FLUX_REPOS` only.
-3. **A deployment from the CI into Kubernetes.** A project describes its application (`gitlab-cd.yml`: pods,
+3. **A deployment from the CI into Kubernetes.** The first slice exists: one GitLab agent and one namespace for each
+   environment of each project, see Environment agents.
+   Still to do: A project describes its application (`gitlab-cd.yml`: pods,
    ports, names) and a job deploys it into the namespace of its group. The runner gets credentials limited to
    that namespace.
 4. **Rights follow the groups.** An `Ingress` may only use the names of the domain of its group, and the namespace
@@ -102,10 +104,14 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `BOARD_LABELS` | label columns of a new board, `statut::disponible,statut::en cours,statut::en attente` by default, created on the top-level group or the personal project. Empty: no columns |
 | `DEFAULT_LABELS` | labels created on each top-level group and personal project: priorities, types and languages by default. A removed label does not come back while one label of the list remains. Empty: none |
 | `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups, `k8s-admins` and `k8s-viewers` |
+| `K8S_ENVIRONMENT_AGENTS` | `false` turns off the agents of the environments, see Environment agents. On by default |
+| `K8S_PROTECTED_ENVIRONMENTS` | environments, comma separated, whose agent only serves protected branches, `production` by default |
+| `K8S_MAX_ENVIRONMENTS` | environments of one project which may have an agent at the same time, `10` by default. Stopped and deleted environments do not count. Over it, the deploying job fails and says so in its log |
+| `K8S_PURGE_ON_DELETE` | `true`: deleting an environment also deletes its namespace and the data in it. Otherwise the namespace is kept |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 | `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`), one folder `<namespace>/<claim>` for each volume: a volume asked again under the same name, after a reset too, finds its data. Without it the data is in a Docker volume, removed with the others by a reset |
 | `NFS_SERVER` | address of another NFS server, to use instead of the one of the stack |
-| `FLUX_REPOS` | Git repositories which Flux deploys into Kubernetes, see below. Empty: Flux is not installed |
+| `FLUX_REPOS` | Git repositories which Flux deploys into Kubernetes, see below. `https://github.com/Adsdworld/pod-zulip` by default; set it empty to not install Flux |
 | `FLUX_KEYS_DIR` | folder of the host with the keys of those repositories, `/srv/flux-keys` by default |
 
 Secrets are generated in the `config` volume: back it up with the data volumes.
@@ -240,6 +246,32 @@ docker compose exec k3s-1 kubectl uncordon k3s-2
 ```
 
 The k3s containers are privileged, and `up` raises `fs.inotify.max_user_instances` on the host.
+
+## Environment agents
+
+Each environment of a project (`environment: name: ...` in `.gitlab-ci.yml`) gets its own GitLab agent and its own
+namespace `p<project id>-<environment>`, so that a job deploys into the environment it declares and nowhere else.
+Anyone who can push CI configuration can create an environment.
+
+- The first job with `environment: ... action: start` waits until the agent is ready (at most five minutes: the
+  job fails with `unmet_prerequisites` after that, and a retry resumes). The agent is registered in the
+  project itself (GitLab only authorizes an agent for the projects of its own top-level group), with its `.gitlab/agents/<name>/config.yaml` on the default branch (only that project and that
+  environment may use it, and only protected branches for `K8S_PROTECTED_ENVIRONMENTS`); changing it takes a merge into that branch.
+  A job selects it with `kubectl config use-context <project path>:p<project id>-<environment>`.
+- The platform job `env-agent` creates the namespace (labelled like the tenants: the same admission rules) and runs agentk
+  in `gl-<namespace>`, which can reach GitLab, unlike the applications.
+- Stopping an environment scales agentk down and revokes its token: the namespace and its data stay, and the next
+  deployment brings the agent back. Deleting an environment, or the project, removes the agent and its config; the
+  namespace stays unless `K8S_PURGE_ON_DELETE=true`.
+- A project has at most `K8S_MAX_ENVIRONMENTS` (10) environments with an agent, stopped ones excluded. Over it, nothing is
+  provisioned and the job fails with the limit and the variable in its log.
+- The projects of the platform itself are not held, and `K8S_ENVIRONMENT_AGENTS=false` turns the whole mechanism off.
+- The state is in `project_environment_agents`. Names come from `Gitlab::EnvironmentAgent::Naming`: at most 60
+  characters, a hash is added when the slug had to be changed.
+
+Not done yet: the domain `<service>.<environment>.<group>.apps.k3s.$DOMAIN` (the Ingress rule already accepts it, Caddy
+certificates and routes do not), private environments, existing projects (only environments deployed after the update
+get an agent).
 
 ## Build from the sources
 
