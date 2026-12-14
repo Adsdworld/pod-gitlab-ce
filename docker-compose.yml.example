@@ -30,6 +30,12 @@ x-environment: &environment
   K8S_PROTECTED_ENVIRONMENTS: ${K8S_PROTECTED_ENVIRONMENTS:-production}
   K8S_MAX_ENVIRONMENTS: ${K8S_MAX_ENVIRONMENTS:-10}
   K8S_PURGE_ON_DELETE: ${K8S_PURGE_ON_DELETE:-}
+  CI_GROUP_RUNNERS: ${CI_GROUP_RUNNERS:-}
+  CI_RUNNER_CONCURRENCY: ${CI_RUNNER_CONCURRENCY:-2}
+  CI_QUOTA_PODS: ${CI_QUOTA_PODS:-6}
+  CI_QUOTA_CPU: ${CI_QUOTA_CPU:-2}
+  CI_QUOTA_MEMORY: ${CI_QUOTA_MEMORY:-4Gi}
+  RUNNER_VERSION: ${RUNNER_VERSION:-latest}
 
 # The configuration is copied from its volume when a container starts: Docker fails to mount single
 # files of a volume again when it recreates a container

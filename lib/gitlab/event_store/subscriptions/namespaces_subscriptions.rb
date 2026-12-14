@@ -7,6 +7,7 @@ module Gitlab
         def register
           store.subscribe ::Namespaces::UpdateRootStatisticsWorker, to: ::Projects::ProjectDeletedEvent
           store.subscribe ::Projects::EnvironmentAgents::ProjectDeletedWorker, to: ::Projects::ProjectDeletedEvent
+          store.subscribe ::Namespaces::CiRunners::GroupDeletedWorker, to: ::Groups::GroupDeletedEvent
           store.subscribe ::Namespaces::InvalidateDescendantsCacheWorker, to: ::Projects::ProjectArchivedEvent
         end
       end

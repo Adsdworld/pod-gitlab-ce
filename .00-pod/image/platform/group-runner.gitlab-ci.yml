@@ -1,0 +1,57 @@
+# The runner of a top-level group, asked for by the service Namespaces::CiRunners::ProvisionService (apply) or by the
+# deletion of the group (delete). The manifests are in group-runner.yaml.
+group-runner:
+  image:
+    name: ghcr.io/fluxcd/flux-cli:v2.10.2
+    entrypoint: [""]
+  rules:
+    - if: $GROUP_RUNNER_ACTION
+  script:
+    - echo "$GROUP_RUNNER_GROUP" | grep -qE '^[0-9]+$'
+    - kubectl config use-context "__AGENT__"
+    - |
+      NS="ci-g$GROUP_RUNNER_GROUP"
+      case "$GROUP_RUNNER_ACTION" in
+        apply)
+          echo "$GROUP_RUNNER_CONCURRENCY" | grep -qE '^[0-9]+$'
+          echo "$GROUP_RUNNER_QUOTA_PODS" | grep -qE '^[0-9]+$'
+          echo "$GROUP_RUNNER_QUOTA_CPU" | grep -qE '^[0-9]+m?$'
+          echo "$GROUP_RUNNER_QUOTA_MEMORY" | grep -qE '^[0-9]+(Mi|Gi)$'
+          echo "$GROUP_RUNNER_IMAGE" | grep -qE '^[a-z0-9./-]+:[A-Za-z0-9._-]+$'
+          kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.domain}" > domain
+          kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.subnet}" > subnet
+          DOMAIN="$(cat domain)"; SUBNET="$(cat subnet)"
+          cat > config.toml <<EOT
+      concurrent = $GROUP_RUNNER_CONCURRENCY
+      check_interval = 3
+
+      [[runners]]
+        name = "group-$GROUP_RUNNER_GROUP"
+        url = "https://gitlab.$DOMAIN"
+        token = "$GROUP_RUNNER_TOKEN"
+        limit = $GROUP_RUNNER_CONCURRENCY
+        request_concurrency = 2
+        executor = "kubernetes"
+        [runners.kubernetes]
+          namespace = "$NS"
+          image = "alpine:3"
+          poll_timeout = 180
+          [[runners.kubernetes.host_aliases]]
+            ip = "$SUBNET.5"
+            hostnames = ["gitlab.$DOMAIN"]
+      EOT
+          SUM="$(sha256sum config.toml | cut -d' ' -f1)"
+          kubectl get namespace ci-system > /dev/null 2>&1 || kubectl create namespace ci-system
+          kubectl -n ci-system create secret generic "runner-g$GROUP_RUNNER_GROUP-config" --from-file=config.toml=config.toml --dry-run=client -o yaml | kubectl apply -f -
+          sed -e "s/__NS__/$NS/g" -e "s/__GROUP__/$GROUP_RUNNER_GROUP/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" -e "s/__PODS__/$GROUP_RUNNER_QUOTA_PODS/g" -e "s/__CPU__/$GROUP_RUNNER_QUOTA_CPU/g" -e "s/__MEMORY__/$GROUP_RUNNER_QUOTA_MEMORY/g" -e "s|__IMAGE__|$GROUP_RUNNER_IMAGE|g" -e "s/__SUM__/$SUM/g" group-runner.yaml | kubectl apply -f -
+          kubectl -n ci-system rollout status "deploy/runner-g$GROUP_RUNNER_GROUP" --timeout=300s
+          ;;
+        delete)
+          kubectl -n ci-system delete deployment,serviceaccount -l "pod-gitlab/group-runner=$GROUP_RUNNER_GROUP" --ignore-not-found
+          kubectl -n ci-system delete secret "runner-g$GROUP_RUNNER_GROUP-config" --ignore-not-found
+          kubectl delete namespace "$NS" --ignore-not-found
+          ;;
+        *)
+          echo "unknown action $GROUP_RUNNER_ACTION"; exit 1
+          ;;
+      esac

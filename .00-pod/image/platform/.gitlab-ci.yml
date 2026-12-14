@@ -1,3 +1,6 @@
+include:
+  - local: group-runner.gitlab-ci.yml
+
 env-agent:
   image:
     name: ghcr.io/fluxcd/flux-cli:v2.10.2

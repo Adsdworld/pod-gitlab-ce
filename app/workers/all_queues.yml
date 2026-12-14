@@ -3073,6 +3073,26 @@
   :idempotent: true
   :tags: []
   :queue_namespace: 
+- :name: namespaces_ci_runners_group_deleted
+  :worker_name: Namespaces::CiRunners::GroupDeletedWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
+- :name: namespaces_ci_runners_provision
+  :worker_name: Namespaces::CiRunners::ProvisionWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
 - :name: namespaces_zulip_organizations_provision
   :worker_name: Namespaces::ZulipOrganizations::ProvisionWorker
   :feature_category: :groups_and_projects

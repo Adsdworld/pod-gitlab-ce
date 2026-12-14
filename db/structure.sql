@@ -9105,6 +9105,19 @@ CREATE TABLE namespace_agent_fleets (
     CONSTRAINT check_9963878680 CHECK ((char_length(last_error) <= 255))
 );
 
+CREATE TABLE namespace_ci_runners (
+    id bigint NOT NULL,
+    namespace_id bigint NOT NULL,
+    runner_id bigint,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    status smallint DEFAULT 0 NOT NULL,
+    kube_namespace text NOT NULL,
+    last_error text,
+    CONSTRAINT check_35c3c86f9e CHECK ((char_length(kube_namespace) <= 63)),
+    CONSTRAINT check_bcead89e90 CHECK ((char_length(last_error) <= 255))
+);
+
 CREATE TABLE namespace_descendants (
     namespace_id bigint NOT NULL,
     self_and_descendant_group_ids bigint[] DEFAULT ARRAY[]::bigint[] NOT NULL,
@@ -25957,6 +25970,15 @@ CREATE SEQUENCE namespace_agent_fleets_id_seq
 
 ALTER SEQUENCE namespace_agent_fleets_id_seq OWNED BY namespace_agent_fleets.id;
 
+CREATE SEQUENCE namespace_ci_runners_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE namespace_ci_runners_id_seq OWNED BY namespace_ci_runners.id;
+
 CREATE SEQUENCE namespace_ai_user_memories_id_seq
     START WITH 1
     INCREMENT BY 1
@@ -38925,6 +38947,8 @@ ALTER TABLE ONLY namespace_admin_notes ALTER COLUMN id SET DEFAULT nextval('name
 
 ALTER TABLE ONLY namespace_agent_fleets ALTER COLUMN id SET DEFAULT nextval('namespace_agent_fleets_id_seq'::regclass);
 
+ALTER TABLE ONLY namespace_ci_runners ALTER COLUMN id SET DEFAULT nextval('namespace_ci_runners_id_seq'::regclass);
+
 ALTER TABLE ONLY namespace_ai_user_memories ALTER COLUMN id SET DEFAULT nextval('namespace_ai_user_memories_id_seq'::regclass);
 
 ALTER TABLE ONLY namespace_bans ALTER COLUMN id SET DEFAULT nextval('namespace_bans_id_seq'::regclass);
@@ -40178,6 +40202,9 @@ ALTER TABLE ONLY gitlab_partitions_static.issue_search_data_63
 
 ALTER TABLE ONLY namespace_agent_fleets
     ADD CONSTRAINT namespace_agent_fleets_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY namespace_ci_runners
+    ADD CONSTRAINT namespace_ci_runners_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY namespace_descendants
     ADD CONSTRAINT namespace_descendants_pkey PRIMARY KEY (namespace_id);
@@ -44471,6 +44498,8 @@ CREATE INDEX index_namespace_agent_fleets_on_data_project_id ON namespace_agent_
 CREATE INDEX index_namespace_agent_fleets_on_fleet_project_id ON namespace_agent_fleets USING btree (fleet_project_id);
 
 CREATE UNIQUE INDEX index_namespace_agent_fleets_on_namespace_id ON namespace_agent_fleets USING btree (namespace_id);
+
+CREATE UNIQUE INDEX index_namespace_ci_runners_on_namespace_id ON namespace_ci_runners USING btree (namespace_id);
 
 CREATE INDEX index_namespace_zulip_organizations_on_created_by_id ON namespace_zulip_organizations USING btree (created_by_id);
 
@@ -59273,6 +59302,9 @@ ALTER TABLE ONLY workforce_people
 
 ALTER TABLE ONLY namespace_agent_fleets
     ADD CONSTRAINT fk_1a1cf425b2 FOREIGN KEY (agents_project_id) REFERENCES projects(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY namespace_ci_runners
+    ADD CONSTRAINT fk_de106c4b57 FOREIGN KEY (namespace_id) REFERENCES namespaces(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY abuse_report_events
     ADD CONSTRAINT fk_1bb749b148 FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;

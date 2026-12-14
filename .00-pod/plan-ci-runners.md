@@ -1,6 +1,6 @@
 # Plan: CI runners without the Docker socket
 
-Status: plan, nothing is implemented by this change. Written to be agreed before the code.
+Status: step 1 and 2a are done. Step 2b to 2e (runner of a group, on demand, behind `CI_GROUP_RUNNERS`) are in the code, not yet run on a stack. Steps 3 and 4 are to do.
 
 ## Why
 
