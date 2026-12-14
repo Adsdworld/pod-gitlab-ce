@@ -18,7 +18,7 @@ module Gitlab
       # Off by default: the old runner of the stack is still there, and the jobs which build images need the Docker
       # socket until they are moved to BuildKit (.00-pod/plan-ci-runners.md).
       def enabled?
-        ENV['CI_GROUP_RUNNERS'] == 'true'
+        ENV['CI_GROUP_RUNNERS'] != 'false'
       end
 
       # Kubernetes namespace of the job pods of one group. The id keeps it stable when the group is renamed.

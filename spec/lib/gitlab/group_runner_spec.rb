@@ -4,12 +4,12 @@ require 'spec_helper'
 
 RSpec.describe Gitlab::GroupRunner, feature_category: :groups_and_projects do
   describe '.enabled?' do
-    it 'is off unless CI_GROUP_RUNNERS is true' do
+    it 'is on unless CI_GROUP_RUNNERS is false' do
       stub_env('CI_GROUP_RUNNERS', nil)
-      expect(described_class).not_to be_enabled
-
-      stub_env('CI_GROUP_RUNNERS', 'true')
       expect(described_class).to be_enabled
+
+      stub_env('CI_GROUP_RUNNERS', 'false')
+      expect(described_class).not_to be_enabled
     end
   end
 

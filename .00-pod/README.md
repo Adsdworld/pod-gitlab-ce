@@ -19,7 +19,7 @@ Internet / LAN ──▶  Caddy  ──┬─▶ gitlab.$DOMAIN     ─▶ workh
                              ├─▶ headlamp.$DOMAIN   ─▶ Kubernetes dashboard
                              └─▶ *.<owner>.apps.k3s.$DOMAIN ─▶ Traefik, inside k3s ─▶ your applications
 
- runner ── runs the CI jobs, with the Docker socket of the host
+ runners ── one for each top-level group, jobs as pods of k3s, no Docker socket
  k3s-1, k3s-2, k3s-3 ── Kubernetes, three servers with embedded etcd
 ```
 
@@ -33,14 +33,13 @@ Internet / LAN ──▶  Caddy  ──┬─▶ gitlab.$DOMAIN     ─▶ workh
 - **The images are ours.** GitHub builds them from these sources and publishes them on ghcr.io, so the
   server only needs the compose file.
 
-This is a setup for a lab: no Git over SSH, no backups, no object storage, and the runner can take control
-of its host. Telemetry is off: service ping, version check, product usage data, Snowplow, Sentry and Gravatar.
+This is a setup for a lab: no Git over SSH, no backups, no object storage. CI jobs run as pods of k3s, in a namespace of their group. Telemetry is off: service ping, version check, product usage data, Snowplow, Sentry and Gravatar.
 
 ### What exists, and what does not yet
 
 | Exists | Not yet |
 |---|---|
-| GitLab, registry, runner, Kubernetes, Headlamp, Caddy in HTTPS | A job of the CI deploying into Kubernetes: the API of k3s listens on the server only and the runner has no credentials for it |
+| GitLab, registry, runners, Kubernetes, Headlamp, Caddy in HTTPS | A job of the CI deploying into Kubernetes: the API of k3s listens on the server only and the jobs have no credentials for it |
 | Sign-in to Kubernetes with GitLab accounts, by group | Several domains, one per GitLab group, registered without restarting the stack |
 | Images built by GitHub from the sources | Starting the agents of the repository `agents` on Kubernetes |
 
@@ -109,7 +108,7 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `K8S_PROTECTED_ENVIRONMENTS` | environments, comma separated, whose agent only serves protected branches, `production` by default |
 | `K8S_MAX_ENVIRONMENTS` | environments of one project which may have an agent at the same time, `10` by default. Stopped and deleted environments do not count. Over it, the deploying job fails and says so in its log |
 | `K8S_PURGE_ON_DELETE` | `false`: deleting an environment keeps its namespace and its data. By default the namespace goes with the environment, so that the cluster follows GitLab, except for the protected environments (`K8S_PROTECTED_ENVIRONMENTS`), whose data is only removed by hand |
-| `CI_GROUP_RUNNERS` | `true` gives each top-level group a runner whose jobs are pods of k3s, without the Docker socket, see Group runners. Off by default: the runners of the stack still serve the jobs which build images |
+| `CI_GROUP_RUNNERS` | `false` turns off the runners of the groups, see Group runners. On by default: they are the only runners of the stack |
 | `CI_RUNNER_CONCURRENCY`, `CI_QUOTA_PODS`, `CI_QUOTA_CPU`, `CI_QUOTA_MEMORY` | limits of the runner of one group: jobs at the same time (`2`), pods (`6`), CPU and memory requested by all its job pods (`2`, `4Gi`). Guesses for a small machine, to be measured. Over the number of jobs they wait in GitLab; over the quota a job fails with the reason |
 | `RUNNER_VERSION` | version of the image `gitlab/gitlab-runner` of the runners, `latest` by default |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
@@ -168,7 +167,7 @@ It cannot install objects of the whole cluster, such as definitions of custom re
 not restricted yet. A secret encrypted with SOPS must name its namespace. A repository removed from the list is
 left as it is: `kubectl delete namespace <name>` removes it.
 
-The runner of GitLab has the Docker socket of the host: whoever can run a CI job passes over all of this.
+No job has the Docker socket: the jobs are pods of k3s, with no access to the cluster nor to the local network (see Group runners). Images are built with rootless BuildKit.
 
 ```bash
 docker compose logs flux
@@ -197,8 +196,8 @@ an access token of this project, which expires after one year.
    of Headlamp and of the rights (`headlamp`).
 3. **`.00-pod/image/setup.sh`**: the first service. It generates the secrets once and writes
    `gitlab.yml`, `database.yml`, `registry.yml`... at each start.
-4. **`.00-pod/image/settings.rb`, `runners.rb`, `oidc.rb`**: run after the migrations. They switch off the
-   telemetry, create the runners `container` and `bash`, and create the OAuth application of Kubernetes
+4. **`.00-pod/image/settings.rb`, `oidc.rb`**: run after the migrations. They switch off the
+   telemetry and create the OAuth application of Kubernetes
    and the two groups.
 5. **`.00-pod/build/Dockerfile`** and **`.00-pod/build.sh`**: how the images are built from the sources.
 6. **`.github/workflows/images.yml`**: what builds and publishes them. **`.00-pod/gitlab-ci.yml`** is the
@@ -218,13 +217,12 @@ the images are built again, not when the compose file restarts.
 | `webservice`, `workhorse` | web interface and API |
 | `sidekiq` | background jobs |
 | `registry` | container registry |
-| `runner` | CI jobs: runners `container`, which also takes the jobs without a tag, and `bash`, registered at the first start |
 | `caddy` | the only entry, HTTPS on 443 |
 | `k3s-1`, `k3s-2`, `k3s-3` | Kubernetes, with Traefik and Headlamp |
 | `setup`, `migrations`, `registry-migrations`, `k3s-token` | run once at each start |
 
 The GitLab components run GitLab's Cloud Native images, or the ones built from these sources.
-The runner has the Docker socket of the host: its jobs can take control of the machine.
+The runners are not services of the compose file: the manager of each one is a Deployment in `ci-system` of k3s.
 
 ## Kubernetes
 
@@ -283,7 +281,7 @@ Anyone who can push CI configuration can create an environment.
 
 ### Group runners
 
-Step 2 of `plan-ci-runners.md`, behind `CI_GROUP_RUNNERS=true`.
+The only runners of the stack (`plan-ci-runners.md`). `CI_GROUP_RUNNERS=false` turns the mechanism off, and then no job runs.
 
 - The first job of a top-level group is held (like the first deployment of an environment) until the runner of the group
   is ready; the platform job `group-runner` makes it. Projects of a user namespace, and the project `platform`, are not
@@ -296,8 +294,7 @@ Step 2 of `plan-ci-runners.md`, behind `CI_GROUP_RUNNERS=true`.
 - Deleting a top-level group removes its namespace and its manager. Subgroups share the runner of their top-level group.
 - Limits: the variables above, for every group. A limit for one project only would be a runner of the project.
 
-Not checked: nothing here has run on a stack, no spec has been run. Image builds still need the Docker socket until the
-step of BuildKit: do not set `CI_GROUP_RUNNERS` before it.
+Checked on a stack: first job of a new group, runner and manager made, a BuildKit build pushed to the registry, deletion of the group removing both. Not checked: no spec has been run; with `LOCAL_CERTS` set no runner is made at all (the managers cannot trust the local authority yet); `.00-pod/gitlab-ci.yml` (our own delivery pipeline) needs Docker and runs nowhere in the stack: use GitHub Actions or a runner of your own for it.
 
 Not done yet: the domain `<service>.<environment>.<group>.apps.k3s.$DOMAIN` (the Ingress rule already accepts it, Caddy
 certificates and routes do not), private environments, existing projects (only environments deployed after the update
