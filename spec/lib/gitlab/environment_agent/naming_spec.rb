@@ -21,7 +21,7 @@ RSpec.describe Gitlab::EnvironmentAgent::Naming, feature_category: :groups_and_p
         name = described_class.namespace(123_456, slug)
 
         expect(name).to match(/\A[a-z0-9]([-a-z0-9]*[a-z0-9])?\z/)
-        expect(name.length).to be <= 63
+        expect(name.length).to be <= 60
       end
     end
 
@@ -36,11 +36,11 @@ RSpec.describe Gitlab::EnvironmentAgent::Naming, feature_category: :groups_and_p
       expect(described_class.namespace(1, nil)).to match(/\Ap1-env-[0-9a-f]{8}\z/)
     end
 
-    it 'truncates long slugs to 63 characters and keeps them distinct' do
+    it 'truncates long slugs to 60 characters and keeps them distinct' do
       first = described_class.namespace(1, "#{'a' * 100}1")
       second = described_class.namespace(1, "#{'a' * 100}2")
 
-      expect(first.length).to eq(63)
+      expect(first.length).to eq(60)
       expect(first).not_to eq(second)
     end
 
@@ -67,6 +67,15 @@ RSpec.describe Gitlab::EnvironmentAgent::Naming, feature_category: :groups_and_p
     it 'is the project path followed by the agent name' do
       expect(described_class.kube_context('cleanmyinbox/landing', 42, 'production'))
         .to eq('cleanmyinbox/landing:p42-production')
+    end
+  end
+
+  describe '.connectors_namespace' do
+    it 'stays a valid namespace name for the longest environment' do
+      name = described_class.connectors_namespace(123_456, 'a' * 200)
+
+      expect(name).to start_with('gl-p123456-')
+      expect(name.length).to be <= 63
     end
   end
 

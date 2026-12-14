@@ -6,7 +6,9 @@ module Gitlab
     # Everything here is deterministic and free of I/O.
     module Naming
       NAMESPACE_PREFIX = 'p'
-      MAX_LABEL_LENGTH = 63 # RFC 1123 label: Kubernetes namespaces and agent names
+      # RFC 1123 labels are 63 characters; 3 are kept for the gl- prefix of the namespace that runs agentk.
+      MAX_LABEL_LENGTH = 60
+      CONNECTORS_PREFIX = 'gl-'
       HASH_LENGTH = 8
       FALLBACK_SLUG = 'env'
 
@@ -31,6 +33,11 @@ module Gitlab
         # keeps p1- apart from p12-.
         def project_prefix(project_id)
           "#{NAMESPACE_PREFIX}#{Integer(project_id)}-"
+        end
+
+        # Namespace running agentk, next to (not inside) the application namespace.
+        def connectors_namespace(project_id, environment_slug)
+          "#{CONNECTORS_PREFIX}#{namespace(project_id, environment_slug)}"
         end
 
         def sanitize(slug)
