@@ -185,6 +185,12 @@ services:
       SCOPED_LABELS: ${SCOPED_LABELS-1}
       BOARD_LABELS: "${BOARD_LABELS-statut::disponible,statut::en cours,statut::en attente}"
       SPRINT_TIME_ZONE: ${SPRINT_TIME_ZONE-Europe/Paris}
+      CI_GROUP_RUNNERS: ${CI_GROUP_RUNNERS:-}
+      CI_RUNNER_CONCURRENCY: ${CI_RUNNER_CONCURRENCY:-2}
+      CI_QUOTA_PODS: ${CI_QUOTA_PODS:-6}
+      CI_QUOTA_CPU: ${CI_QUOTA_CPU:-2}
+      CI_QUOTA_MEMORY: ${CI_QUOTA_MEMORY:-4Gi}
+      RUNNER_VERSION: ${RUNNER_VERSION:-latest}
     volumes: *rails-volumes
     depends_on:
       migrations: {condition: service_completed_successfully}
@@ -199,6 +205,12 @@ services:
       SCOPED_LABELS: ${SCOPED_LABELS-1}
       BOARD_LABELS: "${BOARD_LABELS-statut::disponible,statut::en cours,statut::en attente}"
       SPRINT_TIME_ZONE: ${SPRINT_TIME_ZONE-Europe/Paris}
+      CI_GROUP_RUNNERS: ${CI_GROUP_RUNNERS:-}
+      CI_RUNNER_CONCURRENCY: ${CI_RUNNER_CONCURRENCY:-2}
+      CI_QUOTA_PODS: ${CI_QUOTA_PODS:-6}
+      CI_QUOTA_CPU: ${CI_QUOTA_CPU:-2}
+      CI_QUOTA_MEMORY: ${CI_QUOTA_MEMORY:-4Gi}
+      RUNNER_VERSION: ${RUNNER_VERSION:-latest}
       POD_AGENT_INSTANCE: ${POD_AGENT_INSTANCE:-default}
     volumes: *rails-volumes
     depends_on:
