@@ -4,6 +4,7 @@
 - add_page_specific_style 'page_bundles/projects'
 
 - agent_fleet_group = @parent_group if @parent_group && Namespaces::AgentFleets::CreateService.allowed?(@parent_group, current_user)
+- app_template_group = @parent_group if @parent_group && Projects::AppTemplates::CreateService.allowed?(@parent_group, current_user)
 
 .project-edit-container
   .project-edit-errors
@@ -20,7 +21,8 @@
     projects_url: dashboard_projects_url,
     can_import_projects: params[:namespace_id].presence ? can?(current_user, :import_projects, @namespace).to_s : 'true',
     show_built_in_project_templates: show_built_in_project_templates_tab?.to_s,
-    can_create_agent_fleet: agent_fleet_group.present?.to_s } }
+    can_create_agent_fleet: agent_fleet_group.present?.to_s,
+    can_create_app_template: app_template_group.present?.to_s } }
 
   .row{ 'v-cloak': true }
     #blank-project-pane.tab-pane.active
@@ -45,5 +47,9 @@
     - if agent_fleet_group
       #agent-fleet-pane.tab-pane
         = render 'groups/agent_fleets/form', group: agent_fleet_group
+
+    - if app_template_group
+      #app-template-pane.tab-pane
+        = render 'groups/app_templates/form', group: app_template_group
 
     = render_if_exists 'projects/new_ci_cd_only_project_pane'
