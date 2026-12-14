@@ -22,6 +22,12 @@ module Projects
 
     scope :for_project, ->(project) { where(project_id: project.id) }
 
+    # Agents provisioned or being provisioned for an environment which is not stopped. Stopped
+    # environments (suspended), deleted ones and failed provisionings do not count.
+    scope :counting_toward_limit, -> do
+      where(status: [:pending, :provisioning, :ready]).joins(:environment).where.not(environments: { state: 'stopped' })
+    end
+
     # Returns the row of the environment, creating it as pending when missing.
     def self.for_environment!(environment)
       slug = environment.slug

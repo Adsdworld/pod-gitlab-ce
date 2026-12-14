@@ -75,6 +75,52 @@ RSpec.describe Gitlab::Ci::Build::Prerequisite::EnvironmentAgent, feature_catego
       expect { prerequisite.complete! }.to raise_error(/is not ready/)
     end
 
+    context 'with a limit of environments' do
+      let(:service) { instance_double(Projects::EnvironmentAgents::ProvisionService, execute: ready) }
+
+      before do
+        stub_env('K8S_MAX_ENVIRONMENTS', '2')
+        %w[one two].each do |name|
+          env = create(:environment, project: project, name: name)
+          create(:project_environment_agent, project: project, environment: env, environment_slug: env.slug,
+            status: :ready)
+        end
+        allow(Projects::EnvironmentAgents::ProvisionService).to receive(:new).and_return(service)
+      end
+
+      it 'refuses, without provisioning, and explains why in the job log' do
+        expect { prerequisite.complete! }
+          .to raise_error(described_class::LimitReached, /maximum 2, set by K8S_MAX_ENVIRONMENTS/)
+
+        expect(service).not_to have_received(:execute)
+        expect(Projects::EnvironmentAgent.where(environment_slug: 'production')).to be_empty
+        expect(build.trace.raw).to include('K8S_MAX_ENVIRONMENTS')
+      end
+
+      it 'does not count stopped environments' do
+        Environment.find_by!(name: 'one').update_columns(state: 'stopped')
+
+        expect { prerequisite.complete! }.not_to raise_error
+      end
+
+      it 'does not count failed or deleting agents' do
+        Projects::EnvironmentAgent.first.update!(status: :failed)
+        Projects::EnvironmentAgent.last.update!(status: :deleting)
+
+        expect { prerequisite.complete! }.not_to raise_error
+      end
+
+      it 'counts only the project of the job' do
+        stub_env('K8S_MAX_ENVIRONMENTS', '3')
+        other = create(:project)
+        env = create(:environment, project: other, name: 'three')
+        create(:project_environment_agent, project: other, environment: env, environment_slug: env.slug,
+          status: :ready)
+
+        expect { prerequisite.complete! }.not_to raise_error
+      end
+    end
+
     it 'puts a failed agent back to pending' do
       record = create(:project_environment_agent, project: project, environment_slug: environment.slug,
         status: :failed)

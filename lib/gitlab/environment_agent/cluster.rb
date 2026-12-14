@@ -10,6 +10,7 @@ module Gitlab
       CONFIG_DIRECTORY = '.gitlab/agents'
       CONNECTION_TIMEOUT = 10.minutes
       POLL_INTERVAL = 15.seconds
+      DEFAULT_MAX_ENVIRONMENTS = 10
 
       class << self
         def platform_project
@@ -23,6 +24,12 @@ module Gitlab
         # Slugs, comma separated, whose agent only serves protected branches.
         def protected_slugs
           ENV.fetch('K8S_PROTECTED_ENVIRONMENTS', DEFAULT_PROTECTED).split(',').map(&:strip).compact_blank
+        end
+
+        # Environments of one project which may have an agent at the same time (K8S_MAX_ENVIRONMENTS).
+        def max_environments
+          value = Integer(ENV['K8S_MAX_ENVIRONMENTS'].to_s, 10, exception: false)
+          value && value > 0 ? value : DEFAULT_MAX_ENVIRONMENTS
         end
 
         def protected?(slug)

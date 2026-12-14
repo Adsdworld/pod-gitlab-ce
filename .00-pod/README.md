@@ -106,6 +106,7 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `K8S_ADMIN_GROUP`, `K8S_VIEWER_GROUP` | names of the two GitLab groups, `k8s-admins` and `k8s-viewers` |
 | `K8S_ENVIRONMENT_AGENTS` | `false` turns off the agents of the environments, see Environment agents. On by default |
 | `K8S_PROTECTED_ENVIRONMENTS` | environments, comma separated, whose agent only serves protected branches, `production` by default |
+| `K8S_MAX_ENVIRONMENTS` | environments of one project which may have an agent at the same time, `10` by default. Stopped and deleted environments do not count. Over it, the deploying job fails and says so in its log |
 | `K8S_PURGE_ON_DELETE` | `true`: deleting an environment also deletes its namespace and the data in it. Otherwise the namespace is kept |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 | `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`), one folder `<namespace>/<claim>` for each volume: a volume asked again under the same name, after a reset too, finds its data. Without it the data is in a Docker volume, removed with the others by a reset |
@@ -262,13 +263,15 @@ Anyone who can push CI configuration can create an environment.
 - Stopping an environment scales agentk down and revokes its token: the namespace and its data stay, and the next
   deployment brings the agent back. Deleting an environment, or the project, removes the agent and its config; the
   namespace stays unless `K8S_PURGE_ON_DELETE=true`.
+- A project has at most `K8S_MAX_ENVIRONMENTS` (10) environments with an agent, stopped ones excluded. Over it, nothing is
+  provisioned and the job fails with the limit and the variable in its log.
 - The projects of the platform itself are not held, and `K8S_ENVIRONMENT_AGENTS=false` turns the whole mechanism off.
 - The state is in `project_environment_agents`. Names come from `Gitlab::EnvironmentAgent::Naming`: at most 60
   characters, a hash is added when the slug had to be changed.
 
 Not done yet: the domain `<service>.<environment>.<group>.apps.k3s.$DOMAIN` (the Ingress rule already accepts it, Caddy
 certificates and routes do not), private environments, existing projects (only environments deployed after the update
-get an agent), limits on the number of environments.
+get an agent).
 
 ## Build from the sources
 

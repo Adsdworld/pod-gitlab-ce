@@ -8,6 +8,8 @@ module Gitlab
         # creating it on first use. Failing to get it ready in time drops the job with
         # :unmet_prerequisites; retrying the job resumes the (idempotent) provisioning.
         class EnvironmentAgent < Base
+          LimitReached = Class.new(StandardError)
+
           WAIT_SECONDS = 300
           POLL_SECONDS = 5
 
@@ -20,6 +22,7 @@ module Gitlab
           def complete!
             return unless unmet?
 
+            enforce_limit!
             record = ::Projects::EnvironmentAgent.for_environment!(environment)
             record.update!(status: :pending) if record.status_failed?
             wait_until_ready(record)
@@ -45,6 +48,21 @@ module Gitlab
 
             ::Projects::EnvironmentAgent
               .status_ready.exists?(project_id: build.project_id, environment_slug: environment.slug)
+          end
+
+          # Nothing is provisioned over the limit. The message goes to the job log, the job is dropped
+          # with :unmet_prerequisites by Ci::PrepareBuildService.
+          def enforce_limit!
+            max = ::Gitlab::EnvironmentAgent::Cluster.max_environments
+            others = ::Projects::EnvironmentAgent.counting_toward_limit
+              .where(project_id: build.project_id).where.not(environment_slug: environment.slug).count
+            return if others < max
+
+            message = "Cannot provision the environment '#{environment.name}': this project already has " \
+              "#{others} environments with a Kubernetes agent (maximum #{max}, set by K8S_MAX_ENVIRONMENTS). " \
+              'Stop or delete an environment, or ask an administrator to raise the limit.'
+            build.trace.set("#{message}\n")
+            raise LimitReached, message
           end
 
           def wait_until_ready(record)
