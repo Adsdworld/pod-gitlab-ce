@@ -44,6 +44,7 @@ module Projects
       def execute
         return unless platform
 
+        ::Gitlab::EnvironmentAgent::Cluster.ensure_maintainer(platform, user)
         ::Gitlab::Auth::CurrentUserMode.bypass_session!(user.id) do
           agent = platform.cluster_agents.find_by_name(agent_name)
           mode == 'delete' ? delete(agent) : suspend(agent)
