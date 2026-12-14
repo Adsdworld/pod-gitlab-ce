@@ -12,6 +12,9 @@ off.select { |name| settings.has_attribute?(name) }.each { |name| settings[name]
 # On by default since 19.6, and refused without object storage
 settings.ci_job_live_trace_enabled = false if settings.respond_to?(:ci_job_live_trace_enabled=)
 settings.signup_enabled = false if settings.respond_to?(:signup_enabled=)
+# Environments follow our model (see Environment agents): the pipelines of Auto DevOps would create their own
+# (staging, production, review/*) and an agent for each
+settings.auto_devops_enabled = false if settings.respond_to?(:auto_devops_enabled=)
 settings.save!
 ApplicationSetting.expire
 puts "settings: #{off.select { |name| settings.has_attribute?(name) }.join(', ')} are off"
