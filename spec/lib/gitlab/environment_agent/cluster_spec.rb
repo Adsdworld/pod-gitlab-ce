@@ -23,23 +23,12 @@ RSpec.describe Gitlab::EnvironmentAgent::Cluster, feature_category: :groups_and_
     end
   end
 
-  describe ".ensure_maintainer" do
-    let_it_be(:platform) { create(:project) }
-    let_it_be(:user) { create(:user) }
+  describe ".service_user" do
+    it "is the owner of the platform project, not a bot" do
+      platform = create(:project)
 
-    it "makes the user a maintainer of the platform project, once" do
-      2.times { described_class.ensure_maintainer(platform, user) }
-
-      expect(platform.team.maintainers).to contain_exactly(user)
-    end
-
-    it "keeps a higher role" do
-      platform.add_owner(user)
-
-      described_class.ensure_maintainer(platform, user)
-
-      expect(platform.team.owners).to include(user)
-      expect(platform.team.maintainers).not_to include(user)
+      expect(described_class.service_user(platform)).to eq(platform.first_owner)
+      expect(described_class.service_user(platform)).not_to be_bot
     end
   end
 end
