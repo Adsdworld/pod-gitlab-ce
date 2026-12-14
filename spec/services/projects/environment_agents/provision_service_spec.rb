@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: :groups_and_projects do
   let_it_be(:platform) { create(:project, :repository) }
-  let_it_be(:project) { create(:project) }
+  let_it_be(:project) { create(:project, :repository) }
   let_it_be(:user) { create(:admin) }
 
   let(:environment) { create(:environment, project: project, name: 'production') }
@@ -23,16 +23,17 @@ RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: 
     expect { service.execute }.to raise_error(described_class::Error, /platform project/)
   end
 
-  it 'registers the agent in the platform, commits its config and triggers the platform pipeline' do
-    expect { service.execute }.to change { platform.cluster_agents.count }.by(1)
+  it 'registers the agent in the project, commits its config there and triggers the platform pipeline' do
+    expect { service.execute }.to change { project.cluster_agents.count }.by(1)
 
     expect(record.reload).to be_status_provisioning
     expect(record.cluster_agent.name).to eq("p#{project.id}-production")
 
-    config = platform.repository.blob_at(platform.default_branch, ".gitlab/agents/#{record.agent_name}/config.yaml")
+    config = project.repository.blob_at(project.default_branch, ".gitlab/agents/#{record.agent_name}/config.yaml")
     expect(YAML.safe_load(config.data)).to eq(
       'ci_access' => { 'projects' => [{ 'id' => project.full_path, 'environments' => ['production'],
                                         'protected_branches_only' => true }] })
+    expect(project.team.member?(user, Gitlab::Access::MAINTAINER)).to be(true)
     expect(platform.ci_pipelines.last.variables.map(&:key))
       .to include('ENV_AGENT_ACTION', 'ENV_AGENT_NAMESPACE', 'ENV_AGENT_NAME', 'ENV_AGENT_OWNER', 'ENV_AGENT_TOKEN')
   end
@@ -41,7 +42,7 @@ RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: 
     record.update!(environment_slug: 'review-x')
     service.execute
 
-    config = platform.repository.blob_at(platform.default_branch, ".gitlab/agents/#{record.agent_name}/config.yaml")
+    config = project.repository.blob_at(project.default_branch, ".gitlab/agents/#{record.agent_name}/config.yaml")
     expect(YAML.safe_load(config.data).dig('ci_access', 'projects', 0)).not_to have_key('protected_branches_only')
   end
 

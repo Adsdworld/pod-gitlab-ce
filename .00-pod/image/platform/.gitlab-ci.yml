@@ -29,8 +29,13 @@ env-agent:
   rules:
     - if: $ENV_AGENT_ACTION
   script:
-    - echo "$ENV_AGENT_NAMESPACE" | grep -qE '^p[0-9]+-[a-z0-9-]+$'
-    - export CONNECTORS="gl-$ENV_AGENT_NAMESPACE"
+    - |
+      if [ "$ENV_AGENT_ACTION" = "delete-project" ]; then
+        echo "$ENV_AGENT_PREFIX" | grep -qE '^p[0-9]+-$'
+      else
+        echo "$ENV_AGENT_NAMESPACE" | grep -qE '^p[0-9]+-[a-z0-9-]+$'
+        export CONNECTORS="gl-$ENV_AGENT_NAMESPACE"
+      fi
     - kubectl config use-context "__AGENT__"
     - |
       case "$ENV_AGENT_ACTION" in
@@ -52,6 +57,16 @@ env-agent:
           kubectl delete namespace "$CONNECTORS" --ignore-not-found
           kubectl -n "$ENV_AGENT_NAMESPACE" delete rolebinding gitlab-agent --ignore-not-found
           if [ "$ENV_AGENT_PURGE" = "true" ]; then kubectl delete namespace "$ENV_AGENT_NAMESPACE" --ignore-not-found; fi
+          ;;
+        delete-project)
+          # a deleted project: its agents went with it, what is left are the namespaces named after its id
+          for ns in $(kubectl get namespaces -o name | sed 's|^namespace/||' | grep -E "^gl-$ENV_AGENT_PREFIX"); do
+            kubectl delete namespace "$ns" --ignore-not-found
+          done
+          for ns in $(kubectl get namespaces -o name | sed 's|^namespace/||' | grep -E "^$ENV_AGENT_PREFIX"); do
+            if [ "$ENV_AGENT_PURGE" = "true" ]; then kubectl delete namespace "$ns" --ignore-not-found
+            else kubectl -n "$ns" delete rolebinding gitlab-agent --ignore-not-found; fi
+          done
           ;;
         *)
           echo "unknown action $ENV_AGENT_ACTION"; exit 1

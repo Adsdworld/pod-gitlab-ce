@@ -2,9 +2,10 @@
 
 module Gitlab
   module EnvironmentAgent
-    # Everything the cluster side of a per-environment agent needs, derived from the platform project.
-    # The agents are registered in the platform project and authorize the application project
-    # (and only its environment) in .gitlab/agents/<name>/config.yaml, so developers cannot widen it.
+    # Everything the cluster side of a per-environment agent needs. The agents are registered in the application
+    # project itself and authorize it (and only its environment) in .gitlab/agents/<name>/config.yaml, read from the
+    # default branch: GitLab authorizes an agent for the projects of its own top-level group only. The platform
+    # project runs the pipelines that prepare the cluster.
     module Cluster
       DEFAULT_PROTECTED = 'production'
       CONFIG_DIRECTORY = '.gitlab/agents'
@@ -21,6 +22,14 @@ module Gitlab
         # branch. The internal admin bot cannot, whatever its role: it is refused to push code.
         def service_user(platform)
           platform.first_owner
+        end
+
+        # The service user commits the configuration of the agents to the default branch of the application
+        # projects, which is protected: it needs the role of a Maintainer there. Idempotent.
+        def ensure_maintainer(project, user)
+          return if project.team.member?(user, ::Gitlab::Access::MAINTAINER)
+
+          project.add_maintainer(user)
         end
 
         def config_path(agent_name)
@@ -51,6 +60,13 @@ module Gitlab
           access = { 'id' => project_path, 'environments' => [environment_slug] }
           access['protected_branches_only'] = true if protected?(environment_slug)
           YAML.dump('ci_access' => { 'projects' => [access] })
+        end
+
+        # The cluster side of a deleted project: every namespace whose name starts with the prefix.
+        def project_pipeline_variables(prefix:)
+          vars = { ENV_AGENT_ACTION: 'delete-project', ENV_AGENT_PREFIX: prefix }
+          vars[:ENV_AGENT_PURGE] = 'true' if purge_on_delete?
+          vars
         end
 
         # Actions: apply, suspend, delete. Variables read by the platform pipeline job (see .00-pod/image/platform/.gitlab-ci.yml).
