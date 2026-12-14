@@ -62,7 +62,7 @@ build:image:
     - kubectl -n "$KUBE_NAMESPACE" apply -k .
     - kubectl -n "$KUBE_NAMESPACE" rollout status "deployment/__APP__$NAME_SUFFIX" --timeout=180s
     # the pods are ready: check that the public address answers too (ingress, DNS, certificate)
-    - curl -fsS -o /dev/null --retry 12 --retry-delay 5 --retry-all-errors "$CI_ENVIRONMENT_URL"
+    - curl -fsS -o /dev/null --retry 30 --retry-delay 10 --retry-all-errors "$CI_ENVIRONMENT_URL"
     - echo "Deployed $IMAGE:$CI_COMMIT_SHORT_SHA to $CI_ENVIRONMENT_NAME → $CI_ENVIRONMENT_URL"
 
 deploy:production:
