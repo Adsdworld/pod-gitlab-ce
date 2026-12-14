@@ -1,0 +1,109 @@
+# Environments on the Kubernetes cluster of the stack, declared by `environment:` in the deploy jobs:
+#   production  <- branch main, automatic at each merge   https://__APP__.<group>.apps.k3s.<domain>
+#   preview     <- any branch, manual: shows a branch in public   https://__APP__-preview.<group>.apps.k3s.<domain>
+#   develop     <- branch develop, automatic at each merge       https://__APP__-develop.<group>.apps.k3s.<domain>
+#   custom      <- any branch, manual: to try something          https://__APP__-custom.<group>.apps.k3s.<domain>
+#
+# Merging into main goes through a merge request, so it is already a decision: it deploys by itself.
+# `develop` and `custom` are meant for the team only: they are reachable from the Internet until the VPN exists, so
+# keep nothing secret in them.
+#
+# The first deploy job of an environment makes the platform create the GitLab agent for Kubernetes of that
+# environment and its namespace p<project id>-<environment>. The job waits for it, and selects its context
+# <project path>:p<project id>-<environment> (the agent is registered in this project, its configuration is in
+# .gitlab/agents). Another environment is one more job with `environment: name: <name>`.
+
+stages: [check, build, deploy]
+
+# The runner "container" only takes jobs tagged container
+default:
+  tags: [container]
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE
+  DOMAIN_SUFFIX: __GROUP__.apps.k3s.__DOMAIN__
+
+.k8s-tools:
+  image: alpine/k8s:1.34.1
+
+check:manifests:
+  stage: check
+  extends: .k8s-tools
+  script:
+    - |
+      for env in develop preview custom production; do
+        echo "== $env"
+        kubectl kustomize k8s/overlays/$env > /dev/null
+      done
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# An image for every branch, so that any of them can be shown with `preview`
+build:image:
+  stage: build
+  image: docker:27-cli
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules:
+    - if: $CI_COMMIT_BRANCH
+
+.deploy:
+  stage: deploy
+  extends: .k8s-tools
+  needs: [build:image]
+  script:
+    - export KUBE_NAMESPACE="p$CI_PROJECT_ID-$CI_ENVIRONMENT_SLUG"
+    - kubectl config use-context "$CI_PROJECT_PATH:$KUBE_NAMESPACE"
+    - cd "k8s/overlays/$DEPLOY_ENV"
+    - kustomize edit set image "__APP__=$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - kubectl -n "$KUBE_NAMESPACE" apply -k .
+    - kubectl -n "$KUBE_NAMESPACE" rollout status "deployment/__APP__$NAME_SUFFIX" --timeout=180s
+    # the pods are ready: check that the public address answers too (ingress, DNS, certificate)
+    - curl -fsS -o /dev/null --retry 12 --retry-delay 5 --retry-all-errors "$CI_ENVIRONMENT_URL"
+    - echo "Deployed $IMAGE:$CI_COMMIT_SHORT_SHA to $CI_ENVIRONMENT_NAME → $CI_ENVIRONMENT_URL"
+
+deploy:production:
+  extends: .deploy
+  variables: {DEPLOY_ENV: production, NAME_SUFFIX: ""}
+  environment:
+    name: production
+    url: https://__APP__.$DOMAIN_SUFFIX
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Shows the branch in public, on demand. Starting it again replaces what it shows.
+deploy:preview:
+  extends: .deploy
+  variables: {DEPLOY_ENV: preview, NAME_SUFFIX: "-preview"}
+  environment:
+    name: preview
+    url: https://__APP__-preview.$DOMAIN_SUFFIX
+  rules:
+    - if: $CI_COMMIT_BRANCH
+      when: manual
+      allow_failure: true
+
+# An environment of your own to try something, on demand. Public for now: the VPN is not there yet.
+deploy:custom:
+  extends: .deploy
+  variables: {DEPLOY_ENV: custom, NAME_SUFFIX: "-custom"}
+  environment:
+    name: custom
+    url: https://__APP__-custom.$DOMAIN_SUFFIX
+  rules:
+    - if: $CI_COMMIT_BRANCH
+      when: manual
+      allow_failure: true
+
+# Follows the branch develop, like production follows main. Public for now: the VPN is not there yet.
+deploy:develop:
+  extends: .deploy
+  variables: {DEPLOY_ENV: develop, NAME_SUFFIX: "-develop"}
+  environment:
+    name: develop
+    url: https://__APP__-develop.$DOMAIN_SUFFIX
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
