@@ -151,4 +151,4 @@ Y
 # Read by containers with other users, the volume is only reachable through Docker
 chmod 644 ./*
 # git writes the runner configuration and the registry data
-chown 1000:1000 /pod/runner /pod/registry /pod/oidc /pod/apphosts
+chown 1000:1000 /pod/registry /pod/oidc /pod/apphosts
