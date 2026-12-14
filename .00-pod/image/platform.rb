@@ -9,7 +9,22 @@ return unless File.directory?(File.dirname(path))
 
 begin
   root = User.find_by!(username: 'root')
-  group = Group.find_by_full_path(ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins'))
+  cluster = Gitlab::EnvironmentAgent::Cluster
+  group = Group.find_by_full_path(cluster.platform_group_path) ||
+    Groups::CreateService.new(root, name: cluster.platform_group_path, path: cluster.platform_group_path,
+      visibility_level: Gitlab::VisibilityLevel::PRIVATE,
+      organization_id: Organizations::Organization.first.id).execute[:group]
+  raise "group #{cluster.platform_group_path}: #{group.errors.full_messages.to_sentence}" if group.errors.any?
+
+  group.add_member(root, Gitlab::Access::OWNER) unless group.owners.include?(root)
+
+  # It was in the group of the administrators of Kubernetes: moved once, its agent, its token and its history stay
+  legacy = Project.find_by_full_path("#{ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins')}/#{cluster::PLATFORM_PROJECT}")
+  if legacy && !cluster.platform_project
+    transfer = Projects::TransferService.new(legacy, root)
+    raise "transfer to #{group.full_path}: #{legacy.errors.full_messages.to_sentence}" unless transfer.execute(group)
+  end
+
   project = Gitlab::EnvironmentAgent::Cluster.platform_project || Projects::CreateService.new(root,
     name: Gitlab::EnvironmentAgent::Cluster::PLATFORM_PROJECT, path: Gitlab::EnvironmentAgent::Cluster::PLATFORM_PROJECT,
     namespace_id: group.id, organization_id: group.organization_id,
