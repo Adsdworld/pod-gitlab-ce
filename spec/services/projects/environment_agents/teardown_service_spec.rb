@@ -59,12 +59,28 @@ RSpec.describe Projects::EnvironmentAgents::TeardownService, feature_category: :
       expect(last_pipeline_variables).not_to have_key('ENV_AGENT_PURGE')
     end
 
-    it 'asks to purge the namespace only when configured' do
-      stub_env('K8S_PURGE_ON_DELETE', 'true')
+    it 'asks to delete the namespace of an environment which is not protected, that one only' do
+      name = "p#{project.id}-review-arthur"
 
+      service('delete', name: name).execute
+
+      expect(last_pipeline_variables).to include('ENV_AGENT_ACTION' => 'delete', 'ENV_AGENT_NAMESPACE' => name,
+        'ENV_AGENT_PURGE' => 'true')
+      expect(project.cluster_agents.find_by_name(agent_name)).to be_present
+    end
+
+    it 'keeps the namespace of a protected environment' do
       service('delete').execute
 
-      expect(last_pipeline_variables).to include('ENV_AGENT_PURGE' => 'true')
+      expect(last_pipeline_variables).not_to have_key('ENV_AGENT_PURGE')
+    end
+
+    it 'keeps every namespace with K8S_PURGE_ON_DELETE=false' do
+      stub_env('K8S_PURGE_ON_DELETE', 'false')
+
+      service('delete', name: "p#{project.id}-review-arthur").execute
+
+      expect(last_pipeline_variables).not_to have_key('ENV_AGENT_PURGE')
     end
 
     it 'does nothing without a platform project' do

@@ -67,6 +67,9 @@ env-agent:
           ;;
         suspend)
           kubectl -n "$CONNECTORS" scale deploy/gitlab-agent --replicas=0 || true
+          # the applications of this environment only (its own namespace, never a prefix): stopped, data kept. A new
+          # deployment brings them back, kubectl apply sets the replicas declared in the manifests again.
+          kubectl -n "$ENV_AGENT_NAMESPACE" scale deployment,statefulset --all --replicas=0 || true
           ;;
         delete)
           kubectl delete namespace "$CONNECTORS" --ignore-not-found
@@ -79,6 +82,8 @@ env-agent:
             kubectl delete namespace "$ns" --ignore-not-found
           done
           for ns in $(kubectl get namespaces -o name | sed 's|^namespace/||' | grep -E "^$ENV_AGENT_PREFIX"); do
+            slug="${ns#"$ENV_AGENT_PREFIX"}"
+            case ",$ENV_AGENT_PROTECTED," in *",$slug,"*) echo "$ns is protected, kept"; continue;; esac
             if [ "$ENV_AGENT_PURGE" = "true" ]; then kubectl delete namespace "$ns" --ignore-not-found
             else kubectl -n "$ns" delete rolebinding gitlab-agent --ignore-not-found; fi
           done
