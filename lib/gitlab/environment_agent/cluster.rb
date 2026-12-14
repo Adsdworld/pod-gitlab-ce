@@ -64,7 +64,9 @@ module Gitlab
         def config_yaml(project_path:, environment_slug:)
           access = { 'id' => project_path, 'environments' => [environment_slug] }
           access['protected_branches_only'] = true if protected?(environment_slug)
-          YAML.dump('ci_access' => { 'projects' => [access] })
+          # user_access: the Kubernetes overview of the environment (pods, Flux) reads the cluster through the agent
+          YAML.dump('ci_access' => { 'projects' => [access] },
+            'user_access' => { 'access_as' => { 'agent' => {} }, 'projects' => [{ 'id' => project_path }] })
         end
 
         # The cluster side of a deleted project: every namespace whose name starts with the prefix.

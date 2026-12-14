@@ -46,6 +46,35 @@ RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: 
     expect(YAML.safe_load(config.data).dig('ci_access', 'projects', 0)).not_to have_key('protected_branches_only')
   end
 
+  it 'authorizes the project to read the cluster through the agent, for the Kubernetes overview' do
+    service.execute
+
+    config = project.repository.blob_at(project.default_branch, ".gitlab/agents/#{record.agent_name}/config.yaml")
+    expect(YAML.safe_load(config.data)['user_access']).to eq(
+      'access_as' => { 'agent' => {} }, 'projects' => [{ 'id' => project.full_path }])
+  end
+
+  it 'links the environment to its agent and namespace' do
+    service.execute
+
+    expect(environment.reload).to have_attributes(cluster_agent: record.reload.cluster_agent,
+      kubernetes_namespace: record.namespace)
+  end
+
+  describe '#sync' do
+    it 'links an environment and rewrites the configuration of an agent which runs already' do
+      service.execute
+      environment.update_columns(cluster_agent_id: nil, kubernetes_namespace: nil)
+      path = ".gitlab/agents/#{record.agent_name}/config.yaml"
+      project.repository.delete_file(user, path, message: 'drop', branch_name: project.default_branch)
+
+      described_class.new(record.reload, user: user).sync
+
+      expect(environment.reload.cluster_agent).to eq(record.cluster_agent)
+      expect(project.repository.blob_at(project.default_branch, path)).to be_present
+    end
+  end
+
   context 'when provisioning' do
     before do
       service.execute
