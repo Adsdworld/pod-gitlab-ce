@@ -254,10 +254,10 @@ namespace `p<project id>-<environment>`, so that a job deploys into the environm
 Anyone who can push CI configuration can create an environment.
 
 - The first job with `environment: ... action: start` waits until the agent is ready (at most five minutes: the
-  job fails with `unmet_prerequisites` after that, and a retry resumes). The agent is registered in the project
-  `k8s-admins/platform`, which also holds its `.gitlab/agents/<name>/config.yaml` (only that project and that
-  environment may use it, and only protected branches for `K8S_PROTECTED_ENVIRONMENTS`), so developers cannot widen it.
-  A job selects it with `KUBE_CONTEXT: k8s-admins/platform:p<project id>-<environment>`.
+  job fails with `unmet_prerequisites` after that, and a retry resumes). The agent is registered in the
+  project itself (GitLab only authorizes an agent for the projects of its own top-level group), with its `.gitlab/agents/<name>/config.yaml` on the default branch (only that project and that
+  environment may use it, and only protected branches for `K8S_PROTECTED_ENVIRONMENTS`); changing it takes a merge into that branch.
+  A job selects it with `kubectl config use-context <project path>:p<project id>-<environment>`.
 - The platform job `env-agent` creates the namespace (labelled like the tenants: the same admission rules) and runs agentk
   in `gl-<namespace>`, which can reach GitLab, unlike the applications.
 - Stopping an environment scales agentk down and revokes its token: the namespace and its data stay, and the next
