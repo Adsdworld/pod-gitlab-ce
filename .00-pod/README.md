@@ -109,6 +109,9 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `K8S_PROTECTED_ENVIRONMENTS` | environments, comma separated, whose agent only serves protected branches, `production` by default |
 | `K8S_MAX_ENVIRONMENTS` | environments of one project which may have an agent at the same time, `10` by default. Stopped and deleted environments do not count. Over it, the deploying job fails and says so in its log |
 | `K8S_PURGE_ON_DELETE` | `false`: deleting an environment keeps its namespace and its data. By default the namespace goes with the environment, so that the cluster follows GitLab, except for the protected environments (`K8S_PROTECTED_ENVIRONMENTS`), whose data is only removed by hand |
+| `CI_GROUP_RUNNERS` | `true` gives each top-level group a runner whose jobs are pods of k3s, without the Docker socket, see Group runners. Off by default: the runners of the stack still serve the jobs which build images |
+| `CI_RUNNER_CONCURRENCY`, `CI_QUOTA_PODS`, `CI_QUOTA_CPU`, `CI_QUOTA_MEMORY` | limits of the runner of one group: jobs at the same time (`2`), pods (`6`), CPU and memory requested by all its job pods (`2`, `4Gi`). Guesses for a small machine, to be measured. Over the number of jobs they wait in GitLab; over the quota a job fails with the reason |
+| `RUNNER_VERSION` | version of the image `gitlab/gitlab-runner` of the runners, `latest` by default |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 | `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`), one folder `<namespace>/<claim>` for each volume: a volume asked again under the same name, after a reset too, finds its data. Without it the data is in a Docker volume, removed with the others by a reset |
 | `NFS_SERVER` | address of another NFS server, to use instead of the one of the stack |
@@ -277,6 +280,24 @@ Anyone who can push CI configuration can create an environment.
 - The projects of the platform itself are not held, and `K8S_ENVIRONMENT_AGENTS=false` turns the whole mechanism off.
 - The state is in `project_environment_agents`. Names come from `Gitlab::EnvironmentAgent::Naming`: at most 60
   characters, a hash is added when the slug had to be changed.
+
+### Group runners
+
+Step 2 of `plan-ci-runners.md`, behind `CI_GROUP_RUNNERS=true`.
+
+- The first job of a top-level group is held (like the first deployment of an environment) until the runner of the group
+  is ready; the platform job `group-runner` makes it. Projects of a user namespace, and the project `platform`, are not
+  held.
+- The runner (type group, jobs without a tag, and the tag `container`) is made in GitLab by
+  `Namespaces::CiRunners::ProvisionService`. The platform pipeline creates the namespace `ci-g<group id>` (job pods:
+  baseline pod security, a quota, default limits, a network policy without the local network, the cluster or the API) and
+  the manager of the runner in `ci-system`. The state is in `namespace_ci_runners`.
+- A runner which is not ready in five minutes drops the job with its reason in the log; retrying the job goes on.
+- Deleting a top-level group removes its namespace and its manager. Subgroups share the runner of their top-level group.
+- Limits: the variables above, for every group. A limit for one project only would be a runner of the project.
+
+Not checked: nothing here has run on a stack, no spec has been run. Image builds still need the Docker socket until the
+step of BuildKit: do not set `CI_GROUP_RUNNERS` before it.
 
 Not done yet: the domain `<service>.<environment>.<group>.apps.k3s.$DOMAIN` (the Ingress rule already accepts it, Caddy
 certificates and routes do not), private environments, existing projects (only environments deployed after the update

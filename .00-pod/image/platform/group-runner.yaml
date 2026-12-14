@@ -1,0 +1,91 @@
+# The runner of one top-level group: the namespace where its jobs run as pods (no access to the cluster, nor to the
+# local network), and its manager, which lives in ci-system. Made by the job group-runner of the platform pipeline.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __NS__
+  labels: {pod-security.kubernetes.io/enforce: baseline, pod-gitlab/group-runner: "__GROUP__"}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runner-g__GROUP__
+  namespace: ci-system
+  labels: {pod-gitlab/group-runner: "__GROUP__"}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: runner, namespace: __NS__}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/exec, pods/attach, secrets, configmaps, services]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods/log, serviceaccounts, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: runner, namespace: __NS__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: runner}
+subjects: [{kind: ServiceAccount, name: runner-g__GROUP__, namespace: ci-system}]
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: ci, namespace: __NS__}
+spec:
+  hard: {pods: "__PODS__", requests.cpu: "__CPU__", requests.memory: __MEMORY__}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: ci, namespace: __NS__}
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 100m, memory: 128Mi}
+      default: {cpu: "1", memory: 1Gi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ci, namespace: __NS__}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to: [{ipBlock: {cidr: __SUBNET__.5/32}}]
+      ports: [{protocol: TCP, port: 443}]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: runner-g__GROUP__
+  namespace: ci-system
+  labels: {pod-gitlab/group-runner: "__GROUP__"}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: runner-g__GROUP__}}
+  template:
+    metadata:
+      labels: {app: runner-g__GROUP__}
+      annotations: {pod-gitlab/config-sha256: "__SUM__"}
+    spec:
+      serviceAccountName: runner-g__GROUP__
+      hostAliases: [{ip: "__SUBNET__.5", hostnames: ["gitlab.__DOMAIN__"]}]
+      initContainers:
+        - name: config
+          image: __IMAGE__
+          command: [/bin/sh, -c, "cp /source/config.toml /etc/gitlab-runner/config.toml && chmod 600 /etc/gitlab-runner/config.toml"]
+          volumeMounts: [{name: source, mountPath: /source, readOnly: true}, {name: config, mountPath: /etc/gitlab-runner}]
+      containers:
+        - name: runner
+          image: __IMAGE__
+          volumeMounts: [{name: config, mountPath: /etc/gitlab-runner}]
+      volumes:
+        - {name: source, secret: {secretName: runner-g__GROUP__-config}}
+        - {name: config, emptyDir: {}}
