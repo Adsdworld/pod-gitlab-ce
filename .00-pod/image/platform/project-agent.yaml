@@ -1,0 +1,112 @@
+# One environment of one project: its namespace, and the GitLab agent which deploys into it (and nowhere else).
+# agentk runs in a namespace of its own, because the namespace of the applications cannot reach GitLab.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __NAMESPACE__
+  labels: {pod-gitlab/flux-tenant: "true", pod-gitlab/environment-agent: "true"}
+  annotations: {pod-gitlab/apps-domain: "__APPS_DOMAIN__"}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: __CONNECTORS__}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: gitlab-agent, namespace: __CONNECTORS__}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: gitlab-agent, namespace: __NAMESPACE__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: flux-tenant}
+subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __CONNECTORS__}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: owner, namespace: __NAMESPACE__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "gitlab:__OWNER__"}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: tenant, namespace: __NAMESPACE__}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+  egress:
+    - to: [{podSelector: {}}]
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.42.0.0/16, 10.43.0.0/16, __SUBNET__.0/24]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: gitlab-agent-leases, namespace: __CONNECTORS__}
+rules:
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: ["*"]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: gitlab-agent-leases, namespace: __CONNECTORS__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: gitlab-agent-leases}
+subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __CONNECTORS__}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: rollout, namespace: __CONNECTORS__}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: rollout, namespace: __CONNECTORS__}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rollout}
+subjects: [{kind: ServiceAccount, name: gitlab-agent, namespace: __CONNECTORS__}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: connectors, namespace: __CONNECTORS__}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to: [{ipBlock: {cidr: __SUBNET__.0/24}}]
+      ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 6443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gitlab-agent, namespace: __CONNECTORS__}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gitlab-agent}}
+  template:
+    metadata: {labels: {app: gitlab-agent}}
+    spec:
+      serviceAccountName: gitlab-agent
+      hostAliases: [{ip: __SUBNET__.5, hostnames: [gitlab.__DOMAIN__]}]
+      containers:
+        - name: agentk
+          image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.2
+          args: [--token-file=/etc/agentk/token, "--kas-address=wss://gitlab.__DOMAIN__/-/kubernetes-agent/"]
+          env:
+            - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+            - {name: SERVICE_ACCOUNT_NAME, valueFrom: {fieldRef: {fieldPath: spec.serviceAccountName}}}
+          volumeMounts: [{name: token, mountPath: /etc/agentk, readOnly: true}]
+      volumes: [{name: token, secret: {secretName: gitlab-agent-token}}]

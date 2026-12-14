@@ -125,6 +125,7 @@ module Environments
         )
       end
 
+      ::Projects::EnvironmentAgent.environment_destroyed(environment)
       ServiceResponse.success
     end
 
