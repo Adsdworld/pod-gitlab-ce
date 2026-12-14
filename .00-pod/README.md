@@ -262,6 +262,9 @@ Anyone who can push CI configuration can create an environment.
   environment has a deploy token (`env-agent-<agent>`, `read_registry` only, valid 30 days) stored by the platform job
   as the image pull secret `registry` of the namespace and of its default service account. It is replaced, by a daily job
   (`RegistryRenewalWorker`, 03:30), once less than ten days are left, and revoked with the environment.
+- The environment is linked to its agent and namespace (Edit environment), so that its Kubernetes overview shows the pods;
+  the configuration of the agent authorizes the project for that (`user_access`). A daily job (`SyncWorker`, 03:40) brings
+  the agents which run already up to date.
 - The platform job `env-agent` creates the namespace (labelled like the tenants: the same admission rules) and runs agentk
   in `gl-<namespace>`, which can reach GitLab, unlike the applications.
 - Stopping an environment scales its applications down to zero (its own namespace only, data and volumes stay), scales agentk

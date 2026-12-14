@@ -508,6 +508,10 @@ projects_environment_agents_registry_renewal_worker:
   class: Projects::EnvironmentAgents::RegistryRenewalWorker
   cron: "30 3 * * *"
 
+projects_environment_agents_sync_worker:
+  class: Projects::EnvironmentAgents::SyncWorker
+  cron: "40 3 * * *"
+
 sprints_sync_all_worker:
   class: Sprints::SyncAllWorker
   cron: "5 * * * *"
