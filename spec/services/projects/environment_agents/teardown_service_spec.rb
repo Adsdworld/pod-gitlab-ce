@@ -4,11 +4,11 @@ require 'spec_helper'
 
 RSpec.describe Projects::EnvironmentAgents::TeardownService, feature_category: :groups_and_projects do
   let_it_be(:platform) { create(:project, :repository) }
-  let_it_be(:project) { create(:project) }
+  let_it_be(:project) { create(:project, :repository) }
   let_it_be(:user) { create(:admin) }
 
   let(:agent_name) { "p#{project.id}-production" }
-  let!(:agent) { create(:cluster_agent, project: platform, name: agent_name) }
+  let!(:agent) { create(:cluster_agent, project: project, name: agent_name) }
   let!(:record) do
     create(:project_environment_agent, project: project, environment_slug: 'production', cluster_agent: agent,
       status: :ready)
@@ -42,7 +42,7 @@ RSpec.describe Projects::EnvironmentAgents::TeardownService, feature_category: :
       service('suspend').execute
 
       expect(agent.reload.agent_tokens.active).to be_empty
-      expect(platform.cluster_agents.find_by_name(agent_name)).to be_present
+      expect(project.cluster_agents.find_by_name(agent_name)).to be_present
       expect(record.reload).to be_status_pending
       expect(last_pipeline_variables).to include('ENV_AGENT_ACTION' => 'suspend',
         'ENV_AGENT_NAMESPACE' => agent_name)
@@ -53,7 +53,7 @@ RSpec.describe Projects::EnvironmentAgents::TeardownService, feature_category: :
     it 'removes the agent, its row and triggers the delete pipeline' do
       service('delete').execute
 
-      expect(platform.cluster_agents.find_by_name(agent_name)).to be_nil
+      expect(project.cluster_agents.find_by_name(agent_name)).to be_nil
       expect(Projects::EnvironmentAgent.find_by_id(record.id)).to be_nil
       expect(last_pipeline_variables).to include('ENV_AGENT_ACTION' => 'delete')
       expect(last_pipeline_variables).not_to have_key('ENV_AGENT_PURGE')
@@ -75,16 +75,17 @@ RSpec.describe Projects::EnvironmentAgents::TeardownService, feature_category: :
   end
 
   describe '.delete_all_for_project' do
-    it 'deletes the agents of the project and leaves the other projects alone' do
-      other = create(:cluster_agent, project: platform, name: "p#{project.id}0-production")
-      create(:cluster_agent, project: platform, name: "p#{project.id}-review-x")
-      allow(described_class).to receive(:new).and_wrap_original do |original, **args|
-        original.call(**args, user: user)
-      end
-
+    it 'asks the platform to remove the namespaces of the project only' do
       described_class.delete_all_for_project(project.id)
 
-      expect(platform.cluster_agents.pluck(:name)).to contain_exactly(other.name)
+      expect(last_pipeline_variables).to include('ENV_AGENT_ACTION' => 'delete-project',
+        'ENV_AGENT_PREFIX' => "p#{project.id}-")
+    end
+
+    it 'does nothing without a platform project' do
+      allow(Gitlab::EnvironmentAgent::Cluster).to receive(:platform_project).and_return(nil)
+
+      expect { described_class.delete_all_for_project(project.id) }.not_to raise_error
     end
   end
 end
