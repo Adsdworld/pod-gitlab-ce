@@ -27,6 +27,7 @@ export function initNewProjectCreation() {
     canImportProjects,
     showBuiltInProjectTemplates,
     canCreateAgentFleet,
+    canCreateAppTemplate,
   } = el.dataset;
 
   const props = {
@@ -40,6 +41,7 @@ export function initNewProjectCreation() {
     canImportProjects: parseBoolean(canImportProjects),
     showBuiltInProjectTemplates: parseBoolean(showBuiltInProjectTemplates),
     canCreateAgentFleet: parseBoolean(canCreateAgentFleet),
+    canCreateAppTemplate: parseBoolean(canCreateAppTemplate),
   };
 
   const provide = {
