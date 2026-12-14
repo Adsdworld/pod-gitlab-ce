@@ -1,5 +1,4 @@
 env-agent:
-  tags: [container]
   image:
     name: ghcr.io/fluxcd/flux-cli:v2.10.2
     entrypoint: [""]

@@ -15,10 +15,6 @@
 
 stages: [check, build, deploy]
 
-# The runner "container" only takes jobs tagged container
-default:
-  tags: [container]
-
 variables:
   IMAGE: $CI_REGISTRY_IMAGE
   DOMAIN_SUFFIX: __GROUP__.apps.k3s.__DOMAIN__
