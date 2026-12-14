@@ -28,6 +28,7 @@ module Projects
         raise Error, 'The platform project does not exist' unless platform
         return await_connection if record.status_provisioning?
 
+        ::Gitlab::EnvironmentAgent::Cluster.ensure_maintainer(platform, user)
         agent = ensure_agent
         commit_config
         deploy(agent)
