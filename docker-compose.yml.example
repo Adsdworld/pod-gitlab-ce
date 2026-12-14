@@ -156,7 +156,7 @@ services:
         /srv/gitlab/bin/rails runner /pod/bin/oidc.rb
     environment:
       <<: *environment
-      FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip}
+      FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
     volumes:
       - config:/pod/config:ro
       - runnerconfig:/pod/runner
@@ -336,7 +336,7 @@ services:
     user: root
     entrypoint: [/bin/sh, /flux.sh]
     environment:
-      FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip}
+      FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
       DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
       K8S_SUBNET_PREFIX: ${K8S_SUBNET_PREFIX:-172.30.99}
     volumes:
@@ -362,7 +362,7 @@ services:
       DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
       LOCAL_CERTS: ${LOCAL_CERTS-1}
       DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN-}
-      FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip}
+      FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
     command: [/bin/sh, /caddy.sh]
     # HTTPS only: the port 80 of Caddy is not published
     ports: ["${CADDY_HTTPS_PORT:-443}:443"]
@@ -807,7 +807,7 @@ configs:
       handle {
         reverse_proxy workhorse:8181
       }"
-      owners=$$(printf '%s' "$${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip}" | tr ',' '\n' \
+      owners=$$(printf '%s' "$${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}" | tr ',' '\n' \
         | sed -E 's/\?.*//; s#^[a-z]+://##; s#//.*##; s#/+$$##; s#\.git$$##; s#/[^/]*$$##; s#.*[/:]##' \
         | tr 'A-Z' 'a-z' | grep -E '^[a-z0-9-]+$$' | sort -u) || true
       # the groups which have applications of their own, one name by line
