@@ -45,6 +45,8 @@ class Group < Namespace
   has_many :all_owner_members, -> { non_request.all_owners }, as: :source, class_name: 'GroupMember'
   has_one :agent_fleet, class_name: 'Namespaces::AgentFleet', foreign_key: :namespace_id,
     inverse_of: :namespace
+  has_one :ci_runner, class_name: 'Namespaces::CiRunner', foreign_key: :namespace_id,
+    inverse_of: :namespace
   has_one :zulip_organization, class_name: 'Namespaces::ZulipOrganization', foreign_key: :namespace_id,
     inverse_of: :namespace
 
