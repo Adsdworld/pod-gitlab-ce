@@ -1,6 +1,6 @@
 # Plan: CI runners without the Docker socket
 
-Status: step 1 and 2a are done. Step 2b to 2e (runner of a group, on demand, behind `CI_GROUP_RUNNERS`) are in the code, not yet run on a stack. Steps 3 and 4 are to do.
+Status: steps 1, 2a to 2e are done. Step 3 (BuildKit in the template) is written, the push to the registry from a group runner is not yet tested. Step 4 is to do.
 
 ## Why
 

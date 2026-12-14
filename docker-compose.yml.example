@@ -671,7 +671,7 @@ configs:
           poll_timeout = 180
           [[runners.kubernetes.host_aliases]]
             ip = "$$K8S_SUBNET_PREFIX.5"
-            hostnames = ["gitlab.$$DOMAIN"]
+            hostnames = ["gitlab.$$DOMAIN", "registry.$$DOMAIN"]
       EOT
         sum=$$(sha256sum /tmp/runner.toml | cut -d' ' -f1)
         kubectl apply -f - > /dev/null <<EOT

@@ -38,7 +38,7 @@ group-runner:
           poll_timeout = 180
           [[runners.kubernetes.host_aliases]]
             ip = "$SUBNET.5"
-            hostnames = ["gitlab.$DOMAIN"]
+            hostnames = ["gitlab.$DOMAIN", "registry.$DOMAIN"]
       EOT
           SUM="$(sha256sum config.toml | cut -d' ' -f1)"
           kubectl get namespace ci-system > /dev/null 2>&1 || kubectl create namespace ci-system
