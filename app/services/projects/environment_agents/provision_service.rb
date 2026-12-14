@@ -20,6 +20,17 @@ module Projects
         ::Gitlab::Auth::CurrentUserMode.bypass_session!(user.id) { run }
       end
 
+      # Brings an agent which is already running up to date: its configuration and the link of its environment.
+      def sync
+        ::Gitlab::Auth::CurrentUserMode.bypass_session!(user.id) do
+          agent = record.cluster_agent
+          next unless agent&.project_id == project.id
+
+          link_environment(agent)
+          commit_config
+        end
+      end
+
       private
 
       attr_reader :record
@@ -34,6 +45,7 @@ module Projects
 
         ::Gitlab::EnvironmentAgent::Cluster.ensure_maintainer(project, user)
         agent = ensure_agent
+        link_environment(agent)
         commit_config
         deploy(agent)
         record.update!(status: :provisioning, last_error: nil)
@@ -72,6 +84,16 @@ module Projects
 
         record.update!(cluster_agent: agent) unless record.cluster_agent_id == agent.id
         agent
+      end
+
+      # The environment page shows the Kubernetes overview of the agent and namespace it is linked to.
+      def link_environment(agent)
+        environment = record.environment || project.environments.find_by_slug(record.environment_slug)
+        return unless environment
+        return if environment.cluster_agent_id == agent.id && environment.kubernetes_namespace == record.namespace
+
+        environment.update(cluster_agent: agent, kubernetes_namespace: record.namespace)
+        record.update!(last_error: "environment: #{environment.errors.full_messages.to_sentence}".truncate(255)) if environment.errors.any?
       end
 
       def commit_config
