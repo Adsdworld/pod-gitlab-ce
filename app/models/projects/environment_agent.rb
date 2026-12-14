@@ -60,7 +60,7 @@ module Projects
     # The agent is registered in the platform project, so that is the project path of the context.
     def kube_context
       ::Gitlab::EnvironmentAgent::Naming.kube_context(
-        ::Gitlab::AgentFleet::Cluster.platform_path, project_id, environment_slug)
+        ::Gitlab::EnvironmentAgent::Cluster.platform_path, project_id, environment_slug)
     end
   end
 end
