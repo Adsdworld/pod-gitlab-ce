@@ -1,0 +1,13 @@
+# The host is set by each overlay: <service>.<group>.apps.k3s.<domain>
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: __APP__
+spec:
+  rules:
+    - host: __APP__.__GROUP__.apps.k3s.__DOMAIN__
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: __APP__, port: {number: 80}}}
