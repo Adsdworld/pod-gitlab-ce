@@ -15,6 +15,7 @@ module Gitlab
 
           def unmet?
             return false unless enabled? && build.deployment_job?
+            return false if own_agent? # the job names its agent itself: nothing for the platform to prepare
 
             !ready?
           end
@@ -33,6 +34,11 @@ module Gitlab
           def enabled?
             ENV['K8S_ENVIRONMENT_AGENTS'] != 'false' && platform_project &&
               build.project_id != platform_project.id
+          end
+
+          # `environment: kubernetes: agent:` in .gitlab-ci.yml (the agents fleet does it): the project has its own agent
+          def own_agent?
+            build.options.to_h.deep_symbolize_keys.dig(:environment, :kubernetes, :agent).present?
           end
 
           def platform_project

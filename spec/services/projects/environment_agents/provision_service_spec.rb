@@ -61,6 +61,15 @@ RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: 
       kubernetes_namespace: record.namespace)
   end
 
+  it 'leaves the environment alone when it uses another agent, chosen by its pipeline' do
+    own = create(:cluster_agent, project: project)
+    environment.update!(cluster_agent: own, kubernetes_namespace: 'fleet')
+
+    service.execute
+
+    expect(environment.reload).to have_attributes(cluster_agent: own, kubernetes_namespace: 'fleet')
+  end
+
   describe '#sync' do
     it 'links an environment and rewrites the configuration of an agent which runs already' do
       service.execute

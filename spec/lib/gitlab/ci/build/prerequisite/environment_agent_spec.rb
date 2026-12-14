@@ -37,6 +37,13 @@ RSpec.describe Gitlab::Ci::Build::Prerequisite::EnvironmentAgent, feature_catego
       expect(described_class.new(stop)).not_to be_unmet
     end
 
+    it 'is met for a job which names its own agent (environment:kubernetes:agent), as the agents fleet does' do
+      own = create(:ci_build, project: project, environment: 'production',
+        options: { environment: { name: 'production', kubernetes: { agent: "#{project.full_path}:viewer" } } })
+
+      expect(described_class.new(own)).not_to be_unmet
+    end
+
     it 'never holds the jobs of the platform project itself' do
       expect(described_class.new(create(:ci_build, project: platform, environment: 'production'))).not_to be_unmet
     end
