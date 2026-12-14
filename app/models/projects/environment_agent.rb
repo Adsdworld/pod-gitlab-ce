@@ -11,9 +11,10 @@ module Projects
     belongs_to :environment, optional: true
     belongs_to :cluster_agent, class_name: 'Clusters::Agent', optional: true
 
-    # pending: waiting to be provisioned, ready: agent and namespace usable,
-    # failed: retries exhausted, deleting: environment gone, cluster side being removed
-    enum :status, { pending: 0, ready: 1, failed: 2, deleting: 3 }, prefix: true
+    # pending: waiting to be provisioned, ready: agent connected and namespace usable,
+    # failed: retries exhausted, deleting: environment gone, cluster side being removed,
+    # provisioning: platform pipeline triggered, waiting for agentk to connect
+    enum :status, { pending: 0, ready: 1, failed: 2, deleting: 3, provisioning: 4 }, prefix: true
 
     validates :environment_slug, presence: true, length: { maximum: 255 },
       uniqueness: { scope: :project_id }
@@ -34,8 +35,10 @@ module Projects
       ::Gitlab::EnvironmentAgent::Naming.agent_name(project_id, environment_slug)
     end
 
+    # The agent is registered in the platform project, so that is the project path of the context.
     def kube_context
-      ::Gitlab::EnvironmentAgent::Naming.kube_context(project.full_path, project_id, environment_slug)
+      ::Gitlab::EnvironmentAgent::Naming.kube_context(
+        ::Gitlab::AgentFleet::Cluster.platform_path, project_id, environment_slug)
     end
   end
 end

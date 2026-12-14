@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: :groups_and_projects do
+  let_it_be(:platform) { create(:project, :repository) }
+  let_it_be(:project) { create(:project) }
+  let_it_be(:user) { create(:admin) }
+
+  let(:environment) { create(:environment, project: project, name: 'production') }
+  let(:record) { Projects::EnvironmentAgent.for_environment!(environment) }
+
+  subject(:service) { described_class.new(record, user: user) }
+
+  before do
+    allow(Gitlab::EnvironmentAgent::Cluster).to receive(:platform_project).and_return(platform)
+    allow(Gitlab::Auth::CurrentUserMode).to receive(:bypass_session!).and_yield
+  end
+
+  it 'fails when there is no platform project' do
+    allow(Gitlab::EnvironmentAgent::Cluster).to receive(:platform_project).and_return(nil)
+
+    expect { service.execute }.to raise_error(described_class::Error, /platform project/)
+  end
+
+  it 'registers the agent in the platform, commits its config and triggers the platform pipeline' do
+    expect { service.execute }.to change { platform.cluster_agents.count }.by(1)
+
+    expect(record.reload).to be_status_provisioning
+    expect(record.cluster_agent.name).to eq("p#{project.id}-production")
+
+    config = platform.repository.blob_at(platform.default_branch, ".gitlab/agents/#{record.agent_name}/config.yaml")
+    expect(YAML.safe_load(config.data)).to eq(
+      'ci_access' => { 'projects' => [{ 'id' => project.full_path, 'environments' => ['production'],
+                                        'protected_branches_only' => true }] })
+    expect(platform.ci_pipelines.last.variables.map(&:key))
+      .to include('ENV_AGENT_ACTION', 'ENV_AGENT_NAMESPACE', 'ENV_AGENT_NAME', 'ENV_AGENT_TOKEN')
+  end
+
+  it 'does not restrict the agent of an environment that is not protected' do
+    record.update!(environment_slug: 'review-x')
+    service.execute
+
+    config = platform.repository.blob_at(platform.default_branch, ".gitlab/agents/#{record.agent_name}/config.yaml")
+    expect(YAML.safe_load(config.data).dig('ci_access', 'projects', 0)).not_to have_key('protected_branches_only')
+  end
+
+  context 'when provisioning' do
+    before do
+      service.execute
+      record.reload
+    end
+
+    it 'waits while agentk is not connected' do
+      expect(described_class.new(record, user: user).execute.state).to eq(:waiting)
+      expect(record.reload).to be_status_provisioning
+    end
+
+    it 'becomes ready once agentk is connected' do
+      allow(record.cluster_agent).to receive(:connected?).and_return(true)
+
+      expect(described_class.new(record, user: user).execute.state).to eq(:ready)
+      expect(record.reload).to be_status_ready
+    end
+
+    it 'goes back to pending after the timeout so that it is deployed again' do
+      record.update_columns(updated_at: 11.minutes.ago)
+
+      described_class.new(record, user: user).execute
+
+      expect(record.reload).to be_status_pending
+      expect(record.last_error).to be_present
+    end
+  end
+end
