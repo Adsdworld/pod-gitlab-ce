@@ -258,6 +258,10 @@ Anyone who can push CI configuration can create an environment.
   project itself (GitLab only authorizes an agent for the projects of its own top-level group), with its `.gitlab/agents/<name>/config.yaml` on the default branch (only that project and that
   environment may use it, and only protected branches for `K8S_PROTECTED_ENVIRONMENTS`); changing it takes a merge into that branch.
   A job selects it with `kubectl config use-context <project path>:p<project id>-<environment>`.
+- The registry of GitLab refuses anonymous pulls of private projects and the agent does not set that up, so each
+  environment has a deploy token (`env-agent-<agent>`, `read_registry` only, valid 30 days) stored by the platform job
+  as the image pull secret `registry` of the namespace and of its default service account. It is replaced, by a daily job
+  (`RegistryRenewalWorker`, 03:30), once less than ten days are left, and revoked with the environment.
 - The platform job `env-agent` creates the namespace (labelled like the tenants: the same admission rules) and runs agentk
   in `gl-<namespace>`, which can reach GitLab, unlike the applications.
 - Stopping an environment scales agentk down and revokes its token: the namespace and its data stay, and the next

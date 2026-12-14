@@ -1366,6 +1366,16 @@
   :idempotent: true
   :tags: []
   :queue_namespace: :cronjob
+- :name: cronjob:projects_environment_agents_registry_renewal
+  :worker_name: Projects::EnvironmentAgents::RegistryRenewalWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace: :cronjob
 - :name: cronjob:projects_upstreams_sync_all
   :worker_name: Projects::Upstreams::SyncAllWorker
   :feature_category: :source_code_management
