@@ -12,7 +12,6 @@ RSpec.describe Gitlab::Ci::Build::Prerequisite::GroupRunner, feature_category: :
   subject(:prerequisite) { described_class.new(build) }
 
   before do
-    stub_env('CI_GROUP_RUNNERS', 'true')
     allow(Gitlab::EnvironmentAgent::Cluster).to receive(:platform_project).and_return(platform)
     allow(prerequisite).to receive(:sleep)
   end
@@ -29,7 +28,7 @@ RSpec.describe Gitlab::Ci::Build::Prerequisite::GroupRunner, feature_category: :
     end
 
     it 'is met when the group runners are off' do
-      stub_env('CI_GROUP_RUNNERS', nil)
+      stub_env('CI_GROUP_RUNNERS', 'false')
 
       expect(prerequisite).not_to be_unmet
     end

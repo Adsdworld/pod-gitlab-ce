@@ -1,6 +1,6 @@
 # Plan: CI runners without the Docker socket
 
-Status: steps 1, 2a to 2e are done. Step 3 (BuildKit in the template) is written, the push to the registry from a group runner is not yet tested. Step 4 is to do.
+Status: steps 1 to 4 are written. Step 4 (remove the instance runners and the Docker socket) is in the code, the live instance runners are removed by hand once it is deployed.
 
 ## Why
 
