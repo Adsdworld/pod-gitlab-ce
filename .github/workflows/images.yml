@@ -37,7 +37,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build
         run: |
-          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" IMAGE_TAG="$GITHUB_SHA" ./.00-pod/build.sh
+          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" IMAGE_TAG="$GITHUB_SHA" \
+            CACHE_REF="ghcr.io/${GITHUB_REPOSITORY,,}/buildcache" ./.00-pod/build.sh
         env:
           # repository variables (Settings > Secrets and variables > Actions), set to 1 to turn on
           BUILD_STYLES: ${{ vars.BUILD_STYLES }}
@@ -48,6 +49,7 @@ jobs:
           for component in webservice sidekiq toolbox workhorse; do
             image="ghcr.io/${GITHUB_REPOSITORY,,}/$component"
             docker tag "$image:$GITHUB_SHA" "$image:$tag"
-            docker push "$image:$GITHUB_SHA"
-            docker push "$image:$tag"
+            (docker push "$image:$GITHUB_SHA" && docker push "$image:$tag") &
           done
+          # the four images go up together, and one failed push fails the step
+          for job in $(jobs -p); do wait "$job"; done
