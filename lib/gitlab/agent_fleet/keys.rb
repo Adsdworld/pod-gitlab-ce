@@ -17,8 +17,8 @@ module Gitlab
           run(%w[age-keygen -y], secret)[PUBLIC] || raise(Error, 'age-keygen gave no public key')
         end
 
-        def encrypt(yaml, recipient)
-          run(['sops', 'encrypt', '--age', recipient, '--encrypted-regex', '^(data|stringData)$',
+        def encrypt(yaml, recipient, regex: '^(data|stringData)$')
+          run(['sops', 'encrypt', '--age', recipient, '--encrypted-regex', regex,
             '--input-type', 'yaml', '--output-type', 'yaml', '/dev/stdin'], yaml)
         end
 

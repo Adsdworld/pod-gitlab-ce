@@ -1,26 +1,3 @@
-prepare-fleet:
-  tags: [container]
-  image:
-    name: ghcr.io/fluxcd/flux-cli:v2.10.2
-    entrypoint: [""]
-  rules:
-    - if: $FLEET_NAMESPACE
-  script:
-    - echo "$FLEET_NAMESPACE" | grep -qE '^fleet-[a-z0-9-]+$'
-    - export CONNECTORS="gitlab-$FLEET_NAMESPACE"
-    - kubectl config use-context "__AGENT__"
-    - kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.tenant\.sh}" > tenant.sh
-    - export DOMAIN="$(kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.domain}")"
-    - export SUBNET="$(kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.subnet}")"
-    - NS="$FLEET_NAMESPACE" OWNER="$FLEET_OWNER" URL="$FLEET_URL" sh tenant.sh
-    - sed -e "s/__NAMESPACE__/$FLEET_NAMESPACE/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" -e "s/__CONNECTORS__/$CONNECTORS/g" fleet-agent.yaml | kubectl apply -f -
-    - kubectl -n "$CONNECTORS" create secret generic gitlab-agent-token --from-literal=token="$FLEET_AGENT_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
-    - kubectl -n "$CONNECTORS" create secret generic gitlab-viewer-token --from-literal=token="$FLEET_VIEWER_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
-    - kubectl -n "$CONNECTORS" rollout status deploy/gitlab-agent --timeout=300s
-    - kubectl -n "$CONNECTORS" rollout status deploy/gitlab-viewer --timeout=300s
-
-# The agent of one environment of one project: apply (create or update), registry (new image pull secret), suspend (environment stopped, data kept)
-# or delete (environment deleted: agentk goes, the namespace stays unless ENV_AGENT_PURGE is true)
 env-agent:
   tags: [container]
   image:
