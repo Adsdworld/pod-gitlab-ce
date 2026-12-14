@@ -98,6 +98,7 @@ constraints(Namespaces::GroupUrlConstraint.new) do
     resource :variables, only: [:show, :update]
     resource :zulip_organization, only: [:show, :create, :update, :destroy]
     resource :agent_fleet, only: [:show, :create]
+    resource :app_template, only: [:create]
 
     resources :children, only: [:index]
 
