@@ -22,7 +22,6 @@ name: pod-gitlab
 x-environment: &environment
   DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
   LOCAL_CERTS: ${LOCAL_CERTS-1}
-  RUNNER_NETWORK: ${COMPOSE_PROJECT_NAME}_default
   K8S_ADMIN_GROUP: ${K8S_ADMIN_GROUP:-k8s-admins}
   K8S_PLATFORM_GROUP: ${K8S_PLATFORM_GROUP:-k8s-platform}
   K8S_VIEWER_GROUP: ${K8S_VIEWER_GROUP:-k8s-viewers}
@@ -74,7 +73,6 @@ services:
     environment: *environment
     volumes:
       - config:/pod/config
-      - runnerconfig:/pod/runner
       - registrydata:/pod/registry
       - oidc:/pod/oidc
       - apphosts:/pod/apphosts
@@ -159,14 +157,12 @@ services:
         workhorse_secret initial_root_password registry.key /srv/gitlab/config/ &&
         /scripts/db-migrate &&
         /srv/gitlab/bin/rails runner /pod/bin/settings.rb &&
-        /srv/gitlab/bin/rails runner /pod/bin/runners.rb &&
         /srv/gitlab/bin/rails runner /pod/bin/oidc.rb
     environment:
       <<: *environment
       FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
     volumes:
       - config:/pod/config:ro
-      - runnerconfig:/pod/runner
       - shared:/srv/gitlab/shared
       - oidc:/pod/oidc
       - apphosts:/pod/apphosts
@@ -228,16 +224,6 @@ services:
       - uploads:/srv/gitlab/public/uploads
       - shared:/srv/gitlab/shared
     depends_on: [webservice]
-
-  runner:
-    image: gitlab/gitlab-runner:${RUNNER_VERSION:-latest}
-    restart: always
-    volumes:
-      - runnerconfig:/etc/gitlab-runner
-      - caddydata:/caddy:ro
-      - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      migrations: {condition: service_completed_successfully}
 
   registry:
     image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
@@ -1130,7 +1116,6 @@ configs:
 
 volumes:
   config:
-  runnerconfig:
   pgdata:
   redisdata:
   repositories:
