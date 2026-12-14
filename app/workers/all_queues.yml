@@ -3073,6 +3073,36 @@
   :idempotent: true
   :tags: []
   :queue_namespace:
+- :name: projects_environment_agents_provision
+  :worker_name: Projects::EnvironmentAgents::ProvisionWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
+- :name: projects_environment_agents_project_deleted
+  :worker_name: Projects::EnvironmentAgents::ProjectDeletedWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
+- :name: projects_environment_agents_teardown
+  :worker_name: Projects::EnvironmentAgents::TeardownWorker
+  :feature_category: :groups_and_projects
+  :has_external_dependencies: false
+  :urgency: :low
+  :resource_boundary: :unknown
+  :weight: 1
+  :idempotent: true
+  :tags: []
+  :queue_namespace:
 - :name: projects_upstreams_sync
   :worker_name: Projects::Upstreams::SyncWorker
   :feature_category: :source_code_management

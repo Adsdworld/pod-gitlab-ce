@@ -8,7 +8,7 @@ module Gitlab
           attr_reader :build
 
           def self.prerequisites
-            [KubernetesNamespace, ManagedResource]
+            [KubernetesNamespace, ManagedResource, EnvironmentAgent]
           end
 
           def initialize(build)

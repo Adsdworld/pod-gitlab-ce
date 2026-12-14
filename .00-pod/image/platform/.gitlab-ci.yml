@@ -18,3 +18,42 @@ prepare-fleet:
     - kubectl -n "$CONNECTORS" create secret generic gitlab-viewer-token --from-literal=token="$FLEET_VIEWER_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
     - kubectl -n "$CONNECTORS" rollout status deploy/gitlab-agent --timeout=300s
     - kubectl -n "$CONNECTORS" rollout status deploy/gitlab-viewer --timeout=300s
+
+# The agent of one environment of one project: apply (create or update), suspend (environment stopped, data kept)
+# or delete (environment deleted: agentk goes, the namespace stays unless ENV_AGENT_PURGE is true)
+env-agent:
+  tags: [container]
+  image:
+    name: ghcr.io/fluxcd/flux-cli:v2.10.2
+    entrypoint: [""]
+  rules:
+    - if: $ENV_AGENT_ACTION
+  script:
+    - echo "$ENV_AGENT_NAMESPACE" | grep -qE '^p[0-9]+-[a-z0-9-]+$'
+    - export CONNECTORS="gl-$ENV_AGENT_NAMESPACE"
+    - kubectl config use-context "__AGENT__"
+    - |
+      case "$ENV_AGENT_ACTION" in
+        apply)
+          echo "$ENV_AGENT_OWNER" | grep -qE '^[A-Za-z0-9_.-]+$'
+          kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.domain}" > domain
+          kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.subnet}" > subnet
+          DOMAIN="$(cat domain)"; SUBNET="$(cat subnet)"
+          APPS_DOMAIN="$(printf '%s' "$ENV_AGENT_OWNER" | tr 'A-Z' 'a-z').apps.k3s.$DOMAIN"
+          sed -e "s/__NAMESPACE__/$ENV_AGENT_NAMESPACE/g" -e "s/__CONNECTORS__/$CONNECTORS/g" -e "s/__OWNER__/$ENV_AGENT_OWNER/g" -e "s/__APPS_DOMAIN__/$APPS_DOMAIN/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" project-agent.yaml | kubectl apply -f -
+          kubectl -n "$CONNECTORS" create secret generic gitlab-agent-token --from-literal=token="$ENV_AGENT_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n "$CONNECTORS" rollout restart deploy/gitlab-agent
+          kubectl -n "$CONNECTORS" rollout status deploy/gitlab-agent --timeout=300s
+          ;;
+        suspend)
+          kubectl -n "$CONNECTORS" scale deploy/gitlab-agent --replicas=0 || true
+          ;;
+        delete)
+          kubectl delete namespace "$CONNECTORS" --ignore-not-found
+          kubectl -n "$ENV_AGENT_NAMESPACE" delete rolebinding gitlab-agent --ignore-not-found
+          if [ "$ENV_AGENT_PURGE" = "true" ]; then kubectl delete namespace "$ENV_AGENT_NAMESPACE" --ignore-not-found; fi
+          ;;
+        *)
+          echo "unknown action $ENV_AGENT_ACTION"; exit 1
+          ;;
+      esac
