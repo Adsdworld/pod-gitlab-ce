@@ -9,16 +9,12 @@ RSpec.describe Gitlab::AgentFleet::Content, feature_category: :groups_and_projec
 
   subject(:content) { described_class.new(fleet: fleet, public_key: 'age1abc', backup_token: 'backup') }
 
-  before do
-    allow(Gitlab::AgentFleet::Keys).to receive(:encrypt) { |yaml, _key, **| "encrypted: #{yaml.hash}" }
-  end
-
   describe '#files(:fleet_project)' do
     subject(:files) { content.files(:fleet_project) }
 
     it 'deploys from the repository, with GitLab CI' do
       expect(files.keys).to include('.gitlab-ci.yml', 'deploy.sh', '.sops.yaml', 'instances/default/defaults.yaml',
-        'instances/default/agents/hello-world.yaml', 'instances/default/secrets/claude.sops.yaml')
+        'instances/default/agents/hello-world.yaml', 'instances/default/secrets/_all.yaml')
 
       ci = YAML.safe_load(files['.gitlab-ci.yml'])
       expect(ci['deploy:production']).to include('environment' => { 'name' => 'production' })
@@ -31,15 +27,27 @@ RSpec.describe Gitlab::AgentFleet::Content, feature_category: :groups_and_projec
       expect(files.values.join).not_to match(/HelmRelease|GitRepository|FLEET_NAMESPACE|flux-system/)
     end
 
-    it 'asks SOPS to encrypt the values which hold a token' do
-      expect(Gitlab::AgentFleet::Keys).to receive(:encrypt).with(anything, 'age1abc', regex: '^(claude|backup)$').twice
-
-      files
-      expect(YAML.safe_load(files['.sops.yaml'])['creation_rules'].first).to include('encrypted_regex' => '^(claude|backup)$')
+    it 'writes the secrets of the instance in clear, for every agent' do
+      expect(YAML.safe_load(files['instances/default/secrets/_all.yaml'])).to eq(
+        'claude' => { 'tokens' => ['tok'] },
+        'backup' => { 'enabled' => true, 'remoteUrl' => data_project.http_url_to_repo, 'token' => 'backup' })
     end
 
-    it 'deploys every agent file with Helm and removes the releases which are not in the repository' do
-      expect(files['deploy.sh']).to include('helm upgrade --install', 'sops decrypt', 'helm uninstall')
+    it 'lets a file be encrypted with SOPS, for the values which hold a secret' do
+      rule = YAML.safe_load(files['.sops.yaml'])['creation_rules'].first
+
+      expect(rule).to include('path_regex' => '.*\.sops\.yaml$', 'encrypted_regex' => '^(claude|backup|secretEnv)$')
+    end
+
+    it 'deploys every agent with the secrets of the instance and its own, and removes the other releases' do
+      script = files['deploy.sh']
+
+      expect(script).to include('helm upgrade --install', 'sops decrypt', 'helm uninstall',
+        'secrets_of "$dir" _all', 'secrets_of "$dir" "$agent"')
+    end
+
+    it 'documents env and secretEnv' do
+      expect(files['README.md']).to include('secretEnv', 'secrets/<agent>.yaml', 'secrets/_all.yaml')
     end
   end
 end
