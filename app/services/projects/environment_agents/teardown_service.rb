@@ -116,7 +116,8 @@ module Projects
       def destroy_agent(agent)
         return unless agent
 
-        result = ::Clusters::Agents::DeleteService.new(project, user, { cluster_agent: agent }).execute
+        result = ::Clusters::Agents::DeleteService.new(container: project, current_user: user,
+          params: { cluster_agent: agent }).execute
         raise Error, "#{agent_name}: #{Array(result.message).to_sentence}" unless result.success?
       end
 
