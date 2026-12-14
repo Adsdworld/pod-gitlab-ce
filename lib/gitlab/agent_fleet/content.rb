@@ -6,8 +6,8 @@ module Gitlab
       CHART_URL = 'https://github.com/Adsdworld/container-agent-claude.git'
       IMAGE = 'alpine/k8s:1.34.1'
       ENVIRONMENT = 'production'
-      # what SOPS encrypts in the files of secrets: the values of the chart which hold a token
-      SECRET_KEYS_REGEX = '^(claude|backup)$'
+      # what SOPS encrypts in a secrets file named *.sops.yaml: the values of the chart which hold a secret
+      SECRET_KEYS_REGEX = '^(claude|backup|secretEnv)$'
 
       def initialize(fleet:, public_key:, backup_token: nil)
         @fleet = fleet
@@ -55,13 +55,8 @@ module Gitlab
           '.sops.yaml' => sops_rules,
           "#{root}/defaults.yaml" => defaults,
           "#{root}/agents/hello-world.yaml" => hello_world_values,
-          "#{root}/secrets/claude.sops.yaml" => encrypt(claude_values),
-          "#{root}/secrets/backup.sops.yaml" => encrypt(backup_values)
+          "#{root}/secrets/_all.yaml" => yaml(claude_values.merge(backup_values))
         }
-      end
-
-      def encrypt(values)
-        ::Gitlab::AgentFleet::Keys.encrypt(values, public_key, regex: SECRET_KEYS_REGEX)
       end
 
       def fleet_pipeline
@@ -83,30 +78,42 @@ module Gitlab
         <<~'SH'
           #!/bin/sh
           # Deploys every agent of every instance of this fleet into the namespace of the environment, then removes
-          # the releases which are not in the repository any more. Needs the variables SOPS_AGE_KEY, AGENTS_READ_USER
-          # and AGENTS_READ_TOKEN (Settings > CI/CD > Variables) and CHART_URL, CHART_REF, AGENTS_URL (.gitlab-ci.yml).
+          # the releases which are not in the repository any more. Needs the variables AGENTS_READ_USER, AGENTS_READ_TOKEN
+          # (Settings > CI/CD > Variables), SOPS_AGE_KEY when a file of secrets is encrypted, and CHART_URL, CHART_REF,
+          # AGENTS_URL (.gitlab-ci.yml).
           set -eu
 
           NS="p$CI_PROJECT_ID-$CI_ENVIRONMENT_SLUG"
           kubectl config use-context "$CI_PROJECT_PATH:$NS"
 
           work=$(mktemp -d)
+
+          # The values files of the secrets of one name: secrets/<name>.yaml as it is, secrets/<name>.sops.yaml
+          # decrypted. Prints the -f options for Helm; the paths have no space.
+          secrets_of() {
+            for file in "$1"secrets/"$2".yaml "$1"secrets/"$2".sops.yaml; do
+              [ -f "$file" ] || continue
+              case "$file" in
+                *.sops.yaml)
+                  plain="$work/$(printf %s "$file" | tr / _)"
+                  sops decrypt "$file" > "$plain" || exit 1
+                  file="$plain" ;;
+              esac
+              printf ' -f %s' "$file"
+            done
+          }
+
           git clone --quiet --depth 1 --branch "$CHART_REF" "$CHART_URL" "$work/chart"
           git clone --quiet --depth 1 "https://$AGENTS_READ_USER:$AGENTS_READ_TOKEN@${AGENTS_URL#https://}" "$work/agents"
 
           expected=""
           for dir in instances/*/; do
             instance=$(basename "$dir")
-            # the secrets are values files encrypted with SOPS; the paths have no space
-            values=""
-            for file in "$dir"secrets/*.sops.yaml; do
-              plain="$work/$instance-$(basename "$file")"
-              sops decrypt "$file" > "$plain"
-              values="$values -f $plain"
-            done
             for file in "$dir"agents/*.yaml; do
               agent=$(basename "$file" .yaml)
               release="$agent-$instance"
+              # the secrets of the whole instance, then the ones of this agent only
+              values="$(secrets_of "$dir" _all)$(secrets_of "$dir" "$agent")"
               kubectl -n "$NS" apply -k "$work/agents/$agent"
               # shellcheck disable=SC2086
               helm upgrade --install "$release" "$work/chart/chart/agent-claude" -n "$NS" \
@@ -131,12 +138,11 @@ module Gitlab
       end
 
       def claude_values
-        yaml('claude' => { 'tokens' => [fleet.token].compact })
+        { 'claude' => { 'tokens' => [fleet.token].compact } }
       end
 
       def backup_values
-        yaml('backup' => { 'enabled' => true, 'remoteUrl' => fleet.data_project.http_url_to_repo,
-                           'token' => backup_token })
+        { 'backup' => { 'enabled' => true, 'remoteUrl' => fleet.data_project.http_url_to_repo, 'token' => backup_token } }
       end
 
       def defaults
@@ -235,7 +241,7 @@ module Gitlab
           agent which starts with an empty volume takes it back from its branch.
 
           It writes with the access token `agents-backup` of this project, which expires after one year. Make a new one
-          before, and put it in `secrets/backup.sops.yaml` of `agents-fleet`.
+          before, and put it in `secrets/_all.yaml` of `agents-fleet`.
         TEXT
       end
 
@@ -252,19 +258,44 @@ module Gitlab
           agent. Set `enabled: false` to stop it, `model` to change its model. The file name is the name of the agent,
           which is a folder of the project `agents`.
 
-          ## Secrets
+          ## Environment and secrets of an agent
 
-          The files `*.sops.yaml` are values of the chart encrypted with [SOPS](https://github.com/getsops/sops) for the
-          key of this fleet. The maintainers of this project find it in Settings > CI/CD > Variables, `SOPS_AGE_KEY`.
+          The agents read their configuration from environment variables, the same ones their `mcp.json` and their
+          scripts use (`ARR_MCP_URL`, `RADARR_API_KEY`, ...). Each agent has its own.
 
-          To give or change a Claude token, made with `claude setup-token`:
+          - What is not secret goes in the file of the agent, `instances/#{instance}/agents/<agent>.yaml`, under `env`:
+
+            ```yaml
+            env:
+              RADARR_URL: http://radarr.lan:7878
+              TZ_REPORT: Europe/Paris
+            ```
+
+          - What is secret goes in `instances/#{instance}/secrets/<agent>.yaml`, which only that agent receives, under
+            `secretEnv`, the Claude tokens under `claude.tokens` (a list, the chart accepts several):
+
+            ```yaml
+            claude:
+              tokens: [token-one, token-two]
+            secretEnv:
+              RADARR_API_KEY: "..."
+              GITLAB_TOKEN: "..."
+            ```
+
+          - `instances/#{instance}/secrets/_all.yaml` is for the whole instance: every agent of it receives it. It holds
+            the Claude token of the fleet and the access to the backup.
+
+          Secrets are in clear: this project is private, and only its maintainers read it, as for the variables of the
+          project. A file which has to be encrypted is named `<name>.sops.yaml` (`secrets/<agent>.sops.yaml`): it is
+          encrypted with [SOPS](https://github.com/getsops/sops) for the key of this fleet, `SOPS_AGE_KEY` in Settings >
+          CI/CD > Variables, only for the keys `claude`, `backup` and `secretEnv`:
 
           ```bash
           read -rs SOPS_AGE_KEY && export SOPS_AGE_KEY
-          sops instances/#{instance}/secrets/claude.sops.yaml
+          sops instances/#{instance}/secrets/<agent>.sops.yaml
           ```
 
-          Never commit a key, nor a secret which is not encrypted.
+          A token which was committed stays in the history: when one leaks, make a new one.
 
           ## Deployment
 
