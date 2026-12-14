@@ -799,6 +799,17 @@ RSpec.describe ProjectPresenter do
           )
         end
 
+        it 'returns link to the clusters page when the project has an agent but no cluster' do
+          create(:cluster_agent, project: project)
+
+          expect(presenter.kubernetes_cluster_anchor_data).to have_attributes(
+            is_link: false,
+            label: 'Kubernetes',
+            link: presenter.project_clusters_path(project),
+            data: { event_tracking: 'click_kubernetes_cluster_on_project_overview', event_label: 'view' }
+          )
+        end
+
         it 'returns link to create a cluster if no cluster exists' do
           expect(presenter.kubernetes_cluster_anchor_data).to have_attributes(
             is_link: false,
