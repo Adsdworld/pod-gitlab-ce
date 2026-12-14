@@ -61,7 +61,6 @@ module Gitlab
 
       def fleet_pipeline
         yaml(
-          'default' => { 'tags' => ['container'] },
           'variables' => { 'CHART_URL' => CHART_URL, 'CHART_REF' => 'main',
                            'AGENTS_URL' => fleet.agents_project.http_url_to_repo },
           'stages' => %w[deploy],

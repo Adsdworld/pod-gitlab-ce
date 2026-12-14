@@ -17,6 +17,7 @@ RSpec.describe Gitlab::AgentFleet::Content, feature_category: :groups_and_projec
         'instances/default/agents/hello-world.yaml', 'instances/default/secrets/_all.yaml')
 
       ci = YAML.safe_load(files['.gitlab-ci.yml'])
+      expect(ci).not_to have_key('default')
       expect(ci['deploy:production']).to include('environment' => { 'name' => 'production' })
       expect(ci['deploy:production']['rules']).to eq([{ 'if' => '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }])
       expect(ci['variables']['AGENTS_URL']).to eq(agents_project.http_url_to_repo)
