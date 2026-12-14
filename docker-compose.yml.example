@@ -340,6 +340,8 @@ services:
       FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
       DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
       K8S_SUBNET_PREFIX: ${K8S_SUBNET_PREFIX:-172.30.99}
+      LOCAL_CERTS: ${LOCAL_CERTS-1}
+      RUNNER_VERSION: ${RUNNER_VERSION:-latest}
     volumes:
       - k3sdata1:/var/lib/rancher/k3s:ro
       - ${FLUX_KEYS_DIR:-/srv/flux-keys}:/keys:ro
@@ -642,6 +644,121 @@ configs:
         kubectl -n gitlab-agent create secret generic gitlab-agent-token --from-file=token=/oidc/platform.agent \
           --dry-run=client -o yaml | kubectl apply -f - > /dev/null
         echo "gitlab-agent: the agent of the pipelines of the stack is installed"
+      fi
+
+      # The runner of the project platform: its jobs are pods of k3s, without the Docker socket of the host. The manager
+      # lives in ci-system, its job pods in ci-platform (no access to the cluster, nor to the local network).
+      # Not with certificates signed by Caddy itself: the manager does not know that authority yet.
+      if [ -s /oidc/platform.runner ] && [ -z "$${LOCAL_CERTS-}" ]; then
+        cat > /tmp/runner.toml <<EOT
+      concurrent = 2
+      check_interval = 3
+
+      [[runners]]
+        name = "platform"
+        url = "https://gitlab.$$DOMAIN"
+        token = "$$(cat /oidc/platform.runner)"
+        executor = "kubernetes"
+        [runners.kubernetes]
+          namespace = "ci-platform"
+          image = "alpine:3"
+          poll_timeout = 180
+          [[runners.kubernetes.host_aliases]]
+            ip = "$$K8S_SUBNET_PREFIX.5"
+            hostnames = ["gitlab.$$DOMAIN"]
+      EOT
+        sum=$$(sha256sum /tmp/runner.toml | cut -d' ' -f1)
+        kubectl apply -f - > /dev/null <<EOT
+      apiVersion: v1
+      kind: Namespace
+      metadata: {name: ci-system, labels: {pod-security.kubernetes.io/enforce: baseline}}
+      ---
+      apiVersion: v1
+      kind: Namespace
+      metadata: {name: ci-platform, labels: {pod-security.kubernetes.io/enforce: baseline}}
+      ---
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: {name: runner-platform, namespace: ci-system}
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata: {name: runner, namespace: ci-platform}
+      rules:
+        - apiGroups: [""]
+          resources: [pods, pods/exec, pods/attach, secrets, configmaps, services]
+          verbs: [get, list, watch, create, update, patch, delete]
+        - apiGroups: [""]
+          resources: [pods/log, serviceaccounts, events]
+          verbs: [get, list, watch]
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata: {name: runner-platform, namespace: ci-platform}
+      roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: runner}
+      subjects: [{kind: ServiceAccount, name: runner-platform, namespace: ci-system}]
+      ---
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata: {name: ci, namespace: ci-platform}
+      spec:
+        hard: {pods: "6", requests.cpu: "2", requests.memory: 4Gi, limits.cpu: "4", limits.memory: 8Gi}
+      ---
+      apiVersion: v1
+      kind: LimitRange
+      metadata: {name: ci, namespace: ci-platform}
+      spec:
+        limits:
+          - type: Container
+            defaultRequest: {cpu: 100m, memory: 128Mi}
+            default: {cpu: "1", memory: 1Gi}
+      ---
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: ci, namespace: ci-platform}
+      spec:
+        podSelector: {}
+        policyTypes: [Ingress, Egress]
+        egress:
+          - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+            ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+          - to: [{ipBlock: {cidr: $$K8S_SUBNET_PREFIX.5/32}}]
+            ports: [{protocol: TCP, port: 443}]
+          - to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      EOT
+        kubectl -n ci-system create secret generic runner-platform-config --from-file=config.toml=/tmp/runner.toml \
+          --dry-run=client -o yaml | kubectl apply -f - > /dev/null
+        kubectl apply -f - > /dev/null <<EOT
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: runner-platform, namespace: ci-system}
+      spec:
+        replicas: 1
+        selector: {matchLabels: {app: runner-platform}}
+        template:
+          metadata:
+            labels: {app: runner-platform}
+            annotations: {pod-gitlab/config-sha256: "$$sum"}
+          spec:
+            serviceAccountName: runner-platform
+            hostAliases: [{ip: "$$K8S_SUBNET_PREFIX.5", hostnames: ["gitlab.$$DOMAIN"]}]
+            initContainers:
+              - name: config
+                image: gitlab/gitlab-runner:$${RUNNER_VERSION:-latest}
+                command: [/bin/sh, -c, "cp /source/config.toml /etc/gitlab-runner/config.toml && chmod 600 /etc/gitlab-runner/config.toml"]
+                volumeMounts: [{name: source, mountPath: /source, readOnly: true}, {name: config, mountPath: /etc/gitlab-runner}]
+            containers:
+              - name: runner
+                image: gitlab/gitlab-runner:$${RUNNER_VERSION:-latest}
+                volumeMounts: [{name: config, mountPath: /etc/gitlab-runner}]
+            volumes:
+              - {name: source, secret: {secretName: runner-platform-config}}
+              - {name: config, emptyDir: {}}
+      EOT
+        echo "runner: the runner of the project platform is installed (jobs in k3s)"
       fi
 
       lower() { printf '%s' "$$1" | tr 'A-Z' 'a-z'; }
