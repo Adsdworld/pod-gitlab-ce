@@ -19,7 +19,7 @@ module Namespaces
         create_projects
         PROTECTED_PROJECTS.each { |name| protect(fleet.public_send(name)) }
         content = ::Gitlab::AgentFleet::Content.new(fleet: fleet, public_key: public_key, backup_token: backup_token)
-        prepare_deployment if ::Gitlab::AgentFleet::Cluster.platform_project
+        prepare_deployment if ::Gitlab::EnvironmentAgent::Cluster.platform_project
         ::Namespaces::AgentFleet::PROJECTS.each_key { |name| commit(fleet.public_send(name), content, name) }
         fleet.update!(status: :ready, token: nil, last_error: nil)
       end
@@ -138,7 +138,7 @@ module Namespaces
       end
 
       def prepare_namespace(token, viewer_token)
-        platform = ::Gitlab::AgentFleet::Cluster.platform_project
+        platform = ::Gitlab::EnvironmentAgent::Cluster.platform_project
         root_group = fleet.namespace.root_ancestor
         variables = { FLEET_NAMESPACE: namespace, FLEET_OWNER: root_group.path,
                       FLEET_URL: fleet.fleet_project.http_url_to_repo, FLEET_AGENT_TOKEN: token,
