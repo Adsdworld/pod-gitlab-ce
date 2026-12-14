@@ -19,7 +19,7 @@ prepare-fleet:
     - kubectl -n "$CONNECTORS" rollout status deploy/gitlab-agent --timeout=300s
     - kubectl -n "$CONNECTORS" rollout status deploy/gitlab-viewer --timeout=300s
 
-# The agent of one environment of one project: apply (create or update), suspend (environment stopped, data kept)
+# The agent of one environment of one project: apply (create or update), registry (new image pull secret), suspend (environment stopped, data kept)
 # or delete (environment deleted: agentk goes, the namespace stays unless ENV_AGENT_PURGE is true)
 env-agent:
   tags: [container]
@@ -38,6 +38,17 @@ env-agent:
       fi
     - kubectl config use-context "__AGENT__"
     - |
+      # the images of the project come from its registry: a deploy token, stored as the image pull secret of the
+      # namespace and of its default service account (replaced before it expires)
+      registry_secret() {
+        [ -n "$ENV_AGENT_REGISTRY_TOKEN" ] || return 0
+        kubectl -n "$ENV_AGENT_NAMESPACE" create secret docker-registry registry --docker-server="$ENV_AGENT_REGISTRY" --docker-username="$ENV_AGENT_REGISTRY_USER" --docker-password="$ENV_AGENT_REGISTRY_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
+        # the default service account is created a moment after the namespace
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          kubectl -n "$ENV_AGENT_NAMESPACE" patch serviceaccount default -p '{"imagePullSecrets":[{"name":"registry"}]}' && break
+          sleep 3
+        done
+      }
       case "$ENV_AGENT_ACTION" in
         apply)
           echo "$ENV_AGENT_OWNER" | grep -qE '^[A-Za-z0-9_.-]+$'
@@ -47,8 +58,12 @@ env-agent:
           APPS_DOMAIN="$(printf '%s' "$ENV_AGENT_OWNER" | tr 'A-Z' 'a-z').apps.k3s.$DOMAIN"
           sed -e "s/__NAMESPACE__/$ENV_AGENT_NAMESPACE/g" -e "s/__CONNECTORS__/$CONNECTORS/g" -e "s/__OWNER__/$ENV_AGENT_OWNER/g" -e "s/__APPS_DOMAIN__/$APPS_DOMAIN/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" project-agent.yaml | kubectl apply -f -
           kubectl -n "$CONNECTORS" create secret generic gitlab-agent-token --from-literal=token="$ENV_AGENT_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
+          registry_secret
           kubectl -n "$CONNECTORS" rollout restart deploy/gitlab-agent
           kubectl -n "$CONNECTORS" rollout status deploy/gitlab-agent --timeout=300s
+          ;;
+        registry)
+          registry_secret
           ;;
         suspend)
           kubectl -n "$CONNECTORS" scale deploy/gitlab-agent --replicas=0 || true
