@@ -54,9 +54,11 @@ module Gitlab
           protected_slugs.include?(slug)
         end
 
-        # Namespaces are kept on delete unless K8S_PURGE_ON_DELETE=true, so data survives a mistake.
-        def purge_on_delete?
-          ENV['K8S_PURGE_ON_DELETE'] == 'true'
+        # Deleting an environment deletes its namespace, so that the cluster follows GitLab, except for the protected
+        # environments (production by default): their data is only removed by hand. K8S_PURGE_ON_DELETE=false keeps
+        # every namespace.
+        def purge_on_delete?(slug = nil)
+          ENV['K8S_PURGE_ON_DELETE'] != 'false' && !(slug && protected?(slug))
         end
 
         def config_yaml(project_path:, environment_slug:)
@@ -69,11 +71,12 @@ module Gitlab
         def project_pipeline_variables(prefix:)
           vars = { ENV_AGENT_ACTION: 'delete-project', ENV_AGENT_PREFIX: prefix }
           vars[:ENV_AGENT_PURGE] = 'true' if purge_on_delete?
+          vars[:ENV_AGENT_PROTECTED] = protected_slugs.join(',')
           vars
         end
 
         # Actions: apply, suspend, delete. Variables read by the platform pipeline job (see .00-pod/image/platform/.gitlab-ci.yml).
-        def pipeline_variables(action:, namespace:, agent_name:, owner: nil, token: nil, registry: nil)
+        def pipeline_variables(action:, namespace:, agent_name:, owner: nil, token: nil, registry: nil, slug: nil)
           vars = { ENV_AGENT_ACTION: action, ENV_AGENT_NAMESPACE: namespace, ENV_AGENT_NAME: agent_name }
           vars[:ENV_AGENT_TOKEN] = token if token
           vars[:ENV_AGENT_OWNER] = owner if owner
@@ -82,7 +85,7 @@ module Gitlab
             vars[:ENV_AGENT_REGISTRY_USER] = registry.user
             vars[:ENV_AGENT_REGISTRY_TOKEN] = registry.password
           end
-          vars[:ENV_AGENT_PURGE] = 'true' if action == 'delete' && purge_on_delete?
+          vars[:ENV_AGENT_PURGE] = 'true' if action == 'delete' && purge_on_delete?(slug)
           vars
         end
       end

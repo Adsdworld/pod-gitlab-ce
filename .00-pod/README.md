@@ -107,7 +107,7 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `K8S_ENVIRONMENT_AGENTS` | `false` turns off the agents of the environments, see Environment agents. On by default |
 | `K8S_PROTECTED_ENVIRONMENTS` | environments, comma separated, whose agent only serves protected branches, `production` by default |
 | `K8S_MAX_ENVIRONMENTS` | environments of one project which may have an agent at the same time, `10` by default. Stopped and deleted environments do not count. Over it, the deploying job fails and says so in its log |
-| `K8S_PURGE_ON_DELETE` | `true`: deleting an environment also deletes its namespace and the data in it. Otherwise the namespace is kept |
+| `K8S_PURGE_ON_DELETE` | `false`: deleting an environment keeps its namespace and its data. By default the namespace goes with the environment, so that the cluster follows GitLab, except for the protected environments (`K8S_PROTECTED_ENVIRONMENTS`), whose data is only removed by hand |
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 | `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`), one folder `<namespace>/<claim>` for each volume: a volume asked again under the same name, after a reset too, finds its data. Without it the data is in a Docker volume, removed with the others by a reset |
 | `NFS_SERVER` | address of another NFS server, to use instead of the one of the stack |
@@ -264,9 +264,10 @@ Anyone who can push CI configuration can create an environment.
   (`RegistryRenewalWorker`, 03:30), once less than ten days are left, and revoked with the environment.
 - The platform job `env-agent` creates the namespace (labelled like the tenants: the same admission rules) and runs agentk
   in `gl-<namespace>`, which can reach GitLab, unlike the applications.
-- Stopping an environment scales agentk down and revokes its token: the namespace and its data stay, and the next
-  deployment brings the agent back. Deleting an environment, or the project, removes the agent and its config; the
-  namespace stays unless `K8S_PURGE_ON_DELETE=true`.
+- Stopping an environment scales its applications down to zero (its own namespace only, data and volumes stay), scales agentk
+  down and revokes its token. The next deployment brings the applications and the agent back.
+  Deleting an environment, or the project, removes the agent and its config, and its namespace with its data, except
+  for the protected environments (`K8S_PROTECTED_ENVIRONMENTS`, production by default) and with `K8S_PURGE_ON_DELETE=false`.
 - A project has at most `K8S_MAX_ENVIRONMENTS` (10) environments with an agent, stopped ones excluded. Over it, nothing is
   provisioned and the job fails with the limit and the variable in its log.
 - The projects of the platform itself are not held, and `K8S_ENVIRONMENT_AGENTS=false` turns the whole mechanism off.

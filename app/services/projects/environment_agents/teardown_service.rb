@@ -122,7 +122,8 @@ module Projects
 
       def run_pipeline(action)
         # The namespace has the same name as the agent.
-        variables = ::Gitlab::EnvironmentAgent::Cluster.pipeline_variables(action: action, namespace: agent_name,
+        slug = agent_name.delete_prefix(::Gitlab::EnvironmentAgent::Naming.project_prefix(project_id))
+        variables = ::Gitlab::EnvironmentAgent::Cluster.pipeline_variables(action: action, namespace: agent_name, slug: slug,
           agent_name: agent_name)
         result = ::Ci::CreatePipelineService.new(platform, user, ref: platform.default_branch_or_main,
           variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
