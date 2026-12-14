@@ -111,7 +111,7 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `K8S_SUBNET_PREFIX` | network of the stack, `172.30.99` by default: one for each stack of a server |
 | `SHARED_DATA_DIR` | absolute path of a folder of the host for the data of the applications (StorageClass `shared`), one folder `<namespace>/<claim>` for each volume: a volume asked again under the same name, after a reset too, finds its data. Without it the data is in a Docker volume, removed with the others by a reset |
 | `NFS_SERVER` | address of another NFS server, to use instead of the one of the stack |
-| `FLUX_REPOS` | Git repositories which Flux deploys into Kubernetes, see below. Empty: Flux is not installed |
+| `FLUX_REPOS` | Git repositories which Flux deploys into Kubernetes, see below. `https://github.com/Adsdworld/pod-zulip` by default; set it empty to not install Flux |
 | `FLUX_KEYS_DIR` | folder of the host with the keys of those repositories, `/srv/flux-keys` by default |
 
 Secrets are generated in the `config` volume: back it up with the data volumes.
