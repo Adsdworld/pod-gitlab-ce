@@ -274,6 +274,10 @@ class Environment < ApplicationRecord
       environment.auto_stop_at = nil
     end
 
+    after_transition any => :stopped do |environment|
+      ::Projects::EnvironmentAgent.environment_stopped(environment)
+    end
+
     after_transition do |environment|
       environment.expire_etag_cache
     end

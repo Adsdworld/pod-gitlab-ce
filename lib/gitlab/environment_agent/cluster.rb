@@ -34,16 +34,22 @@ module Gitlab
           ENV.fetch('K8S_DEFAULT_ENVIRONMENTS', 'preproduction,production').split(',').map(&:strip).compact_blank
         end
 
+        # Namespaces are kept on delete unless K8S_PURGE_ON_DELETE=true, so data survives a mistake.
+        def purge_on_delete?
+          ENV['K8S_PURGE_ON_DELETE'] == 'true'
+        end
+
         def config_yaml(project_path:, environment_slug:)
           access = { 'id' => project_path, 'environments' => [environment_slug] }
           access['protected_branches_only'] = true if protected?(environment_slug)
           YAML.dump('ci_access' => { 'projects' => [access] })
         end
 
-        # Variables read by the platform pipeline job (see .00-pod/image/platform/.gitlab-ci.yml).
+        # Actions: apply, suspend, delete. Variables read by the platform pipeline job (see .00-pod/image/platform/.gitlab-ci.yml).
         def pipeline_variables(action:, namespace:, agent_name:, token: nil)
           vars = { ENV_AGENT_ACTION: action, ENV_AGENT_NAMESPACE: namespace, ENV_AGENT_NAME: agent_name }
           vars[:ENV_AGENT_TOKEN] = token if token
+          vars[:ENV_AGENT_PURGE] = 'true' if action == 'delete' && purge_on_delete?
           vars
         end
       end

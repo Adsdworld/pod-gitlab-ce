@@ -27,6 +27,12 @@ module Gitlab
           "#{project_path}:#{agent_name(project_id, environment_slug)}"
         end
 
+        # Agents (and namespaces) of a project all start with this prefix; the trailing dash
+        # keeps p1- apart from p12-.
+        def project_prefix(project_id)
+          "#{NAMESPACE_PREFIX}#{Integer(project_id)}-"
+        end
+
         def sanitize(slug)
           cleaned = slug.to_s.downcase.gsub(/[^a-z0-9]+/, '-').gsub(/\A-+|-+\z/, '')
           cleaned.empty? ? FALLBACK_SLUG : cleaned

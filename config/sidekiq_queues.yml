@@ -1023,6 +1023,10 @@
   - 1
 - - projects_environment_agents_provision
   - 1
+- - projects_environment_agents_project_deleted
+  - 1
+- - projects_environment_agents_teardown
+  - 1
 - - projects_finalize_project_statistics_refresh
   - 1
 - - projects_forks_sync

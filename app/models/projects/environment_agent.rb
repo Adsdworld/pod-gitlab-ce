@@ -31,6 +31,22 @@ module Projects
       end
     end
 
+    # Hooks called by Environment (stop) and Environments::DestroyService. Both are no-ops
+    # for environments that never had an agent.
+    def self.environment_stopped(environment)
+      record = find_by(project_id: environment.project_id, environment_slug: environment.slug)
+      return unless record
+
+      ::Projects::EnvironmentAgents::TeardownWorker.perform_async(record.project_id, record.agent_name, 'suspend')
+    end
+
+    def self.environment_destroyed(environment)
+      record = find_by(project_id: environment.project_id, environment_slug: environment.slug)
+      return unless record
+
+      ::Projects::EnvironmentAgents::TeardownWorker.perform_async(record.project_id, record.agent_name, 'delete')
+    end
+
     def agent_name
       ::Gitlab::EnvironmentAgent::Naming.agent_name(project_id, environment_slug)
     end

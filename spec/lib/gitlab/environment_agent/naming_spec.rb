@@ -70,6 +70,15 @@ RSpec.describe Gitlab::EnvironmentAgent::Naming, feature_category: :groups_and_p
     end
   end
 
+  describe '.project_prefix' do
+    it 'does not match the agents of another project' do
+      prefix = described_class.project_prefix(1)
+
+      expect(described_class.namespace(1, 'production')).to start_with(prefix)
+      expect(described_class.namespace(12, 'production')).not_to start_with(prefix)
+    end
+  end
+
   describe '.sanitize' do
     it 'lowercases and collapses separators' do
       expect(described_class.sanitize('Feature__Foo//Bar')).to eq('feature-foo-bar')
