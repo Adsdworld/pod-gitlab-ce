@@ -12,6 +12,10 @@ ARG GO_VERSION=1.25.10
 #   BUILD_GEMS    install the gems of Gemfile.lock, in webservice, sidekiq and toolbox
 ARG BUILD_STYLES=0
 ARG BUILD_GEMS=0
+# Where webservice and workhorse take the compiled frontend: by default the build of this Dockerfile (the stage
+# frontend-dist). The workflow builds that stage on its own, only when the frontend sources changed, publishes it
+# and gives its reference here: a change of Ruby then does not compile the frontend again.
+ARG FRONTEND_IMAGE=frontend-dist
 
 FROM scratch AS sources
 COPY app /app
@@ -75,6 +79,10 @@ RUN rm -f /opt/node/bin/yarn /opt/node/bin/yarnpkg \
  && yarn rspack-prod \
  && mv public/assets/webpack /webpack
 
+# The compiled frontend alone: this is what the workflow publishes as ghcr.io/<repo>/frontend:<hash of the sources>
+FROM scratch AS frontend-dist
+COPY --from=assets /webpack /webpack
+
 FROM assets AS styles-compile
 # the same configuration examples as the CNG images take to compile
 RUN cp config/gitlab.yml.example config/gitlab.yml \
@@ -86,13 +94,15 @@ FROM scratch AS styles-1
 COPY --from=styles-compile /srv/gitlab/public/assets /srv/gitlab/public/assets
 FROM styles-${BUILD_STYLES} AS styles
 
+FROM ${FRONTEND_IMAGE} AS frontend
+
 FROM ${CNG}/gitlab-webservice-ce:${GITLAB_VERSION} AS webservice
 COPY --from=bundle --chown=git:git / /
 COPY --from=sources --chown=git:git / /srv/gitlab/
 COPY --from=styles --chown=git:git / /
 USER root
 RUN rm -rf /srv/gitlab/public/assets/webpack
-COPY --from=assets --chown=git:git /webpack /srv/gitlab/public/assets/webpack
+COPY --from=frontend --chown=git:git /webpack /srv/gitlab/public/assets/webpack
 USER git
 
 FROM debian:bookworm-slim AS secrets-tools
@@ -124,5 +134,5 @@ USER root
 COPY --from=workhorse-build /workhorse/gitlab-workhorse /workhorse/gitlab-zip-cat \
      /workhorse/gitlab-zip-metadata /workhorse/gitlab-resize-image /usr/local/bin/
 RUN rm -rf /srv/gitlab/public/assets/webpack
-COPY --from=assets --chown=git:git /webpack /srv/gitlab/public/assets/webpack
+COPY --from=frontend --chown=git:git /webpack /srv/gitlab/public/assets/webpack
 USER git
