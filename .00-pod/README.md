@@ -97,6 +97,9 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `LOCAL_CERTS` | certificates signed by Caddy, by default. Set it empty for Let's Encrypt, with a domain which points to the server |
 | `DUCKDNS_API_TOKEN` | Let's Encrypt with the DNS challenge on a DuckDNS `DOMAIN`: one wildcard certificate `*.$DOMAIN` for `gitlab.`, `registry.` and `headlamp.`, so their names stay out of the Certificate Transparency logs and no inbound port is needed. Needs `LOCAL_CERTS` set empty. One more wildcard `*.<owner>.apps.k3s.$DOMAIN` for each owner of `FLUX_REPOS`. DuckDNS keeps one TXT value per domain, so wildcards asked at the same time may need a retry of Caddy |
 | `CADDY_IMAGE` | image of Caddy: `ghcr.io/adsdworld/container-caddy-duckdns:latest` by default, Caddy with the DuckDNS module (the official `caddy:2` works without `DUCKDNS_API_TOKEN`) |
+| `TUNNEL_PROXY_FROM` | addresses allowed to send the PROXY protocol to Caddy, for example `10.99.0.1/32`: the entry of the tunnel, see Behind a box without port forwarding. Empty by default: Caddy does not read it |
+| `WG_PRIVATE_KEY`, `WG_PEER_PUBLIC_KEY`, `WG_ENDPOINT` | the tunnel, started with `--profile tunnel`: the private key of this side, the public key of the entry and its `host:port` (UDP, 51820 by default) |
+| `WG_ADDRESS`, `WG_ALLOWED_IPS`, `WG_KEEPALIVE`, `WG_MTU` | `10.99.0.2/24`, `10.99.0.1/32` (only the entry goes through the tunnel), `25` and `1380` by default |
 | `GITLAB_TAG` | version of our images: `custom-19.6` by default, a release tag or a commit |
 | `SPRINT_TIME_ZONE` | time zone of the weekly sprints, `Europe/Paris` by default. Each top-level group and personal project gets one milestone `YY.WW` per ISO week, five years ahead, the board "Sprint planning" selects the one of the current week, and open issues of past weeks move to it. Empty: no sprints |
 | `SCOPED_LABELS` | exclusive labels, on by default: adding `key::value` to an issue or a merge request removes the other label of the same `key`. Empty: off |
@@ -118,6 +121,53 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `FLUX_KEYS_DIR` | folder of the host with the keys of those repositories, `/srv/flux-keys` by default |
 
 Secrets are generated in the `config` volume: back it up with the data volumes.
+
+### Behind a box without port forwarding, or CGNAT
+
+The stack listens on 443, and nobody reaches it when no port can be opened. A small server with a public
+address, the **entry**, can carry the traffic: it routes the HTTPS by the name asked (SNI) without opening the
+TLS, and sends it through a WireGuard tunnel which **the stack opens**. The certificates stay on the stack and
+the entry sees nothing in clear.
+
+```
+visitor ─▶ name of the stack ─▶ entry :443 (nginx, SNI, PROXY protocol) ══ WireGuard ══▶ Caddy of the stack
+                                                              opened from the stack, UDP 51820 of the entry
+```
+
+Only the entry goes through the tunnel (`WG_ALLOWED_IPS`): the traffic of the stack to the internet keeps its
+own route.
+
+1. On the entry: a `wg0` of `10.99.0.1/24` listening on UDP 51820 (open this port), with the public key of the
+   stack as a peer (`AllowedIPs = 10.99.0.2/32`), and an nginx `stream`:
+
+   ```nginx
+   stream {
+       map $ssl_preread_server_name $sni_upstream {
+           hostnames;
+           .example.com 127.0.0.1:8444;      # the names of the stack
+           default      127.0.0.1:8445;      # anything else of this server
+       }
+       # nginx cannot choose the PROXY protocol by name: it is sent on the first hop, and each of the two
+       # next ones decides what to do with it, keeping the address of the visitor
+       server { listen 443; ssl_preread on; proxy_pass $sni_upstream; proxy_protocol on; }
+       server { listen 127.0.0.1:8444 proxy_protocol; set_real_ip_from 127.0.0.1;
+                proxy_pass 10.99.0.2:443; proxy_protocol on; }
+       server { listen 127.0.0.1:8445 proxy_protocol; proxy_pass 127.0.0.1:8443; }
+   }
+   ```
+
+2. On the stack, in `.env`, then `docker compose --profile tunnel up -d`:
+
+   ```
+   WG_PRIVATE_KEY=...                       # wg genkey
+   WG_PEER_PUBLIC_KEY=...                   # public key of the entry
+   WG_ENDPOINT=entry.example.net:51820
+   TUNNEL_PROXY_FROM=10.99.0.1/32
+   ```
+
+The names of the stack point to the entry. The wildcard certificates come from the DNS challenge, so they need
+no port either. The local network may still reach the stack directly, without the entry. The host needs the
+WireGuard module of the kernel.
 
 ### Check that it works
 
