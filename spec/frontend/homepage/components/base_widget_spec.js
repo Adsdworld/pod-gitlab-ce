@@ -61,26 +61,36 @@ describe('BaseWidget', () => {
       expect(wrapper.emitted('visible')).toBeUndefined();
     });
 
-    it('does not emit "visible" when document is hidden', () => {
-      document.hidden = true;
-      document.dispatchEvent(new Event('visibilitychange'));
+    describe('when document is hidden', () => {
+      beforeEach(() => {
+        document.hidden = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
 
-      expect(wrapper.emitted('visible')).toBeUndefined();
+      it('does not emit "visible"', () => {
+        expect(wrapper.emitted('visible')).toBeUndefined();
+      });
     });
 
-    it('emits "visible" after debounce period when document becomes visible', () => {
-      let mockTime = Date.now();
-      jest.spyOn(Date, 'now').mockImplementation(() => mockTime);
+    describe('when document becomes visible', () => {
+      let mockTime;
 
-      document.dispatchEvent(new Event('visibilitychange'));
-      expect(wrapper.emitted('visible')).toBeUndefined();
+      beforeEach(() => {
+        mockTime = Date.now();
+        jest.spyOn(Date, 'now').mockImplementation(() => mockTime);
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
 
-      mockTime += 6000;
-      document.dispatchEvent(new Event('visibilitychange'));
+      it('emits "visible" after debounce period', () => {
+        expect(wrapper.emitted('visible')).toBeUndefined();
 
-      expect(wrapper.emitted('visible')).toHaveLength(1);
+        mockTime += 6000;
+        document.dispatchEvent(new Event('visibilitychange'));
 
-      Date.now.mockRestore();
+        expect(wrapper.emitted('visible')).toHaveLength(1);
+
+        Date.now.mockRestore();
+      });
     });
 
     it('only triggers one "visible" event for multiple quick visibility changes', () => {
@@ -132,20 +142,28 @@ describe('BaseWidget', () => {
       expect(wrapper.classes()).toContain('gl-p-5');
     });
 
-    it('applies default styling when applyDefaultStyling is true', () => {
-      createComponent({ applyDefaultStyling: true });
+    describe('when applyDefaultStyling is true', () => {
+      beforeEach(() => {
+        createComponent({ applyDefaultStyling: true });
+      });
 
-      expect(wrapper.classes()).toContain('gl-border');
-      expect(wrapper.classes()).toContain('gl-rounded-pill');
-      expect(wrapper.classes()).toContain('gl-p-5');
+      it('applies default styling', () => {
+        expect(wrapper.classes()).toContain('gl-border');
+        expect(wrapper.classes()).toContain('gl-rounded-pill');
+        expect(wrapper.classes()).toContain('gl-p-5');
+      });
     });
 
-    it('does not apply default styling when applyDefaultStyling is false', () => {
-      createComponent({ applyDefaultStyling: false });
+    describe('when applyDefaultStyling is false', () => {
+      beforeEach(() => {
+        createComponent({ applyDefaultStyling: false });
+      });
 
-      expect(wrapper.classes()).not.toContain('gl-border');
-      expect(wrapper.classes()).not.toContain('gl-rounded-pill');
-      expect(wrapper.classes()).not.toContain('gl-p-5');
+      it('does not apply default styling', () => {
+        expect(wrapper.classes()).not.toContain('gl-border');
+        expect(wrapper.classes()).not.toContain('gl-rounded-pill');
+        expect(wrapper.classes()).not.toContain('gl-p-5');
+      });
     });
   });
 

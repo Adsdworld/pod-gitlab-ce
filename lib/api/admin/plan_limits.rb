@@ -58,13 +58,19 @@ module API
             '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/33060) in GitLab 19.3.'
         optional :ci_instance_level_variables, type: Integer,
           desc: 'Maximum number of instance-level CI/CD variables that can be defined.'
+        optional :ci_pipeline_inputs_count, type: Integer, values: 0..::PlanLimits::MAX_CI_PIPELINE_INPUTS,
+          desc: 'Maximum number of CI/CD inputs in a single pipeline. Set to `0` to block all CI/CD inputs. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/601218) in GitLab 19.7.'
         optional :ci_pipeline_size, type: Integer, desc: 'Maximum number of jobs in a single pipeline.'
         optional :ci_pipeline_variables_count, type: Integer,
-          desc: 'Maximum number of pipeline variables in a single pipeline.'
+          desc: 'Maximum number of pipeline variables in a single pipeline. Default is `0`. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253433) in GitLab 19.6.'
         optional :ci_variable_value_size, type: Integer,
-          desc: 'Maximum size of a CI/CD variable value in bytes.'
+          desc: 'Maximum size of a CI/CD variable value in bytes. Default is `0`. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253433) in GitLab 19.6.'
         optional :ci_variable_file_value_size, type: Integer,
-          desc: 'Maximum size of a file type CI/CD variable value in bytes.'
+          desc: 'Maximum size of a file type CI/CD variable value in bytes. Default is `0`. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253433) in GitLab 19.6.'
         optional :ci_active_jobs, type: Integer, desc: 'Total number of jobs in currently active pipelines.'
         optional :ci_project_subscriptions, type: Integer,
           desc: 'Maximum number of pipeline subscriptions to and from a project.'
@@ -72,7 +78,17 @@ module API
         optional :ci_needs_size_limit, type: Integer, desc: 'Maximum number of `needs` dependencies that a job can ' \
                                                         'have.'
         optional :ci_job_variables_count, type: Integer,
-          desc: 'Maximum number of job variables in a single job.'
+          desc: 'Maximum number of job variables in a single job. Default is `0`. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254701) in GitLab 19.6.'
+        optional :ci_project_variables_count, type: Integer,
+          desc: 'Maximum number of CI/CD variables in a project. Default is `0`. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/613420) in GitLab 19.7.'
+        optional :ci_group_variables_count, type: Integer,
+          desc: 'Maximum number of CI/CD variables in a group. Default is `0`. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/613419) in GitLab 19.7.'
+        optional :ci_pipeline_schedule_variables_count, type: Integer,
+          desc: 'Maximum number of variables in a single pipeline schedule. Default is `0`. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267557) in GitLab 19.7.'
         optional :ci_registered_group_runners, type: Integer,
           desc: 'Maximum number of runners created or active in a group during the past seven days.'
         optional :ci_registered_project_runners, type: Integer,
@@ -86,10 +102,19 @@ module API
             '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/432529) in GitLab 17.1.'
         optional :draft_notes_per_merge_request, type: Integer,
           desc: 'Maximum number of draft notes one user can have on a merge request. Set to `0` for unlimited. ' \
-            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636471) in GitLab 19.6.'
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267480) in GitLab 19.6.'
         optional :enforcement_limit, type: Integer,
           desc: 'Maximum storage size for root namespace limit enforcement, in MiB.'
         optional :generic_packages_max_file_size, type: Integer, desc: 'Maximum generic package file size in bytes.'
+        optional :git_egress_bytes_per_month, type: Integer,
+          desc: 'Maximum number of bytes a top-level group or personal namespace can fetch through Gitway ' \
+            'each month. Set to `0` for unlimited. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/645014) in GitLab 19.7.'
+        optional :git_egress_limit_mode, type: String, values: ::PlanLimits.git_egress_limit_modes.keys,
+          desc: 'What Gitway does with Git requests for a namespace that has reached ' \
+            '`git_egress_bytes_per_month` this month. `log`, the default, allows them and logs them. ' \
+            '`hard` refuses them. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/645014) in GitLab 19.7.'
         optional :helm_max_file_size, type: Integer, desc: 'Maximum Helm chart file size in bytes.'
         optional :maven_max_file_size, type: Integer, desc: 'Maximum Maven package file size in bytes.'
         optional :notification_limit, type: Integer,
@@ -129,10 +154,14 @@ module API
             'unlimited. GitLab.com only.'
         optional :integration_executions, type: Integer,
           desc: 'Maximum number of integration executions that can be enqueued per minute, per top-level ' \
-            'namespace, excluding Datadog. Set to `0` for unlimited.'
+            'namespace, excluding Datadog. Set to `0` for unlimited. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266721) in GitLab 19.6. ' \
+            'This parameter is in beta and might be changed or removed without notice.'
         optional :integration_executions_datadog, type: Integer,
           desc: 'Maximum number of Datadog integration executions that can be enqueued per minute, per ' \
-            'top-level namespace. Set to `0` for unlimited.'
+            'top-level namespace. Set to `0` for unlimited. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266721) in GitLab 19.6. ' \
+            'This parameter is in beta and might be changed or removed without notice.'
         optional :max_pipelines_per_merge_train, type: Integer,
           desc: 'Maximum number of parallel pipelines per merge train. The default is `20` and the minimum is `1`. ' \
             '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/374188) in GitLab 19.0.'

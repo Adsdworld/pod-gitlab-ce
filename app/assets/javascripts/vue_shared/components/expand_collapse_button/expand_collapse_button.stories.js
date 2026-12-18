@@ -17,6 +17,7 @@ const Template = (args, { argTypes }) => ({
 export const Default = Template.bind({});
 Default.args = {
   isCollapsed: true,
+  accessibleLabel: 'Section 1',
   anchorId: '',
   size: 'small',
 };
@@ -41,6 +42,7 @@ export const MultipleSections = (args, { argTypes }) => ({
             <h4 class="gl-m-0 gl-flex-1">{{ section.title }}</h4>
             <expand-collapse-button
               :is-collapsed="section.collapsed"
+              :accessible-label="section.title"
               size="small"
               @click="section.collapsed = !section.collapsed"
             />

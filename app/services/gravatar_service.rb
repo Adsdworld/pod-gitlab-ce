@@ -10,7 +10,7 @@ class GravatarService
     hash = Digest::SHA256.hexdigest(identifier.strip.downcase)
     size = Groups::GroupMembersHelper::AVATAR_SIZE unless size && size > 0
 
-    sprintf gravatar_url,
+    format gravatar_url,
       hash: hash,
       size: size * scale,
       email: ERB::Util.url_encode(email&.strip || ''),

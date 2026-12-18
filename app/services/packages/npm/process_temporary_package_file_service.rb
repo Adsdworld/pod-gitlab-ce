@@ -40,12 +40,14 @@ module Packages
       attr_reader :package_file
 
       def max_json_size_bytes
-        project.actual_limits.npm_max_file_size
+        limit = project.actual_limits.npm_max_file_size
+        limit if limit > 0
       end
 
       def handle_deprecation(json_doc)
         return ERRORS[:missing_versions] unless json_doc.key?('versions')
         return ERRORS[:unauthorized] unless can_destroy_package?
+        return ERRORS[:missing_versions] unless json_doc['versions'].is_a?(Hash)
 
         json_doc['versions'].select! { |_, version| version['deprecated'] }
 
@@ -58,7 +60,7 @@ module Packages
       end
 
       def can_destroy_package?
-        can?(current_user, :destroy_package, project)
+        Ability.allowed?(current_user, :delete_package, project)
       end
 
       def deprecate_package_versions(json_doc)

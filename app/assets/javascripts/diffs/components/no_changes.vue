@@ -1,17 +1,11 @@
 <script>
 import { GlSprintf, GlEmptyState } from '@gitlab/ui';
 import { mapState } from 'pinia';
-import { s__, __ } from '~/locale';
 import { useLegacyDiffs } from '~/diffs/stores/legacy_diffs';
 import { useNotes } from '~/notes/store/legacy_notes';
 
 export default {
   name: 'NoChanges',
-  i18n: {
-    title: s__('MergeRequest|There are no changes yet'),
-    message: __('No changes between %{source} and %{target}'),
-    buttonText: __('Create commit'),
-  },
   components: {
     GlSprintf,
     GlEmptyState,
@@ -54,14 +48,14 @@ export default {
 
 <template>
   <gl-empty-state
-    :title="$options.i18n.title"
+    :title="s__('MergeRequest|There are no changes yet')"
     :svg-path="changesEmptyStateIllustration"
-    :primary-button-text="$options.i18n.buttonText"
+    :primary-button-text="__('Create commit')"
     :primary-button-link="getNoteableData.new_blob_path"
   >
     <template #description>
       <span data-testid="no-changes-message">
-        <gl-sprintf :message="$options.i18n.message">
+        <gl-sprintf :message="__('No changes between %{source} and %{target}')">
           <template #source>
             <span class="ref-name">{{ sourceName }}</span>
           </template>

@@ -7,7 +7,7 @@ module Types
       graphql_name 'MLCandidateLinks'
       description 'Represents links to perform actions on the candidate'
 
-      authorize_granular_token skip_reason: :parent_authorizes
+      authorize_granular_token parent_authorizes: :read_ml_flow_run
 
       present_using ::Ml::CandidatePresenter
 

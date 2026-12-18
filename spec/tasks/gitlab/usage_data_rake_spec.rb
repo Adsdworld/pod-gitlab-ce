@@ -4,21 +4,18 @@ require 'spec_helper'
 
 RSpec.describe 'gitlab:usage data take tasks', :silence_stdout, :with_license, feature_category: :service_ping do
   include StubRequests
-  include UsageDataHelpers
 
   let(:metrics_file) { Rails.root.join('tmp', 'test', 'sql_metrics_queries.json') }
 
   before do
     Rake.application.rake_require 'tasks/gitlab/usage_data'
 
-    # stub prometheus external http calls https://gitlab.com/gitlab-org/gitlab/-/issues/245277
-    stub_prometheus_queries
-    stub_database_flavor_check
-
     # We sleep in GitlabServicePingWorker to avoid "thundering herd" problems, which doesn't happen in this test
     allow_next_instance_of(GitlabServicePingWorker) do |obj|
       allow(obj).to receive(:sleep)
     end
+
+    allow(Gitlab::Usage::ServicePingReport).to receive(:for).and_return({ recorded_at: Time.current })
   end
 
   after do

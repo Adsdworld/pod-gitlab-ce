@@ -51,7 +51,7 @@ export default {
       Mousetrap.bind(keysFor(MR_TOGGLE_FILE_BROWSER), this.toggleFileBrowserVisibility);
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.shortcutsEnabled) {
       if (this.bindFocusShortcut) {
         Mousetrap.unbind(keysFor(MR_FOCUS_FILE_BROWSER));
@@ -88,7 +88,7 @@ export default {
     @click="toggleFileBrowserVisibility"
   >
     <gl-tooltip
-      custom-class="gl-tooltip file-browser-toggle-tooltip"
+      custom-class="file-browser-toggle-tooltip"
       :target="() => $refs.toggle && $refs.toggle.$el"
     >
       {{ toggleFileBrowserTitle }}

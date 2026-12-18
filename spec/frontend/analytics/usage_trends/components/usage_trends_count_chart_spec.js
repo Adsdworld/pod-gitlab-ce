@@ -13,6 +13,11 @@ import { mockCountsData1, mockCountsData2 } from '../mock_data';
 
 Vue.use(VueApollo);
 
+jest.mock('~/analytics/usage_trends/constants', () => ({
+  START_DATE: new Date('2019-09-02T00:00:00.000Z'),
+  TODAY: new Date('2020-09-01T00:00:00.000Z'),
+}));
+
 const loadChartErrorMessage = 'My load error message';
 const noDataMessage = 'My no data message';
 
@@ -74,7 +79,8 @@ describe('UsageTrendsCountChart', () => {
       mockQueries.forEach(({ identifier }, idx) => {
         expect(queryHandler).toHaveBeenNthCalledWith(idx + 1, {
           identifier,
-          first: 365,
+          recordedAfter: '2019-09-02T00:00:00.000Z',
+          recordedBefore: '2020-09-01T00:00:00.000Z',
           after: null,
         });
       });
@@ -218,6 +224,7 @@ describe('UsageTrendsCountChart', () => {
               key: queryResponseDataKey,
               data: mockCountsData2,
               hasNextPage: true,
+              endCursor: 'next-page',
             }),
           )
           .mockReturnValue(new Promise(() => {}));
@@ -247,6 +254,7 @@ describe('UsageTrendsCountChart', () => {
               key: queryResponseDataKey,
               data: mockCountsData1,
               hasNextPage: true,
+              endCursor: 'next-page',
             }),
           )
           .mockResolvedValueOnce(
@@ -254,6 +262,7 @@ describe('UsageTrendsCountChart', () => {
               key: queryResponseDataKey,
               data: mockCountsData2,
               hasNextPage: true,
+              endCursor: 'next-page',
             }),
           )
           .mockResolvedValueOnce(
@@ -276,6 +285,17 @@ describe('UsageTrendsCountChart', () => {
 
       it('requests data twice for each query', () => {
         expect(queryHandler).toHaveBeenCalledTimes(4);
+      });
+
+      it('preserves the date bounds when following each cursor', () => {
+        mockQueries.forEach(({ identifier }, index) => {
+          expect(queryHandler).toHaveBeenNthCalledWith(index + 3, {
+            identifier,
+            recordedAfter: '2019-09-02T00:00:00.000Z',
+            recordedBefore: '2020-09-01T00:00:00.000Z',
+            after: 'next-page',
+          });
+        });
       });
 
       it('passes the data to the line chart', () => {
@@ -301,6 +321,7 @@ describe('UsageTrendsCountChart', () => {
                 key: queryResponseDataKey,
                 data: mockCountsData1,
                 hasNextPage: true,
+                endCursor: 'next-page',
               }),
             )
             .mockRejectedValue(mockError);
@@ -331,6 +352,7 @@ describe('UsageTrendsCountChart', () => {
                 key: queryResponseDataKey,
                 data: mockCountsData1,
                 hasNextPage: true,
+                endCursor: 'next-page',
               }),
             )
             .mockResolvedValueOnce(

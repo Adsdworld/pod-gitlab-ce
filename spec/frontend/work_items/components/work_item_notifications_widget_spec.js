@@ -32,7 +32,7 @@ describe('WorkItemActions component', () => {
 
   const notificationsFeatures = (subscribed) => ({
     __typename: 'WorkItemFeatures',
-    notifications: workItemNotificationsResponse(subscribed).data.workItem.widgets[0],
+    notifications: workItemNotificationsResponse(subscribed).data.workItem.features.notifications,
   });
   const notificationsQueryResponse = (subscribed) => ({
     data: {
@@ -165,7 +165,6 @@ describe('WorkItemActions component', () => {
             id: 'gid://gitlab/WorkItem/1',
             subscribed,
           },
-          useWorkItemFeatures: true,
         });
         expect(toast).toHaveBeenCalledWith(toastMessage);
       },
@@ -211,12 +210,11 @@ describe('WorkItemActions component', () => {
     });
   });
 
-  it('passes useWorkItemFeatures as true to the query', () => {
+  it('passes the work item id to the query', () => {
     createComponent();
 
     expect(notificationOnQueryHandler).toHaveBeenCalledWith({
       id: 'gid://gitlab/WorkItem/1',
-      useWorkItemFeatures: true,
     });
   });
 });

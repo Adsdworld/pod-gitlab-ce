@@ -21,4 +21,4 @@
         = render 'shared/remote_mirror_update_button', remote_mirror: remote_mirror
         = render Pajamas::ButtonComponent.new(variant: :danger,
         icon: 'remove',
-        button_options: { class: 'js-delete-mirror rspec-delete-mirror', title: _('Remove'), data: { mirror_id: remote_mirror.id, toggle: 'tooltip', container: 'body' } })
+        button_options: { class: 'js-delete-mirror rspec-delete-mirror', title: _('Remove'), data: { mirror_id: remote_mirror.id, toggle: 'tooltip' } })

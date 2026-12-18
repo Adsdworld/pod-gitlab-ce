@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Gitlab::RepositoryArchiveRateLimiter do
+RSpec.describe ::Gitlab::RepositoryArchiveRateLimiter, feature_category: :source_code_management do
   let(:described_class) do
     Class.new do
       include ::Gitlab::RepositoryArchiveRateLimiter

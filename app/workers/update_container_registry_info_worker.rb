@@ -5,7 +5,7 @@ class UpdateContainerRegistryInfoWorker
 
   data_consistency :always
 
-  include CronjobQueue # rubocop:disable Scalability/CronWorkerContext
+  include CronjobQueue # rubocop:disable Scalability/CronWorkerContext -- The worker does not run in the context of a project or namespace
 
   feature_category :container_registry
   urgency :low

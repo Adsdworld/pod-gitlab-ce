@@ -8,8 +8,9 @@ module Mcp
         ACTION_VALUES = ::Types::TodoActionEnum.values.keys.freeze
         TYPE_VALUES = ::Types::TodoTargetEnum.values.keys.freeze
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'List your GitLab to-do items.',
           description: 'List the to-do items of the authenticated user, such as review requests, ' \
             'assignments, and mentions. Returns pending to-do items unless state is set. Each to-do ' \
             'item includes its numeric id, action, target type, target URL, and the name and iid ' \

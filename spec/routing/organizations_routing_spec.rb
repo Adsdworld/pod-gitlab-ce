@@ -17,6 +17,41 @@ RSpec.describe 'Organization routes', feature_category: :organization do
     end
   end
 
+  # The key of an etag-cached endpoint is its request path, so a second URL for
+  # one resource would give the poller and the code that invalidates it two
+  # different keys. See doc/development/polling.md.
+  describe 'endpoints polled with etag caching' do
+    # Asserted by endpoint rather than with `be_routable`, which the
+    # `/*unmatched_route` catch-all satisfies for any string.
+    {
+      '/import/github/realtime_changes' => 'import/github#realtime_changes',
+      '/import/bitbucket/realtime_changes' => 'import/bitbucket#realtime_changes',
+      '/import/bitbucket_server/realtime_changes' => 'import/bitbucket_server#realtime_changes',
+      '/import/gitea/realtime_changes' => 'import/gitea#realtime_changes'
+    }.each do |path, endpoint|
+      it "serves #{path} but not its organization-scoped form" do
+        expect(get(path)).to route_to(endpoint)
+        expect(get("/o/my-org#{path}")).to route_to_route_not_found
+      end
+    end
+
+    # Reads the CE constant, not `all_routes`, so the expectation holds in FOSS
+    # too. Matched by endpoint because these regexps share an interpolated
+    # prefix, so their source cannot tell the two kinds apart.
+    it 'covers every etag route that does not address a group or a project' do
+      scoped = ::Gitlab::EtagCaching::Router::Rails::ROUTES.reject do |route|
+        route.caller_id.start_with?('Projects::', 'Groups::')
+      end
+
+      expect(scoped.map(&:name)).to match_array(
+        %w[
+          realtime_changes_import_github realtime_changes_import_bitbucket
+          realtime_changes_import_gitea realtime_changes_import_bitbucket_server
+        ]
+      )
+    end
+  end
+
   describe 'excluded routes from organization routing' do
     RSpec.shared_examples 'organization route exclusion' do |route_path|
       describe "route exclusion for #{route_path}" do
@@ -32,7 +67,7 @@ RSpec.describe 'Organization routes', feature_category: :organization do
       it_behaves_like 'organization route exclusion', '/o/my-org/api/glql'
     end
 
-    # Groups, projects and users are drawn once. A record in a non-default
+    # Groups, projects, users and git are drawn once. A record in a non-default
     # organization carries `o/<org>/` inside its own route path instead. Their
     # former cloned URLs redirect; see the organization request specs.
     context 'for routable id redirects' do
@@ -59,6 +94,21 @@ RSpec.describe 'Organization routes', feature_category: :organization do
         .to route_to('projects/issues#index', namespace_id: 'o/my-org/gitlabhq', project_id: 'gitlab')
     end
 
+    # Repositories::OrganizationScopedUrlConstraint resolves the prefix. Without
+    # a container the path is the legacy scoped URL of `gitlabhq/gitlab.git`,
+    # and falls through to the redirect.
+    it 'recognizes a prefixed repository path for git over HTTP' do
+      container = instance_double(Project, full_path: 'o/my-org/gitlabhq/gitlab')
+      allow(Project).to receive(:find_by_full_path).with('o/my-org/gitlabhq/gitlab', any_args).and_return(container)
+
+      expect(get('/o/my-org/gitlabhq/gitlab.git/info/refs'))
+        .to route_to('repositories/git_http#info_refs', repository_path: 'o/my-org/gitlabhq/gitlab.git')
+    end
+
+    it 'does not recognize a repository path that names no container' do
+      expect(get('/o/my-org/gitlabhq/gitlab.git/info/refs')).to route_to_route_not_found
+    end
+
     it 'generates group and project URLs from prefixed paths' do
       project_path = url_helpers.namespace_project_path(namespace_id: 'o/my-org/gitlabhq', id: 'gitlab')
 
@@ -67,28 +117,64 @@ RSpec.describe 'Organization routes', feature_category: :organization do
     end
   end
 
-  describe 'included routes from organization routing' do
-    let(:routable_segments) do
-      %w[*id *group_id *namespace_id *repository_path :username /-/g/ /-/p/ /-/u/ /projects/:id]
+  # Routable resources are drawn once: the organization prefix lives inside their
+  # own route path. A clone that survives under /o/ shadows the redirect to the
+  # canonical URL, which is how the EE user template routes stayed scoped.
+  describe 'routable resources are not cloned under /o/' do
+    # Controllers that identify a group, project or user by its path, and the
+    # parameters they read that path from.
+    routable_controllers = %w[groups projects users namespaces].freeze
+    routable_prefixes = %w[groups/ projects/ repositories/].freeze
+    routable_parts = %i[id group_id namespace_id project_id username repository_path].freeze
+
+    it 'has no organization-scoped route that takes a group, project or user path' do
+      clones = Rails.application.routes.routes.filter_map do |route|
+        controller = route.defaults[:controller]
+        next unless route.path.spec.to_s.start_with?('/o/:organization_path')
+        next unless controller
+        next unless routable_controllers.include?(controller) || controller.start_with?(*routable_prefixes)
+
+        parts = route.required_parts & routable_parts
+        next if parts.empty?
+
+        "#{route.path.spec} -> #{controller}##{route.defaults[:action]} (#{parts.join(', ')})"
+      end.uniq
+
+      expect(clones).to be_empty,
+        "Routable resources are drawn once, so these must not be cloned under /o/:\n#{clones.join("\n")}"
+    end
+  end
+
+  # `Gitlab::Current::Organization#from_group_params` reads the organization from
+  # `namespace_id`/`group_id` before it falls back to `organization_path`, so a
+  # route taking both can resolve an organization the URL does not name.
+  describe 'organization-scoped routes do not take a namespace path' do
+    # The parameters `from_group_params` reads a namespace path from. A `groups`
+    # controller's own `:id` is covered by the routable-resource check above.
+    namespace_parts = %i[namespace_id group_id].freeze
+
+    # A digits-only segment carries a Namespace ID rather than a path.
+    def numeric_segment?(route, part)
+      requirement = route.requirements[part]
+
+      requirement.is_a?(Regexp) && requirement.source == '\d+'
     end
 
-    it 'covers routes that are not organization scoped' do
-      non_org_routes = Rails.application.routes.routes.reject do |route|
-        route_path = route.path.spec.to_s
-        # Skip API routes, organization-scoped routes, routable resources, catch-all routes, and empty routes
-        route_path.include?('/api/') ||
-          route_path.start_with?('/o/') ||
-          routable_segments.any? { |segment| route_path.include?(segment) } ||
-          route_path == '/*unmatched_route' ||
-          route_path.empty? ||
-          # Skip engine-mounted routes and Rack endpoints (routes without a controller)
-          !route.defaults[:controller]
-      end
+    it 'has no route whose prefix and namespace can name different organizations' do
+      ambiguous = Rails.application.routes.routes.filter_map do |route|
+        controller = route.defaults[:controller]
+        next unless route.path.spec.to_s.start_with?('/o/:organization_path')
+        next unless controller
 
-      non_org_routes.each do |route|
-        route_path = route.path.spec.to_s
-        expect(get("/o/my-org#{route_path}")).to be_routable
-      end
+        parts = route.required_parts & namespace_parts
+        next if parts.empty?
+        next if parts.all? { |part| numeric_segment?(route, part) }
+
+        "#{route.path.spec} -> #{controller}##{route.defaults[:action]} (#{parts.join(', ')})"
+      end.uniq
+
+      expect(ambiguous).to be_empty,
+        "These routes must scope their lookup to the organization in the URL:\n#{ambiguous.join("\n")}"
     end
   end
 

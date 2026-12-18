@@ -17,13 +17,17 @@ const (
 	ContentTypeHeader        = "Content-Type"
 
 	// Workhorse related headers
-	GitlabWorkhorseSendDataHeader = "Gitlab-Workhorse-Send-Data"
-	XSendFileHeader               = "X-Sendfile"
-	XSendFileTypeHeader           = "X-Sendfile-Type"
+	GitlabWorkhorseSendDataHeader             = "Gitlab-Workhorse-Send-Data"
+	XSendFileHeader                           = "X-Sendfile"
+	XSendFileTypeHeader                       = "X-Sendfile-Type"
+	GitlabWorkhorseSendfileLastModifiedHeader = "Gitlab-Workhorse-Sendfile-Last-Modified"
 
 	// Internal infrastructure headers (server and load balancer identifiers)
 	GitlabSvHeader = "Gitlab-Sv"
 	GitlabLbHeader = "Gitlab-Lb"
+
+	// Root namespace of the request, set by Rails for request logs of a proxy in front of GitLab
+	GitlabNamespaceHeader = "X-Gitlab-Namespace"
 
 	// Signal header that indicates Workhorse should detect and set the content headers
 	GitlabWorkhorseDetectContentTypeHeader = "Gitlab-Workhorse-Detect-Content-Type"

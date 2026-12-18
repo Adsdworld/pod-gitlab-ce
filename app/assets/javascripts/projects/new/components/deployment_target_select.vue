@@ -1,7 +1,6 @@
 <script>
 import { GlFormGroup, GlFormSelect, GlSprintf, GlLink } from '@gitlab/ui';
 import { helpPagePath } from '~/helpers/help_page_helper';
-import { s__ } from '~/locale';
 import Tracking from '~/tracking';
 import {
   DEPLOYMENT_TARGET_SELECTIONS,
@@ -16,13 +15,6 @@ const trackingMixin = Tracking.mixin({ label: DEPLOYMENT_TARGET_LABEL });
 
 export default {
   name: 'DeploymentTargetSelect',
-  i18n: {
-    deploymentTargetLabel: s__('DeploymentTarget|Project deployment target (optional)'),
-    defaultOption: s__('DeploymentTarget|Select the deployment target'),
-    k8sEducationText: s__(
-      'DeploymentTarget|%{linkStart}How to provision or deploy to Kubernetes clusters from GitLab?%{linkEnd}',
-    ),
-  },
   deploymentTargets: DEPLOYMENT_TARGET_SELECTIONS,
   VISIT_DOCS_EVENT,
   DEPLOYMENT_TARGET_LABEL,
@@ -64,7 +56,10 @@ export default {
 </script>
 
 <template>
-  <gl-form-group :label="$options.i18n.deploymentTargetLabel" :label-for="$options.selectId">
+  <gl-form-group
+    :label="s__('DeploymentTarget|Project deployment target (optional)')"
+    :label-for="$options.selectId"
+  >
     <gl-form-select
       :id="$options.selectId"
       v-model="selectedTarget"
@@ -72,12 +67,20 @@ export default {
       class="input-lg"
     >
       <template #first>
-        <option :value="null" disabled>{{ $options.i18n.defaultOption }}</option>
+        <option :value="null" disabled>
+          {{ s__('DeploymentTarget|Select the deployment target') }}
+        </option>
       </template>
     </gl-form-select>
 
     <template v-if="isK8sOptionSelected" #description>
-      <gl-sprintf :message="$options.i18n.k8sEducationText">
+      <gl-sprintf
+        :message="
+          s__(
+            'DeploymentTarget|%{linkStart}How to provision or deploy to Kubernetes clusters from GitLab?%{linkEnd}',
+          )
+        "
+      >
         <template #link="{ content }">
           <gl-link
             :href="$options.helpPageUrl"

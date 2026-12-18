@@ -48,8 +48,8 @@ RSpec.describe QA::Tools::Ci::E2eTestSelector, feature_category: :tooling do
     let(:changed_files) { ["lib/model.rb"] }
     let(:backend_map) { nil }
 
-    it "returns no specs" do
-      expect(selector.execute).to be_empty
+    it "raises so the caller can record the failure" do
+      expect { selector.execute }.to raise_error(described_class::MappingUnavailableError)
     end
   end
 
@@ -75,8 +75,8 @@ RSpec.describe QA::Tools::Ci::E2eTestSelector, feature_category: :tooling do
     context "when the backend mapping can't be read" do
       let(:backend_map) { nil }
 
-      it "returns no specs so the full suite runs" do
-        expect(selector.execute).to be_empty
+      it "raises instead of selecting only the flag specs" do
+        expect { selector.execute }.to raise_error(described_class::MappingUnavailableError)
       end
     end
   end
@@ -94,6 +94,22 @@ RSpec.describe QA::Tools::Ci::E2eTestSelector, feature_category: :tooling do
       stub_env('FRONTEND_SELECTIVE_EXECUTION', 'true')
 
       expect(selector.execute).to eq(["qa/specs/features/ui/create_project_spec.rb"])
+    end
+
+    context "when the frontend mapping can't be read" do
+      let(:frontend_map) { nil }
+
+      it "raises when frontend selection is on" do
+        stub_env('FRONTEND_SELECTIVE_EXECUTION', 'true')
+
+        expect { selector.execute }.to raise_error(described_class::MappingUnavailableError, /frontend/)
+      end
+
+      it "ignores it when frontend selection is off" do
+        stub_env('FRONTEND_SELECTIVE_EXECUTION', 'false')
+
+        expect(selector.execute).to be_empty
+      end
     end
   end
 end

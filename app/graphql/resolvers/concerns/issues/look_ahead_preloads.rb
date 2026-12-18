@@ -22,6 +22,8 @@ module Issues
     def preloads
       {
         reference: { namespace: [{ parent: :route }, :route] },
+        emails_disabled: { project: :project_setting },
+        emails_enabled: { project: :project_setting },
         alert_management_alert: [:alert_management_alert],
         alert_management_alerts: [:alert_management_alerts],
         assignees: [:assignees],

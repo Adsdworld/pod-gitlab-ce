@@ -18,6 +18,11 @@ module CloudConnector
 
     validates :token, :expires_at, presence: true
 
+    # @return [Boolean]
+    def self.active_token_present?
+      active.exists?
+    end
+
     def expired?
       expires_at.past?
     end

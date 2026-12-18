@@ -197,14 +197,15 @@ RSpec.describe 'JobRetry', feature_category: :continuous_integration do
       create(:ci_build, :success, pipeline: pipeline, name: 'build', options: { inputs: inputs_spec })
     end
 
+    let(:retry_inputs) do
+      [
+        { name: 'environment', value: 'production' },
+        { name: 'debug', value: true }
+      ]
+    end
+
     let(:mutation) do
-      variables = {
-        id: job.to_global_id.to_s,
-        inputs: [
-          { name: 'environment', value: 'production' },
-          { name: 'debug', value: true }
-        ]
-      }
+      variables = { id: job.to_global_id.to_s, inputs: retry_inputs }
 
       graphql_mutation(:job_retry, variables,
         <<-QL
@@ -233,6 +234,43 @@ RSpec.describe 'JobRetry', feature_category: :continuous_integration do
       debug_input = new_job.inputs.find_by(name: 'debug')
       expect(debug_input.value).to be true
       expect(debug_input.project_id).to eq(project.id)
+    end
+
+    context 'when retrying a job with previously saved inputs' do
+      let(:retried_job) { GitlabSchema.object_from_id(mutation_response['job']['id']).sync }
+
+      before do
+        create(:ci_job_input, job: job, project: project, name: 'environment', value: 'production')
+        create(:ci_job_input, job: job, project: project, name: 'debug', value: true)
+      end
+
+      context 'when explicitly restoring all defaults' do
+        let(:retry_inputs) { [{ name: 'environment', value: 'staging' }, { name: 'debug', value: false }] }
+
+        it 'sends the defaults to the runner without storing overrides', :aggregate_failures do
+          post_graphql_mutation(mutation, current_user: user)
+
+          expect(mutation_response['errors']).to be_empty
+          expect(retried_job.inputs).to be_empty
+          expect(Ci::BuildRunnerPresenter.new(retried_job).runner_inputs).to contain_exactly(
+            { key: :environment, value: { content: 'staging', type: 'string' } },
+            { key: :debug, value: { content: false, type: 'boolean' } }
+          )
+        end
+      end
+
+      context 'when retrying without specifying inputs' do
+        let(:mutation) { graphql_mutation(:job_retry, { id: job.to_global_id.to_s }, 'errors job { id }') }
+
+        it 'keeps the previous overrides' do
+          post_graphql_mutation(mutation, current_user: user)
+
+          expect(mutation_response['errors']).to be_empty
+          expect(retried_job.inputs.map { |input| [input.name, input.value] }).to contain_exactly(
+            %w[environment production], ['debug', true]
+          )
+        end
+      end
     end
 
     context 'when inputs are invalid' do

@@ -32,7 +32,7 @@ describe('PersonalAccessTokenExpirationDate', () => {
   it('renders the form group with correct label', () => {
     expect(findFormGroup().exists()).toBe(true);
     expect(findFormGroup().attributes('label')).toBe('Expiration date');
-    expect(findFormGroup().attributes('label-for')).toBe('token-expiration');
+    expect(findFormGroup().props('labelFor')).toBe('token-expiration');
   });
 
   it('renders the datepicker component with `minDate` and `maxDate`', () => {
@@ -91,19 +91,25 @@ describe('PersonalAccessTokenExpirationDate', () => {
     it('passes error state to form group and datepicker', () => {
       createComponent({ props: { error: 'Expiration date is required.' } });
 
-      expect(findFormGroup().attributes('invalid-feedback')).toBe('Expiration date is required.');
+      expect(findFormGroup().props('invalidFeedback')).toBe('Expiration date is required.');
 
       expect(findDatepicker().props('state')).toBe(false);
     });
   });
 
   describe('events', () => {
-    it('emits input event when datepicker value changes', async () => {
-      const date = new Date('2025-12-15');
-      await findDatepicker().vm.$emit('input', date);
+    describe('when datepicker value changes', () => {
+      let date;
 
-      expect(wrapper.emitted('input')).toHaveLength(1);
-      expect(wrapper.emitted('input')[0]).toEqual([date]);
+      beforeEach(async () => {
+        date = new Date('2025-12-15');
+        await findDatepicker().vm.$emit('input', date);
+      });
+
+      it('emits input event', () => {
+        expect(wrapper.emitted('input')).toHaveLength(1);
+        expect(wrapper.emitted('input')[0]).toEqual([date]);
+      });
     });
   });
 });

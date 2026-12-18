@@ -6,3 +6,12 @@ AllCops:
 
 RSpec/MultipleMemoizedHelpers:
   Max: 25
+
+# Conflicts with Cop/CustomErrorClass for Class.new(StandardError) definitions.
+Style/EmptyClassDefinition:
+  AllowedParentClasses:
+    - StandardError
+
+# This gem does not depend on ActiveSupport.
+Rails/IndexBy:
+  Enabled: false

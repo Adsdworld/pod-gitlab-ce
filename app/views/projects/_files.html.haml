@@ -10,13 +10,13 @@
 
 .gl-flex.navigation-root
   -# The single repository app renders the file tree browser itself.
-  - unless repository_single_vue_app_enabled?(project)
+  - unless repository_single_vue_app_enabled?
     -# Pre-reserve width to prevent CLS; must match TREE_WIDTH in file_tree_browser.vue.
     -# The project overview hides the file tree browser, so no reservation there.
     #js-file-browser{ style: ('width:320px' unless is_project_overview) }
   .gl-w-full.gl-min-w-0
     #tree-holder.tree-holder.gl-clearfix.gl-flex.gl-flex-col.gl-gap-5
-      - if repository_single_vue_app_enabled?(project)
+      - if repository_single_vue_app_enabled?
         = render 'projects/repository_app', project: project, ref: ref, ref_type: @ref_type
       - else
         = render 'projects/tree_content', project: project, ref: ref, tree: @tree, ref_type: @ref_type

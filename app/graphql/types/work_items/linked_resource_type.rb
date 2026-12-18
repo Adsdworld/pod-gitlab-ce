@@ -6,6 +6,7 @@ module Types
       graphql_name 'WorkItemLinkedResource'
 
       authorize :read_work_item
+      authorize_granular_token parent_authorizes: :read_work_item
 
       field :url,
         GraphQL::Types::String,

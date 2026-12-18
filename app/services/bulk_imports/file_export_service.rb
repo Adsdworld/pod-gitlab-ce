@@ -6,7 +6,8 @@ module BulkImports
 
     SINGLE_OBJECT_RELATIONS = [
       FileTransfer::ProjectConfig::REPOSITORY_BUNDLE_RELATION,
-      FileTransfer::ProjectConfig::DESIGN_BUNDLE_RELATION
+      FileTransfer::ProjectConfig::DESIGN_BUNDLE_RELATION,
+      FileTransfer::BaseConfig::WIKI_RELATION
     ].freeze
 
     # @param export [BulkImports::Export] the export record providing portable and relation
@@ -56,7 +57,11 @@ module BulkImports
                           when FileTransfer::ProjectConfig::REPOSITORY_BUNDLE_RELATION
                             RepositoryBundleExportService.new(portable.repository, export_path, relation)
                           when FileTransfer::ProjectConfig::DESIGN_BUNDLE_RELATION
-                            RepositoryBundleExportService.new(portable.design_repository, export_path, relation)
+                            RepositoryBundleExportService.new(
+                              ::DesignManagement.repository_for(portable), export_path, relation
+                            )
+                          when FileTransfer::BaseConfig::WIKI_RELATION
+                            RepositoryBundleExportService.new(portable.wiki.repository, export_path, relation)
                           when FileTransfer::ProjectConfig::SNIPPET_REPOSITORIES_RELATION
                             ::Import::Offline::Exports::SnippetRepositoriesExportService.new(portable, export_path)
                           else

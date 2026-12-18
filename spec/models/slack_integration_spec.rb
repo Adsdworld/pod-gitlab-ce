@@ -20,9 +20,8 @@ RSpec.describe SlackIntegration, feature_category: :integrations do
       expect(described_class.scopes_for(duo_enabled: false)).to eq(described_class::SCOPES)
     end
 
-    it 'returns DUO_SCOPES and AGENT_APP_SCOPES when duo_enabled is true' do
-      expect(described_class.scopes_for(duo_enabled: true))
-        .to eq(described_class::DUO_SCOPES + described_class::AGENT_APP_SCOPES)
+    it 'returns DUO_SCOPES when duo_enabled is true' do
+      expect(described_class.scopes_for(duo_enabled: true)).to eq(described_class::DUO_SCOPES)
     end
 
     it 'includes the base scopes in DUO_SCOPES' do
@@ -34,42 +33,11 @@ RSpec.describe SlackIntegration, feature_category: :integrations do
         described_class::SCOPE_APP_MENTIONS_READ,
         described_class::SCOPE_CHANNELS_HISTORY,
         described_class::SCOPE_GROUPS_HISTORY,
-        described_class::SCOPE_REACTIONS_WRITE
-      )
-    end
-
-    it 'includes the agent app scopes in AGENT_APP_SCOPES' do
-      expect(described_class::AGENT_APP_SCOPES).to contain_exactly(
+        described_class::SCOPE_REACTIONS_WRITE,
         described_class::SCOPE_IM_HISTORY,
         described_class::SCOPE_MPIM_HISTORY,
         described_class::SCOPE_ASSISTANT_WRITE
       )
-    end
-
-    context 'when the slack_duo_agent_app release flag is disabled' do
-      before do
-        stub_feature_flags(slack_duo_agent_app: false)
-      end
-
-      it 'returns SCOPES when duo_enabled is false' do
-        expect(described_class.scopes_for(duo_enabled: false)).to eq(described_class::SCOPES)
-      end
-
-      it 'returns only DUO_SCOPES when duo_enabled is true' do
-        expect(described_class.scopes_for(duo_enabled: true)).to eq(described_class::DUO_SCOPES)
-      end
-    end
-  end
-
-  describe '.agent_app_enabled?' do
-    it 'is true when the slack_duo_agent_app release flag is enabled' do
-      expect(described_class.agent_app_enabled?).to be(true)
-    end
-
-    it 'is false when the slack_duo_agent_app release flag is disabled' do
-      stub_feature_flags(slack_duo_agent_app: false)
-
-      expect(described_class.agent_app_enabled?).to be(false)
     end
   end
 
@@ -186,10 +154,8 @@ RSpec.describe SlackIntegration, feature_category: :integrations do
     subject(:slack_integration) { integration }
 
     describe ':duo' do
-      let(:duo_scopes) { described_class::DUO_SCOPES + described_class::AGENT_APP_SCOPES }
-
-      it 'is true with the Duo and agent app scopes' do
-        slack_integration.update!(authorized_scope_names: duo_scopes)
+      it 'is true with the Duo scopes' do
+        slack_integration.update!(authorized_scope_names: described_class::DUO_SCOPES)
 
         expect(slack_integration).to be_feature_available(:duo)
       end
@@ -200,22 +166,12 @@ RSpec.describe SlackIntegration, feature_category: :integrations do
         expect(slack_integration).not_to be_feature_available(:duo)
       end
 
-      it 'is false without the agent app scopes' do
-        slack_integration.update!(authorized_scope_names: described_class::DUO_SCOPES)
+      it 'is false when a Duo scope is missing' do
+        slack_integration.update!(
+          authorized_scope_names: described_class::DUO_SCOPES - [described_class::SCOPE_ASSISTANT_WRITE]
+        )
 
         expect(slack_integration).not_to be_feature_available(:duo)
-      end
-
-      context 'when the slack_duo_agent_app release flag is disabled' do
-        before do
-          stub_feature_flags(slack_duo_agent_app: false)
-        end
-
-        it 'is true without the agent app scopes' do
-          slack_integration.update!(authorized_scope_names: described_class::DUO_SCOPES)
-
-          expect(slack_integration).to be_feature_available(:duo)
-        end
       end
     end
 

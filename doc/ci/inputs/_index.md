@@ -89,7 +89,11 @@ With `spec:inputs`:
 - Inputs are evaluated and populated when the configuration is fetched during pipeline creation.
 - A string that uses an input, like `echo $[[ inputs.input-id ]]`, must be less than 1 MB.
 - An interpolation block, like `$[[ inputs.input-id ]]`, must be less than 1 KB.
-- Inputs can use CI/CD variables, but have the same [variable limitations as the `include` keyword](../yaml/includes.md#use-variables-with-include).
+- CI/CD variables are not expanded in the `spec:inputs` section.
+  For example, a `$VARIABLE` in `default` is kept as literal text,
+  and a `$VARIABLE` in `rules:if` evaluates to `null`.
+  To expand variables in an input value, use the [`expand_vars`](#expand_vars) function
+  where you use the input.
 - If the file that defines `spec:inputs` also contains job definitions, add a YAML document
   separator (`---`) after the header.
 
@@ -655,7 +659,8 @@ You can set input values with:
 - [Pipeline schedules](../pipelines/schedules.md#create-a-pipeline-schedule)
 - The [`trigger` keyword](../pipelines/downstream_pipelines.md#pass-inputs-to-a-downstream-pipeline)
 
-A pipeline can take up to 20 inputs.
+By default, a pipeline can take up to 20 inputs. On GitLab Self-Managed, administrators can
+[change this limit](../../administration/cicd/limits.md#maximum-number-of-cicd-inputs).
 
 Feedback is welcome on [this issue](https://gitlab.com/gitlab-org/gitlab/-/issues/533802).
 
@@ -765,6 +770,8 @@ spec:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/590532) in GitLab 19.4 [with a feature flag](../../administration/feature_flags/_index.md) named `ci_spec_include_own_context`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/issues/624232) in GitLab 19.4.
+- [Enabled on GitLab Self-Managed and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/issues/624232) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -1012,12 +1019,10 @@ which is assigned to `tags` as an array.
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/578504) in GitLab 19.6
   [with a feature flag](../../administration/feature_flags/_index.md) named `ci_interpolation_default_function`.
   Enabled by default.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/578504) in GitLab 19.7.
+  Feature flag `ci_interpolation_default_function` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 Use `default` to replace an empty value with a fallback value. A value is empty
 when it is `null` or an empty string. `false`, `0`, and empty arrays are not empty values.

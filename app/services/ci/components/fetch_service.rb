@@ -33,6 +33,7 @@ module Ci
             content: result.content,
             path: result.path,
             bundle: component_path.bundle,
+            full_path: component_path.project_full_path,
             reference: component_path.reference
           })
         elsif result&.content
@@ -48,12 +49,17 @@ module Ci
         elsif component_path.invalid_usage_for_latest?
           ServiceResponse.error(
             message: "#{error_prefix} The ~latest version reference is not supported for non-catalog resources. " \
-                     'Use a tag, branch, or commit SHA instead.',
+              'Use a tag, branch, or commit SHA instead.',
             reason: :invalid_usage)
         elsif component_path.invalid_usage_for_partial_semver?
           ServiceResponse.error(
             message: "#{error_prefix} The partial semantic version reference is not supported for " \
-                     'non-catalog resources. Use a tag, branch, or commit SHA instead.',
+              'non-catalog resources. Use a tag, branch, or commit SHA instead.',
+            reason: :invalid_usage)
+        elsif component_path.invalid_usage_for_unreleased_bundled_ref?
+          ServiceResponse.error(
+            message: "#{error_prefix} Only released versions of GitLab-maintained components can be used on " \
+              'this instance. Use a version such as `1.2.3`, `1.2`, or `~latest` instead.',
             reason: :invalid_usage)
         else
           ServiceResponse.error(message: "#{error_prefix} content not found", reason: :content_not_found)

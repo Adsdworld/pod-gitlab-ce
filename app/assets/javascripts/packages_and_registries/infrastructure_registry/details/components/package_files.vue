@@ -54,6 +54,7 @@ export default {
         {
           key: 'name',
           label: __('Name'),
+          isRowHeader: true,
         },
         {
           key: 'commit',
@@ -87,9 +88,6 @@ export default {
     hasDetails(item) {
       return item.file_sha256 || item.file_md5 || item.file_sha1;
     },
-  },
-  i18n: {
-    deleteFile: __('Delete asset'),
   },
 };
 </script>
@@ -148,7 +146,7 @@ export default {
             @action="$emit('delete-file', item)"
           >
             <template #list-item>
-              {{ $options.i18n.deleteFile }}
+              {{ __('Delete asset') }}
             </template>
           </gl-disclosure-dropdown-item>
         </gl-disclosure-dropdown>

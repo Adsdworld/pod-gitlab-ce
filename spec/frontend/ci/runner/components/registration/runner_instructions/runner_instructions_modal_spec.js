@@ -111,19 +111,25 @@ describe('RunnerInstructionsModal component', () => {
       expect(findAlert('warning').exists()).toBe(true);
     });
 
-    describe('when the modal resizes', () => {
-      it('to an xs viewport', async () => {
+    describe('when the modal resizes to an xs viewport', () => {
+      beforeEach(async () => {
         await waitForPromises();
         MockResizeObserver.mockResize('xs');
         await nextTick();
-
-        expect(findPlatformButtonGroup().props('vertical')).toBe(true);
       });
 
-      it('to a non-xs viewport', async () => {
+      it('stacks the platform buttons vertically', () => {
+        expect(findPlatformButtonGroup().props('vertical')).toBe(true);
+      });
+    });
+
+    describe('when the modal resizes to a non-xs viewport', () => {
+      beforeEach(async () => {
         MockResizeObserver.mockResize('sm');
         await nextTick();
+      });
 
+      it('does not stack the platform buttons vertically', () => {
         expect(findPlatformButtonGroup().props('vertical')).toBe(false);
       });
     });
@@ -188,8 +194,8 @@ describe('RunnerInstructionsModal component', () => {
     });
   });
 
-  describe('when apollo is loading', () => {
-    it('should show a skeleton loader', async () => {
+  describe('loading state', () => {
+    it('should show a skeleton loader while apollo is loading', async () => {
       createComponent();
       await nextTick();
 
@@ -205,28 +211,36 @@ describe('RunnerInstructionsModal component', () => {
   });
 
   describe('errors', () => {
-    it('should show an alert when platforms cannot be loaded', async () => {
-      runnerPlatformsHandler.mockRejectedValue();
+    describe('when platforms cannot be loaded', () => {
+      beforeEach(async () => {
+        runnerPlatformsHandler.mockRejectedValue();
 
-      createComponent();
-      await waitForPromises();
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findAlert().exists()).toBe(true);
+      it('should show an alert', () => {
+        expect(findAlert().exists()).toBe(true);
+      });
     });
 
-    it('should show an alert when instructions cannot be loaded', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when instructions cannot be loaded', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
 
-      findRunnerCliInstructions().vm.$emit('error');
-      await waitForPromises();
+        findRunnerCliInstructions().vm.$emit('error');
+        await waitForPromises();
+      });
 
-      expect(findAlert().exists()).toBe(true);
+      it('should show an alert', async () => {
+        expect(findAlert().exists()).toBe(true);
 
-      findAlert().vm.$emit('dismiss');
-      await nextTick();
+        findAlert().vm.$emit('dismiss');
+        await nextTick();
 
-      expect(findAlert().exists()).toBe(false);
+        expect(findAlert().exists()).toBe(false);
+      });
     });
   });
 

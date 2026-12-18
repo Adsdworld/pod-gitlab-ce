@@ -93,7 +93,9 @@ RSpec.describe Issuable::CommonSystemNotesService, feature_category: :team_plann
 
     context 'with merge requests Draft note' do
       context 'and adding Draft note' do
-        let(:issuable) { create(:merge_request, title: "merge request") }
+        let(:issuable) do
+          create(:merge_request, :skip_diff_creation, source_project: project, title: "merge request")
+        end
 
         it_behaves_like 'system note creation',
           { title: "Draft: merge request" },
@@ -109,7 +111,9 @@ RSpec.describe Issuable::CommonSystemNotesService, feature_category: :team_plann
       end
 
       context 'and removing Draft note' do
-        let(:issuable) { create(:merge_request, title: "Draft: merge request") }
+        let(:issuable) do
+          create(:merge_request, :skip_diff_creation, source_project: project, title: "Draft: merge request")
+        end
 
         it_behaves_like 'system note creation', { title: "merge request" }, 'marked this merge request as **ready**'
 

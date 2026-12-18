@@ -28,7 +28,7 @@ module ActivityPub
     end
 
     def wrap(serialized, opts)
-      parent_value = super(serialized, opts)
+      parent_value = super
 
       {
         inbox: opts[:inbox],

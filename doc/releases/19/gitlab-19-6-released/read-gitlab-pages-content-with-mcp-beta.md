@@ -3,7 +3,7 @@ title: Read GitLab Pages content with the MCP server
 tier: [ Free, Premium, Ultimate ]
 offering: [ gitlab_com, self_managed, gitlab_dedicated ]
 stage: agent_foundations
-documentation_link: "../../../user/model_context_protocol/mcp_server_tools/#get_pages_content"
+documentation_link: "../../../user/model_context_protocol/mcp_server_tools_core/#get_pages_content"
 work_item: https://gitlab.com/gitlab-org/gitlab/-/work_items/617718
 categories: [ Agent Tools ]
 co_create: true

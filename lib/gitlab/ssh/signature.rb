@@ -84,11 +84,9 @@ module Gitlab
         else
           signature.verify(@signed_text)
         end
-      rescue ArgumentError
-        # A malformed signature blob (e.g. a truncated ed25519 signature that
-        # is not exactly 64 bytes) parses as valid PEM but raises ArgumentError
-        # from the ed25519 gem at verification time. Treat it as unverified
-        # rather than surfacing a 500.
+      rescue ArgumentError, SSHData::Error
+        # A blob that parses as valid PEM can still fail to verify (truncated or
+        # unsupported signature); report it as unverified instead of a 500.
         false
       end
 
@@ -134,8 +132,12 @@ module Gitlab
         return unless @signature_text.present?
 
         strong_memoize(:signature) do
-          ::SSHData::Signature.parse_pem(@signature_text)
-        rescue SSHData::DecodeError
+          sig = ::SSHData::Signature.parse_pem(@signature_text)
+          # public_key is parsed lazily and raises UnsupportedError for key
+          # algorithms ssh_data does not know (e.g. post-quantum hybrids)
+          sig.public_key
+          sig
+        rescue SSHData::Error
           nil
         end
       end

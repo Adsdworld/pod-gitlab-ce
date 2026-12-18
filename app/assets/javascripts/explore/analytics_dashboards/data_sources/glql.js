@@ -1,5 +1,5 @@
 import { stringify } from 'yaml';
-import { s__ } from '~/locale';
+import { s__, sprintf } from '~/locale';
 import { nDaysBefore, toISODateFormat } from '~/lib/utils/datetime_utility';
 import {
   dateRangeDayCount,
@@ -9,6 +9,13 @@ import {
 import { DATE_RANGE_OPTION_LAST_30_DAYS } from '~/explore/analytics_dashboards/components/constants';
 import { DISPLAY_TYPES, MODE_ANALYTICS } from '~/glql/constants';
 import { parseYAML } from '~/glql/core/parser';
+import { TOKEN_TYPE_TARGET_BRANCH } from '~/vue_shared/components/filtered_search_bar/constants';
+import { filterToQueryObject } from '~/vue_shared/components/filtered_search_bar/filtered_search_utils';
+
+// The GLQL field each `filterFields` entry binds, and the filtered search token it reads.
+const FILTER_FIELD_TOKENS = {
+  targetBranch: TOKEN_TYPE_TARGET_BRANCH,
+};
 
 // A preset carries its previous window already; only a custom range derives one. GLQL reads
 // both bounds as whole days, so the length counts both ends and the previous window closes
@@ -66,6 +73,18 @@ export const withDimension = (glql, dimension) => {
   return stringify({ ...config, dimensions, query });
 };
 
+// Only `is` tokens: a binding can't express `!=`. See https://gitlab.com/gitlab-org/glql/-/work_items/255
+export const filterBindings = (filterFields, searchFilters) => {
+  const values = filterToQueryObject(searchFilters);
+
+  return filterFields
+    .filter((field) => values[FILTER_FIELD_TOKENS[field]]?.length)
+    .map((field) => ({
+      target: { kind: 'filter', field },
+      value: { kind: 'list', values: values[FILTER_FIELD_TOKENS[field]] },
+    }));
+};
+
 // Both bounds have to move for the previous window to be a window: a query that pins only
 // its start would run its comparison up to today, over the very period it is compared with.
 const usesWholeDateRange = (glql, variables) =>
@@ -114,12 +133,23 @@ const usesWholeDateRange = (glql, variables) =>
  * window and handed down as the `comparisonQuery` option, which the stat display renders as
  * a trend. A `dateField` panel hands down `comparisonDateRangeBinding` instead.
  *
+ * `filterFields` lists the GLQL fields the panel's source can filter on, such as `targetBranch`.
+ * The dashboard's filtered search tokens for those fields are handed down as bindings in the
+ * `filterBindings` visualization option. Tokens for other fields don't reach the panel, since
+ * the compiler rejects a binding on a field the source doesn't have.
+ *
  * With `expandRowsBy` in the visualization options, the same query broken down by that
  * dimension is handed down as the `breakdownQuery` visualization option, which a table nests
  * under its own rows.
  */
 export default function fetch({
-  query: { glql = '', dateRange: panelDateRange, dateField, extendToPreviousPeriod } = {},
+  query: {
+    glql = '',
+    dateRange: panelDateRange,
+    dateField,
+    extendToPreviousPeriod,
+    filterFields = [],
+  } = {},
   filters = {},
   visualizationOptions: { showTrends = false, expandRowsBy = null } = {},
   setVisualizationOverrides = () => {},
@@ -130,6 +160,13 @@ export default function fetch({
 
   if (expandRowsBy != null && (typeof expandRowsBy !== 'string' || !expandRowsBy.trim())) {
     throw new Error(s__('Glql|`expandRowsBy` must name a dimension.'));
+  }
+
+  const unknownFilterField = filterFields.find((field) => !FILTER_FIELD_TOKENS[field]);
+  if (unknownFilterField) {
+    throw new Error(
+      sprintf(s__('Glql|`filterFields` does not support %{field}.'), { field: unknownFilterField }),
+    );
   }
 
   const dateRange = resolveDateRangeFilter(
@@ -150,6 +187,15 @@ export default function fetch({
       from: dateVariables.startDate,
       to: dateVariables.endDate,
     };
+  }
+
+  // Set whenever the panel takes filters, even with no tokens selected: the empty list then
+  // clears the bindings left by the last token.
+  if (filterFields.length) {
+    visualizationOptionOverrides.filterBindings = filterBindings(
+      filterFields,
+      filters.searchFilters,
+    );
   }
 
   if (showTrends) {

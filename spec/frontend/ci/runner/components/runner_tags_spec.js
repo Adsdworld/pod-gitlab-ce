@@ -63,26 +63,34 @@ describe('RunnerTags', () => {
       expect(getButtonTooltip()).toEqual('Show 2 more tags');
     });
 
-    it('when expanding collapsed tags, shows all tags', async () => {
-      await findButton().trigger('click');
+    describe('when expanding collapsed tags', () => {
+      beforeEach(async () => {
+        await findButton().trigger('click');
+      });
 
-      expect(wrapper.text()).toMatchInterpolatedText('tag1 tag2 tag3');
+      it('shows all tags', () => {
+        expect(wrapper.text()).toMatchInterpolatedText('tag1 tag2 tag3');
 
-      expect(findTags()).toHaveLength(3);
-      expect(findTagAt(0).props('tag')).toBe('tag1');
-      expect(findTagAt(1).props('tag')).toBe('tag2');
-      expect(findTagAt(2).props('tag')).toBe('tag3');
+        expect(findTags()).toHaveLength(3);
+        expect(findTagAt(0).props('tag')).toBe('tag1');
+        expect(findTagAt(1).props('tag')).toBe('tag2');
+        expect(findTagAt(2).props('tag')).toBe('tag3');
 
-      expect(findButton().exists()).toBe(false);
+        expect(findButton().exists()).toBe(false);
+      });
     });
   });
 
-  it('Is empty when there are no tags', () => {
-    createComponent({
-      props: { tagList: null },
+  describe('when there are no tags', () => {
+    beforeEach(() => {
+      createComponent({
+        props: { tagList: null },
+      });
     });
 
-    expect(wrapper.text()).toBe('');
-    expect(findTags()).toHaveLength(0);
+    it('Is empty', () => {
+      expect(wrapper.text()).toBe('');
+      expect(findTags()).toHaveLength(0);
+    });
   });
 });

@@ -25,7 +25,7 @@ describe('JiraAuthFields', () => {
 
     wrapper = shallowMountExtended(JiraAuthFields, {
       propsData: { ...defaultProps, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

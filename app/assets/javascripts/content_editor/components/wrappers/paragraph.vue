@@ -2,9 +2,11 @@
 import { debounce } from 'lodash-es';
 import { NodeViewWrapper, NodeViewContent } from '@tiptap/vue-2';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
+import { MEDIA_PARAGRAPH_CLASS } from '~/behaviors/markdown/mark_media_paragraphs';
 import EditorStateObserver from '../editor_state_observer.vue';
 
 const quickActionRegex = /^\/\w+/;
+const MEDIA_NODE_TYPES = ['image', 'video', 'drawioDiagram', 'iframe'];
 
 export default {
   name: 'ParagraphWrapper',
@@ -30,6 +32,11 @@ export default {
     hasQuickActionExplanation() {
       return this.hasQuickAction && this.quickActionExplanation;
     },
+    isMediaOnly() {
+      return (
+        this.node.childCount === 1 && MEDIA_NODE_TYPES.includes(this.node.firstChild.type.name)
+      );
+    },
   },
   async mounted() {
     this.updateQuickActionExplanation = debounce(
@@ -37,6 +44,7 @@ export default {
       DEFAULT_DEBOUNCE_AND_THROTTLE_MS,
     );
   },
+  MEDIA_PARAGRAPH_CLASS,
   methods: {
     async updateNodeView() {
       const parent = this.$el.parentElement;
@@ -57,7 +65,12 @@ export default {
 </script>
 <template>
   <editor-state-observer @transaction="updateNodeView">
-    <node-view-wrapper :class="{ 'gl-flex gl-items-baseline': hasQuickActionExplanation }">
+    <node-view-wrapper
+      :class="{
+        'gl-flex gl-items-baseline': hasQuickActionExplanation,
+        [$options.MEDIA_PARAGRAPH_CLASS]: isMediaOnly,
+      }"
+    >
       <node-view-content ref="nodeViewContent" as="p" />
       <span
         v-if="hasQuickActionExplanation"

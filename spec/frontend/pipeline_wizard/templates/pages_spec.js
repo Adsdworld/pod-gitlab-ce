@@ -34,7 +34,7 @@ describe('Pages Template', () => {
       {
         inputs: [
           expect.objectContaining({
-            label: 'Select your build image',
+            label: 'Build image',
             target: VAR_BUILD_IMAGE,
           }),
           expect.objectContaining({
@@ -51,7 +51,7 @@ describe('Pages Template', () => {
       {
         inputs: [
           expect.objectContaining({
-            label: 'Installation Steps',
+            label: 'Installation steps',
             target: VAR_INSTALLATION_STEPS,
           }),
         ],
@@ -60,7 +60,7 @@ describe('Pages Template', () => {
       {
         inputs: [
           expect.objectContaining({
-            label: 'Build Steps',
+            label: 'Build steps',
             target: VAR_BUILD_STEPS,
           }),
         ],

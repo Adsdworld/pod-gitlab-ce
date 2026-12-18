@@ -69,19 +69,27 @@ describe('PanelWidthResizer', () => {
   });
 
   describe('sibling visibility', () => {
-    it('hides the resizer when the panel is alone in its container', () => {
-      siblingEl.remove();
-      createComponent();
+    describe('when the panel is alone in its container', () => {
+      beforeEach(() => {
+        siblingEl.remove();
+        createComponent();
+      });
 
-      expect(findResizer().exists()).toBe(false);
+      it('hides the resizer', () => {
+        expect(findResizer().exists()).toBe(false);
+      });
     });
 
-    it('hides the resizer when all sibling panels are hidden', () => {
-      siblingEl.remove();
-      createSibling(0);
-      createComponent();
+    describe('when all sibling panels are hidden', () => {
+      beforeEach(() => {
+        siblingEl.remove();
+        createSibling(0);
+        createComponent();
+      });
 
-      expect(findResizer().exists()).toBe(false);
+      it('hides the resizer', () => {
+        expect(findResizer().exists()).toBe(false);
+      });
     });
   });
 
@@ -101,14 +109,18 @@ describe('PanelWidthResizer', () => {
     expect(targetEl.style.flex).toBe('0 0 auto');
   });
 
-  it('clears the inline styles when the resizer resets', async () => {
-    createComponent();
+  describe('when the resizer resets', () => {
+    beforeEach(async () => {
+      createComponent();
 
-    await findResizer().vm.$emit('input', 640);
-    await findResizer().vm.$emit('input', null);
+      await findResizer().vm.$emit('input', 640);
+      await findResizer().vm.$emit('input', null);
+    });
 
-    expect(targetEl.style.width).toBe('');
-    expect(targetEl.style.flex).toBe('');
+    it('clears the inline styles', () => {
+      expect(targetEl.style.width).toBe('');
+      expect(targetEl.style.flex).toBe('');
+    });
   });
 
   it('restores a previously applied target width on remount', async () => {
@@ -170,32 +182,40 @@ describe('PanelWidthResizer', () => {
       expect(targetEl.style.width).toBe('');
     });
 
-    it('drops the pinned width entirely when the container cannot honor any', async () => {
-      setContainerWidth(2000);
-      createComponent();
-      await findResizer().vm.$emit('input', 1200);
+    describe('when the container shrinks until no width fits', () => {
+      beforeEach(async () => {
+        setContainerWidth(2000);
+        createComponent();
+        await findResizer().vm.$emit('input', 1200);
 
-      // 450 * 0.8 < MIN_PANEL_PX: no pixel width fits, fall back to CSS
-      setContainerWidth(450);
-      window.dispatchEvent(new Event('resize'));
-      await nextTick();
+        // 450 * 0.8 < MIN_PANEL_PX: no pixel width fits, fall back to CSS
+        setContainerWidth(450);
+        window.dispatchEvent(new Event('resize'));
+        await nextTick();
+      });
 
-      expect(findResizer().props('value')).toBe(null);
-      expect(targetEl.style.width).toBe('');
-      expect(targetEl.style.flex).toBe('');
+      it('drops the pinned width entirely', () => {
+        expect(findResizer().props('value')).toBe(null);
+        expect(targetEl.style.width).toBe('');
+        expect(targetEl.style.flex).toBe('');
+      });
     });
 
-    it('re-clamps the dragged width when the container shrinks', async () => {
-      setContainerWidth(2000);
-      createComponent();
-      await findResizer().vm.$emit('input', 1200);
+    describe('when the container shrinks', () => {
+      beforeEach(async () => {
+        setContainerWidth(2000);
+        createComponent();
+        await findResizer().vm.$emit('input', 1200);
 
-      setContainerWidth(1000);
-      window.dispatchEvent(new Event('resize'));
-      await nextTick();
+        setContainerWidth(1000);
+        window.dispatchEvent(new Event('resize'));
+        await nextTick();
+      });
 
-      expect(findResizer().props('value')).toBe(600);
-      expect(targetEl.style.width).toBe('600px');
+      it('re-clamps the dragged width', () => {
+        expect(findResizer().props('value')).toBe(600);
+        expect(targetEl.style.width).toBe('600px');
+      });
     });
   });
 

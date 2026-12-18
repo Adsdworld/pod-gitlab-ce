@@ -83,7 +83,7 @@ describe('SibebarColorPicker', () => {
     it('sets invalid state if error message is provided', () => {
       createComponent({ errorMessage: 'Invalid hex' });
 
-      expect(findColorPickerTextFormGroup().attributes('invalid-feedback')).toBe('Invalid hex');
+      expect(findColorPickerTextFormGroup().props('invalidFeedback')).toBe('Invalid hex');
     });
   });
 });

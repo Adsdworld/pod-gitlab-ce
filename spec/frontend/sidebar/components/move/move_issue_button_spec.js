@@ -25,7 +25,7 @@ const mockDestinationProject = {
   full_path: 'gitlab-org/GitLabTest',
 };
 
-const mockWebUrl = `${mockDestinationProject.full_path}/issues/${issueIid}`;
+const mockWebPath = `/${mockDestinationProject.full_path}/-/issues/${issueIid}`;
 
 const mockMutationErrorMessage = 'Example error message';
 
@@ -34,7 +34,7 @@ const resolvedMutationWithoutErrorsMock = jest.fn().mockResolvedValue({
     issueMove: {
       issue: {
         id: issueIid,
-        webUrl: mockWebUrl,
+        webPath: mockWebPath,
       },
       errors: [],
     },
@@ -79,7 +79,7 @@ describe('MoveIssueButton', () => {
 
     expect(findProjectSelect().props()).toMatchObject({
       projectsFetchPath: projectsAutocompleteEndpoint,
-      dropdownButtonTitle: MoveIssueButton.i18n.title,
+      dropdownButtonTitle: 'Move issue',
       moveInProgress: false,
     });
   });
@@ -100,7 +100,7 @@ describe('MoveIssueButton', () => {
     it('sets loading state and dropdown button text when issue is moving', async () => {
       createComponent();
       expect(findProjectSelect().props()).toMatchObject({
-        dropdownButtonTitle: MoveIssueButton.i18n.title,
+        dropdownButtonTitle: 'Move issue',
         moveInProgress: false,
       });
 
@@ -108,7 +108,7 @@ describe('MoveIssueButton', () => {
       await nextTick();
 
       expect(findProjectSelect().props()).toMatchObject({
-        dropdownButtonTitle: MoveIssueButton.i18n.titleInProgress,
+        dropdownButtonTitle: 'Moving issue',
         moveInProgress: true,
       });
     });
@@ -135,7 +135,7 @@ describe('MoveIssueButton', () => {
       await waitForPromises();
 
       expect(createAlert).toHaveBeenCalledWith({
-        message: MoveIssueButton.i18n.moveErrorMessage,
+        message: 'An error occurred while moving the issue.',
         captureError: true,
         error: expect.any(Object),
       });
@@ -161,7 +161,7 @@ describe('MoveIssueButton', () => {
       emitProjectSelectEvent();
       await waitForPromises();
 
-      expect(visitUrl).toHaveBeenCalledWith(mockWebUrl);
+      expect(visitUrl).toHaveBeenCalledWith(mockWebPath);
     });
   });
 });

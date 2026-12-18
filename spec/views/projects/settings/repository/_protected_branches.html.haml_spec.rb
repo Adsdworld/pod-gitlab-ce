@@ -43,10 +43,10 @@ RSpec.describe 'projects/settings/repository/_protected_branches', feature_categ
       render
 
       aggregate_failures do
-        expect(rendered).not_to have_text('Protected branches')
-        expect(rendered).not_to have_text(branch.name)
-        expect(rendered).not_to have_button('Add protected branch')
-        expect(rendered).not_to have_link('Unprotect')
+        expect(rendered).to have_no_text('Protected branches')
+        expect(rendered).to have_no_text(branch.name)
+        expect(rendered).to have_no_button('Add protected branch')
+        expect(rendered).to have_no_link('Unprotect')
       end
     end
   end

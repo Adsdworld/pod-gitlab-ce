@@ -7,7 +7,7 @@ RSpec.describe ::Types::WorkItems::RelativeDateFiltersInputType, feature_categor
 
   it 'has one argument per absolute date filter' do
     expect(described_class.arguments.keys).to match_array(
-      ::WorkItems::SharedFilterArguments::RELATIVE_DATE_FILTER_KEYS.map { |key| key.to_s.camelize(:lower) }
+      ::Gitlab::WorkItems::RelativeDateFilters::KEYS.map { |key| key.to_s.camelize(:lower) }
     )
   end
 

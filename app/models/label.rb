@@ -163,7 +163,7 @@ class Label < ApplicationRecord
         | # Integer-based label ID, or
           (?<label_name>
               # String-based single-word label title, or
-              #{Gitlab::Regex.sep_by_1(/:{1,2}/, /[A-Za-z0-9_\-\?\.&]+/)}
+              #{Gitlab::Regex.sep_by_1(/:{1,2}/, /[A-Za-z0-9_\-?.&]+/)}
               (?<!\.|\?)
             |
               # String-based multi-word label surrounded in quotes
@@ -260,8 +260,8 @@ class Label < ApplicationRecord
   end
 
   def as_json(options = {})
-    super(options).tap do |json|
-      json[:type] = self.try(:type)
+    super.tap do |json|
+      json[:type] = try(:type)
       json[:priority] = priority(options[:project]) if options.key?(:project)
       json[:textColor] = text_color
     end

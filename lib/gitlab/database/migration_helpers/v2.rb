@@ -224,23 +224,17 @@ module Gitlab
         private
 
         def setup_renamed_column(calling_operation, table, old_column, new_column, type:, batch_column_name:, type_cast_function: nil)
-          if transaction_open?
-            raise "#{calling_operation} can not be run inside a transaction"
-          end
+          raise "#{calling_operation} can not be run inside a transaction" if transaction_open?
 
           column = columns(table).find { |column| column.name == old_column.to_s }
 
-          unless column
-            raise "Column #{old_column} does not exist on #{table}"
-          end
+          raise "Column #{old_column} does not exist on #{table}" unless column
 
           if column.default_function
             raise "#{calling_operation} does not currently support columns with default functions"
           end
 
-          unless column_exists?(table, batch_column_name)
-            raise "Column #{batch_column_name} does not exist on #{table}"
-          end
+          raise "Column #{batch_column_name} does not exist on #{table}" unless column_exists?(table, batch_column_name)
 
           check_trigger_permissions!(table)
 

@@ -5,15 +5,13 @@ module API
     class ErrorTracking < ::API::Base
       GITLAB_ERROR_TRACKING_TOKEN_HEADER = "Gitlab-Error-Tracking-Token"
 
-      feature_category :observability
+      feature_category :incident_management
 
       helpers do
         def verify_error_tracking_token!
           input = params['error_tracking_token']
 
-          if headers.key?(GITLAB_ERROR_TRACKING_TOKEN_HEADER)
-            input ||= headers[GITLAB_ERROR_TRACKING_TOKEN_HEADER]
-          end
+          input ||= headers[GITLAB_ERROR_TRACKING_TOKEN_HEADER] if headers.key?(GITLAB_ERROR_TRACKING_TOKEN_HEADER)
 
           input&.chomp!
 

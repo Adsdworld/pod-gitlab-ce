@@ -2,7 +2,7 @@ const user = {
   id: 1,
   name: 'Administrator',
   username: 'root',
-  webUrl: 'http://172.31.0.1:3000/root',
+  webPath: '/root',
 };
 
 const agentToken = {

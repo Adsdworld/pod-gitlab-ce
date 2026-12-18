@@ -33,6 +33,20 @@ RSpec.describe API::Authn::Userinfo, feature_category: :system_access do
       end
     end
 
+    context 'when IAM cannot answer the revocation check' do
+      before do
+        stub_feature_flags(iam_svc_oauth: user)
+        stub_iam_revocation_check_failure
+        get_userinfo(iam_jwt_token)
+      end
+
+      it 'returns 503 with Retry-After', :aggregate_failures do
+        expect(response).to have_gitlab_http_status(:service_unavailable)
+        expect(response.headers['Retry-After'])
+          .to eq(Authn::Tokens::IamOauthToken::REVOCATION_CHECK_RETRY_AFTER_SECONDS.to_s)
+      end
+    end
+
     context 'without an Authorization header' do
       before do
         get_userinfo(nil)

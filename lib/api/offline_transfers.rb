@@ -74,6 +74,13 @@ module API
         @offline_export ||= offline_exports.find(params[:id])
       end
 
+      def offline_imports
+        @offline_imports ||= ::Import::Offline::ImportsFinder.new(
+          user: current_user,
+          params: params.slice(:sort, :status)
+        ).execute
+      end
+
       # @return [Array(Symbol, Hash)] the provider and credentials for whichever
       #   object storage configuration param was supplied
       def object_storage_provider_and_credentials
@@ -106,7 +113,16 @@ module API
 
       desc 'Start a new offline transfer export' do
         detail 'Initiates a new offline transfer export. For more information, see ' \
-          'https://docs.gitlab.com/user/group/import/offline_transfer_migrations/'
+          'https://docs.gitlab.com/user/import/gitlab_instances/offline-transfer-migrations/'
+        success code: 201, model: Entities::Import::Offline::Export
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' },
+          { code: 422, message: 'Unprocessable entity' },
+          { code: 429, message: 'Too many requests' }
+        ]
         tags ['offline_transfers']
       end
       params do
@@ -140,9 +156,15 @@ module API
 
       desc 'List all offline transfer exports' do
         detail 'Lists all offline transfer exports. For more information, see ' \
-          'https://docs.gitlab.com/user/group/import/offline_transfer_migrations/'
+          'https://docs.gitlab.com/user/import/gitlab_instances/offline-transfer-migrations/'
         success Entities::Import::Offline::Export
         is_array true
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['offline_transfers']
       end
       params do
@@ -157,9 +179,41 @@ module API
         present paginate(offline_exports), with: Entities::Import::Offline::Export
       end
 
+      desc 'Cancel an offline transfer export' do
+        detail 'Cancels an offline transfer export created by the authenticated user. Exports that already ' \
+          'finished, failed, or were canceled keep their status. Jobs already running may finish.'
+        success code: 200, model: Entities::Import::Offline::Export
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' },
+          { code: 503, message: 'Service unavailable' }
+        ]
+        tags ['offline_transfers']
+      end
+      params do
+        requires :id, type: Integer, desc: 'ID of the offline transfer export.'
+      end
+      route_setting :lifecycle, :experiment
+      route_setting :authorization, permissions: :cancel_offline_export, boundary_type: :user
+      post ':id/cancel' do
+        export = offline_export
+        export.with_lock { export.cancel! if export.can_cancel? }
+
+        status :ok
+        present export, with: Entities::Import::Offline::Export
+      end
+
       desc 'Get offline transfer export details' do
         detail 'Retrieves details of an offline transfer export. For more information, see ' \
-          'https://docs.gitlab.com/user/group/import/offline_transfer_migrations/'
+          'https://docs.gitlab.com/user/import/gitlab_instances/offline-transfer-migrations/'
+        success Entities::Import::Offline::Export
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['offline_transfers']
       end
       params do
@@ -179,7 +233,7 @@ module API
 
       desc 'Start a new offline transfer import' do
         detail 'Initiates a new offline transfer import from object storage. For more information, see ' \
-          'https://docs.gitlab.com/user/group/import/offline_transfer_migrations/'
+          'https://docs.gitlab.com/user/import/gitlab_instances/offline-transfer-migrations/'
         success code: 201, model: Entities::BulkImport
         failure [
           { code: 400, message: 'Bad request' },
@@ -238,6 +292,31 @@ module API
         else
           render_api_error!(response.message, response.reason)
         end
+      end
+
+      desc 'List all offline transfer imports' do
+        detail 'Lists the offline transfer imports started by the authenticated user. For more information, ' \
+          'see https://docs.gitlab.com/user/import/gitlab_instances/offline-transfer-migrations/'
+        success Entities::Import::Offline::Import
+        is_array true
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
+        tags ['offline_transfers']
+      end
+      params do
+        use :pagination
+        optional :sort, type: String, values: %w[asc desc], default: 'desc',
+          desc: 'Sort results in ascending or descending order by creation date.'
+        optional :status, type: String, values: BulkImport.all_human_statuses,
+          desc: 'Return offline transfer imports with the specified status.'
+      end
+      route_setting :authorization, permissions: :read_offline_import, boundary_type: :user
+      get do
+        present paginate(offline_imports), with: Entities::Import::Offline::Import
       end
     end
   end

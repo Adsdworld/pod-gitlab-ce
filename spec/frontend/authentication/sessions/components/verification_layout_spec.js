@@ -43,12 +43,16 @@ describe('VerificationLayout', () => {
     expect(wrapper.text()).toContain('A helpful description');
   });
 
-  it('does not render the description paragraph when no description slot is provided', () => {
-    wrapper = shallowMountExtended(VerificationLayout, {
-      propsData: { svgPath: '/illustration.svg', title: 'Enter authenticator app code' },
+  describe('when no description slot is provided', () => {
+    beforeEach(() => {
+      wrapper = shallowMountExtended(VerificationLayout, {
+        propsData: { svgPath: '/illustration.svg', title: 'Enter authenticator app code' },
+      });
     });
 
-    expect(wrapper.find('p').exists()).toBe(false);
+    it('does not render the description paragraph', () => {
+      expect(wrapper.find('p').exists()).toBe(false);
+    });
   });
 
   it('renders the default slot', () => {

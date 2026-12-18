@@ -94,14 +94,4 @@ describe('WorkItemPrefetch component', () => {
       );
     });
   });
-
-  it('passes useWorkItemFeatures to the query', async () => {
-    createComponent();
-
-    await triggerQuery();
-
-    expect(getWorkItemQueryHandler).toHaveBeenCalledWith(
-      expect.objectContaining({ useWorkItemFeatures: true }),
-    );
-  });
 });

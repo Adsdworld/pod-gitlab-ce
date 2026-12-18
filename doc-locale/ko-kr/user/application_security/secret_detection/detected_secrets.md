@@ -110,7 +110,7 @@ signing_key = "4f3c2b1a9e8d7c6b5a4938271605f4e3d2c1b0a"
 
 새로운 시크릿 검색 규칙을 추가하려면 모든 GitLab 사용자에 대해 [새로운 검출 규칙을 제안](pipeline/configure.md#propose-new-detection-rules)하거나 특정 프로젝트에 대해 [규칙 집합을 사용자 지정](pipeline/configure.md#customize-analyzer-rulesets)할 수 있습니다.
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 <!-- vale gitlab_base.Spelling = NO -->
 <!-- vale gitlab_base.SentenceSpacing = NO -->
 
@@ -333,4 +333,4 @@ signing_key = "4f3c2b1a9e8d7c6b5a4938271605f4e3d2c1b0a"
 
 <!-- vale gitlab_base.SentenceSpacing = YES -->
 <!-- vale gitlab_base.Spelling = YES -->
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->

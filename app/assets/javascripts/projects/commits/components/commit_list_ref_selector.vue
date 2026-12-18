@@ -68,7 +68,7 @@ export default {
 <template>
   <div class="gl-mb-5 gl-mt-3 gl-flex gl-grow gl-gap-3">
     <ref-selector
-      class="gl-max-w-26"
+      wrapper-class="gl-max-w-26"
       data-testid="commits-ref-selector"
       :project-id="projectId"
       :value="refSelectorValue"

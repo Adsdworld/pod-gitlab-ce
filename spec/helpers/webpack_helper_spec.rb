@@ -127,11 +127,8 @@ RSpec.describe WebpackHelper, feature_category: :tooling do
     end
   end
 
-  describe '#webpack_controller_bundle_tags with vue3 migration' do
-    let(:user) { build_stubbed(:user) }
-
+  describe '#webpack_controller_bundle_tags' do
     before do
-      allow(helper).to receive(:current_user).and_return(user)
       allow(helper.controller).to receive_messages(
         controller_path: 'projects/jobs',
         action_name: 'show'
@@ -151,159 +148,127 @@ RSpec.describe WebpackHelper, feature_category: :tooling do
       end
     end
 
-    context 'when the page is committed to Vue 3' do
-      let(:served_entries) { ['pages.projects.jobs.show.vue3'] }
-
-      before do
-        # Default to the real implementation, then override only the specific
-        # entry name we care about. The broader stub must be declared first;
-        # otherwise the narrower stub would be overwritten by it.
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for).and_call_original
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for)
-          .with('pages.projects.jobs.show', current_user: user)
-          .and_return('pages.projects.jobs.show.vue3')
-      end
-
-      it 'renders the .vue3 entry' do
-        expect(helper.webpack_controller_bundle_tags).to include('pages.projects.jobs.show.vue3.js')
-      end
-    end
-
-    context 'when the .vue3 entry is missing from the manifest' do
+    context 'when the page has an entry' do
       let(:served_entries) { ['pages.projects.jobs.show'] }
 
-      before do
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for).and_call_original
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for)
-          .with('pages.projects.jobs.show', current_user: user)
-          .and_return('pages.projects.jobs.show.vue3')
-      end
-
-      it 'falls back to the original entry' do
-        output = helper.webpack_controller_bundle_tags
-
-        expect(output).to include('pages.projects.jobs.show.js')
-        expect(output).not_to include('.vue3.js')
-      end
-
-      it 'tracks the fallback so the no-op rollout is detectable' do
-        expect(Gitlab::ErrorTracking).to receive(:track_exception).with(
-          an_instance_of(Gitlab::Webpack::Manifest::AssetMissingError),
-          vue3_entrypoint: 'pages.projects.jobs.show.vue3'
-        )
-
-        helper.webpack_controller_bundle_tags
-      end
-
-      context 'on a second request in the same process' do
-        it 'reports once rather than per request' do
-          expect(Gitlab::ErrorTracking).to receive(:track_exception).once
-
-          2.times { helper.webpack_controller_bundle_tags }
-        end
+      it 'renders the page entry' do
+        expect(helper.webpack_controller_bundle_tags).to include('pages.projects.jobs.show.js')
       end
     end
 
-    context 'when the page has no bundle in this build' do
-      # An EE-only page in a FOSS build: the YAML is still on disk, so the entry
-      # resolves to `.vue3`, but neither bundle was compiled.
+    context 'when a route segment has no bundle' do
       let(:served_entries) { ['pages.projects'] }
 
-      before do
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for) { |name, **| name }
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for)
-          .with('pages.projects.jobs.show', current_user: user)
-          .and_return('pages.projects.jobs.show.vue3')
-      end
-
-      it 'walks up to the ancestor entry without tracking', :aggregate_failures do
-        expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
-
-        expect(helper.webpack_controller_bundle_tags).to include('pages.projects.js')
-      end
-    end
-
-    context 'when a route segment has no bundle at all' do
-      let(:served_entries) { ['pages.projects'] }
-
-      before do
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for) { |name, **| name }
-      end
-
-      it 'walks up to the ancestor entry without tracking', :aggregate_failures do
-        expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
-
+      it 'walks up to the ancestor entry' do
         expect(helper.webpack_controller_bundle_tags).to include('pages.projects.js')
       end
     end
   end
 
-  describe '#webpack_bundle_tag with vue3 migration' do
-    subject(:output) { helper.webpack_bundle_tag(bundle) }
+  describe '#universal_stylesheet_link_tag' do
+    let(:path) { 'application' }
+    let(:options) { { media: '(prefers-color-scheme: dark)' } }
+    let(:dev_server_enabled) { false }
+    let(:output) { Capybara.string(helper.universal_stylesheet_link_tag(path, **options)) }
 
-    let(:user) { build_stubbed(:user) }
+    subject(:link_tag) { output.first('link', visible: :all) }
 
     before do
-      allow(helper).to receive(:current_user).and_return(user)
-      allow(Gitlab::Webpack::Manifest).to receive(:entrypoint_paths) do |entry|
-        ["/assets/webpack/#{entry}.js"]
+      allow(Gitlab.config.webpack.dev_server).to receive(:enabled).and_return(dev_server_enabled)
+      allow(Gitlab::Webpack::Manifest).to receive(:entrypoint_paths)
+        .with("styles/#{path}", manifest_filename: anything) do
+          %W[/assets/webpack/runtime.bundle.js /assets/webpack/styles/#{path}.css
+            /assets/webpack/styles/#{path}.bundle.js]
+        end
+    end
+
+    it 'links the stylesheet from the Rspack manifest' do
+      expect(output).to have_css('link', visible: :all, count: 1)
+      expect(link_tag[:href]).to eq('/assets/webpack/styles/application.css')
+      expect(link_tag[:media]).to eq('(prefers-color-scheme: dark)')
+      expect(output).not_to have_css('script', visible: :all)
+    end
+
+    context 'with the dev server' do
+      let(:dev_server_enabled) { true }
+
+      it 'also loads the entry scripts for hot module replacement' do
+        expect(link_tag[:href]).to eq('/assets/webpack/styles/application.css')
+        expect(output.all('script', visible: :all).pluck(:src))
+          .to eq(%w[/assets/webpack/runtime.bundle.js /assets/webpack/styles/application.bundle.js])
       end
     end
 
-    context 'when the bundle is rolling out Vue 3' do
-      let(:bundle) { 'performance_bar' }
+    context 'when Vite is enabled' do
+      let(:options) { {} }
 
       before do
-        allow(Gitlab::Vue3Migration).to receive(:rollout?).with(bundle).and_return(true)
-        allow(Gitlab::Vue3Migration).to receive(:entrypoint_for)
-          .with(bundle, current_user: user).and_return(resolved_entry)
+        allow(helper).to receive(:vite_enabled?).and_return(true)
+
+        allow(ViteRuby.instance.manifest).to receive(:path_for)
+                                               .with("styles/#{path}.css", type: :stylesheet)
+                                               .and_return("/assets/vite/styles/#{path}.css")
       end
 
-      context 'and the feature flag is off' do
-        let(:resolved_entry) { bundle }
-
-        it 'renders the Vue 2 bundle', :aggregate_failures do
-          expect(output).to include('performance_bar.js')
-          expect(output).not_to include('.vue3.js')
-        end
-      end
-
-      context 'and the feature flag is on' do
-        let(:resolved_entry) { "#{bundle}.vue3" }
-
-        it 'renders the Vue 3 bundle' do
-          expect(output).to include('performance_bar.vue3.js')
-        end
-
-        context 'with Vite enabled' do
-          before do
-            allow(helper).to receive(:vite_enabled?).and_return(true)
-          end
-
-          # ViteRuby appends `.js` only to a name without an extension, and
-          # `.vue3` reads as one, so the bare name 404s on the dev server.
-          it 'requests the Vue 3 bundle with its extension' do
-            expect(helper).to receive(:vite_javascript_tag).with('performance_bar.vue3.js')
-
-            output
-          end
-        end
+      it 'uses vite_stylesheet_tag' do
+        expect(link_tag[:rel]).to eq('stylesheet')
+        expect(link_tag[:href]).to eq('/assets/vite/styles/application.css')
       end
     end
 
-    context 'when the bundle has no rollout declaration' do
-      let(:bundle) { 'redirect_listbox' }
-
+    context 'when rendering an email' do
       before do
-        allow(Gitlab::Vue3Migration).to receive(:rollout?).with(bundle).and_return(false)
+        allow(helper).to receive(:controller).and_return(ActionMailer::Base.new)
       end
 
-      # Helper and fixture specs render this tag without a Warden request, where
-      # `current_user` raises `Devise::MissingWarden`.
-      it 'renders the bundle without consulting the current user', :aggregate_failures do
-        expect(helper).not_to receive(:current_user)
+      it 'uses the asset pipeline' do
+        expect(link_tag[:href]).to match_asset_path("#{path}.css")
+        expect(output).not_to have_css('script', visible: :all)
+      end
+    end
+  end
 
-        expect(output).to include('redirect_listbox.js')
+  describe '#universal_path_to_stylesheet' do
+    let(:path) { 'application' }
+
+    before do
+      allow(Gitlab::Webpack::Manifest).to receive(:entrypoint_paths)
+        .with("styles/#{path}", manifest_filename: anything)
+        .and_return(%W[/assets/webpack/styles/#{path}.css])
+    end
+
+    it 'uses the Rspack manifest' do
+      expect(helper.universal_path_to_stylesheet(path)).to eq('/assets/webpack/styles/application.css')
+    end
+
+    it 'prefixes the relative URL root' do
+      allow(ActionController::Base.helpers.config).to receive(:relative_url_root).and_return('/gitlab')
+
+      expect(helper.universal_path_to_stylesheet(path)).to eq('/gitlab/assets/webpack/styles/application.css')
+    end
+
+    context 'when Vite is enabled' do
+      let(:out_path) { 'out/application' }
+
+      before do
+        allow(helper).to receive(:vite_enabled?).and_return(true)
+        allow(ViteRuby.instance.manifest).to receive(:path_for)
+                                               .with("styles/#{path}.css")
+                                               .and_return(out_path)
+      end
+
+      it 'uses the Vite manifest' do
+        expect(helper.universal_path_to_stylesheet(path)).to be(out_path)
+      end
+    end
+
+    context 'when rendering an email' do
+      before do
+        allow(helper).to receive(:controller).and_return(ActionMailer::Base.new)
+      end
+
+      it 'uses the asset pipeline' do
+        expect(helper.universal_path_to_stylesheet(path)).to match_asset_path("#{path}.css")
       end
     end
   end

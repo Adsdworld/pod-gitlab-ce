@@ -23,7 +23,7 @@ describe('FileBrowserHeight', () => {
 
   const createComponent = (propsData = {}) => {
     wrapper = shallowMount(FileBrowserHeight, {
-      pinia,
+      global: { plugins: [pinia] },
       slots: { default: `<div id="slotContent"></div>` },
       propsData,
     });

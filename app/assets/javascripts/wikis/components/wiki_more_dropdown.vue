@@ -4,9 +4,13 @@ import {
   GlDisclosureDropdownGroup,
   GlDisclosureDropdownItem,
   GlTooltipDirective,
+  GlToastMixin,
 } from '@gitlab/ui';
 import { s__, __ } from '~/locale';
-import { isTemplate } from '../utils';
+import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
+import { getBaseURL, relativePathToAbsolute } from '~/lib/utils/url_utility';
+import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
+import { isTemplate, withBackUrl } from '../utils';
 import CloneWikiModal from './clone_wiki_modal.vue';
 import DeleteWikiModal from './delete_wiki_modal.vue';
 
@@ -22,12 +26,15 @@ export default {
   directives: {
     GlTooltip: GlTooltipDirective,
   },
+  mixins: [glSlotsMixin, GlToastMixin],
   inject: {
     canCreateNewPage: { default: false },
     newUrl: { default: null },
     historyUrl: { default: null },
+    openHistoryPanel: { default: null },
     templatesUrl: { default: null },
     pagePersisted: { default: null },
+    pageInfo: { default: null },
   },
   props: {
     deleteModalId: {
@@ -62,20 +69,40 @@ export default {
     newItem() {
       return {
         text: this.isTemplate ? s__('Wiki|New template') : s__('Wiki|New page'),
-        href: this.newUrl,
+        href: withBackUrl(this.newUrl),
         extraAttrs: {
           'data-testid': 'page-new-button',
         },
       };
     },
     historyItem() {
+      const text = this.isTemplate ? s__('Wiki|Template history') : s__('Wiki|Page history');
+
+      if (!this.openHistoryPanel) {
+        return {
+          text,
+          href: this.historyUrl,
+          extraAttrs: { 'data-testid': 'page-history-button' },
+        };
+      }
+
       return {
-        text: this.isTemplate ? s__('Wiki|Template history') : s__('Wiki|Page history'),
-        href: this.historyUrl,
+        text,
+        action: this.openHistoryPanel,
+        extraAttrs: { 'data-testid': 'page-history-button' },
+      };
+    },
+    copyLinkItem() {
+      return {
+        text: __('Copy link'),
+        action: this.copyPageUrl,
         extraAttrs: {
-          'data-testid': 'page-history-button',
+          'data-testid': 'page-copy-link-button',
         },
       };
+    },
+    showCopyLinkItem() {
+      return Boolean(this.pageInfo?.persisted && this.pageInfo?.path);
     },
     printItem() {
       return {
@@ -104,6 +131,16 @@ export default {
     },
   },
   methods: {
+    async copyPageUrl() {
+      try {
+        await copyToClipboard(relativePathToAbsolute(this.pageInfo.path, getBaseURL()));
+        this.$toast.show(__('Link copied to clipboard.'));
+      } catch {
+        this.$toast.show(
+          s__('WikiPage|Could not copy the page link. Copy it from the address bar.'),
+        );
+      }
+    },
     printPage() {
       document.querySelectorAll('img').forEach((img) => img.setAttribute('loading', 'eager'));
       document.querySelectorAll('details').forEach((detail) => detail.setAttribute('open', ''));
@@ -124,7 +161,8 @@ export default {
     <label for="wiki-more-dropdown" class="gl-hidden">{{ $options.i18n.wikiActions }}</label>
     <gl-disclosure-dropdown
       v-gl-tooltip="showDropdownTooltip"
-      icon="ellipsis_v"
+      icon="ellipsis_h"
+      size="small"
       category="tertiary"
       placement="bottom-end"
       no-caret
@@ -134,13 +172,30 @@ export default {
       @shown="showDropdown"
       @hidden="hideDropdown"
     >
-      <gl-disclosure-dropdown-item v-if="newUrl && canCreateNewPage" :item="newItem" icon="plus" />
+      <gl-disclosure-dropdown-group
+        v-if="glSlots().default"
+        bordered
+        border-position="bottom"
+        class="@md/panel:gl-hidden"
+        data-testid="wiki-more-dropdown-narrow-actions"
+      >
+        <template v-if="glSlots().default" #default>
+          <slot />
+        </template>
+      </gl-disclosure-dropdown-group>
+
+      <gl-disclosure-dropdown-item
+        v-if="newUrl && canCreateNewPage"
+        :item="newItem"
+        icon="doc-new"
+      />
 
       <gl-disclosure-dropdown-item v-if="templatesUrl" :item="templateItem" icon="template" />
 
       <clone-wiki-modal show-as-dropdown-item :modal-id="cloneModalId" />
 
-      <gl-disclosure-dropdown-group v-if="historyUrl || showPrintItem" bordered>
+      <gl-disclosure-dropdown-group v-if="showCopyLinkItem || historyUrl || showPrintItem" bordered>
+        <gl-disclosure-dropdown-item v-if="showCopyLinkItem" :item="copyLinkItem" icon="link" />
         <gl-disclosure-dropdown-item v-if="historyUrl" :item="historyItem" icon="history" />
         <gl-disclosure-dropdown-item
           v-if="showPrintItem"

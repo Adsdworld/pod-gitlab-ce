@@ -6,7 +6,7 @@ require_relative '../../support/shared_examples/events/cloud_event_with_schema_s
 
 RSpec.describe MergeRequests::AssignedReviewersEvent, feature_category: :code_review_workflow do
   let_it_be(:user) { create(:user) }
-  let_it_be(:merge_request) { create(:merge_request) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation) }
   let_it_be(:reviewer1) { create(:user) }
   let_it_be(:reviewer2) { create(:user) }
 

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-if Gitlab::Utils.to_boolean(ENV['SKIP_DATABASE_CONFIG_VALIDATION'], default: false)
-  return
-end
+return if Gitlab::Utils.to_boolean(ENV['SKIP_DATABASE_CONFIG_VALIDATION'], default: false)
 
 if configurations = ActiveRecord::Base.configurations.configurations
   if configurations.first.name != Gitlab::Database::MAIN_DATABASE_NAME

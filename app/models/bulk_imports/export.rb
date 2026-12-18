@@ -76,6 +76,11 @@ module BulkImports
       end
     end
 
+    # The caller must flag failures on the offline export when bypassing transition callbacks.
+    def self.fail_stale!(error:, updated_at:)
+      update_all(status: FAILED, error: error, updated_at: updated_at)
+    end
+
     def self.find_or_create_user_contributions_export!(portable, offline_export_id)
       raise ArgumentError, 'portable must be a Group or Project' if !portable.is_a?(Project) && !portable.is_a?(Group)
       raise ArgumentError, 'offline_export_id must be an Integer' unless offline_export_id.is_a?(Integer)
@@ -95,26 +100,27 @@ module BulkImports
     end
 
     def portable
-      strong_memoize(:portable) do
-        project || group
-      end
+      project || group
     end
+    strong_memoize_attr :portable
 
     def relation_definition
       config.relation_definition_for(relation)
     end
 
     def config
-      strong_memoize(:config) do
-        FileTransfer.config_for(portable, offline: offline?)
-      end
+      FileTransfer.config_for(portable, offline: offline?)
     end
+    strong_memoize_attr :config
 
     def remove_existing_upload!
-      return unless upload&.export_file&.file
+      return unless upload
 
-      upload.remove_export_file!
-      upload.save!
+      # A new upload row stores the next file under a new path. If the path is reused, a Geo
+      # secondary can keep the old file. Destroying each upload publishes its Geo delete event.
+      upload.uploads.each(&:destroy!)
+      upload.destroy!
+      association(:upload).reset
     end
 
     def remove_existing_batches!

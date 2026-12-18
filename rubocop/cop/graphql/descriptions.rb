@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Graphql
-      # This cop checks for missing GraphQL descriptions and enforces the description style guide:
+      # Checks for missing GraphQL descriptions and enforces the description style guide:
       # https://docs.gitlab.com/development/api_graphql_styleguide/#description-style-guide
       #
       # @note

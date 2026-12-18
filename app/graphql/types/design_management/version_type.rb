@@ -10,6 +10,7 @@ module Types
       description 'A specific version in which designs were added, modified, or deleted'
 
       authorize :read_design
+      authorize_granular_token permissions: :read_design, boundary: :project, boundary_type: :project
 
       field :id, GraphQL::Types::ID, null: false,
         description: 'ID of the design version.'

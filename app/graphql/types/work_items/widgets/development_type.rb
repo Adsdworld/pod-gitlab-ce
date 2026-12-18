@@ -10,9 +10,11 @@ module Types
         graphql_name 'WorkItemWidgetDevelopment'
         description 'Represents a development widget'
 
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_work_item
 
         implements ::Types::WorkItems::WidgetInterface
+
+        RelatedBranch = Struct.new(:name, :compare_path, :target, :project, keyword_init: true)
 
         def self.authorization_scopes
           super + [:ai_workflows]
@@ -58,11 +60,13 @@ module Types
           complexity: 1
 
         def related_branches
-          return [] unless object.work_item.project
+          project = object.work_item.project
+          return [] unless project
 
           ::Issues::RelatedBranchesService
-            .new(container: object.work_item.project, current_user: current_user)
-            .execute(object.work_item)
+            .new(container: project, current_user: current_user)
+            .execute(object.work_item, with_pipeline_status: false)
+            .map { |branch| RelatedBranch.new(**branch, project: project) }
         end
 
         def closing_merge_requests

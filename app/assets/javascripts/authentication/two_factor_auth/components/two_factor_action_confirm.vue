@@ -13,11 +13,6 @@ import { __ } from '~/locale';
 export default {
   name: 'TwoFactorActionConfirm',
   csrf,
-  i18n: {
-    currentPasswordInvalidFeedback: __('Please enter your current password.'),
-    deleteButton: __('Delete'),
-    password: __('Current password'),
-  },
   actions: {
     cancel: {
       text: __('Cancel'),
@@ -122,10 +117,10 @@ export default {
       <form ref="form" :action="path" method="post">
         <gl-form-group
           v-if="passwordRequired"
-          :label="$options.i18n.password"
+          :label="__('Current password')"
           label-for="current-password"
           :state="passwordState"
-          :invalid-feedback="$options.i18n.currentPasswordInvalidFeedback"
+          :invalid-feedback="__('Please enter your current password.')"
         >
           <gl-form-password-input
             id="current-password"

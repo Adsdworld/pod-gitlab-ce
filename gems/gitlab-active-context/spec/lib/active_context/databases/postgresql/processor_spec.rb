@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ActiveContext::Databases::Postgresql::Processor, feature_category: :global_search do
+RSpec.describe ActiveContext::Databases::Postgresql::Processor, feature_category: :semantic_code_search do
   let(:client) { instance_double(ActiveContext::Databases::Postgresql::Client) }
   let(:adapter) { instance_double(ActiveContext::Databases::Postgresql::Adapter, client: client) }
 

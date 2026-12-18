@@ -15,7 +15,7 @@ import {
 } from '~/organizations/shared/constants';
 import { getContentWrapperHeight } from '~/lib/utils/dom_utils';
 import { DRAWER_Z_INDEX } from '~/lib/utils/constants';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import organizationUserUpdateMutation from '~/organizations/users/graphql/mutations/organization_user_update.mutation.graphql';
 import { createAlert } from '~/alert';
 
@@ -33,20 +33,6 @@ export default {
   },
   mixins: [GlToastMixin],
   inject: ['paths'],
-  i18n: {
-    title: s__('Organization|Organization user details'),
-    roleListboxLabel: s__('Organization|Organization role'),
-    disabledRoleListboxTooltipText: s__('Organization|Organizations must have at least one owner.'),
-    removeSelfAsOwnerWarning: s__(
-      'Organization|If you proceed with this change you will lose your owner permissions for this organization, including access to this page.',
-    ),
-    errorMessage: s__(
-      'Organization|An error occurred updating the organization role. Please try again.',
-    ),
-    successMessage: s__('Organization|Organization role was updated successfully.'),
-    save: __('Save'),
-    cancel: __('Cancel'),
-  },
   roleListboxItems: [
     {
       text: ACCESS_LEVEL_LABEL[ACCESS_LEVEL_DEFAULT_STRING],
@@ -83,7 +69,9 @@ export default {
       return this.user?.isLastOwner;
     },
     roleListboxTooltip() {
-      return this.roleListboxDisabled ? this.$options.i18n.disabledRoleListboxTooltipText : null;
+      return this.roleListboxDisabled
+        ? s__('Organization|Organizations must have at least one owner.')
+        : null;
     },
     showRemoveSelfAsOwnerWarning() {
       const isUserCurrentUser = this.user?.id === window.gon?.current_user_id;
@@ -105,7 +93,7 @@ export default {
     },
     onUpdateSuccess() {
       this.initialAccessLevel = this.selectedAccessLevel;
-      this.$toast.show(this.$options.i18n.successMessage);
+      this.$toast.show(s__('Organization|Organization role was updated successfully.'));
       this.$emit('role-change');
     },
     async save() {
@@ -133,7 +121,13 @@ export default {
 
         this.onUpdateSuccess();
       } catch (error) {
-        createAlert({ message: this.$options.i18n.errorMessage, error, captureError: true });
+        createAlert({
+          message: s__(
+            'Organization|An error occurred updating the organization role. Please try again.',
+          ),
+          error,
+          captureError: true,
+        });
       } finally {
         this.setLoading(false);
       }
@@ -159,13 +153,13 @@ export default {
     @close="close"
   >
     <template #title>
-      <h4 class="gl-m-0">{{ $options.i18n.title }}</h4>
+      <h4 class="gl-m-0">{{ s__('Organization|Organization user details') }}</h4>
     </template>
     <template #default>
       <div>
         <user-avatar class="gl-mt-3" :user="user" :admin-user-path="paths.adminUser" />
         <hr />
-        <h5>{{ $options.i18n.roleListboxLabel }}</h5>
+        <h5>{{ s__('Organization|Organization role') }}</h5>
         <div
           v-gl-tooltip="{ disabled: !roleListboxTooltip, title: roleListboxTooltip }"
           class="gl-rounded-base focus-visible:gl-focus"
@@ -189,13 +183,15 @@ export default {
         data-testid="user-details-drawer-footer"
       >
         <gl-alert v-if="showRemoveSelfAsOwnerWarning" variant="warning" :dismissible="false">{{
-          $options.i18n.removeSelfAsOwnerWarning
+          s__(
+            'Organization|If you proceed with this change you will lose your owner permissions for this organization, including access to this page.',
+          )
         }}</gl-alert>
         <div class="gl-flex gl-gap-3">
           <gl-button variant="confirm" :disabled="loading" @click="save">{{
-            $options.i18n.save
+            __('Save')
           }}</gl-button>
-          <gl-button :disabled="loading" @click="cancel">{{ $options.i18n.cancel }}</gl-button>
+          <gl-button :disabled="loading" @click="cancel">{{ __('Cancel') }}</gl-button>
         </div>
       </div>
     </template>

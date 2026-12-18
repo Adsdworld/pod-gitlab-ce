@@ -12,10 +12,6 @@ module API
     feature_category :feature_flags
     urgency :low
 
-    before do
-      authorize_admin_feature_flags_user_lists!
-    end
-
     params do
       requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the project.'
     end
@@ -38,6 +34,7 @@ module API
         end
         route_setting :authorization, permissions: :read_feature_flag_user_list, boundary_type: :project
         get do
+          authorize! :read_feature_flag_user_list, user_project
           user_lists = ::FeatureFlagsUserListsFinder.new(user_project, current_user, params).execute
           present paginate(user_lists),
             with: ::API::Entities::FeatureFlag::UserList
@@ -64,6 +61,7 @@ module API
         end
         route_setting :authorization, permissions: :create_feature_flag_user_list, boundary_type: :project
         post do
+          authorize! :create_feature_flag_user_list, user_project
           check_user_list_write_bytes_rate_limit!
 
           # TODO: Move the business logic to a service class in app/services/feature_flags.
@@ -95,6 +93,7 @@ module API
         end
         route_setting :authorization, permissions: :read_feature_flag_user_list, boundary_type: :project
         get do
+          authorize! :read_feature_flag_user_list, user_project
           present user_project.operations_feature_flags_user_lists.find_by_iid!(params[:iid]),
             with: ::API::Entities::FeatureFlag::UserList
         end
@@ -120,6 +119,7 @@ module API
         end
         route_setting :authorization, permissions: :update_feature_flag_user_list, boundary_type: :project
         put do
+          authorize! :update_feature_flag_user_list, user_project
           check_user_list_write_bytes_rate_limit!
 
           # TODO: Move the business logic to a service class in app/services/feature_flags.
@@ -147,6 +147,7 @@ module API
         end
         route_setting :authorization, permissions: :delete_feature_flag_user_list, boundary_type: :project
         delete do
+          authorize! :delete_feature_flag_user_list, user_project
           # TODO: Move the business logic to a service class in app/services/feature_flags.
           # https://gitlab.com/gitlab-org/gitlab/-/issues/367021
           list = user_project.operations_feature_flags_user_lists.find_by_iid!(params[:iid])
@@ -162,10 +163,6 @@ module API
     end
 
     helpers do
-      def authorize_admin_feature_flags_user_lists!
-        authorize! :admin_feature_flags_user_lists, user_project
-      end
-
       def check_user_list_write_bytes_rate_limit!
         check_rate_limit!(
           :feature_flag_user_list_write_bytes,

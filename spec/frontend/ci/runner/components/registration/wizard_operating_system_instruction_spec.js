@@ -4,7 +4,11 @@ import { TEST_HOST } from 'helpers/test_constants';
 import WizardOperatingSystemInstruction from '~/ci/runner/components/registration/wizard_operating_system_instruction.vue';
 import PlatformsDrawer from '~/ci/runner/components/registration/platforms_drawer.vue';
 import CliCommand from '~/ci/runner/components/registration/cli_command.vue';
-import { EXECUTORS_HELP_URL, SERVICE_COMMANDS_HELP_URL } from '~/ci/runner/constants';
+import {
+  EXECUTORS_HELP_URL,
+  SERVICE_COMMANDS_HELP_URL,
+  INSTALL_HELP_URL,
+} from '~/ci/runner/constants';
 
 describe('New Runner Registration Operation Systems Instructions', () => {
   let wrapper;
@@ -34,17 +38,47 @@ describe('New Runner Registration Operation Systems Instructions', () => {
   const findServiceCommandsHelpLink = () => wrapper.findByTestId('service-commands-help-link');
 
   describe('platform installation drawer instructions', () => {
+    const findHowToInstallLink = () => wrapper.findComponentByTestId('how-to-install-btn');
+    const clickHowToInstallLink = async (eventInit = {}) => {
+      const event = new MouseEvent('click', { button: 0, ...eventInit });
+      jest.spyOn(event, 'preventDefault');
+
+      await findHowToInstallLink().vm.$emit('click', event);
+      return event;
+    };
+
+    it('links to the GitLab Runner installation docs', () => {
+      expect(findHowToInstallLink().attributes('href')).toBe(INSTALL_HELP_URL);
+    });
+
     it('opens and closes the drawer', async () => {
       expect(findPlatformsDrawer().props('open')).toBe(false);
 
       expect(wrapper.findByTestId('how-to-install-btn').exists()).toBe(true);
 
-      await wrapper.findComponentByTestId('how-to-install-btn').vm.$emit('click');
+      const event = await clickHowToInstallLink();
+      expect(event.preventDefault).toHaveBeenCalled();
       expect(findPlatformsDrawer().props('open')).toBe(true);
 
       await findPlatformsDrawer().vm.$emit('close');
       expect(findPlatformsDrawer().props('open')).toBe(false);
     });
+
+    describe.each(['metaKey', 'ctrlKey', 'shiftKey', 'altKey'])(
+      'when %s is pressed',
+      (modifier) => {
+        let event;
+
+        beforeEach(async () => {
+          event = await clickHowToInstallLink({ [modifier]: true });
+        });
+
+        it('follows the link instead of opening the drawer', () => {
+          expect(event.preventDefault).not.toHaveBeenCalled();
+          expect(findPlatformsDrawer().props('open')).toBe(false);
+        });
+      },
+    );
   });
 
   it('renders step 1', () => {

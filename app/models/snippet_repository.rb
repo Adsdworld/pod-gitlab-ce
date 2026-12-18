@@ -2,6 +2,12 @@
 
 class SnippetRepository < ApplicationRecord
   include Shardable
+  include ::Repositories::HasUuid
+
+  ignore_columns %i[
+    verification_state verification_started_at verification_retry_at verified_at
+    verification_retry_count verification_checksum verification_failure
+  ], remove_with: '19.9', remove_after: '2027-01-21'
 
   DEFAULT_EMPTY_FILE_NAME = 'snippetfile'
   EMPTY_FILE_PATTERN = /^#{DEFAULT_EMPTY_FILE_NAME}(\d+)\.txt$/

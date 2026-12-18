@@ -36,7 +36,7 @@ export default {
     <gl-emoji
       v-if="hasWarnings"
       :id="htmlId"
-      v-gl-tooltip.viewport="warningMessage"
+      v-gl-tooltip="warningMessage"
       data-name="warning"
       data-testid="warning"
       class="gl-ml-2"

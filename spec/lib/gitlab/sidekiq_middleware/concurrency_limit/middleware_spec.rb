@@ -42,17 +42,68 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Middleware, feature_
       expect { |block| middleware.schedule(&block) }.not_to yield_control
     end
 
-    it 'keeps the legacy path when the per-worker rollout is off' do
+    it 'resolves Sidekiq enqueue limits when the per-worker rollout is off' do
+      allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(true)
       allow(enqueue_limit).to receive(:enabled_for?).with(worker).and_return(false)
-      expect(service).not_to receive(:enqueue_limit)
+      expect(service).to receive(:enqueue_limit).with(worker.name).and_return(0)
 
       expect { |block| middleware.schedule(&block) }.to yield_control
+    end
+
+    context 'in a web/API process' do
+      before do
+        allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(false)
+        allow(enqueue_limit).to receive(:enabled_for?).with(worker).and_return(false)
+      end
+
+      it 'skips backlog and limit reads when the local limit is zero' do
+        expect(service).not_to receive(:has_jobs_in_queue?)
+        expect(service).not_to receive(:enqueue_limit)
+
+        expect { |block| middleware.schedule(&block) }.to yield_control
+      end
+
+      it 'retains published-default admission when the worker opts in' do
+        allow(enqueue_limit).to receive(:enabled_for?).with(worker).and_return(true)
+        expect(service).to receive(:has_jobs_in_queue?).with(worker.name).once.and_return(true)
+        expect(service).to receive(:enqueue_limit).with(worker.name).and_return(5)
+        expect(middleware).to receive(:defer_job!)
+
+        expect { |block| middleware.schedule(&block) }.not_to yield_control
+      end
+
+      [5, -1].each do |limit|
+        it "retains admission for a local limit of #{limit}" do
+          allow(worker).to receive(:get_concurrency_limit).and_return(limit)
+          expect(service).to receive(:enqueue_limit).with(worker.name).and_return(limit)
+          expect(middleware).to receive(:defer_job!)
+
+          expect { |block| middleware.schedule(&block) }.not_to yield_control
+        end
+      end
     end
 
     it 'falls back to scheduling when no usable limit is available' do
       allow(service).to receive(:enqueue_limit).with(worker.name).and_return(0)
 
       expect { |block| middleware.schedule(&block) }.to yield_control
+    end
+
+    context 'with a worker without concurrency limit attributes' do
+      let(:worker) do
+        Class.new do
+          def self.name
+            'ExampleWorker'
+          end
+        end
+      end
+
+      it 'schedules without reading the backlog or limits' do
+        expect(service).not_to receive(:has_jobs_in_queue?)
+        expect(service).not_to receive(:enqueue_limit)
+
+        expect { |block| middleware.schedule(&block) }.to yield_control
+      end
     end
 
     it 'allows jobs without reading limits when there is no backlog' do
@@ -97,17 +148,16 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Middleware, feature_
           .and_return(true)
       end
 
-      it 'leaves legacy live-limit resolution to the service when rollout is disabled' do
+      it 'uses the resolved enqueue limit when rollout is disabled' do
         allow(enqueue_limit).to receive(:enabled_for?).with(worker).and_return(false)
         allow(worker).to receive(:get_concurrency_limit).and_return(5)
-        expect(service).not_to receive(:enqueue_limit)
-        expect(service).to receive(:free_slot_over_the_limit?).with(worker.name, limit: nil).and_return(false)
+        expect(service).to receive(:enqueue_limit).with(worker.name).and_return(5)
+        expect(service).to receive(:free_slot_over_the_limit?).with(worker.name, limit: 5).and_return(false)
 
         expect { |block| middleware.schedule(&block) }.to yield_control
       end
 
       it 'admits jobs below the shared admission limit despite the backlog' do
-        expect(enqueue_limit).to receive(:enabled_for?).with(worker).once.and_return(true)
         expect(service).to receive(:free_slot_over_the_limit?).with(worker.name, limit: 5).and_return(false)
 
         expect { |block| middleware.schedule(&block) }.to yield_control
@@ -148,18 +198,17 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Middleware, feature_
       end
 
       it 'uses the shared enqueue limit for the worker-wide check' do
-        expect(enqueue_limit).to receive(:enabled_for?).with(worker).once.and_return(true)
         expect(service).to receive(:over_the_limit?).with(worker.name, limit: 5).and_return(true)
         expect(middleware).to receive(:defer_job!)
 
         expect { |block| middleware.schedule(&block) }.not_to yield_control
       end
 
-      it 'leaves legacy scoped live-limit resolution to the service when rollout is disabled' do
+      it 'uses the resolved scoped enqueue limit when rollout is disabled' do
         allow(enqueue_limit).to receive(:enabled_for?).with(worker).and_return(false)
         allow(worker).to receive(:get_concurrency_limit).and_return(5)
-        expect(service).not_to receive(:enqueue_limit)
-        expect(service).to receive(:over_the_limit?).with(worker.name, limit: nil).and_return(false)
+        expect(service).to receive(:enqueue_limit).with(worker.name).and_return(5)
+        expect(service).to receive(:over_the_limit?).with(worker.name, limit: 5).and_return(false)
 
         expect { |block| middleware.schedule(&block) }.to yield_control
       end

@@ -136,7 +136,7 @@ Coverage data is exported to ClickHouse for analytics and dashboards.
 | Table | Database | Description |
 |-------|----------|-------------|
 | `coverage_metrics` | `code_coverage` | Per-file coverage percentages with organization data |
-| `test_file_mappings` | `shared` | Source file to test file relationships |
+| `test_coverage_per_file` | `code_coverage` | Source file to test file relationships with covered lines |
 | `category_owners` | `shared` | Feature category to organization hierarchy mapping |
 
 ### Export jobs

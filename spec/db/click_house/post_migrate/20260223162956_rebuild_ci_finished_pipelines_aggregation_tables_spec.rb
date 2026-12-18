@@ -27,6 +27,7 @@ RSpec.describe RebuildCiFinishedPipelinesAggregationTables, :click_house, :freez
         )
         ENGINE = AggregatingMergeTree()
         ORDER BY (started_at_bucket, path, status, source, ref)
+        #{migration.allow_dimensions_outside_sorting_key}
       SQL
       connection.execute("TRUNCATE TABLE #{table}")
     end

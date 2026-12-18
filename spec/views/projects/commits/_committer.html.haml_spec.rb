@@ -29,8 +29,8 @@ RSpec.describe 'projects/commits/_committer.html.haml', feature_category: :sourc
     end
 
     it 'displays only author information' do
-      expect(rendered).to have_content('John Doe authored 2 days ago')
-      expect(rendered).not_to have_content('committed')
+      expect(rendered).to have_text('John Doe authored 2 days ago')
+      expect(rendered).to have_no_text('committed')
     end
   end
 
@@ -44,12 +44,34 @@ RSpec.describe 'projects/commits/_committer.html.haml', feature_category: :sourc
     end
 
     it 'displays both author and committer information' do
-      expect(rendered).to have_content('John Doe authored 2 days ago')
-      expect(rendered).to have_content('Jane Smith committed 2 days ago')
+      expect(rendered).to have_text('John Doe authored 2 days ago')
+      expect(rendered).to have_text('Jane Smith committed 2 days ago')
     end
 
     it 'includes committer avatar' do
       expect(rendered).to include('avatar.jpg')
+    end
+  end
+
+  describe 'session row placeholder' do
+    let(:placeholder) { ".js-commit-session-row[data-sha='#{commit.id}']" }
+
+    before do
+      allow(view).to receive(:current_user).and_return(user)
+    end
+
+    it 'renders it with the commit_agent_sessions flag on' do
+      render partial: 'projects/commits/committer', locals: { commit: commit }
+
+      expect(rendered).to have_css(placeholder)
+    end
+
+    it 'does not render it with the flag off' do
+      stub_feature_flags(commit_agent_sessions: false)
+
+      render partial: 'projects/commits/committer', locals: { commit: commit }
+
+      expect(rendered).to have_no_css(placeholder)
     end
   end
 end

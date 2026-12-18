@@ -38,15 +38,19 @@ module Keeps
         Read more about this [automation here](https://docs.gitlab.com/ee/development/rubocop_development_guide.html#periodically-generating-rubocop-todo-files).
         Questions? Reach out in the `#f_rubocop` Slack channel.
 
-        ### Responsibility of Assignee
+        ### Responsibility of the assignee and reviewer
 
-        A random ~backend reviewer - fix any merge conflicts and get this
-        merged like your own MR.
+        A random ~backend maintainer is both the assignee and the reviewer.
+        These changes are simple, so review and merge this MR like your own.
+        Each week, the MR moves to a new randomly picked maintainer.
 
-        ### Responsibility of Reviewer
+        If it has merge conflicts, don't resolve them manually. Run the
+        `[Weekly] Housekeeper GenerateRubocopTodos` schedule in
+        [pipeline schedules](https://gitlab.com/gitlab-org/gitlab/-/pipeline_schedules)
+        instead. It regenerates the TODO files on the latest `master` and
+        force-pushes them to this MR, replacing any other commits.
 
-        These changes are simple, so we skip the initial ~backend review and
-        ask a random ~backend maintainer to review and merge.
+        If you close this MR, the next weekly run opens a new one.
       MARKDOWN
         .freeze
 
@@ -68,6 +72,14 @@ module Keeps
       prepare_change(change)
     end
 
+    def should_push_code?(*, **)
+      true
+    end
+
+    def recreate_when_closed?
+      true
+    end
+
     private
 
     def todo_generator
@@ -83,8 +95,14 @@ module Keeps
       change.description = DESCRIPTION
       change.labels = labels
       change.changed_files = [RUBOCOP_TODO_DIR]
-      change.assignees = reviewer('trainee maintainer::backend') || reviewer('reviewer::backend')
-      change.reviewers = reviewer('maintainer::backend')
+      # Seeding with the week gives a new maintainer each week, but the same one for re-runs within it.
+      week = Date.current
+      maintainer = roulette.random_reviewer_for(
+        'maintainer::backend', identifiers: change.identifiers + [week.cwyear.to_s, week.cweek.to_s]
+      )
+      change.assignees = maintainer
+      change.reviewers = maintainer
+      change.rotate_assignees_and_reviewers = true
       change
     end
 
@@ -97,12 +115,7 @@ module Keeps
     end
 
     def change_identifiers
-      date = Date.current
-      [self.class.name.demodulize, date.year.to_s, date.month.to_s]
-    end
-
-    def reviewer(role)
-      roulette.random_reviewer_for(role)
+      [self.class.name.demodulize]
     end
 
     def roulette

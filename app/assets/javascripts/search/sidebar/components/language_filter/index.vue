@@ -2,7 +2,6 @@
 import { GlButton, GlAlert, GlLoadingIcon } from '@gitlab/ui';
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapActions, mapGetters } from 'vuex';
-import { s__, sprintf } from '~/locale';
 import { convertFiltersData } from '../../utils';
 import {
   LANGUAGE_DEFAULT_ITEM_LENGTH,
@@ -24,15 +23,6 @@ export default {
     return {
       showAll: false,
     };
-  },
-  i18n: {
-    showMore: s__('GlobalSearch|Show more'),
-    showingMax: sprintf(s__('GlobalSearch|Showing top %{maxItems}'), {
-      maxItems: LANGUAGE_MAX_ITEM_LENGTH,
-    }),
-    loadError: s__('GlobalSearch|Aggregations load error.'),
-    headerLabel: s__('GlobalSearch|Language'),
-    refreshing: s__('GlobalSearch|Refreshing language filters'),
   },
   computed: {
     ...mapState(['aggregations']),
@@ -82,6 +72,7 @@ export default {
     },
   },
   LANGUAGE_FILTER_PARAM,
+  LANGUAGE_MAX_ITEM_LENGTH,
   TRACKING_ACTION_SELECT,
 };
 </script>
@@ -89,12 +80,12 @@ export default {
 <template>
   <div v-if="isVisible" class="language-filter-checkbox">
     <div class="gl-mb-2 gl-flex gl-items-center gl-gap-2 gl-text-sm gl-font-bold">
-      <span>{{ $options.i18n.headerLabel }}</span>
+      <span>{{ s__('GlobalSearch|Language') }}</span>
       <gl-loading-icon
         v-if="aggregations.fetching"
         size="sm"
         inline
-        :aria-label="$options.i18n.refreshing"
+        :aria-label="s__('GlobalSearch|Refreshing language filters')"
         data-testid="language-filter-refreshing-icon"
       />
     </div>
@@ -114,11 +105,13 @@ export default {
         :query-param="$options.LANGUAGE_FILTER_PARAM"
       />
       <span v-if="showAll && hasOverMax" data-testid="has-over-max-text">{{
-        $options.i18n.showingMax
+        sprintf(s__('GlobalSearch|Showing top %{maxItems}'), {
+          maxItems: $options.LANGUAGE_MAX_ITEM_LENGTH,
+        })
       }}</span>
     </div>
     <gl-alert v-else class="gl-mx-5" variant="danger" :dismissible="false">{{
-      $options.i18n.loadError
+      s__('GlobalSearch|Aggregations load error.')
     }}</gl-alert>
     <div v-if="hasShowMore && !showAll" class="language-filter-show-all">
       <gl-button
@@ -129,7 +122,7 @@ export default {
         button-text-classes="gl-text-sm"
         @click="onShowMore"
       >
-        {{ $options.i18n.showMore }}
+        {{ s__('GlobalSearch|Show more') }}
       </gl-button>
     </div>
   </div>

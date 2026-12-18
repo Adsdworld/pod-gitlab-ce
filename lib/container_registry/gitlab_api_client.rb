@@ -5,7 +5,6 @@ module ContainerRegistry
     include Gitlab::Utils::StrongMemoize
 
     JSON_TYPE = 'application/json'
-    CANCEL_RESPONSE_STATUS_HEADER = 'status'
     GITLAB_REPOSITORIES_PATH = '/gitlab/v1/repositories'
 
     RENAME_RESPONSES = {

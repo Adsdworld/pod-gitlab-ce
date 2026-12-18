@@ -62,35 +62,33 @@ export default {
 </script>
 
 <template>
-  <span>
-    <span :id="popoverTarget">
-      <gl-icon
-        class="gl-ml-1 gl-text-blue-500"
-        :name="$options.verificationLevelOptions[verificationLevel].icon"
-      />
-      <span
-        v-if="showText"
-        data-testid="verification-badge-text"
-        class="gl-cursor-default gl-font-bold gl-text-blue-500"
-      >
-        {{ $options.verificationLevelOptions[verificationLevel].badgeText }}
-      </span>
+  <span :id="popoverTarget">
+    <gl-icon
+      class="gl-ml-1 gl-text-blue-500"
+      :name="$options.verificationLevelOptions[verificationLevel].icon"
+    />
+    <span
+      v-if="showText"
+      data-testid="verification-badge-text"
+      class="gl-cursor-default gl-font-bold gl-text-blue-500"
+    >
+      {{ $options.verificationLevelOptions[verificationLevel].badgeText }}
     </span>
-    <gl-popover :target="popoverTarget" triggers="hover focus" :placement="popoverPlacement">
-      <div class="gl-flex gl-flex-col gl-gap-4">
-        <span>
-          <gl-sprintf :message="$options.verificationLevelOptions[verificationLevel].popoverText">
-            <template #bold="{ content }">
-              <strong>
-                {{ content }}
-              </strong>
-            </template>
-          </gl-sprintf>
-        </span>
-        <gl-link :href="$options.verificationHelpPagePath" target="_blank">
-          {{ popoverLink }}
-        </gl-link>
-      </div>
-    </gl-popover>
   </span>
+  <gl-popover :target="popoverTarget" triggers="hover focus" :placement="popoverPlacement">
+    <div class="gl-flex gl-flex-col gl-gap-4">
+      <span>
+        <gl-sprintf :message="$options.verificationLevelOptions[verificationLevel].popoverText">
+          <template #bold="{ content }">
+            <strong>
+              {{ content }}
+            </strong>
+          </template>
+        </gl-sprintf>
+      </span>
+      <gl-link :href="$options.verificationHelpPagePath" target="_blank">
+        {{ popoverLink }}
+      </gl-link>
+    </div>
+  </gl-popover>
 </template>

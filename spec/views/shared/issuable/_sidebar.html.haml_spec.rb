@@ -28,6 +28,33 @@ RSpec.describe 'shared/issuable/_sidebar.html.haml' do
       end
     end
 
+    context 'when rendered in the detail layout' do
+      let(:issuable) { incident }
+
+      subject(:rendered) do
+        render 'shared/issuable/sidebar', issuable_sidebar: IssueSerializer.new(current_user: user)
+          .represent(issuable, serializer: 'sidebar'), assignees: [], in_detail_layout: true
+      end
+
+      it 'renders a sidebar that does not auto-collapse or toggle' do
+        expect(rendered).to have_css('[data-testid="issuable-sidebar"].issuable-sidebar-in-detail-layout')
+        expect(rendered).not_to have_css('[data-auto-collapse]')
+        expect(rendered).not_to have_css('.js-sidebar-toggle')
+      end
+
+      it 'does not render a second complementary landmark inside the layout sidebar' do
+        expect(rendered).to have_css('div[data-testid="issuable-sidebar"]')
+        expect(rendered).not_to have_css('aside')
+        expect(rendered).not_to have_css('[data-testid="issuable-sidebar"][aria-label]')
+      end
+
+      it 'renders the sidebar content without the legacy right sidebar wrappers' do
+        expect(rendered).to have_css('.issuable-sidebar.issuable-sidebar-in-detail-layout > form.issuable-context-form')
+        expect(rendered).not_to have_css('.right-sidebar')
+        expect(rendered).not_to have_css('.js-right-sidebar')
+      end
+    end
+
     context 'for issuable that does not support escalations' do
       let(:issuable) { issue }
 

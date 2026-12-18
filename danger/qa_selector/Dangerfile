@@ -9,7 +9,7 @@ deprecated_qa_selectors = /(?=qa_selector|data-qa-selector)|(?!.*\bdata-qa-)(?=c
 def filter_changed_lines(files, pattern)
   files_with_lines = {}
   files.each do |file|
-    next if file.start_with?('spec/', 'ee/spec/', 'qa/')
+    next if file.start_with?('qa/') || file.match?(::Tooling::Danger::SpecOnly::SPEC_FILE_REGEX)
 
     testid_changed_lines = helper.changed_lines(file).select { |line| line =~ pattern }
     next unless testid_changed_lines.any?

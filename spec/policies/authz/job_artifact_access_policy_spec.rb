@@ -40,7 +40,7 @@ RSpec.describe Authz::JobArtifactAccessPolicy, feature_category: :permissions do
   end
 
   with_them do
-    it { is_expected.to(allowed ? be_allowed(:read_job_artifacts) : be_disallowed(:read_job_artifacts)) }
+    it { allowed ? expect_allowed(:read_job_artifacts) : expect_disallowed(:read_job_artifacts) }
   end
 
   context 'when the artifact belongs to a duo_workflow job' do
@@ -54,7 +54,7 @@ RSpec.describe Authz::JobArtifactAccessPolicy, feature_category: :permissions do
     end
 
     with_them do
-      it { is_expected.to(allowed ? be_allowed(:read_job_artifacts) : be_disallowed(:read_job_artifacts)) }
+      it { allowed ? expect_allowed(:read_job_artifacts) : expect_disallowed(:read_job_artifacts) }
     end
   end
 

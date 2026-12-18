@@ -4,7 +4,7 @@ internal_events: true
 action: register_oauth_dynamic_application
 product_group: agent_execution
 product_categories:
-- mcp_server
+- agent_tools
 additional_properties:
   response_status:
     description: HTTP status of the response, for example 201 on success, 400 for invalid metadata or 403 when registration is disabled. Rate-limited (429) requests are not tracked

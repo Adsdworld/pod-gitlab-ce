@@ -46,7 +46,7 @@ RSpec.describe Packages::Conan::CreatePackageService, feature_category: :package
       end
     end
 
-    context 'valid params' do
+    context 'with valid params' do
       it_behaves_like 'returning a success service response'
 
       it 'creates a new package' do
@@ -69,7 +69,7 @@ RSpec.describe Packages::Conan::CreatePackageService, feature_category: :package
       end
     end
 
-    context 'invalid params' do
+    context 'with invalid params' do
       let(:params) { super().merge!(package_username: 'foo/bar') }
 
       it_behaves_like 'returning an error service response and not creating conan package',

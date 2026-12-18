@@ -73,7 +73,20 @@ describe('BoardColumnCount', () => {
     createComponent();
     await waitForPromises();
 
-    expect(wrapper.emitted('change')).toEqual([[{ valueId: mockStatus.id, count: 3 }]]);
+    expect(wrapper.emitted('change')).toEqual([
+      [{ valueId: mockStatus.id, count: 3, weight: null }],
+    ]);
+  });
+
+  it('emits a null count when the count exceeds the time limit', async () => {
+    countQueryHandler.mockResolvedValue(buildBoardWorkItemsCountResponse(null));
+    createComponent();
+    await waitForPromises();
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(wrapper.emitted('change')).toEqual([
+      [{ valueId: mockStatus.id, count: null, weight: null }],
+    ]);
   });
 
   it('refetches when the query variables change', async () => {
@@ -85,7 +98,9 @@ describe('BoardColumnCount', () => {
     await waitForPromises();
 
     expect(countQueryHandler).toHaveBeenCalledTimes(2);
-    expect(wrapper.emitted('change')[1]).toEqual([{ valueId: mockStatus.id, count: 9 }]);
+    expect(wrapper.emitted('change')[1]).toEqual([
+      { valueId: mockStatus.id, count: 9, weight: null },
+    ]);
   });
 
   it('emits a null count and captures the error in Sentry when the query fails', async () => {
@@ -95,6 +110,8 @@ describe('BoardColumnCount', () => {
     await waitForPromises();
 
     expect(Sentry.captureException).toHaveBeenCalledWith(queryError);
-    expect(wrapper.emitted('change')).toEqual([[{ valueId: mockStatus.id, count: null }]]);
+    expect(wrapper.emitted('change')).toEqual([
+      [{ valueId: mockStatus.id, count: null, weight: null }],
+    ]);
   });
 });

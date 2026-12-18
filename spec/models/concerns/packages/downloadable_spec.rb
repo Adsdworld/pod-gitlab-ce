@@ -36,7 +36,7 @@ RSpec.describe Packages::Downloadable, feature_category: :package_registry do
     end
 
     describe '#touch_last_downloaded_at' do
-      # Not a memoized `subject`: the throttling examples call it more than once.
+      # @note Not a memoized `subject`: the throttling examples call it more than once.
       def execute
         package.reload.touch_last_downloaded_at
       end
@@ -59,7 +59,7 @@ RSpec.describe Packages::Downloadable, feature_category: :package_registry do
     end
 
     describe '.touch_last_downloaded_at' do
-      # Not a memoized `subject`: the throttling examples call it more than once.
+      # @note Not a memoized `subject`: the throttling examples call it more than once.
       def execute
         ::Packages::Generic::Package.touch_last_downloaded_at(package.id)
       end

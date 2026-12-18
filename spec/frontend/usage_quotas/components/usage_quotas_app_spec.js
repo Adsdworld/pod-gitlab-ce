@@ -47,20 +47,29 @@ describe('UsageQuotasApp', () => {
       expect(findGlAlert().exists()).toBe(false);
     });
 
-    it('tracks internal events when user clicks on a tab that has tracking data', () => {
-      findTabs().at(0).vm.$emit('click');
+    describe('when user clicks on a tab that has tracking data', () => {
+      beforeEach(() => {
+        findTabs().at(0).vm.$emit('click');
+      });
 
-      expect(Tracking.event).toHaveBeenCalledWith(
-        undefined,
-        provideWithTabs.tabs[0].tracking.action,
-        expect.any(Object),
-      );
+      it('tracks internal events', () => {
+        expect(Tracking.event).toHaveBeenCalledWith(
+          undefined,
+          provideWithTabs.tabs[0].tracking.action,
+          expect.any(Object),
+        );
+      });
     });
 
-    it('does not track any event when user clicks on a tab that does not have tracking data', () => {
-      findTabs().at(1).vm.$emit('click');
+    describe('when user clicks on a tab that does not have tracking data', () => {
+      beforeEach(() => {
+        Tracking.event.mockClear();
+        findTabs().at(1).vm.$emit('click');
+      });
 
-      expect(Tracking.event).not.toHaveBeenCalledWith();
+      it('does not track any event', () => {
+        expect(Tracking.event).not.toHaveBeenCalled();
+      });
     });
 
     it('sets initial tab hash to window.location.href', () => {

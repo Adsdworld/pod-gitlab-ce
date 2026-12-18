@@ -53,6 +53,7 @@ const mountComponent = () => {
       fullPath: 'group/project',
       issuableId: '1',
       canUpdateTimelineEvent: true,
+      canDeleteTimelineEvent: true,
     },
     apolloProvider,
   });

@@ -13,15 +13,11 @@ module SubmoduleHelper
   def submodule_links_for_url(submodule_item_id, url, repository, old_submodule_item_id = nil)
     return [nil, nil, nil] unless url.present?
 
-    if url == '.' || url == './'
-      url = File.join(Gitlab.config.gitlab.url, repository.project.full_path)
-    end
+    url = File.join(Gitlab.config.gitlab.url, repository.project.full_path) if url == '.' || url == './'
 
     namespace, project = extract_namespace_project(url)
 
-    if namespace.blank? || project.blank?
-      return [sanitize_submodule_url(url), nil, nil]
-    end
+    return [sanitize_submodule_url(url), nil, nil] if namespace.blank? || project.blank?
 
     if self_url?(url, namespace, project)
       [
@@ -70,9 +66,7 @@ module SubmoduleHelper
       url.start_with?(host)
     end
 
-    if matching_host
-      namespace, _, project = url.delete_prefix(matching_host).rpartition('/')
-    end
+    namespace, _, project = url.delete_prefix(matching_host).rpartition('/') if matching_host
 
     namespace.delete_prefix!('/')
     project.rstrip!
@@ -141,9 +135,7 @@ module SubmoduleHelper
     submodule_project_path = File.absolute_path(relative_path, absolute_project_path)
     target_namespace_path = File.dirname(submodule_project_path)
 
-    if target_namespace_path == '/' || target_namespace_path.start_with?(absolute_project_path)
-      return [nil, nil, nil]
-    end
+    return [nil, nil, nil] if target_namespace_path == '/' || target_namespace_path.start_with?(absolute_project_path)
 
     target_namespace_path.sub!(%r{^/}, '')
     submodule_base = File.basename(submodule_project_path, '.git')
@@ -168,9 +160,7 @@ module SubmoduleHelper
   def sanitize_submodule_url(url)
     uri = URI.parse(url)
 
-    if uri.scheme.in?(VALID_SUBMODULE_PROTOCOLS)
-      uri.to_s
-    end
+    uri.to_s if uri.scheme.in?(VALID_SUBMODULE_PROTOCOLS)
   rescue URI::InvalidURIError
     nil
   end

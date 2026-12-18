@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.gitlab_objects_outside_search_path
 description: Whether a schema outside the search_path contains GitLab tables, which unqualified references never reach.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

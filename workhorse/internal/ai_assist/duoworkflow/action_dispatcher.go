@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,18 +33,22 @@ type actionDispatcher struct {
 	pool *actionPool
 	// stopSignal, if set, is checked before each action Workhorse executes.
 	stopSignal *stopSignal
+	// railsGrantedAiCatalogPull is true when Rails granted pull_ai_catalog_items to the run, so Rails answers every
+	// AI Catalog pull.
+	railsGrantedAiCatalogPull bool
 }
 
 func (r *runner) actionDispatcher() *actionDispatcher {
 	return &actionDispatcher{
-		session:     r.session,
-		client:      r.client,
-		httpActions: r.httpActionHandler,
-		mcp:         r.mcpManager,
-		streams:     r.streamManager,
-		pending:     &r.pending,
-		pool:        r.actions,
-		stopSignal:  r.stopSignal,
+		session:                   r.session,
+		client:                    r.client,
+		httpActions:               r.httpActionHandler,
+		mcp:                       r.mcpManager,
+		streams:                   r.streamManager,
+		pending:                   &r.pending,
+		pool:                      r.actions,
+		stopSignal:                r.stopSignal,
+		railsGrantedAiCatalogPull: slices.Contains(r.serverCapabilities, string(capabilityPullAiCatalogItems)),
 	}
 }
 
@@ -76,6 +82,13 @@ func (d *actionDispatcher) classify(action *pb.Action) string {
 	switch a := action.Action.(type) {
 	case *pb.Action_RunHTTPRequest:
 		return actionTypeHTTP
+	case *pb.Action_PullAiCatalogItems:
+		// Only workspace agents can come from the client, and only when Rails didn't grant the capability.
+		// All other AI Catalog items always come from Rails.
+		if a.PullAiCatalogItems.GetWorkspaceAgents() && !d.railsGrantedAiCatalogPull {
+			return actionTypeClient
+		}
+		return actionTypeCatalogItems
 	case *pb.Action_RunMCPTool:
 		// Tools Workhorse doesn't know come from MCP servers configured in the
 		// client, such as an IDE.
@@ -136,7 +149,8 @@ func (d *actionDispatcher) execute(ctx context.Context, actionType string, actio
 		defer d.recoverAction(&res, action)
 	}
 
-	if (actionType == actionTypeHTTP || actionType == actionTypeMCP) && d.stopRequested(ctx) {
+	if (actionType == actionTypeHTTP || actionType == actionTypeMCP || actionType == actionTypeCatalogItems) &&
+		d.stopRequested(ctx) {
 		d.answerWithError(&res, action, errStopRequested)
 		// After the answer, so the stop request does not overtake it.
 		d.stopSignal.notify()
@@ -146,6 +160,8 @@ func (d *actionDispatcher) execute(ctx context.Context, actionType string, actio
 	switch actionType {
 	case actionTypeHTTP:
 		return d.executeHTTP(ctx, action)
+	case actionTypeCatalogItems:
+		return d.executeCatalogItems(ctx, action)
 	case actionTypeMCP:
 		return d.executeMCP(ctx, action)
 	case actionTypeSelfHostedTracking:
@@ -190,12 +206,7 @@ func (d *actionDispatcher) executeHTTP(ctx context.Context, action *pb.Action) a
 	path, _, _ := strings.Cut(httpAction.GetPath(), "?")
 	res := actionResult{fields: log.Fields{"method": httpAction.GetMethod(), "path": path}}
 
-	event, err := d.httpActions.Execute(ctx, action)
-	if err != nil {
-		res.fatalErr = fmt.Errorf("dispatch: failed to perform API call: %w", err)
-		return res
-	}
-
+	event := d.httpActions.Execute(ctx, action)
 	httpResponse := event.GetActionResponse().GetHttpResponse()
 	res.fields["status_code"] = httpResponse.GetStatusCode()
 	if httpResponse.GetError() != "" {
@@ -203,6 +214,25 @@ func (d *actionDispatcher) executeHTTP(ctx context.Context, action *pb.Action) a
 	}
 
 	d.send(&res, event)
+	return res
+}
+
+// executeCatalogItems answers a PullAiCatalogItems action from Rails' catalog_items endpoint.
+func (d *actionDispatcher) executeCatalogItems(ctx context.Context, action *pb.Action) actionResult {
+	pull := action.GetPullAiCatalogItems()
+	res := actionResult{fields: log.Fields{"workspace_agents": pull.GetWorkspaceAgents()}}
+
+	req := &pb.RunHTTPRequest{Method: http.MethodGet, Path: catalogItemsPath(d.session.WorkflowID(), pull)}
+	items := aiCatalogItemsFrom(d.httpActions.Do(ctx, action.GetRequestID(), req), pull)
+	res.fields["status_code"] = items.GetStatusCode()
+	if items.GetError() != "" {
+		res.actionErr = errors.New(items.GetError())
+	}
+
+	d.send(&res, &pb.ClientEvent{Response: &pb.ClientEvent_ActionResponse{ActionResponse: &pb.ActionResponse{
+		RequestID:    action.GetRequestID(),
+		ResponseType: &pb.ActionResponse_AiCatalogItems{AiCatalogItems: items},
+	}}})
 	return res
 }
 

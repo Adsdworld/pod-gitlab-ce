@@ -27,7 +27,7 @@ module Ide
     private
 
     def check_access!
-      unless can?(current_user, :download_code, project)
+      unless Ability.allowed?(current_user, :download_code, project)
         raise ValidationError, 'Insufficient permissions to read configuration'
       end
     end
@@ -43,9 +43,7 @@ module Ide
     def load_config!
       @config = WebIde::Config.new(config_content)
 
-      unless @config.valid?
-        raise ValidationError, @config.errors.first
-      end
+      raise ValidationError, @config.errors.first unless @config.valid?
     rescue WebIde::Config::ConfigError => e
       raise ValidationError, e.message
     end

@@ -136,7 +136,7 @@ export default {
       return data;
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.$apollo.mutate({
       mutation: abortK8sPodLogsStream,
       variables: {

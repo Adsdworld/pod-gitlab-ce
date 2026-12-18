@@ -17,8 +17,6 @@ class MergeRequestCleanupRefsWorker
   # example while draining a backlog of cleanup schedules.
   MAX_RUNNING_JOBS = 4
   INCREASED_MAX_RUNNING_JOBS = 6
-  FAILURE_THRESHOLD = 3
-  MAX_FAILURE_THRESHOLD = 10
 
   def perform_work
     unless merge_request
@@ -36,9 +34,9 @@ class MergeRequestCleanupRefsWorker
       failed_count = merge_request_cleanup_schedule.failed_count
 
       # Retry immediately first to recover from transient errors, then back off for longer outages.
-      if failed_count < FAILURE_THRESHOLD
+      if failed_count < MergeRequest::CleanupSchedule::FAILURE_THRESHOLD
         merge_request_cleanup_schedule.retry!
-      elsif failed_count < MAX_FAILURE_THRESHOLD
+      elsif failed_count < MergeRequest::CleanupSchedule::MAX_FAILURE_THRESHOLD
         merge_request_cleanup_schedule.retry_later!
       else
         merge_request_cleanup_schedule.mark_as_failed!

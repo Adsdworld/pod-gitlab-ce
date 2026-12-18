@@ -386,6 +386,9 @@ Your IdP may need additional configuration. For more information, see
 You can configure GitLab to use multiple SAML IdPs if:
 
 - Each provider has a unique name set that matches a name set in `args`.
+- Each provider name contains only lowercase letters, digits, and underscores, for example `saml_2`.
+  If a provider name contains a hyphen or another special character, for example `saml-2`,
+  GitLab fails to start with an error like `'import/saml-2' is not a supported controller name`.
 - The providers' names are used:
   - In OmniAuth configuration for properties based on the provider name. For example,
     `allowBypassTwoFactor`, `allowSingleSignOn`, and `syncProfileFromProvider`.
@@ -409,7 +412,7 @@ To set up multiple SAML IdPs:
    gitlab_rails['omniauth_providers'] = [
      {
        name: 'saml', # This must match the following name configuration parameter
-       label: 'Provider 1' # Differentiate the two buttons and providers in the UI
+       label: 'Provider 1', # Differentiate the two buttons and providers in the UI
        args: {
                name: 'saml', # This is mandatory and must match the provider name
                assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml/callback', # URL must match the name of the provider
@@ -419,7 +422,7 @@ To set up multiple SAML IdPs:
      },
      {
        name: 'saml_2', # This must match the following name configuration parameter
-       label: 'Provider 2' # Differentiate the two buttons and providers in the UI
+       label: 'Provider 2', # Differentiate the two buttons and providers in the UI
        args: {
                name: 'saml_2', # This is mandatory and must match the provider name
                assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml_2/callback', # URL must match the name of the provider
@@ -531,11 +534,11 @@ To set up multiple SAML IdPs:
      gitlab:
        environment:
          GITLAB_OMNIBUS_CONFIG: |
-           gitlab_rails['omniauth_allow_single_sign_on'] = ['saml', 'saml1']
+           gitlab_rails['omniauth_allow_single_sign_on'] = ['saml', 'saml_2']
            gitlab_rails['omniauth_providers'] = [
              {
                name: 'saml', # This must match the following name configuration parameter
-               label: 'Provider 1' # Differentiate the two buttons and providers in the UI
+               label: 'Provider 1', # Differentiate the two buttons and providers in the UI
                args: {
                        name: 'saml', # This is mandatory and must match the provider name
                        assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml/callback', # URL must match the name of the provider
@@ -545,7 +548,7 @@ To set up multiple SAML IdPs:
              },
              {
                name: 'saml_2', # This must match the following name configuration parameter
-               label: 'Provider 2' # Differentiate the two buttons and providers in the UI
+               label: 'Provider 2', # Differentiate the two buttons and providers in the UI
                args: {
                        name: 'saml_2', # This is mandatory and must match the provider name
                        assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml_2/callback', # URL must match the name of the provider
@@ -586,7 +589,7 @@ To set up multiple SAML IdPs:
        providers:
          - {
            name: 'saml', # This must match the following name configuration parameter
-           label: 'Provider 1' # Differentiate the two buttons and providers in the UI
+           label: 'Provider 1', # Differentiate the two buttons and providers in the UI
            args: {
              name: 'saml', # This is mandatory and must match the provider name
              assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml/callback', # URL must match the name of the provider
@@ -596,7 +599,7 @@ To set up multiple SAML IdPs:
          }
          - {
            name: 'saml_2', # This must match the following name configuration parameter
-           label: 'Provider 2' # Differentiate the two buttons and providers in the UI
+           label: 'Provider 2', # Differentiate the two buttons and providers in the UI
            args: {
              name: 'saml_2', # This is mandatory and must match the provider name
              strategy_class: 'OmniAuth::Strategies::SAML',
@@ -1082,7 +1085,7 @@ Example configuration:
                assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml/callback',
                idp_cert_fingerprint: '2f:cb:19:57:68:c3:9e:9a:94:ce:c2:c2:e3:2c:59:c0:aa:d7:a3:36:5c:10:89:2e:81:16:b5:d8:3d:40:96:b6',
                # or
-               # idp_cert: '-----BEGIN CERTIFICATE-----\n ... \n-----END CERTIFICATE-----',
+               # idp_cert: "-----BEGIN CERTIFICATE-----\n ... \n-----END CERTIFICATE-----",
 
                idp_sso_target_url: 'https://login.example.com/idp',
                issuer: 'https://gitlab.example.com',
@@ -1114,7 +1117,7 @@ Example configuration:
      assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml/callback'
      idp_cert_fingerprint: '2f:cb:19:57:68:c3:9e:9a:94:ce:c2:c2:e3:2c:59:c0:aa:d7:a3:36:5c:10:89:2e:81:16:b5:d8:3d:40:96:b6'
      # or
-     # idp_cert: '-----BEGIN CERTIFICATE-----\n ... \n-----END CERTIFICATE-----',
+     # idp_cert: "-----BEGIN CERTIFICATE-----\n ... \n-----END CERTIFICATE-----",
      idp_sso_target_url: 'https://login.example.com/idp'
      issuer: 'https://gitlab.example.com'
      name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
@@ -1256,7 +1259,7 @@ Example configuration:
                assertion_consumer_service_url: 'https://gitlab.example.com/users/auth/saml/callback',
                idp_cert_fingerprint: '2f:cb:19:57:68:c3:9e:9a:94:ce:c2:c2:e3:2c:59:c0:aa:d7:a3:36:5c:10:89:2e:81:16:b5:d8:3d:40:96:b6',
                # or
-               # idp_cert: '-----BEGIN CERTIFICATE-----\n ... \n-----END CERTIFICATE-----',
+               # idp_cert: "-----BEGIN CERTIFICATE-----\n ... \n-----END CERTIFICATE-----",
 
                idp_sso_target_url: 'https://login.example.com/idp',
                issuer: 'https://gitlab.example.com',
@@ -1572,7 +1575,7 @@ For information on automatically managing GitLab group membership, see [SAML Gro
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/262074) in GitLab 18.2 [with a feature flag](../administration/feature_flags/_index.md) named `saml_timeout_supplied_by_idp_override`.
-- [Enabled](https://gitlab.com/gitlab-org/gitlab/-/work_items/553931) in GitLab 18.3.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/553931) in GitLab 18.3. Feature flag `saml_timeout_supplied_by_idp_override` removed.
 
 {{< /history >}}
 
@@ -1718,7 +1721,7 @@ list.
                            idp_cert_fingerprint: '2f:cb:19:57:68:c3:9e:9a:94:ce:c2:c2:e3:2c:59:c0:aa:d7:a3:36:5c:10:89:2e:81:16:b5:d8:3d:40:96:b6',
                            idp_sso_target_url: 'https://login.example.com/idp',
                            issuer: 'https://gitlab.example.com',
-                           name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
+                           name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
                            upstream_two_factor_authn_contexts:
                              %w(
                                urn:oasis:names:tc:SAML:2.0:ac:classes:CertificateProtectedTransport
@@ -1753,7 +1756,7 @@ list.
                         idp_cert_fingerprint: '2f:cb:19:57:68:c3:9e:9a:94:ce:c2:c2:e3:2c:59:c0:aa:d7:a3:36:5c:10:89:2e:81:16:b5:d8:3d:40:96:b6',
                         idp_sso_target_url: 'https://login.example.com/idp',
                         issuer: 'https://gitlab.example.com',
-                        name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
+                        name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
                         upstream_two_factor_authn_contexts:
                           [
                             'urn:oasis:names:tc:SAML:2.0:ac:classes:CertificateProtectedTransport',
@@ -3076,14 +3079,8 @@ This makes the key file one long string with no line feeds.
                idp_sso_target_url: 'https://login.example.com/idp',
                issuer: 'https://gitlab.example.com',
                name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
-               certificate:|
-               -----BEGIN CERTIFICATE-----
-               <redacted>
-               -----END CERTIFICATE-----,
-               private_key:|
-               -----BEGIN PRIVATE KEY-----
-               <redacted>
-               -----END PRIVATE KEY-----
+               certificate: "-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----",
+               private_key: "-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----"
        }
      }
    ]
@@ -3113,14 +3110,14 @@ This makes the key file one long string with no line feeds.
      idp_sso_target_url: 'https://login.example.com/idp'
      issuer: 'https://gitlab.example.com'
      name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
-     certificate:|
-     -----BEGIN CERTIFICATE-----
-     <redacted>
-     ----END CERTIFICATE-----,
-     private_key:|
-     -----BEGIN PRIVATE KEY-----
-     <redacted>
-     -----END PRIVATE KEY-----
+     certificate: |
+       -----BEGIN CERTIFICATE-----
+       <redacted>
+       -----END CERTIFICATE-----
+     private_key: |
+       -----BEGIN PRIVATE KEY-----
+       <redacted>
+       -----END PRIVATE KEY-----
    ```
 
 1. Create the Kubernetes Secret:
@@ -3174,14 +3171,8 @@ This makes the key file one long string with no line feeds.
                         idp_sso_target_url: 'https://login.example.com/idp',
                         issuer: 'https://gitlab.example.com',
                         name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
-                        certificate:|
-                        -----BEGIN CERTIFICATE-----
-                        <redacted>
-                        -----END CERTIFICATE-----,
-                        private_key:|
-                        -----BEGIN PRIVATE KEY-----
-                        <redacted>
-                        -----END PRIVATE KEY-----
+                        certificate: "-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----",
+                        private_key: "-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----"
                 }
               }
            ]
@@ -3213,8 +3204,8 @@ This makes the key file one long string with no line feeds.
                      idp_sso_target_url: 'https://login.example.com/idp',
                      issuer: 'https://gitlab.example.com',
                      name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
-                     certificate: '-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----',
-                     private_key: '-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----'
+                     certificate: "-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----",
+                     private_key: "-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----"
              }
            }
    ```
@@ -3261,8 +3252,8 @@ To implement signing:
                   idp_sso_target_url: 'https://login.example.com/idp',
                   issuer: 'https://gitlab.example.com',
                   name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
-                  certificate: '-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----',
-                  private_key: '-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----',
+                  certificate: "-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----",
+                  private_key: "-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----",
                   security: {
                     authn_requests_signed: true,  # enable signature on AuthNRequest
                     want_assertions_signed: true,  # enable the requirement of signed assertion
@@ -3298,8 +3289,8 @@ To implement signing:
         idp_sso_target_url: 'https://login.example.com/idp'
         issuer: 'https://gitlab.example.com'
         name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
-        certificate: '-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----'
-        private_key: '-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----'
+        certificate: "-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----"
+        private_key: "-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----"
         security:
           authn_requests_signed: true  # enable signature on AuthNRequest
           want_assertions_signed: true  # enable the requirement of signed assertion
@@ -3358,8 +3349,8 @@ To implement signing:
                            idp_sso_target_url: 'https://login.example.com/idp',
                            issuer: 'https://gitlab.example.com',
                            name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
-                           certificate: '-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----',
-                           private_key: '-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----',
+                           certificate: "-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----",
+                           private_key: "-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----",
                            security: {
                              authn_requests_signed: true,  # enable signature on AuthNRequest
                              want_assertions_signed: true,  # enable the requirement of signed assertion
@@ -3397,8 +3388,8 @@ To implement signing:
                         idp_sso_target_url: 'https://login.example.com/idp',
                         issuer: 'https://gitlab.example.com',
                         name_identifier_format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
-                        certificate: '-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----',
-                        private_key: '-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----',
+                        certificate: "-----BEGIN CERTIFICATE-----\n<redacted>\n-----END CERTIFICATE-----",
+                        private_key: "-----BEGIN PRIVATE KEY-----\n<redacted>\n-----END PRIVATE KEY-----",
                         security: {
                           authn_requests_signed: true,  # enable signature on AuthNRequest
                           want_assertions_signed: true,  # enable the requirement of signed assertion

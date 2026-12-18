@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Packages
-  # rubocop: disable Gitlab/BulkInsert
+  # rubocop: disable Gitlab/BulkInsert -- Packages::Dependency and Packages::DependencyLink do not include BulkInsertSafe; the dependency insert uses return_ids and on_conflict: :do_nothing
   class CreateDependencyService < BaseService
     attr_reader :package, :dependencies
 
@@ -27,19 +27,19 @@ module Packages
       existing_ids, existing_names = find_existing_ids_and_names(names_and_version_patterns)
       dependencies_to_insert = names_and_version_patterns
 
-      if existing_names.any?
-        dependencies_to_insert = names_and_version_patterns.reject { |k, _| k.in?(existing_names) }
-      end
+      dependencies_to_insert = names_and_version_patterns.reject { |k, _| k.in?(existing_names) } if existing_names.any?
 
       ApplicationRecord.transaction do
         inserted_ids = bulk_insert_package_dependencies(dependencies_to_insert)
-        bulk_insert_package_dependency_links(type, (existing_ids + inserted_ids))
+        bulk_insert_package_dependency_links(type, existing_ids + inserted_ids)
       end
     end
 
     def find_existing_ids_and_names(names_and_version_patterns)
-      ids_and_names = Packages::Dependency.for_package_project_id_names_and_version_patterns(project_id, names_and_version_patterns)
-                                          .pluck_ids_and_names
+      ids_and_names = Packages::Dependency.for_package_project_id_names_and_version_patterns(
+        project_id,
+        names_and_version_patterns
+      ).pluck_ids_and_names
       ids = ids_and_names.map(&:first) || []
       names = ids_and_names.map(&:second) || []
       [ids, names]
@@ -56,7 +56,12 @@ module Packages
         }
       end
 
-      ids = ApplicationRecord.legacy_bulk_insert(Packages::Dependency.table_name, rows, return_ids: true, on_conflict: :do_nothing)
+      ids = ApplicationRecord.legacy_bulk_insert(
+        Packages::Dependency.table_name,
+        rows,
+        return_ids: true,
+        on_conflict: :do_nothing
+      )
       return ids if ids.size == names_and_version_patterns.size
 
       Packages::Dependency.uncached do
@@ -64,7 +69,10 @@ module Packages
         # sure that the results are fresh from the database and not from a stalled
         # and potentially wrong cache, this query has to be done with the query
         # cache disabled.
-        Packages::Dependency.ids_for_package_project_id_names_and_version_patterns(project_id, names_and_version_patterns)
+        Packages::Dependency.ids_for_package_project_id_names_and_version_patterns(
+          project_id,
+          names_and_version_patterns
+        )
       end
     end
 

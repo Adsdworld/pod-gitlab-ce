@@ -4,7 +4,9 @@ module RoutableActions
   extend ActiveSupport::Concern
 
   def find_routable!(routable_klass, routable_full_path, full_path, extra_authorization_proc: nil)
-    routable = routable_klass.find_by_full_path(routable_full_path, follow_redirects: request.get?)
+    routable = routable_matched_by_constraint(routable_klass, routable_full_path) ||
+      routable_klass.find_by_full_path(routable_full_path, follow_redirects: request.get?)
+
     if routable_authorized?(routable, extra_authorization_proc)
       ensure_canonical_path(routable, routable_full_path)
       routable
@@ -58,6 +60,13 @@ module RoutableActions
   end
 
   private
+
+  # The route constraint already resolved this routable for the request.
+  def routable_matched_by_constraint(routable_klass, routable_full_path)
+    Gitlab::Routing::ConstraintLookup.fetch(
+      request, routable_klass, routable_full_path, request.get?
+    )
+  end
 
   def routable_moved_notice(routable, old_path, new_path)
     message = case routable

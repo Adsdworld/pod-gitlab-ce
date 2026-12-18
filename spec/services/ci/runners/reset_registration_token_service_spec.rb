@@ -86,4 +86,51 @@ RSpec.describe ::Ci::Runners::ResetRegistrationTokenService, '#execute', feature
       let(:token_reset_method_name) { :reset_runners_token! }
     end
   end
+
+  describe 'token format', :enable_admin_mode do
+    include ::TokenAuthenticatableMatchers
+
+    let(:current_user) { admin_user }
+    let(:new_token) { execute.payload[:new_registration_token] }
+
+    before do
+      stub_config_cell({ enabled: true, id: 1 })
+      # Keep the records saved in these examples from claiming against a Topology Service that isn't running.
+      allow(Cells::TransactionRecord).to receive(:current_transaction).and_return(nil)
+    end
+
+    shared_examples 'a reset without a routing payload when the flag is disabled' do
+      context 'when the routable_runner_registration_token feature flag is disabled' do
+        before do
+          stub_feature_flags(routable_runner_registration_token: false)
+        end
+
+        it 'resets the token to a token without a routing payload' do
+          expect(new_token).to match(/\AGR1348941[\w-]{20}\z/)
+        end
+      end
+    end
+
+    context 'with group scope' do
+      let_it_be_with_reload(:scope) { create(:group, :allow_runner_registration_token) }
+
+      it 'resets the token to a routable token' do
+        expect(new_token).to be_a_routable_token
+          .with_payload("c:1\ng:#{scope.id.to_s(36)}\no:#{scope.organization_id.to_s(36)}")
+      end
+
+      it_behaves_like 'a reset without a routing payload when the flag is disabled'
+    end
+
+    context 'with project scope' do
+      let_it_be_with_reload(:scope) { create(:project, :allow_runner_registration_token) }
+
+      it 'resets the token to a routable token' do
+        expect(new_token).to be_a_routable_token
+          .with_payload("c:1\no:#{scope.organization_id.to_s(36)}\np:#{scope.id.to_s(36)}")
+      end
+
+      it_behaves_like 'a reset without a routing payload when the flag is disabled'
+    end
+  end
 end

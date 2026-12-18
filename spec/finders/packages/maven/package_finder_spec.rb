@@ -11,14 +11,18 @@ RSpec.describe ::Packages::Maven::PackageFinder, feature_category: :package_regi
   let(:param_path) { nil }
   let(:project_or_group) { nil }
   let(:param_order_by_package_file) { false }
-  let(:finder) { described_class.new(user, project_or_group, path: param_path, order_by_package_file: param_order_by_package_file) }
+  let(:finder) do
+    described_class.new(
+      user, project_or_group, path: param_path, order_by_package_file: param_order_by_package_file
+    )
+  end
 
   before_all do
     group.add_developer(user)
   end
 
   describe '#execute' do
-    subject { finder.execute }
+    subject(:found_packages) { finder.execute }
 
     shared_examples 'handling valid and invalid paths' do
       context 'with a valid path' do
@@ -48,25 +52,25 @@ RSpec.describe ::Packages::Maven::PackageFinder, feature_category: :package_regi
       end
     end
 
-    context 'within the project' do
+    context 'in the project' do
       let(:project_or_group) { project }
 
       it_behaves_like 'handling valid and invalid paths'
     end
 
-    context 'within a group' do
+    context 'in a group' do
       let(:project_or_group) { group }
 
       it_behaves_like 'handling valid and invalid paths'
     end
 
-    context 'across all projects' do
+    context 'in all projects' do
       it 'returns an empty array' do
         is_expected.to be_empty
       end
     end
 
-    context 'versionless maven-metadata.xml package' do
+    context 'with a versionless maven-metadata.xml package' do
       let_it_be(:sub_group1) { create(:group, parent: group) }
       let_it_be(:sub_group2) { create(:group, parent: group) }
       let_it_be(:project1) { create(:project, group: sub_group1) }
@@ -93,7 +97,7 @@ RSpec.describe ::Packages::Maven::PackageFinder, feature_category: :package_regi
       context 'with order by package file' do
         let(:param_order_by_package_file) { true }
 
-        it { expect(subject.last).to eq(package2) }
+        it { expect(found_packages.last).to eq(package2) }
       end
     end
 

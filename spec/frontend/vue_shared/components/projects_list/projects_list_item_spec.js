@@ -129,13 +129,17 @@ describe('ProjectsListItem', () => {
     expect(tooltip.text()).toBe(PROJECT_VISIBILITY_TYPE[VISIBILITY_LEVEL_PRIVATE_STRING]);
   });
 
-  it('emits hover-visibility event when visibility icon tooltip is shown', () => {
-    createComponent();
+  describe('when visibility icon tooltip is shown', () => {
+    beforeEach(() => {
+      createComponent();
 
-    const icon = findAvatarLabeled().findComponent(GlIcon);
-    findTooltipByTarget(icon).vm.$emit('shown');
+      const icon = findAvatarLabeled().findComponent(GlIcon);
+      findTooltipByTarget(icon).vm.$emit('shown');
+    });
 
-    expect(wrapper.emitted('hover-visibility')).toEqual([[project.visibility]]);
+    it('emits hover-visibility event', () => {
+      expect(wrapper.emitted('hover-visibility')).toEqual([[project.visibility]]);
+    });
   });
 
   describe('when visibility is not provided', () => {

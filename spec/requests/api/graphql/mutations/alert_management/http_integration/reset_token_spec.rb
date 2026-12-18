@@ -27,9 +27,42 @@ RSpec.describe 'Resetting a token on an existing HTTP Integration', feature_cate
 
   let(:mutation_response) { graphql_mutation_response(:http_integration_reset_token) }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :update_http_integration do
+  it_behaves_like 'authorizing granular token permissions for GraphQL',
+    [:update_http_integration, :read_http_integration] do
     let(:boundary_object) { project }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'with update_http_integration and read_http_integration' do
+      let(:permissions) { [:update_http_integration, :read_http_integration] }
+
+      it 'returns the new token', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response.dig('integration', 'token')).to eq(integration.reload.token)
+      end
+    end
+
+    context 'with only update_http_integration' do
+      let(:permissions) { [:update_http_integration] }
+
+      it 'resets the token without returning the integration', :aggregate_failures do
+        expect { request }.to change { integration.reload.token }
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response['integration']).to be_nil
+      end
+    end
   end
 
   it 'updates the integration' do

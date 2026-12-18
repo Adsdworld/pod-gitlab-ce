@@ -5,21 +5,24 @@ require 'spec_helper'
 RSpec.describe 'Work items > Labels bulk assignment', feature_category: :planning_views do
   include ListboxHelpers
 
-  let(:user)      { create(:user) }
-  let!(:project)  { create(:project) }
-  let!(:bug)      { create(:label, project: project, title: 'bug') }
-  let!(:feature)  { create(:label, project: project, title: 'feature') }
-  let!(:frontend) { create(:label, project: project, title: 'frontend') }
-  let!(:wontfix)  { create(:label, project: project, title: 'wontfix') }
-  let!(:issue1)   { create(:issue, project: project, title: "Issue 1", labels: [frontend]) }
-  let!(:issue2)   { create(:issue, project: project, title: "Issue 2") }
+  let_it_be(:user)      { create(:user) }
+  let_it_be(:project)   { create(:project) }
+  let_it_be(:bug)       { create(:label, project: project, title: 'bug') }
+  let_it_be(:feature)   { create(:label, project: project, title: 'feature') }
+  let_it_be(:frontend)  { create(:label, project: project, title: 'frontend') }
+  let_it_be(:wontfix)   { create(:label, project: project, title: 'wontfix') }
+  let_it_be_with_reload(:issue1) { create(:issue, project: project, title: "Issue 1", labels: [frontend]) }
+  let_it_be_with_reload(:issue2) { create(:issue, project: project, title: "Issue 2") }
 
   let(:issue_1_selector) { "#issuable_#{issue1.id}" }
   let(:issue_2_selector) { "#issuable_#{issue2.id}" }
 
   context 'as an allowed user', :js do
-    before do
+    before_all do
       project.add_maintainer(user)
+    end
+
+    before do
       sign_in user
     end
 
@@ -189,7 +192,7 @@ RSpec.describe 'Work items > Labels bulk assignment', feature_category: :plannin
     end
 
     context 'toggling a milestone' do
-      let!(:milestone) { create(:milestone, project: project, title: 'First Release') }
+      let_it_be(:milestone) { create(:milestone, project: project, title: 'First Release') }
 
       context 'setting a milestone' do
         before do

@@ -22,7 +22,7 @@ module Gitlab
         end
 
         _remove_unsupported_options(options)
-        super(options)
+        super
 
         _extend_marshalling
         _extend_namespace orig_options

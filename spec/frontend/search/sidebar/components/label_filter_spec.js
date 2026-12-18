@@ -103,7 +103,7 @@ describe('GlobalSearchSidebarLabelFilter', () => {
       expect(findAllSelectedLabelsAbove()).toHaveLength(2);
     });
 
-    it('sends tracking information when dropdown is opened', () => {
+    it('sends tracking information once the dropdown is opened', () => {
       expect(trackingSpy).toHaveBeenCalledWith('search:agreggations:label:show', 'Dropdown', {
         label: 'Dropdown',
       });
@@ -173,7 +173,7 @@ describe('GlobalSearchSidebarLabelFilter', () => {
         findCollapsibleListbox().vm.$emit('select', mockValueForSelecting);
       });
 
-      it('sends tracking information when checkbox is selected', () => {
+      it('sends tracking information once the checkbox is selected', () => {
         expect(trackingSpy).toHaveBeenCalledWith(
           'search:agreggations:label:select',
           'LabelCheckbox',

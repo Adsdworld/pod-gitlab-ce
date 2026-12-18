@@ -5,8 +5,6 @@ module Gitlab
     module Importers
       module PullRequestNotes
         class BaseNoteDiffImporter < BaseImporter
-          PARENT_COMMENT_CONTEXT_LENGTH = 80
-
           def build_position(merge_request, pr_comment)
             params = {
               diff_refs: merge_request.diff_refs,

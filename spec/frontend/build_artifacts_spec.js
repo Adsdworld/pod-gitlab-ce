@@ -87,10 +87,14 @@ describe('BuildArtifacts', () => {
   });
 
   describe('setupEntryClick', () => {
-    it('navigates to the row data-link when a non-link cell is clicked', () => {
-      findFileRow().querySelector('td:nth-child(2)').click();
+    describe('when a non-link cell is clicked', () => {
+      beforeEach(() => {
+        findFileRow().querySelector('td:nth-child(2)').click();
+      });
 
-      expect(visitUrl).toHaveBeenCalledWith(filePath, false);
+      it('navigates to the row data-link', () => {
+        expect(visitUrl).toHaveBeenCalledWith(filePath, false);
+      });
     });
 
     it('parses data-external-link as a boolean', () => {
@@ -105,24 +109,36 @@ describe('BuildArtifacts', () => {
       expect(visitUrl).toHaveBeenCalledWith(directoryPath, false);
     });
 
-    it('does not navigate when the click misses every data-link row', () => {
-      findTreeHolder().click();
+    describe('when the click misses every data-link row', () => {
+      beforeEach(() => {
+        findTreeHolder().click();
+      });
 
-      expect(visitUrl).not.toHaveBeenCalled();
+      it('does not navigate', () => {
+        expect(visitUrl).not.toHaveBeenCalled();
+      });
     });
   });
 
   describe('disablePropagation', () => {
-    it('blocks row navigation when a link inside a row is clicked', () => {
-      findRowDownloadButton(findFileRow()).click();
+    describe('when a link inside a row is clicked', () => {
+      beforeEach(() => {
+        findRowDownloadButton(findFileRow()).click();
+      });
 
-      expect(visitUrl).not.toHaveBeenCalled();
+      it('blocks row navigation', () => {
+        expect(visitUrl).not.toHaveBeenCalled();
+      });
     });
 
-    it('blocks row navigation when an element inside a row link is clicked', () => {
-      findExternalRow().querySelector('.js-artifact-tree-tooltip span').click();
+    describe('when an element inside a row link is clicked', () => {
+      beforeEach(() => {
+        findExternalRow().querySelector('.js-artifact-tree-tooltip span').click();
+      });
 
-      expect(visitUrl).not.toHaveBeenCalled();
+      it('blocks row navigation', () => {
+        expect(visitUrl).not.toHaveBeenCalled();
+      });
     });
 
     it('stops .top-block .download clicks from bubbling past .top-block', () => {

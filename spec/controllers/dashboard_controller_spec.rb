@@ -22,7 +22,7 @@ RSpec.describe DashboardController, feature_category: :code_review_workflow do
     end
   end
 
-  context 'signed in' do
+  context 'when signed in' do
     let_it_be(:user) { create(:user) }
     let_it_be_with_reload(:project) { create(:project) }
 
@@ -229,7 +229,7 @@ RSpec.describe DashboardController, feature_category: :code_review_workflow do
       get :merge_requests, params: params
     end
 
-    context "no filters" do
+    context "without filters" do
       let(:params) { {} }
 
       shared_examples_for 'no filters are set' do
@@ -259,19 +259,19 @@ RSpec.describe DashboardController, feature_category: :code_review_workflow do
       end
     end
 
-    context "scalar filters" do
+    context "with scalar filters" do
       let(:params) { { author_id: user.id } }
 
       it_behaves_like 'filters are set'
     end
 
-    context "array filters" do
+    context "with array filters" do
       let(:params) { { label_name: ['bug'] } }
 
       it_behaves_like 'filters are set'
     end
 
-    context 'search' do
+    context 'with search' do
       let(:params) { { search: 'test' } }
 
       it_behaves_like 'filters are set'

@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
+
 module Tooling
   module Danger
     module SpecOnly
       SPEC_ONLY_LABEL = 'pipeline:spec-only'
-      SPEC_FILE_REGEX = %r{\A(ee/|jh/)?spec/}
+      SPEC_FILE_REGEX = %r{\A#{ProjectHelper::DOMAIN_PREFIX}(ee/|jh/)?spec/}
       DOC_FILE_REGEX = %r{
         \Adoc/|
         \.(yml|yaml|md)\z|

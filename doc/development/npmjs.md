@@ -41,9 +41,10 @@ fostering trust and consistency in the GitLab ecosystem.
 1. Consider performing [dependency pinning/specification](https://docs.npmjs.com/specifying-dependencies-and-devdependencies-in-a-package-json-file)
    to lock specific versions and prevent unintended upgrades to malicious or vulnerable versions.
    This may make upgrading dependencies more involved.
-1. Use `npm ci` (or `yarn install --frozen-lockfile`) instead of `npm install` in CI/CD pipelines
+1. Use `npm ci` (or `yarn install --immutable` with Yarn 4, or `yarn install --frozen-lockfile` with Yarn 1) instead of `npm install` in CI/CD pipelines
    to ensure dependencies are installed exactly as defined in the lock file.
-1. [Run untamper-my-lockfile](https://gitlab.com/gitlab-org/frontend/untamper-my-lockfile/#usage) to protect lockfile integrity.
+1. Protect lockfile integrity. With Yarn 1, [run untamper-my-lockfile](https://gitlab.com/gitlab-org/frontend/untamper-my-lockfile/#usage).
+   With Yarn 4, run `yarn install --immutable` with `YARN_ENABLE_HARDENED_MODE=1`.
 
 ### Enforcing CI/CD-Only Publishing
 

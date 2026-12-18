@@ -14,8 +14,8 @@ module Mcp
             WorkItemsQueryBuilder.filter_definitions
           end
 
-          def widget_fragments
-            WorkItemsQueryBuilder.widget_fragments
+          def feature_selections
+            WorkItemsQueryBuilder.feature_selections
           end
 
           def build_query
@@ -24,16 +24,15 @@ module Mcp
         end
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'namespace',
           # Lambda defers build_query evaluation until after prepend_mod
           # applies the EE module to WorkItemsQueryBuilder, so EE
-          # filter_definitions and widget_fragments are included.
+          # filter_definitions and feature_selections are included.
           graphql_operation: -> { build_query }
         }
 
         attr_reader :unsupported_filters
 
-        def initialize(current_user:, params:, access_token:, request: nil, version: nil)
+        def initialize(**)
           super
           @unsupported_filters = []
         end

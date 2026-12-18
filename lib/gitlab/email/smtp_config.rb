@@ -8,7 +8,7 @@ module Gitlab
       end
 
       def self.secrets
-        self.new
+        new
       end
 
       def initialize

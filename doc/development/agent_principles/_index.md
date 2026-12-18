@@ -264,8 +264,8 @@ so the fix lands in the same review as the distillation that caused it:
 A correction to the distilled file fixes that file alone. A truthful correction
 survives future distillations.
 
-When no sync merge request is open, open your own merge request with the same
-changes.
+If the source already supports the correction and the owning team has no open sync merge request,
+follow the [process for correcting a merged principle](../ai_instruction_files_review.md#correct-a-merged-principle).
 
 ### I need to revert a bad distillation
 

@@ -163,6 +163,8 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::EnqueueLimit, featur
   end
 
   describe '.publish' do
+    let(:pipeline) { instance_double(Redis::PipelinedConnection) }
+
     before do
       allow(described_class).to receive(:enabled_for?).with(worker).and_return(true)
       allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(true)
@@ -175,67 +177,59 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::EnqueueLimit, featur
       allow(Gitlab::SidekiqSharding::Router).to receive(:get_shard_instance).with('main').and_return(['main', nil])
     end
 
-    it 'publishes an expiring default for its own queue' do
-      expect(redis).to receive(:set).with(key, 5, ex: 330)
+    it 'queues an expiring default for its own queue on the pipeline' do
+      expect(pipeline).to receive(:set).with(key, 5, ex: 330)
 
-      described_class.publish(worker, 5)
-    end
-
-    it 'reports publication failures without stopping the metrics sampler' do
-      error = Redis::BaseError.new('unavailable')
-      allow(redis).to receive(:set).with(key, 5, ex: 330).and_raise(error)
-      expect(Gitlab::ErrorTracking).to receive(:track_exception).with(error, worker_class: worker.name)
-
-      expect { described_class.publish(worker, 5) }.not_to raise_error
+      described_class.publish(worker, 5, pipeline: pipeline)
     end
 
     it 'does not publish from a web process' do
       allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(false)
-      expect(redis).not_to receive(:set)
+      expect(pipeline).not_to receive(:set)
 
-      described_class.publish(worker, 0)
+      described_class.publish(worker, 0, pipeline: pipeline)
     end
 
     it 'does not publish without shard capacity settings' do
       allow(ENV).to receive(:fetch).with('SIDEKIQ_CONCURRENCY', '0').and_return('0')
-      expect(redis).not_to receive(:set)
+      expect(pipeline).not_to receive(:set)
 
-      described_class.publish(worker, 0)
+      described_class.publish(worker, 0, pipeline: pipeline)
     end
 
     it 'does not publish without a maximum replica count' do
       allow(ENV).to receive(:fetch).with('GITLAB_SIDEKIQ_MAX_REPLICAS', '0').and_return('0')
-      expect(redis).not_to receive(:set)
+      expect(pipeline).not_to receive(:set)
 
-      described_class.publish(worker, 0)
+      described_class.publish(worker, 0, pipeline: pipeline)
     end
 
     it 'does not publish when the rollout flag is off' do
       allow(described_class).to receive(:enabled_for?).with(worker).and_return(false)
-      expect(redis).not_to receive(:set)
+      expect(pipeline).not_to receive(:set)
 
-      described_class.publish(worker, 5)
+      described_class.publish(worker, 5, pipeline: pipeline)
     end
 
     it 'does not publish explicit worker limits' do
       allow(worker).to receive(:configured_concurrency_limit).and_return(3)
-      expect(redis).not_to receive(:set)
+      expect(pipeline).not_to receive(:set)
 
-      described_class.publish(worker, 3)
+      described_class.publish(worker, 3, pipeline: pipeline)
     end
 
     it 'does not publish for a queue the process does not serve' do
       allow(Sidekiq).to receive(:default_configuration).and_return(instance_double(Sidekiq::Config, queues: ['other']))
-      expect(redis).not_to receive(:set)
+      expect(pipeline).not_to receive(:set)
 
-      described_class.publish(worker, 5)
+      described_class.publish(worker, 5, pipeline: pipeline)
     end
 
     it 'does not publish for a different Redis queue shard' do
       allow(ENV).to receive(:fetch).with('SIDEKIQ_SHARD_NAME', anything).and_return('queues_shard_catchall_a')
-      expect(redis).not_to receive(:set)
+      expect(pipeline).not_to receive(:set)
 
-      described_class.publish(worker, 5)
+      described_class.publish(worker, 5, pipeline: pipeline)
     end
   end
 end

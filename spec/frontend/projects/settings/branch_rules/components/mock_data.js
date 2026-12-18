@@ -4,41 +4,44 @@ export const usersMock = [
   {
     id: '123',
     username: 'usr1',
-    webUrl: 'http://test.test/usr1',
+    webPath: '/usr1',
     name: 'User 1',
     avatarUrl: 'http://test.test/avt1.png',
   },
   {
     id: '456',
     username: 'usr2',
-    webUrl: 'http://test.test/usr2',
+    webPath: '/usr2',
     name: 'User 2',
     avatarUrl: 'http://test.test/avt2.png',
   },
   {
     id: '789',
     username: 'usr3',
-    webUrl: 'http://test.test/usr3',
+    webPath: '/usr3',
     name: 'User 3',
     avatarUrl: 'http://test.test/avt3.png',
   },
   {
     id: '987',
     username: 'usr4',
-    webUrl: 'http://test.test/usr4',
+    webPath: '/usr4',
     name: 'User 4',
     avatarUrl: 'http://test.test/avt4.png',
   },
   {
     id: '654',
     username: 'usr5',
-    webUrl: 'http://test.test/usr5',
+    webPath: '/usr5',
     name: 'User 5',
     avatarUrl: 'http://test.test/avt5.png',
   },
 ];
 
-export const groupsMock = [{ name: 'test_group_1' }, { name: 'test_group_2' }];
+export const groupsMock = [
+  { name: 'test_group_1', webPath: '/groups/test_group_1' },
+  { name: 'test_group_2', webPath: '/groups/test_group_2' },
+];
 
 export const deployKeysMock = [
   {

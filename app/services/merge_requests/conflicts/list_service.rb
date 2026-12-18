@@ -22,6 +22,10 @@ module MergeRequests
         return @conflicts_can_be_resolved_in_ui = false unless merge_request.cannot_be_merged?
         return @conflicts_can_be_resolved_in_ui = false unless merge_request.has_complete_diff_refs?
         return @conflicts_can_be_resolved_in_ui = false if merge_request.branch_missing?
+        # A failed Gitaly lookup returns a nil head even after the branch check passed
+        unless merge_request.source_branch_head && merge_request.target_branch_head
+          return @conflicts_can_be_resolved_in_ui = false
+        end
 
         @conflicts_can_be_resolved_in_ui = conflicts.can_be_resolved_in_ui?
       end

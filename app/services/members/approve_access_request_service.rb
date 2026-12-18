@@ -38,7 +38,7 @@ module Members
     end
 
     def can_approve_access_requester?(access_requester)
-      can?(current_user, :admin_member_access_request, access_requester.source) &&
+      Ability.allowed?(current_user, :admin_member_access_request, access_requester.source) &&
         !access_requester.prevent_role_assignement?(current_user, params)
     end
   end

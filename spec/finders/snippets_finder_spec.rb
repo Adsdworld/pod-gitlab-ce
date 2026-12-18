@@ -451,8 +451,7 @@ RSpec.describe SnippetsFinder do
 
     context 'when the user cannot read cross project' do
       before do
-        allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(user, :read_cross_project).and_return(false)
+        stub_ability(user, :global, read_cross_project: false)
       end
 
       it 'returns only personal snippets when the user cannot read cross project' do
@@ -545,7 +544,7 @@ RSpec.describe SnippetsFinder do
 
       context 'when isolation is enabled (isolated organization)' do
         before do
-          allow(::Gitlab::Organizations::Isolation).to receive(:enabled?).and_return(true)
+          allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(org1)
         end
 
         context 'when filtering for personal snippets only' do
@@ -596,7 +595,7 @@ RSpec.describe SnippetsFinder do
 
       context 'when isolation is disabled (non-isolated/encapsulated organization)' do
         before do
-          allow(::Gitlab::Organizations::Isolation).to receive(:enabled?).and_return(false)
+          allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(nil)
         end
 
         context 'when filtering by author across organizations' do

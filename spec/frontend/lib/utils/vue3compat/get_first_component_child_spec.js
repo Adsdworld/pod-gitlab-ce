@@ -18,10 +18,16 @@ describe('getFirstComponentChild', () => {
     expect(child.$options.name ?? child.$.type.name).toBe('ProbeChild');
   });
 
-  it('returns null when the vm renders no components', () => {
-    const wrapper = mount({ template: '<div><p>text</p></div>' });
+  describe('when the vm renders no components', () => {
+    let wrapper;
 
-    expect(getFirstComponentChild(wrapper.vm)).toBeNull();
+    beforeEach(() => {
+      wrapper = mount({ template: '<div><p>text</p></div>' });
+    });
+
+    it('returns null', () => {
+      expect(getFirstComponentChild(wrapper.vm)).toBeNull();
+    });
   });
 
   it('returns null for a missing vm', () => {

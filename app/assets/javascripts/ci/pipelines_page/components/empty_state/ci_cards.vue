@@ -15,6 +15,7 @@ import { helpPagePath } from '~/helpers/help_page_helper';
 const cards = {
   jenkins_migration_card: {
     id: 'jenkins_migration',
+    testId: 'jenkins-migration-card',
     buttonLink: helpPagePath('ci/migration/plan_a_migration'),
     buttonText: s__('Pipelines|Start with a migration plan'),
     description: s__(
@@ -93,7 +94,7 @@ export default {
   },
   mounted() {
     if (this.showJenkinsCiPrompt) {
-      this.trackEvent('render', MIGRATE_FROM_JENKINS_TRACKING_LABEL);
+      this.track('render', { label: MIGRATE_FROM_JENKINS_TRACKING_LABEL });
     }
   },
   methods: {
@@ -109,6 +110,7 @@ export default {
       <gl-card
         v-if="card.isVisible"
         :key="card.id"
+        :data-testid="card.testId"
         :body-class="['gl-h-full']"
         :class="card.styles"
       >

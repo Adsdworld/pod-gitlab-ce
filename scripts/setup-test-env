@@ -4,6 +4,7 @@
 
 require_relative '../config/bundler_setup'
 
+require 'gitlab/platform/core/all'
 require_relative '../spec/rails_autoload'
 
 require 'request_store'

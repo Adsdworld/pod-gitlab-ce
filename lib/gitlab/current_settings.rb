@@ -12,6 +12,10 @@ module Gitlab
       end
 
       def current_application_settings
+        writable_application_settings
+      end
+
+      def writable_application_settings
         Gitlab::SafeRequestStore.fetch(:current_application_settings) { Gitlab::ApplicationSettingFetcher.current_application_settings }
       end
 
@@ -22,6 +26,20 @@ module Gitlab
       def expire_current_application_settings
         Gitlab::ApplicationSettingFetcher.expire_current_application_settings
         Gitlab::SafeRequestStore.delete(:current_application_settings)
+      end
+
+      def reload_current_application_settings
+        settings = writable_application_settings
+        with_primary { settings.reset } if settings.persisted?
+        settings
+      end
+
+      def update!(attributes)
+        reload_current_application_settings.update!(attributes)
+      end
+
+      def update(attributes)
+        reload_current_application_settings.update(attributes)
       end
 
       # rubocop:disable GitlabSecurity/PublicSend -- Method calls are forwarded to one of the setting classes
@@ -46,6 +64,12 @@ module Gitlab
         return false unless ::Current.organization_assigned
 
         ::Organizations::OrganizationSetting.for(::Current.organization.id).respond_to?(name, include_private)
+      end
+
+      private
+
+      def with_primary(&)
+        ::Gitlab::Database::LoadBalancing::SessionMap.current(::ApplicationSetting.load_balancer).use_primary(&)
       end
     end
   end

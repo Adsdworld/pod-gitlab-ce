@@ -61,6 +61,21 @@ RSpec.describe WorkItems::UpdateService, feature_category: :team_planning do
 
     include_examples 'does not publish WorkItems::WorkItemUpdatedEvent event'
 
+    it_behaves_like 'issuable update service checking lock_version' do
+      let(:issuable) { work_item }
+      let(:assignable_label) { create(:label, project: project) }
+
+      def update_issuable_with(params)
+        params = params.dup
+        widgets = {}
+        widgets[:description_widget] = { description: params.delete(:description) } if params.key?(:description)
+        widgets[:labels_widget] = { add_label_ids: params.delete(:add_label_ids) } if params.key?(:add_label_ids)
+
+        described_class.new(container: project, current_user: current_user, params: params, widget_params: widgets)
+          .execute(work_item)
+      end
+    end
+
     context 'when validation returns false without adding errors' do
       before do
         allow(work_item).to receive(:valid?).and_return(false)
@@ -183,6 +198,7 @@ RSpec.describe WorkItems::UpdateService, feature_category: :team_planning do
         let(:event) { Gitlab::UsageDataCounters::IssueActivityUniqueCounter::ISSUE_TITLE_CHANGED }
         let(:user) { current_user }
         let(:namespace) { project.namespace }
+
         subject(:service_action) { update_work_item[:status] }
       end
 
@@ -295,6 +311,19 @@ RSpec.describe WorkItems::UpdateService, feature_category: :team_planning do
         expect(result[:work_item].errors.full_messages).to contain_exactly(expected_error)
         expect(work_item.reload).to have_attributes(title: original_title, state: 'opened', moved_to_id: nil)
         expect(target_project.work_items).to be_empty
+      end
+    end
+
+    context 'when the update is invalid and a target container is given' do
+      let_it_be(:target_project) { create(:project, maintainers: developer) }
+      let(:opts) { { title: '', target_container: target_project } }
+
+      it 'does not create a work item in the target and returns the title error', :aggregate_failures do
+        result = update_work_item
+
+        expect(target_project.work_items).to be_empty
+        expect(result[:message]).to include(a_string_matching(/Title can't be blank/))
+        expect(work_item.reload).to be_opened
       end
     end
 
@@ -617,7 +646,7 @@ RSpec.describe WorkItems::UpdateService, feature_category: :team_planning do
           it 'returns error status' do
             expect(subject[:status]).to be(:error)
             expect(subject[:message]).to match(
-              "#{child_work_item.to_reference} cannot be added: it's not allowed to add this type of parent item"
+              "#{child_work_item.to_reference} cannot be added: Issue items cannot have Issue items as children"
             )
           end
 

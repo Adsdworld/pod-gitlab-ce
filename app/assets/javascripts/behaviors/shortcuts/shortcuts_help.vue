@@ -1,6 +1,5 @@
 <script>
 import { GlModal, GlSearchBoxByType, GlLink, GlSprintf } from '@gitlab/ui';
-import { s__, __ } from '~/locale';
 import { profilePreferencesPath } from '~/lib/utils/path_helpers/profile';
 import { keybindingGroups } from './keybindings';
 import Shortcut from './shortcut.vue';
@@ -46,18 +45,13 @@ export default {
       return profilePreferencesPath();
     },
   },
-  i18n: {
-    title: __(`Keyboard shortcuts`),
-    search: s__(`KeyboardShortcuts|Search keyboard shortcuts`),
-    noMatch: s__(`KeyboardShortcuts|No shortcuts matched your search`),
-  },
 };
 </script>
 <template>
   <gl-modal
     modal-id="keyboard-shortcut-modal"
     size="lg"
-    :title="$options.i18n.title"
+    :title="__('Keyboard shortcuts')"
     data-testid="modal-shortcuts"
     body-class="shortcut-help-body !gl-p-0"
     :visible="true"
@@ -69,7 +63,7 @@ export default {
     >
       <gl-search-box-by-type
         v-model.trim="searchTerm"
-        :aria-label="$options.i18n.search"
+        :aria-label="s__('KeyboardShortcuts|Search keyboard shortcuts')"
         class="gl-mr-3 gl-w-full"
       />
       <p class="gl-mb-0 gl-mt-2">
@@ -87,7 +81,7 @@ export default {
       </p>
     </div>
     <div v-if="filteredKeybindings.length === 0" class="gl-px-5">
-      {{ $options.i18n.noMatch }}
+      {{ s__('KeyboardShortcuts|No shortcuts matched your search') }}
     </div>
     <div v-else class="shortcut-help-container gl-mt-8 gl-px-5 gl-pb-5">
       <section

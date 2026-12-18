@@ -32,7 +32,7 @@ RSpec.describe BasePolicy, feature_category: :shared do
 
     subject { policy }
 
-    it { is_expected.not_to be_allowed(ability) }
+    it { expect_disallowed(ability) }
 
     context 'with an admin' do
       let(:current_user) { build_stubbed(:admin) }
@@ -40,7 +40,7 @@ RSpec.describe BasePolicy, feature_category: :shared do
       it 'allowed when in admin mode' do
         enable_admin_mode!(current_user)
 
-        is_expected.to be_allowed(ability)
+        expect_allowed(ability)
       end
 
       context 'when user from job token' do
@@ -52,35 +52,35 @@ RSpec.describe BasePolicy, feature_category: :shared do
         it 'prevents when settings in admin mode' do
           allow(Gitlab::CurrentSettings).to receive(:admin_mode).and_return(false)
 
-          is_expected.to be_disallowed(ability)
+          expect_disallowed(ability)
         end
 
         it 'prevents when user is admin' do
-          is_expected.to be_disallowed(ability)
+          expect_disallowed(ability)
         end
       end
 
       it 'prevented when not in admin mode' do
-        is_expected.not_to be_allowed(ability)
+        expect_disallowed(ability)
       end
     end
 
     context 'with the admin bot user' do
       let(:current_user) { build_stubbed(:user, :admin_bot) }
 
-      it { is_expected.to be_allowed(ability) }
+      it { expect_allowed(ability) }
     end
 
     context 'with anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.not_to be_allowed(ability) }
+      it { expect_disallowed(ability) }
     end
 
     context 'with a non-User actor' do
       let(:current_user) { build_stubbed(:deploy_token) }
 
-      it { is_expected.not_to be_allowed(ability) }
+      it { expect_disallowed(ability) }
     end
 
     describe 'bypassing the session for sessionless login', :request_store do
@@ -99,7 +99,7 @@ RSpec.describe BasePolicy, feature_category: :shared do
         allow(current_user).to receive(:can_access_admin_area?).and_return(true)
       end
 
-      it { is_expected.not_to be_allowed(ability) }
+      it { expect_disallowed(ability) }
     end
   end
 
@@ -109,12 +109,12 @@ RSpec.describe BasePolicy, feature_category: :shared do
 
     subject { described_class.new(current_user, [user]) }
 
-    it { is_expected.to be_allowed(:read_cross_project) }
+    it { expect_allowed(:read_cross_project) }
 
     context 'for anonymous' do
       let(:current_user) { nil }
 
-      it { is_expected.to be_allowed(:read_cross_project) }
+      it { expect_allowed(:read_cross_project) }
     end
 
     context 'when an external authorization service is enabled' do
@@ -136,6 +136,39 @@ RSpec.describe BasePolicy, feature_category: :shared do
 
   describe 'change_repository_storage' do
     it_behaves_like 'admin only access', :change_repository_storage
+  end
+
+  describe 'an admin while their personal agent acts', :request_store do
+    let_it_be(:admin) { create(:admin) }
+    let_it_be(:agent) { create(:user, :personal_agent, provisioned_by_user: admin) }
+
+    subject(:policy) { described_class.new(admin, nil) }
+
+    before do
+      ::Gitlab::Auth::Identity.new(agent).link!(admin, context: :authentication)
+    end
+
+    it { expect_disallowed(:admin_all_resources, :read_all_resources) }
+
+    context 'when in admin mode', :enable_admin_mode do
+      it { expect_disallowed(:admin_all_resources, :read_all_resources) }
+    end
+
+    context 'when admin mode is not required' do
+      before do
+        stub_application_setting(admin_mode: false)
+      end
+
+      it { expect_disallowed(:admin_all_resources, :read_all_resources) }
+    end
+
+    context 'when a Duo service account acts for the admin instead' do
+      let_it_be(:agent) { create(:user, :ai_service_account) }
+
+      it 'keeps admin access in admin mode', :enable_admin_mode do
+        expect_allowed(:admin_all_resources)
+      end
+    end
   end
 
   describe 'placeholder_user', :enable_admin_mode do

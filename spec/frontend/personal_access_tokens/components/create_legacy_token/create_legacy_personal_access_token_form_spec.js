@@ -20,7 +20,7 @@ describe('CreateLegacyPersonalAccessTokenForm', () => {
 
   const createComponent = (provide = {}) => {
     wrapper = shallowMountExtended(CreateLegacyPersonalAccessTokenForm, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         accessTokenName: '',
         accessTokenDescription: '',
@@ -58,13 +58,15 @@ describe('CreateLegacyPersonalAccessTokenForm', () => {
     );
   });
 
-  it('renders access token form when token is not created', () => {
-    expect(findAccessTokenForm().exists()).toBe(true);
+  describe('when token is not created', () => {
+    it('renders access token form', () => {
+      expect(findAccessTokenForm().exists()).toBe(true);
 
-    expect(findAccessTokenForm().props()).toMatchObject({
-      name: '',
-      description: '',
-      scopes: [],
+      expect(findAccessTokenForm().props()).toMatchObject({
+        name: '',
+        description: '',
+        scopes: [],
+      });
     });
   });
 
@@ -82,18 +84,23 @@ describe('CreateLegacyPersonalAccessTokenForm', () => {
     });
   });
 
-  it('renders created token component when token exists', async () => {
-    const tokenValue = 'xx';
-    store.token = tokenValue;
+  describe('when token exists', () => {
+    let tokenValue;
 
-    await nextTick();
-
-    expect(findCreatedToken().exists()).toBe(true);
-    expect(findCreatedToken().props()).toMatchObject({
-      token: tokenValue,
-      href: accessTokenTableUrl,
+    beforeEach(async () => {
+      tokenValue = 'xx';
+      store.token = tokenValue;
+      await nextTick();
     });
 
-    expect(findAccessTokenForm().exists()).toBe(false);
+    it('renders created token component', () => {
+      expect(findCreatedToken().exists()).toBe(true);
+      expect(findCreatedToken().props()).toMatchObject({
+        token: tokenValue,
+        href: accessTokenTableUrl,
+      });
+
+      expect(findAccessTokenForm().exists()).toBe(false);
+    });
   });
 });

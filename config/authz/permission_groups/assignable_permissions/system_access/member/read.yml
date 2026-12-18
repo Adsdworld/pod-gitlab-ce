@@ -1,6 +1,6 @@
 ---
 name: read_member
-description: Grants the ability to read members
+description: Grants the ability to read members, and to preview how new members change the billable user count
 boundaries:
   - group
   - project

@@ -91,16 +91,24 @@ describe('ScopeSelector', () => {
   });
 
   describe('error message', () => {
-    it('does not show when isValid props is true', () => {
-      createWrapper({ isValid: true });
+    describe('when isValid props is true', () => {
+      beforeEach(() => {
+        createWrapper({ isValid: true });
+      });
 
-      expect(findErrorMessage().exists()).toBe(false);
+      it('does not show', () => {
+        expect(findErrorMessage().exists()).toBe(false);
+      });
     });
 
-    it('shows message when isValid prop is false', () => {
-      createWrapper({ isValid: false });
+    describe('when isValid prop is false', () => {
+      beforeEach(() => {
+        createWrapper({ isValid: false });
+      });
 
-      expect(findErrorMessage().text()).toBe('At least one scope is required.');
+      it('shows message', () => {
+        expect(findErrorMessage().text()).toBe('At least one scope is required.');
+      });
     });
   });
 
@@ -185,12 +193,18 @@ describe('ScopeSelector', () => {
         expect(link.attributes('href')).toBe(newGranularPatPath);
       });
 
-      it('shows broad access badge for API scope when it is selected', () => {
-        createWrapper({ selectedScopes: ['api'] });
-        const badge = findScopeBadge('api');
+      describe('when it is selected', () => {
+        let badge;
 
-        expect(badge.text()).toBe('Broad access');
-        expect(badge.props()).toMatchObject({ icon: 'warning', variant: 'warning' });
+        beforeEach(() => {
+          createWrapper({ selectedScopes: ['api'] });
+          badge = findScopeBadge('api');
+        });
+
+        it('shows broad access badge for API scope', () => {
+          expect(badge.text()).toBe('Broad access');
+          expect(badge.props()).toMatchObject({ icon: 'warning', variant: 'warning' });
+        });
       });
     });
 
@@ -199,10 +213,14 @@ describe('ScopeSelector', () => {
         expect(findScopePopover(scope).find('p').exists()).toBe(false);
       });
 
-      it('does not show broad access badge when api scope is selected', async () => {
-        await wrapper.setProps({ selectedScopes: ['api'] });
+      describe('when api scope is selected', () => {
+        beforeEach(async () => {
+          await wrapper.setProps({ selectedScopes: ['api'] });
+        });
 
-        expect(findScopeBadge(scope).exists()).toBe(false);
+        it('does not show broad access badge', () => {
+          expect(findScopeBadge(scope).exists()).toBe(false);
+        });
       });
     });
   });
@@ -278,33 +296,49 @@ describe('ScopeSelector', () => {
       createWrapper({ selectedScopes: ['create_runner', 'read_user'] });
     });
 
-    it('emits expected scopes when scope is selected', () => {
-      toggleScopeCheckbox('ai_features');
+    describe('when scope is selected', () => {
+      beforeEach(() => {
+        toggleScopeCheckbox('ai_features');
+      });
 
-      expect(wrapper.emitted('change')[0][0]).toEqual([
-        'create_runner',
-        'read_user',
-        'ai_features',
-      ]);
+      it('emits expected scopes', () => {
+        expect(wrapper.emitted('change')[0][0]).toEqual([
+          'create_runner',
+          'read_user',
+          'ai_features',
+        ]);
+      });
     });
 
-    it('emits expected scopes when scope is unselected', () => {
-      toggleScopeCheckbox('create_runner');
+    describe('when scope is unselected', () => {
+      beforeEach(() => {
+        toggleScopeCheckbox('create_runner');
+      });
 
-      expect(wrapper.emitted('change')[0][0]).toEqual(['read_user']);
+      it('emits expected scopes', () => {
+        expect(wrapper.emitted('change')[0][0]).toEqual(['read_user']);
+      });
     });
 
-    it('emits only api scope when api scope is selected', () => {
-      toggleScopeCheckbox('api');
+    describe('when api scope is selected', () => {
+      beforeEach(() => {
+        toggleScopeCheckbox('api');
+      });
 
-      expect(wrapper.emitted('change')[0][0]).toEqual(['api']);
+      it('emits only api scope', () => {
+        expect(wrapper.emitted('change')[0][0]).toEqual(['api']);
+      });
     });
 
-    it('emits empty scopes when api scope is unselected', () => {
-      createWrapper({ selectedScopes: ['api'] });
-      toggleScopeCheckbox('api');
+    describe('when api scope is unselected', () => {
+      beforeEach(() => {
+        createWrapper({ selectedScopes: ['api'] });
+        toggleScopeCheckbox('api');
+      });
 
-      expect(wrapper.emitted('change')[0][0]).toEqual([]);
+      it('emits empty scopes', () => {
+        expect(wrapper.emitted('change')[0][0]).toEqual([]);
+      });
     });
   });
 });

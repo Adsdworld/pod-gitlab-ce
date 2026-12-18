@@ -18,7 +18,7 @@ module Gitlab
       end
 
       def active?
-        self.dereferenced_target.committed_date >= STALE_BRANCH_THRESHOLD.ago
+        dereferenced_target.committed_date >= STALE_BRANCH_THRESHOLD.ago
       end
 
       def stale?
@@ -30,7 +30,7 @@ module Gitlab
       end
 
       def cache_key
-        "branch:" + Digest::SHA1.hexdigest([name, target, dereferenced_target&.sha].join(':'))
+        "branch:#{Digest::SHA1.hexdigest([name, target, dereferenced_target&.sha].join(':'))}"
       end
 
       def project

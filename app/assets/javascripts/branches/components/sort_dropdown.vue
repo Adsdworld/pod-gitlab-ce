@@ -1,13 +1,9 @@
 <script>
 import { GlCollapsibleListbox, GlSearchBoxByClick } from '@gitlab/ui';
 import { mergeUrlParams, visitUrl, getParameterValues } from '~/lib/utils/url_utility';
-import { s__ } from '~/locale';
 
 export default {
   name: 'SortDropdown',
-  i18n: {
-    searchPlaceholder: s__('Branches|Filter by branch name'),
-  },
   components: {
     GlCollapsibleListbox,
     GlSearchBoxByClick,
@@ -73,7 +69,7 @@ export default {
   <div class="gl-flex gl-grow">
     <gl-search-box-by-click
       v-model="searchTerm"
-      :placeholder="$options.i18n.searchPlaceholder"
+      :placeholder="s__('Branches|Filter by branch name')"
       class="gl-mr-3"
       data-testid="branch-search"
       @submit="visitUrlFromOption(selectedKey)"

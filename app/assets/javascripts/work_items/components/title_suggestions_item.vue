@@ -60,7 +60,7 @@ export default {
         variant="warning"
       />
       <gl-link
-        :href="suggestion.webUrl"
+        :href="suggestion.webPath"
         target="_blank"
         class="suggestion str-truncated-100 gl-font-bold !gl-text-default"
       >
@@ -93,7 +93,7 @@ export default {
           class="gl-cursor-help"
         />
         {{ __('by') }}
-        <gl-link :href="suggestion.author.webUrl">
+        <gl-link :href="suggestion.author.webPath">
           <user-avatar-image
             :img-src="suggestion.author.avatarUrl"
             :size="16"

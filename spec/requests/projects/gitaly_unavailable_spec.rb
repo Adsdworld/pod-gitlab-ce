@@ -4,11 +4,7 @@ require 'spec_helper'
 
 RSpec.describe 'Gitaly unavailable graceful degradation', feature_category: :source_code_management do
   let_it_be(:project) { create(:project, :public, :repository) }
-  let_it_be(:user) { create(:user) }
-
-  before_all do
-    project.add_maintainer(user)
-  end
+  let_it_be(:user) { create(:user, maintainer_of: project) }
 
   before do
     sign_in(user)
@@ -166,17 +162,9 @@ RSpec.describe 'Gitaly unavailable graceful degradation', feature_category: :sou
     include_context 'when Repository#commits raises Gitaly error'
 
     describe '#show' do
-      context 'with HTML format' do
-        let(:make_request) { get project_commits_path(project, 'master') }
+      let(:make_request) { get project_commits_path(project, 'master', format: :atom) }
 
-        it_behaves_like 'handles Gitaly errors for request specs'
-      end
-
-      context 'with Atom format' do
-        let(:make_request) { get project_commits_path(project, 'master', format: :atom) }
-
-        it_behaves_like 'handles Gitaly errors for request specs'
-      end
+      it_behaves_like 'handles Gitaly errors for request specs'
     end
   end
 

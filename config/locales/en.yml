@@ -56,7 +56,7 @@ en:
       user/user_detail:
         job_title: 'Job title'
         bio: 'Bio'
-        linkedin: 'Linkedin'
+        linkedin: 'LinkedIn'
         twitter: 'Twitter'
         location: 'Location'
         organization: 'Organization'

@@ -35,10 +35,11 @@ The last column shows what goes wrong if you skip it.
 | Project or group destroy | The foreign key cascade deletes the secrets manager row, and an `AFTER DELETE` trigger inserts a deprovision task from the row's own organization, root namespace, and entity IDs | Cleanup code that reads the live parent fails, because the parent is gone |
 | Project transfer | `InitiateDeprovisionService` deletes the secrets manager row after the transfer, and the trigger inserts the task | The old OpenBao namespace is never cleaned up |
 | Group transfer | Bulk delete of `active` secrets managers in the subtree, in batches | Per-record deletion at scale times out the transfer request |
-| Deprovision worker success | Delete the task, then any remaining secrets manager row, in one transaction | A leftover deprovision task blocks initializing Secrets Manager again |
+| Deprovision worker success | Delete the task, any remaining secrets manager row, and every rotation information row for the project or group, in one transaction | A leftover deprovision task blocks initializing Secrets Manager again. Leftover rotation rows stay until the reminder cron reaps them. |
 | Namespace teardown | Tolerate the `containing child namespaces` and `route entry not found` errors | The cleanup cron retries forever on a state that is actually fine |
 | Maintenance task reaches its retry limit | Leave the task in place. The reap orphan tasks cron runs deprovision on tasks at the retry limit after 30 minutes. | None. Do not treat a stuck task as a leak on its own. |
 | Secret update fails after rotation information is written | Leave the rotation information row in place. The rotation reminder cron removes orphan rows. | None. Do not treat an orphan rotation row as a leak on its own. |
+| Secret delete | Delete every rotation information row for that secret name after the OpenBao delete and the policy refresh | The rows stay until the reminder cron reaps them, and a recreated secret with the same name can read them |
 | Enrollment change | Record an audit event | The change leaves no audit trail |
 | Rotation information write | Use `upsert` with `unique_by`, never a plain create or save | A race between a metadata update and a rotation write raises a duplicate key error |
 
@@ -68,4 +69,5 @@ The list below covers where they differ.
 - Project secrets use a `branch` parameter, and group secrets use a `protected` parameter, with different validation and a different metadata key.
 - Project secrets managers give default secret management permissions to the Owner, Maintainer, and Developer roles, and group secrets managers give them to the Owner role only. Developers get `read` and `create`, so they can add a secret but cannot change one that already exists. The project and group difference is a product decision.
 - Destroy and project transfer are per-record, and group transfer is bulk.
+- CI/CD variable migration suggestions (`ciVariablesSecretsMigration`) exist for projects only. Group variables come in a later iteration of the migration workflow, with their own GraphQL types next to the project ones.
 - Project and group share the same secret update order, and both provision Common Expression Language (CEL) roles only. A change that adds a new difference needs a stated reason.

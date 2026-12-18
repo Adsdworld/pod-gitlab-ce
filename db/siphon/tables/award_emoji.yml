@@ -5,6 +5,15 @@ replication_targets:
   - name: clickhouse_main
     target: siphon_award_emoji
     priority: 100
+    consistency_checks:
+      - identifier: award_emoji
+        columns:
+          - awardable_id
+          - awardable_type
+          - id
+          - name
+          - updated_at
+          - user_id
     dedup_by:
       - id
     reconcile:

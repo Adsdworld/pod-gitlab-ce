@@ -9,11 +9,17 @@ module Gitlab
           # if some of these files are still there, we don't need them in the backup
           LEGACY_PAGES_TMP_PATH = '@pages.tmp'
 
-          def self.id = 'pages'
+          def self.id
+            'pages'
+          end
 
-          def human_name = 'Pages'
+          def human_name
+            'Pages'
+          end
 
-          def destination_path = 'pages.tar.gz'
+          def destination_path
+            'pages.tar.gz'
+          end
 
           private
 
@@ -21,7 +27,9 @@ module Gitlab
             Gitlab::Backup::Cli::Targets::Files.new(context, storage_path, excludes: [LEGACY_PAGES_TMP_PATH])
           end
 
-          def storage_path = context.pages_path
+          def storage_path
+            context.pages_path
+          end
         end
       end
     end

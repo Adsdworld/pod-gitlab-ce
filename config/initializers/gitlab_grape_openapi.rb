@@ -116,7 +116,8 @@ Gitlab::GrapeOpenapi.configure do |config|
     'Packages nuget' => 'Packages: NuGet',
     'Packages pypi' => 'Packages: PyPi',
     'Packages rpm' => 'Packages: RPM',
-    'Packages rubygem' => 'Packages: RubyGem'
+    'Packages rubygem' => 'Packages: RubyGem',
+    'Packages swift' => 'Packages: Swift'
   }.freeze
 
   # CONFIGURE COERCER MAPPINGS
@@ -175,6 +176,7 @@ Gitlab::GrapeOpenapi.configure do |config|
     'API::Internal::Ci::JobRouter', # GitLab agent server (KAS), for runners
     'API::Internal::ErrorTracking', # Error tracking backend
     'API::Internal::Gitaly', # Gitaly
+    'API::Internal::Gitway', # gitway
     'API::Internal::Kubernetes', # GitLab agent server (KAS), for agentk
     'API::Internal::Lfs', # GitLab Shell
     'API::Internal::MailRoom', # mail_room

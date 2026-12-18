@@ -29,6 +29,11 @@
       "minimum": 0,
       "description": "Number of unauthenticated requests allowed to the GET /autocomplete/users endpoint."
     },
+    "bitbucket_server_import_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of Bitbucket Server repository list requests a user can make per minute when importing. Set to 0 to disable the limit."
+    },
     "concurrent_bitbucket_import_jobs_limit": {
       "type": "integer",
       "minimum": 1,
@@ -53,6 +58,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Maximum number of Git pushes every minute to one project, over HTTPS and SSH. Set to 0 to disable the limit."
+    },
+    "gitea_import_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of Gitea repository list requests a user can make per minute when importing. Set to 0 to disable the limit."
     },
     "github_gists_import_limit": {
       "type": "integer",
@@ -79,6 +89,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Number of requests allowed to the POST /api/v4/organizations endpoint."
+    },
+    "delete_merged_branches_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests allowed per minute per user to delete merged branches, through the API or the UI. Set to 0 to disable the limit."
     },
     "cross_reference_checks_limit": {
       "type": "integer",
@@ -220,6 +235,16 @@
       "minimum": 0,
       "description": "Number of commits with stats allowed from the GET /api/v4/projects/:id/repository/commits endpoint per minute, per user or IP address. A with_stats request costs the number of commits returned; a request that uses the all parameter costs 3 more."
     },
+    "project_repositories_compare_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests allowed to the GET /api/v4/projects/:id/repository/compare endpoint per user."
+    },
+    "project_repositories_compare_unauthenticated_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of unauthenticated requests allowed to the GET /api/v4/projects/:id/repository/compare endpoint per IP address."
+    },
     "projects_api_limit": {
       "type": "integer",
       "minimum": 0,
@@ -229,6 +254,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Number of requests allowed to the GET /api/v4/projects/:id/members/all endpoint."
+    },
+    "project_export_limit_per_root_namespace": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests allowed to start a project export per top-level namespace in a 10-minute period, across all its projects."
     },
     "project_relations_export_download_limit": {
       "type": "integer",
@@ -347,6 +377,11 @@
       "minimum": 0,
       "description": "Number of project or group members a user can delete per minute."
     },
+    "merge_requests_update_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of merge request updates a user can make per minute."
+    },
     "milestone_destroy_limit": {
       "type": "integer",
       "minimum": 0,
@@ -462,15 +497,70 @@
       "minimum": 0,
       "description": "Number of requests allowed to /api/v4/virtual_registries/packages/:package_format/:id/* endpoints."
     },
+    "dast_configuration_show_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of DAST configuration page views allowed per user per minute. Set to 0 to disable the limit."
+    },
+    "scanned_resources_artifacts_count_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of DAST and API fuzzing artifacts parsed for a pipeline's scanned resources. Set to 0 to disable the limit."
+    },
+    "scanned_resources_artifacts_size_limit_megabytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum total size, in megabytes, of DAST and API fuzzing artifacts parsed for a pipeline's scanned resources. Set to 0 to disable the limit."
+    },
+    "scanned_resources_csv_download_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of scanned resources CSV downloads allowed per user per minute. Set to 0 to disable the limit."
+    },
+    "scanned_resources_pipelines_query_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of pipelines whose scanned resources a user can request through GraphQL per minute. Set to 0 to disable the limit."
+    },
+    "vulnerability_bulk_dismiss_per_minute_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of vulnerabilitiesDismiss GraphQL mutation calls allowed per user per minute. Set to 0 to disable the limit."
+    },
+    "vulnerability_bulk_dismiss_per_hour_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of vulnerabilitiesDismiss GraphQL mutation calls allowed per user per hour. Set to 0 to disable the limit."
+    },
     "insights_query_limit": {
       "type": "integer",
       "minimum": 0,
       "description": "Number of Insights chart queries allowed per user or IP address per group or project per minute. Set to 0 to disable the limit."
     },
+    "preview_billable_user_change_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of billable user change previews a user can request through GraphQL per minute. Set to 0 to disable the limit."
+    },
     "merge_train_removal_limit_per_user": {
       "type": "integer",
       "minimum": 0,
       "description": "Maximum number of merge requests a user can remove from merge trains per minute. Set to 0 to disable the limit."
+    },
+    "vulnerability_severity_override_per_minute_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of vulnerabilitiesSeverityOverride GraphQL mutation calls allowed per user per minute. Set to 0 to disable the limit."
+    },
+    "vulnerability_severity_override_per_hour_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of vulnerabilitiesSeverityOverride GraphQL mutation calls allowed per user per hour. Set to 0 to disable the limit."
+    },
+    "issues_analytics_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of issue analytics chart requests a user can make every minute in a group or project. For unauthenticated requests, the limit applies to each IP address. Set to 0 to disable the limit."
     },
     "orbit_query_limit": {
       "type": "integer",
@@ -524,6 +614,16 @@
       "minimum": 0,
       "description": "Number of budget cap mutation calls allowed per user per day. Set to 0 to disable the limit."
     },
+    "subscriptions_payment_form_per_hour_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of payment form requests allowed per hour per authenticated user, or per IP address during identity verification. Set to 0 to disable the limit."
+    },
+    "subscriptions_validate_payment_method_per_hour_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of payment method validation requests allowed per hour per authenticated user, or per IP address during identity verification. Set to 0 to disable the limit."
+    },
     "credits_usage_per_minute_limit": {
       "type": "integer",
       "minimum": 0,
@@ -539,11 +639,66 @@
       "minimum": 0,
       "description": "Number of creditsUsage requests allowed per user per day. Set to 0 to disable the limit."
     },
+    "ci_minutes_usage_projects_per_minute_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of ciMinutesUsage requests that select projects allowed per user per minute. Set to 0 to disable the limit."
+    },
+    "ci_minutes_usage_projects_per_hour_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of ciMinutesUsage requests that select projects allowed per user per hour. Set to 0 to disable the limit."
+    },
+    "trial_create_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of trial creation requests allowed per user per hour. Set to 0 to disable the limit."
+    },
+    "hand_raise_lead_create_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of hand-raise lead requests allowed per user per hour. Set to 0 to disable the limit."
+    },
+    "user_add_on_assignment_bulk_create_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of userAddOnAssignmentBulkCreate mutation calls allowed per user per minute. Set to 0 to disable the limit."
+    },
+    "billed_users_scan_per_minute_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests that calculate billable users, allowed per user per top-level group per minute. Set to 0 to disable the limit."
+    },
+    "billed_users_scan_per_hour_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests that calculate billable users, allowed per user per top-level group per hour. Set to 0 to disable the limit."
+    },
+    "billed_users_scan_per_day_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests that calculate billable users, allowed per user per top-level group per day. Set to 0 to disable the limit."
+    },
+    "seat_usage_export_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of seat usage CSV exports allowed per user per top-level group per hour. Set to 0 to disable the limit."
+    },
+    "third_party_agents_direct_access_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests allowed to the POST /ai/third_party_agents/direct_access endpoint per user per minute. Set to 0 to disable the limit."
+    },
+    "duo_agent_platform_concurrent_sessions_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of concurrent active GitLab Duo Agent Platform sessions on the instance. Set to 0 to disable the limit."
+    },
     "service_desk_paid_namespace_probation_days": {
       "type": "integer",
       "minimum": 0,
       "maximum": 365,
-      "description": "Number of days a newly paid top-level namespace keeps the free plan Service Desk email rate limits. Set to 0 to disable the probation."
+      "description": "Unused. Kept so a stored value stays valid until the key is removed from the schema in a later milestone."
     },
     "pipeline_limit_per_user": {
       "type": "integer",
@@ -575,6 +730,21 @@
       "minimum": 0,
       "description": "Number of release create and update requests a user can make per minute. Set to 0 to disable the limit."
     },
+    "repository_read_request_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of repository read requests per minute for each user (default is 0). Set to 0 to disable throttling. Requests over the limit are logged but not rejected unless the enforce_repository_read_rate_limit feature flag is enabled."
+    },
+    "repository_read_request_limit_unauthenticated": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of unauthenticated repository read requests per minute for each IP address (default is 0). Set to 0 to disable throttling. Requests over the limit are logged but not rejected unless the enforce_repository_read_rate_limit feature flag is enabled."
+    },
+    "repository_read_request_limit_unauthenticated_per_namespace": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of unauthenticated repository read requests per minute for each top-level namespace (default is 0). Set to 0 to disable throttling. Requests over the limit are logged but not rejected unless the enforce_repository_read_rate_limit feature flag is enabled."
+    },
     "group_hooks_create_limit": {
       "type": "integer",
       "minimum": 0,
@@ -584,6 +754,31 @@
       "type": "integer",
       "minimum": 0,
       "description": "Number of thread resolve and unresolve requests a user can make per minute. Set to 0 to disable the limit."
+    },
+    "merge_request_branches_autocomplete_request_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of merge request source and target branch autocomplete requests a user can make per minute. Set to 0 to disable the limit."
+    },
+    "merge_request_branches_autocomplete_unauthenticated_request_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of merge request source and target branch autocomplete requests an unauthenticated user can make per minute for each IP address. Set to 0 to disable the limit."
+    },
+    "merge_request_closes_issues_request_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of requests to list the issues a merge request closes that a user, or an IP address for unauthenticated requests, can make per minute. Applies to projects with an external issue tracker. Set to 0 to disable the limit."
+    },
+    "merge_request_diff_download_request_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of merge request .diff and .patch downloads a user, or an IP address for unauthenticated requests, can make per minute. Set to 0 to disable the limit."
+    },
+    "merge_request_notes_index_unauthenticated_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of merge request notes polling requests an IP address can make per minute without signing in. Set to 0 to disable the limit."
     },
     "merge_requests_create_limit": {
       "type": "integer",
@@ -600,6 +795,11 @@
       "minimum": 0,
       "description": "Maximum number of bytes of feature flag user lists a user can write per minute. Set to 0 to disable the limit."
     },
+    "merge_requests_merge_ref_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of merge ref requests a user or IP address can make per minute. Set to 0 to disable the limit."
+    },
     "merge_requests_rebase_limit": {
       "type": "integer",
       "minimum": 0,
@@ -610,6 +810,11 @@
       "minimum": 0,
       "description": "Number of draft notes a user can create per minute. Set to 0 to disable the limit."
     },
+    "notes_update_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of note edits a user can make per minute. Set to 0 to disable the limit."
+    },
     "pages_domain_create_limit": {
       "type": "integer",
       "minimum": 0,
@@ -619,6 +824,21 @@
       "type": "integer",
       "minimum": 0,
       "description": "Number of Pages custom domain verification requests a user can make per minute. Set to 0 to disable the limit."
+    },
+    "merge_requests_read_diffs_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of merge request changes, diffs, raw diffs, and diff version API requests a user or IP address can make per minute. Set to 0 to disable the limit."
+    },
+    "project_value_stream_analytics_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of project value stream analytics requests a user or IP address can make per minute for each project. Set to 0 to disable the limit."
+    },
+    "value_stream_stage_metrics_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of value stream stage metrics a user or IP address can load per minute in GraphQL. Set to 0 to disable the limit."
     },
     "project_hooks_create_limit": {
       "type": "integer",
@@ -655,6 +875,16 @@
       "minimum": 0,
       "description": "Number of requests a user, or an IP address for unauthenticated requests, can make per minute to the merge request diff resources the Changes page loads (diffs_stream, diffs_stats, diff_files_metadata). Set to 0 to disable the limit."
     },
+    "graphql_participant_fields_request_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of GraphQL requests a user, or an IP address for unauthenticated requests, can make per minute that resolve the participants and subscribed fields more than 20 times in total. Set to 0 to disable the limit."
+    },
+    "participant_walk_seconds_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of seconds a user, or an IP address for unauthenticated requests, can spend per minute finding the participants of issues and work items in REST API requests. Set to 0 to disable the limit."
+    },
     "work_item_hierarchy_add_children_limit": {
       "type": "integer",
       "minimum": 0,
@@ -664,6 +894,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Number of issue, epic, and work item updates allowed per user every minute."
+    },
+    "track_namespace_visits_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of group and project visits tracked per user every minute."
     }
   }
 }

@@ -54,7 +54,7 @@ export default {
   mounted() {
     Mousetrap.bind(keysFor(SIDEBAR_CLOSE_WIDGET), this.stopEditing);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     Mousetrap.unbind(keysFor(SIDEBAR_CLOSE_WIDGET));
   },
   methods: {
@@ -62,14 +62,16 @@ export default {
       this.editing = true;
       this.$emit('start-editing');
     },
-    stopEditing({ target } = {}) {
-      // This prevents the v-outside directive from treating a
-      // click on the datepicker dropdown as an outside click
-      if (target?.classList.contains('pika-select')) {
-        return;
-      }
+    stopEditing() {
       this.editing = false;
       this.$emit('stop-editing');
+    },
+    onClickOutside({ target }) {
+      // Datepicker calendars with container="body" render outside this element
+      if (target?.closest?.('.gl-datepicker-theme')) {
+        return;
+      }
+      this.stopEditing();
     },
   },
 };
@@ -85,7 +87,7 @@ export default {
       <gl-button
         v-if="canUpdate && !editing"
         key="edit-button"
-        v-gl-tooltip.viewport.html
+        v-gl-tooltip.html
         class="shortcut-sidebar-dropdown-toggle gl-ml-auto gl-shrink-0"
         category="tertiary"
         :disabled="isUpdating"
@@ -109,7 +111,7 @@ export default {
         {{ __('Apply') }}
       </gl-button>
     </div>
-    <div v-if="editing" v-outside="stopEditing">
+    <div v-if="editing" v-outside="onClickOutside">
       <slot name="editing-content" :stop-editing="stopEditing"></slot>
     </div>
     <slot v-else name="content"></slot>

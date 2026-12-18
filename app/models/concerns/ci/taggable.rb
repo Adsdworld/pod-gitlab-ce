@@ -13,7 +13,7 @@ module Ci
       scope :tagged_with, ->(tags, like_search_enabled: false) do
         names = Gitlab::Ci::Tags::Parser.new(tags).parse
 
-        if !like_search_enabled && names.any? && ci_runner_tag_filter_by_tag_ids_enabled?
+        if !like_search_enabled && names.any?
           with_all_tags_by_name(names)
         else
           names
@@ -23,15 +23,10 @@ module Ci
       end
 
       scope :with_tag, ->(name, like_search_enabled: false) do
-        next with_all_tags_by_name([name]) if !like_search_enabled && ci_runner_tag_filter_by_tag_ids_enabled?
+        next with_all_tags_by_name([name]) unless like_search_enabled
 
         query = taggings_join_model.scoped_taggables
-
-        if like_search_enabled
-          query = query.where(tag_id: Tag.where("name LIKE ?", "%#{sanitize_sql_like(name)}%")) # rubocop:disable GitlabSecurity/SqlInjection -- we are sanitizing
-        else
-          query = query.where(tag_id: Tag.where(name: name))
-        end
+          .where(tag_id: Tag.where('name LIKE ?', "%#{sanitize_sql_like(name)}%")) # rubocop:disable GitlabSecurity/SqlInjection -- we are sanitizing
 
         where_exists(query)
       end
@@ -52,12 +47,6 @@ module Ci
       end
     end
 
-    class_methods do
-      def ci_runner_tag_filter_by_tag_ids_enabled?
-        Feature.enabled?(:ci_runner_tag_filter_by_tag_ids, Feature.current_request)
-      end
-    end
-
     def tag_list
       Gitlab::Ci::Tags::TagList.new(context_tags.map(&:name))
     end
@@ -71,7 +60,7 @@ module Ci
 
     def reload(*args)
       clear_memoization(:tag_list)
-      super(*args)
+      super
     end
 
     private

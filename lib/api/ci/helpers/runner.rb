@@ -6,7 +6,7 @@ module API
       module Runner
         include Gitlab::Utils::StrongMemoize
 
-        prepend_mod_with('API::Ci::Helpers::Runner') # rubocop: disable Cop/InjectEnterpriseEditionModule
+        prepend_mod_with('API::Ci::Helpers::Runner') # rubocop: disable Cop/InjectEnterpriseEditionModule -- legacy placement
 
         JOB_TOKEN_HEADER = 'HTTP_JOB_TOKEN'
         JOB_TOKEN_PARAM = :token
@@ -81,8 +81,7 @@ module API
 
             # A runner has at most one legacy manager, so it doesn't count toward the limit,
             # and requests without a system_id, such as token resets, aren't rejected by it.
-            if current_runner && system_xid.to_s != LEGACY_SYSTEM_XID &&
-                (runner_manager_creation_ceiling_enabled? || runner_manager_creation_limit_enabled?)
+            if current_runner && system_xid.to_s != LEGACY_SYSTEM_XID
               current_runner.ensure_manager(
                 system_xid,
                 before_creating: -> { check_runner_manager_creation_allowed!(system_xid) }
@@ -95,7 +94,7 @@ module API
 
         def check_runner_manager_creation_allowed!(system_xid)
           check_runner_manager_creation_ceiling!(system_xid) if runner_manager_creation_ceiling_enabled?
-          check_runner_manager_creation_limit!(system_xid) if runner_manager_creation_limit_enabled?
+          check_runner_manager_creation_limit!(system_xid)
         end
 
         def runner_manager_creation_ceiling_enabled?
@@ -128,17 +127,10 @@ module API
           )
         end
 
-        def runner_manager_creation_limit_enabled?
-          Feature.enabled?(:log_runner_manager_creation_limit, :instance) ||
-            Feature.enabled?(:enforce_runner_manager_creation_limit, current_runner)
-        end
-
         def check_runner_manager_creation_limit!(system_xid)
           return unless ::Gitlab::ApplicationRateLimiter.throttled?(
             :runner_manager_creation, scope: { ci_runner: current_runner }
           )
-
-          enforced = Feature.enabled?(:enforce_runner_manager_creation_limit, current_runner)
 
           Gitlab::AppJsonLogger.info(
             message: 'Runner manager creation limit exceeded',
@@ -146,11 +138,8 @@ module API
             runner_type: current_runner.runner_type,
             system_xid: system_xid.to_s.truncate(64),
             path: request.path,
-            limit: Gitlab::CurrentSettings.runner_manager_creation_limit,
-            enforced: enforced
+            limit: Gitlab::CurrentSettings.runner_manager_creation_limit
           )
-
-          return unless enforced
 
           ::Gitlab::ApplicationRateLimiter.log_request(request, :runner_manager_creation_request_limit, nil)
 
@@ -172,7 +161,8 @@ module API
 
         # HTTP status codes to terminate the job on GitLab Runner:
         # - 403
-        def authenticate_job!(heartbeat_runner: false, fail_on_expired_token: false)
+        def authenticate_job!(
+          heartbeat_runner: false, fail_on_expired_token: false, accept_job_scoped_runner_token: false)
           # 404 is not returned here because we want to terminate the job if it's
           # running. A 404 can be returned from anywhere in the networking stack which is why
           # we are explicit about a 403, we should improve this in
@@ -181,7 +171,7 @@ module API
 
           # Ensure we go through the Ci::AuthJobFinder as part of this authentication
           begin
-            job = job_from_token
+            job = job_from_token(accept_job_scoped_runner_token: accept_job_scoped_runner_token)
 
             forbidden! unless job
           rescue ::Ci::AuthJobFinder::DeletedProjectError => e
@@ -208,6 +198,13 @@ module API
             end
 
             job_forbidden!(e.job, 'Job token has expired')
+          end
+
+          if accept_job_scoped_runner_token &&
+              Feature.enabled?(:ci_job_scoped_runner_token_enforcement, job.runner) &&
+              missing_required_job_scoped_runner_token?(job)
+            log_job_auth_failure(job, 'job_scoped_runner_token_required')
+            forbidden!('Job-scoped runner token is required')
           end
 
           # Make sure that composite identity is propagated to `PipelineProcessWorker`
@@ -268,21 +265,49 @@ module API
           @job_token ||= (params[JOB_TOKEN_PARAM] || env[JOB_TOKEN_HEADER]).to_s
         end
 
-        def job_from_token
-          return unless current_job
-
-          found_job = ::Ci::AuthJobFinder.new(token: job_token).execute!
-
-          return unless found_job
-
-          unless current_job == found_job
-            log_job_auth_failure(found_job, 'job_token_mismatch')
-            return
-          end
-
-          current_job
+        def job_scoped_runner_token
+          env[::Ci::JobScopedRunnerToken::HEADER].to_s
         end
-        strong_memoize_attr :job_from_token
+
+        def job_credential
+          job_scoped_runner_token.presence || job_token
+        end
+
+        def job_from_token(accept_job_scoped_runner_token: false)
+          strong_memoize_with(:job_from_token, accept_job_scoped_runner_token) do
+            found_job = job_auth_finder(accept_job_scoped_runner_token).execute!
+
+            next unless found_job
+
+            unless current_job == found_job
+              log_job_auth_failure(found_job, 'job_token_mismatch')
+              next
+            end
+
+            current_job
+          end
+        end
+
+        def job_auth_finder(accept_job_scoped_runner_token)
+          return ::Ci::AuthJobFinder.new(token: job_token) unless accept_job_scoped_runner_token
+
+          if job_scoped_runner_token.present?
+            ::Current.token_info = { token_type: 'JobScopedRunnerToken' }
+            ::Ci::JobScopedRunnerTokenAuthFinder.new(token: job_scoped_runner_token)
+          else
+            ::Current.token_info = { token_type: 'CiJobToken' }
+            ::Ci::AuthJobFinder.new(token: job_token)
+          end
+        end
+
+        def missing_required_job_scoped_runner_token?(job)
+          return false if job_scoped_runner_token.present?
+
+          ::Ci::JobScopedRunnerToken.required?(job)
+        rescue ::Redis::BaseError, ::RedisClient::Error, ::ConnectionPool::TimeoutError => e
+          ::Gitlab::ErrorTracking.log_exception(e, job_id: job.id)
+          false
+        end
 
         def job_forbidden!(job, reason)
           header 'Job-Status', job.status
@@ -331,8 +356,7 @@ module API
 
         private
 
-        # rubocop:disable Gitlab/AvoidCurrentOrganization -- Runner API does not go
-        # through standard set_current_organization
+        # @note Runner API does not go through standard set_current_organization
         def set_current_organization_from_runner(runner)
           return if ::Current.organization_assigned
           return if runner.nil? || runner.instance_type?
@@ -353,7 +377,6 @@ module API
 
           check_organization_maintenance_mode!
         end
-        # rubocop:enable Gitlab/AvoidCurrentOrganization
 
         def processing_on_runner?(job)
           job.running? || job.canceling?

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'User edits snippet', :js, feature_category: :source_code_management, quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/580358' do
+RSpec.describe 'User edits snippet', :js, feature_category: :source_code_management do
   include DropzoneHelper
   include Features::SnippetSpecHelpers
 
@@ -12,12 +12,14 @@ RSpec.describe 'User edits snippet', :js, feature_category: :source_code_managem
   let_it_be_with_reload(:snippet) do
     create(
       :personal_snippet,
-      :repository,
+      :empty_repo,
       :public,
       file_name: file_name,
       content: content,
       author: user
-    )
+    ).tap do |snippet|
+      snippet.repository.create_file(user, file_name, content, message: 'Add file', branch_name: snippet.default_branch)
+    end
   end
 
   before do
@@ -32,23 +34,23 @@ RSpec.describe 'User edits snippet', :js, feature_category: :source_code_managem
 
     aggregate_failures do
       expect(snippet_get_first_blob_path).to eq blob.path
-      expect(snippet_get_first_blob_value).to have_content(blob.data.strip)
+      expect(snippet_get_first_blob_value).to have_text(blob.data.strip)
     end
   end
 
   it 'updates the snippet' do
     snippet_fill_in_title('New Snippet Title')
-    expect(page).not_to have_selector('.gl-spinner')
+    expect(page).to have_no_css('.gl-spinner')
 
     click_button('Save changes')
     wait_for_requests
 
-    expect(page).to have_content('New Snippet Title')
+    expect(page).to have_text('New Snippet Title')
   end
 
   it 'updates the snippet with files attached' do
     dropzone_file Rails.root.join('spec', 'fixtures', 'banana_sample.gif')
-    expect(snippet_description_value).to have_content('banana_sample')
+    expect(snippet_description_value).to have_text('banana_sample')
 
     click_button('Save changes')
     wait_for_requests
@@ -63,8 +65,8 @@ RSpec.describe 'User edits snippet', :js, feature_category: :source_code_managem
     click_button 'Save changes'
     wait_for_requests
 
-    expect(page).to have_selector('[data-testid="shield-icon"]')
-    expect(page).to have_no_selector('[data-testid="lock-icon"]')
+    expect(page).to have_css('[data-testid="shield-icon"]')
+    expect(page).to have_no_css('[data-testid="lock-icon"]')
   end
 
   it 'updates the snippet to make it public' do
@@ -73,8 +75,8 @@ RSpec.describe 'User edits snippet', :js, feature_category: :source_code_managem
     click_button 'Save changes'
     wait_for_requests
 
-    expect(page).to have_selector('[data-testid="earth-icon"]')
-    expect(page).to have_no_selector('[data-testid="lock-icon"]')
+    expect(page).to have_css('[data-testid="earth-icon"]')
+    expect(page).to have_no_css('[data-testid="lock-icon"]')
   end
 
   context 'when the git operation fails' do
@@ -89,8 +91,8 @@ RSpec.describe 'User edits snippet', :js, feature_category: :source_code_managem
     end
 
     it 'renders edit page and displays the error' do
-      expect(page.find('.flash-container')).to have_content('Error updating the snippet - Error Message')
-      expect(page).to have_content('Edit snippet')
+      expect(page.find('.flash-container')).to have_text('Error updating the snippet - Error Message')
+      expect(page).to have_text('Edit snippet')
     end
   end
 end

@@ -13,7 +13,7 @@ module SystemCheck
       def check?
         # If tmp upload dir has incorrect permissions, assume others do as well
         # Verify drwx------ permissions
-        File.stat(upload_path_tmp).mode == 040700 && File.owned?(upload_path_tmp)
+        File.stat(upload_path_tmp).mode == 0o40700 && File.owned?(upload_path_tmp)
       end
 
       def show_error

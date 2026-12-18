@@ -209,13 +209,17 @@ export default {
     },
     modalTitle() {
       return this.hasOneItem(this.filesToDelete)
-        ? this.$options.i18n.deleteFileModalTitle
-        : this.$options.i18n.deleteFilesModalTitle;
+        ? s__('PackageRegistry|Delete package asset')
+        : s__('PackageRegistry|Delete %{count} assets');
     },
     modalDescription() {
       return this.hasOneItem(this.filesToDelete)
-        ? this.$options.i18n.deleteFileModalContent
-        : this.$options.i18n.deleteFilesModalContent;
+        ? s__(
+            'PackageRegistry|You are about to delete %{filename}. This is a destructive action that may render your package unusable. Are you sure?',
+          )
+        : s__(
+            'PackageRegistry|You are about to delete %{count} assets. This operation is irreversible.',
+          );
     },
   },
   methods: {
@@ -342,17 +346,6 @@ export default {
     },
   },
   i18n: {
-    deleteFile: s__('PackageRegistry|Delete asset'),
-    deleteFileModalTitle: s__('PackageRegistry|Delete package asset'),
-    deleteFileModalContent: s__(
-      'PackageRegistry|You are about to delete %{filename}. This is a destructive action that may render your package unusable. Are you sure?',
-    ),
-    deleteFilesModalTitle: s__('PackageRegistry|Delete %{count} assets'),
-    deleteFilesModalContent: s__(
-      'PackageRegistry|You are about to delete %{count} assets. This operation is irreversible.',
-    ),
-    deleteSelected: s__('PackageRegistry|Delete selected'),
-    moreActionsText: __('More actions'),
     fetchPackageFilesErrorMessage: FETCH_PACKAGE_FILES_ERROR_MESSAGE,
   },
   modal: {
@@ -388,7 +381,7 @@ export default {
         data-testid="delete-selected"
         @click="handleFileDeleteSelected"
       >
-        {{ $options.i18n.deleteSelected }}
+        {{ s__('PackageRegistry|Delete selected') }}
       </gl-button>
     </template>
 
@@ -476,7 +469,7 @@ export default {
             icon="ellipsis_v"
             placement="bottom-end"
             class="!-gl-my-3"
-            :toggle-text="$options.i18n.moreActionsText"
+            :toggle-text="__('More actions')"
             text-sr-only
             no-caret
           >
@@ -486,7 +479,7 @@ export default {
               @action="handleFileDelete([item])"
             >
               <template #list-item>
-                {{ $options.i18n.deleteFile }}
+                {{ s__('PackageRegistry|Delete asset') }}
               </template>
             </gl-disclosure-dropdown-item>
           </gl-disclosure-dropdown>

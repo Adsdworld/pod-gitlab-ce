@@ -6,7 +6,6 @@ import { isValidDate, localeDateFormat } from '~/lib/utils/datetime_utility';
 import {
   DATE_RANGE_CUSTOM_VALUE,
   DEFAULT_DROPDOWN_DATE_RANGES,
-  NUMBER_OF_DAYS_SELECTED,
 } from '~/analytics/shared/constants';
 import { s__, sprintf } from '~/locale';
 
@@ -123,7 +122,6 @@ export default {
     value: DATE_RANGE_CUSTOM_VALUE,
   },
   i18n: {
-    daysSelected: NUMBER_OF_DAYS_SELECTED,
     label: s__('Analytics|Date range'),
     ariaLabel: (selected) => sprintf(s__('Analytics|Date range %{selected}'), { selected }),
   },

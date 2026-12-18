@@ -36,6 +36,7 @@ RSpec.describe DropCiFinishedPipelinesAggregationShadowTables, :click_house, fea
           )
           ENGINE = AggregatingMergeTree()
           ORDER BY (started_at_bucket, path, status, source, ref)
+          #{migration.allow_dimensions_outside_sorting_key}
         SQL
       end
     end

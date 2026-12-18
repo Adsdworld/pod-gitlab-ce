@@ -8,6 +8,18 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
   let(:worker_with_concurrency_limit) { Releases::CreateEvidenceWorker }
   let(:concurrent_workers) { 5 }
 
+  it 'retains the target default on another shard when target routing is disabled', :aggregate_failures do
+    stub_feature_flags(sidekiq_resume_worker_target_routing: false)
+    allow(worker_with_concurrency_limit).to receive(:configured_concurrency_limit).and_return(nil)
+    stub_env('GITLAB_SIDEKIQ_MAX_REPLICAS', 10)
+    stub_env('SIDEKIQ_CONCURRENCY', 10)
+    allow(Sidekiq.default_configuration.default_capsule).to receive(:queues).and_return(['other_queue'])
+
+    expect(worker.send(:worker_limit, worker_with_concurrency_limit))
+      .to eq(worker_with_concurrency_limit.get_concurrency_limit)
+    expect(worker.send(:worker_limit, worker_with_concurrency_limit)).to be_positive
+  end
+
   describe '#perform' do
     before do
       stub_feature_flags("sidekiq_concurrency_limit_use_free_slots_#{worker_with_concurrency_limit.name}" => false)
@@ -96,6 +108,7 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
           after do
             with_shard_client do
               Sidekiq::Queue.new("other_queue").clear
+              Sidekiq::ScheduledSet.new.clear
             end
           end
 
@@ -113,6 +126,62 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
                 expect(queue.size).to eq(1)
                 expect(queue.first['class']).to eq(described_class.name)
                 expect(queue.first['args']).to eq([worker_with_concurrency_limit.name])
+              end
+            end
+          end
+
+          context 'when promoting a delayed reschedule', :freeze_time do
+            let(:poller_config) { Sidekiq::Config.new }
+
+            before do
+              poller_config.redis = Gitlab::Redis::Queues.instances.fetch(test_shard_name).params
+              allow(worker_with_concurrency_limit).to receive(:get_sidekiq_options)
+                .and_return({ 'store' => test_shard_name, 'queue' => 'other_queue' })
+            end
+
+            it 'promotes onto the target queue in the target Redis store', :aggregate_failures do
+              Sidekiq::Testing.disable! do
+                worker.send(:reschedule, worker_with_concurrency_limit)
+
+                travel 2.seconds
+                # The poller reads its configured Redis directly, outside a routed client block.
+                Gitlab::SidekiqSharding::Validator.allow_unrouted_sidekiq_calls do
+                  Gitlab::SidekiqSharding::ScheduledEnq.new(poller_config).enqueue_jobs
+                end
+
+                with_shard_client do
+                  expect(Sidekiq::ScheduledSet.new.size).to eq(0)
+                  job = Sidekiq::Queue.new('other_queue').first
+                  expect(job.klass).to eq(described_class.name)
+                  expect(job.args).to eq([worker_with_concurrency_limit.name])
+                end
+              end
+            end
+
+            it 'follows queue and store changes made after scheduling', :aggregate_failures do
+              Sidekiq::Testing.disable! do
+                worker.send(:reschedule, worker_with_concurrency_limit)
+                allow(worker_with_concurrency_limit).to receive(:get_sidekiq_options)
+                  .and_return({ 'store' => 'main', 'queue' => 'migrated_queue' })
+
+                travel 2.seconds
+                # The poller reads its configured Redis directly, outside a routed client block.
+                Gitlab::SidekiqSharding::Validator.allow_unrouted_sidekiq_calls do
+                  Gitlab::SidekiqSharding::ScheduledEnq.new(poller_config).enqueue_jobs
+                end
+
+                with_shard_client do
+                  expect(Sidekiq::ScheduledSet.new.size).to eq(0)
+                  expect(Sidekiq::Queue.new('other_queue').size).to eq(0)
+                end
+
+                Gitlab::SidekiqSharding::Validator.allow_unrouted_sidekiq_calls do
+                  queue = Sidekiq::Queue.new('migrated_queue')
+                  expect(queue.size).to eq(1)
+                  expect(queue.first.klass).to eq(described_class.name)
+                  expect(queue.first.args).to eq([worker_with_concurrency_limit.name])
+                  queue.clear
+                end
               end
             end
           end
@@ -150,6 +219,16 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
 
     context 'when worker_name is present' do
       subject(:perform) { worker.perform(worker_with_concurrency_limit.name) }
+
+      def reschedule_job_to(queue)
+        hash_including(
+          'class' => described_class,
+          'args' => [worker_with_concurrency_limit.name],
+          'queue' => queue,
+          'at' => a_value_within(1).of(described_class::RESCHEDULE_DELAY.from_now.to_f),
+          'routing_worker' => worker_with_concurrency_limit.name
+        )
+      end
 
       context 'when the worker class cannot be found' do
         subject(:perform) { worker.perform('NonExistentWorker') }
@@ -221,7 +300,7 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
           end
 
           it 'does not reschedule itself' do
-            expect(Sidekiq::Client).not_to receive(:enqueue_to_in)
+            expect(Sidekiq::Client).not_to receive(:push)
 
             perform
           end
@@ -300,7 +379,7 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
           end
 
           it 'waits for the cron instead of rescheduling itself' do
-            expect(Sidekiq::Client).not_to receive(:enqueue_to_in)
+            expect(Sidekiq::Client).not_to receive(:push)
 
             perform
           end
@@ -314,9 +393,8 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
             it 'reschedules itself without resuming', :aggregate_failures do
               expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService)
                 .not_to receive(:resume_processing!)
-              expect(Sidekiq::Client).to receive(:enqueue_to_in).with(
-                ::Gitlab::SidekiqConfig::WorkerRouter.global.route(worker_with_concurrency_limit),
-                described_class::RESCHEDULE_DELAY, described_class, worker_with_concurrency_limit.name)
+              expect(Sidekiq::Client).to receive(:push).with(
+                reschedule_job_to(::Gitlab::SidekiqConfig::WorkerRouter.global.route(worker_with_concurrency_limit)))
 
               perform
             end
@@ -339,13 +417,12 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
             expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService)
               .to receive(:resume_processing!)
                 .with(worker_with_concurrency_limit.name)
-            expect(Sidekiq::Client).to receive(:enqueue_to_in).with('another_queue', described_class::RESCHEDULE_DELAY,
-              described_class, worker_with_concurrency_limit.name)
+            expect(Sidekiq::Client).to receive(:push).with(reschedule_job_to('another_queue'))
 
             perform
           end
 
-          it 'schedules the job to another queue' do
+          it 'schedules the job with the target worker for routing', :aggregate_failures do
             Sidekiq::Testing.disable! { perform }
 
             Gitlab::SidekiqSharding::Validator.allow_unrouted_sidekiq_calls do
@@ -354,6 +431,7 @@ RSpec.describe ConcurrencyLimit::ResumeWorker, feature_category: :scalability do
               expect(job.queue).to eq('another_queue')
               expect(job.klass).to eq('ConcurrencyLimit::ResumeWorker')
               expect(job.args).to eq([worker_with_concurrency_limit.name])
+              expect(job['routing_worker']).to eq(worker_with_concurrency_limit.name)
             end
           end
         end

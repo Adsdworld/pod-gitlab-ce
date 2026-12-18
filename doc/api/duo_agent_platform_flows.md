@@ -25,15 +25,34 @@ such as fixing bugs, writing code, or resolving vulnerabilities.
 - Requirement for a composite identity service account when `start_workflow` is `true` [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/601901) in GitLab 19.4 [with a feature flag](../administration/feature_flags/_index.md) named `enforce_composite_identity_for_api_started_workflows`. Disabled by default.
 - `callback_hook_id` and `client_reference` attributes [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/249147) in GitLab 19.4 [with a feature flag](../administration/feature_flags/_index.md) named `duo_flow_callback_hooks`. Disabled by default.
 - Endpoint [generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/607860) in GitLab 19.5.
+- `409 Conflict` for a SAST vulnerability resolution that is already in progress [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/274422) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `prevent_duplicate_sast_vulnerability_resolutions`. Enabled by default.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/work_items/603689) to return `403 Forbidden` when `start_workflow` is `true` and `workflow_definition` names neither a GitLab flow nor a foundational agent that can run in a CI job in GitLab 19.7.
+- `409 Conflict` for a SAST false positive detection that is already in progress [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276517) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `sast_fp_detection_one_session_per_vulnerability`. Disabled by default.
 
 {{< /history >}}
 
 > [!flag]
 > The requirement for a composite identity service account is controlled by a feature flag.
 > The availability of the `callback_hook_id` and `client_reference` attributes is controlled by a
-> separate feature flag. For more information, see the history.
+> separate feature flag. The refusal of a SAST vulnerability resolution that is already in progress
+> is controlled by another feature flag. The refusal of a SAST false positive detection that is already
+> in progress is controlled by another feature flag. For more information, see the history.
 
 Triggers and starts a new flow.
+
+By default, a flow started through the API can use all agent privileges, including write access
+to Git and the GitLab API. Privileges in `pre_approved_agent_privileges` run without approval.
+
+The request authenticates with an access token, such as a personal access token.
+The flow acts as a service account on behalf of the token's user, with a
+composite identity.
+Anyone who has the token can start flows on behalf of that user.
+To limit exposure:
+
+- Limit `agent_privileges` in the request.
+  For more information, see [List all agent privileges](#list-all-agent-privileges).
+- Set the shortest token expiration that works.
+- Store the token securely.
 
 Prerequisites:
 
@@ -41,6 +60,14 @@ Prerequisites:
   the flow must have a [composite identity](../user/duo_agent_platform/composite_identity.md) service account.
   The service account is either configured for the flow in the AI Catalog, or is the service account behind the request's composite identity.
   Otherwise, GitLab returns `403 Forbidden` and does not start the flow.
+  For example, a request authenticated with a personal access token for a human user cannot start
+  a foundational chat agent, such as `analytics_agent/v1` in `workflow_definition`,
+  because no service account is configured for the agent.
+- If `start_workflow` is `true`, either `ai_catalog_item_consumer_id` or a `workflow_definition`
+  that names a GitLab flow, such as `developer/v1`, or a foundational agent that can run in a
+  CI job, such as `analytics_agent/v1`, must be set.
+  Otherwise, including when `workflow_definition` is not set, GitLab returns
+  `403 Forbidden` with the message `This flow is not available`.
 
 ```plaintext
 POST /ai/duo_workflows/workflows
@@ -88,6 +115,7 @@ attributes:
 | `pre_approved_agent_privileges` | integer array | Privilege IDs the agent can use without asking for approval. |
 | `pre_approved_agent_privileges_names` | string array | Names corresponding to `pre_approved_agent_privileges`. |
 | `project_id` | integer | ID of the associated project. `null` if not set. |
+| `service_account_id` | integer | ID of the service account the flow runs as. `null` if not set. |
 | `status` | string | Current flow status. One of `created`, `running`, `paused`, `finished`, `failed`, `stopped`, `input_required`, `plan_approval_required`, `tool_call_approval_required`, or `idle`. GitLab might add new values. |
 | `summary` | string | Short text summary of the workflow. |
 | `title` | string | Title of the session. |
@@ -104,6 +132,15 @@ GitLab Duo Agent Platform, GitLab returns [`403 Forbidden`](rest/troubleshooting
 ```json
 {
   "message": "403 Forbidden - Identity verification is required to use GitLab Duo Agent Platform"
+}
+```
+
+If the flow requires a composite identity service account and has none, GitLab returns
+`403 Forbidden` with a `message`:
+
+```json
+{
+  "message": "403 Forbidden - A composite identity service account is required to start this workflow."
 }
 ```
 
@@ -126,6 +163,38 @@ If `start_workflow` is `true` and the target project has an empty repository, Gi
 }
 ```
 
+If the `prevent_duplicate_sast_vulnerability_resolutions` feature flag is enabled, the flow resolves
+a SAST vulnerability (`resolve_sast_vulnerability/v1`), and a resolution of that vulnerability is
+already in progress, GitLab returns [`409 Conflict`](rest/troubleshooting.md#status-codes) and
+does not start the flow. A resolution is in progress when a session for it is `created` or
+`running`, or when the vulnerability has an open merge request from a resolution. The `reason` is
+one of:
+
+- `resolution_in_progress`: A session is resolving the vulnerability, or another request is
+  starting one.
+- `resolution_merge_request_open`: The vulnerability has an open merge request from a resolution.
+
+When you can view the session or merge request, the `message` includes its URL:
+
+```json
+{
+  "message": "A session that resolves this vulnerability is already running. Wait for it to finish before you start another resolution. Session: https://gitlab.example.com/my-group/my-project/-/automate/agent-sessions/42",
+  "reason": "resolution_in_progress"
+}
+```
+
+If the `sast_fp_detection_one_session_per_vulnerability` feature flag is enabled, the flow detects
+SAST false positives (`sast_fp_detection/v1`), and a session of that flow is `created` or `running`
+for the vulnerability, GitLab returns [`409 Conflict`](rest/troubleshooting.md#status-codes) with a
+`reason` of `session_in_flight` and does not start the flow:
+
+```json
+{
+  "message": "A session of this flow is already running for this resource.",
+  "reason": "session_in_flight"
+}
+```
+
 ### Look up the consumer ID
 
 Before you can use `ai_catalog_item_consumer_id`, you must use the GraphQL API to retrieve the ID from the [AI Catalog](../user/duo_agent_platform/ai_catalog.md).
@@ -142,7 +211,7 @@ query {
 }
 ```
 
-The `id` field is a Global ID in the format `gid://gitlab/AiCatalogItemConsumer/<numeric_id>`.
+The `id` field is a Global ID in the format `gid://gitlab/Ai::Catalog::ItemConsumer/<numeric_id>`.
 Use the numeric suffix as the `ai_catalog_item_consumer_id` value.
 
 Example request using a built-in flow type:
@@ -183,6 +252,7 @@ Example response:
   "web_url": "https://gitlab.example.com/group/project/-/automate/agent-sessions/1",
   "project_id": 5,
   "namespace_id": null,
+  "service_account_id": 42,
   "agent_privileges": [1, 2, 3, 4, 5, 6],
   "agent_privileges_names": [
     "read_write_files",
@@ -208,6 +278,84 @@ Example response:
   "gitlab_url": "https://gitlab.example.com"
 }
 ```
+
+### Set flow variables
+
+{{< details >}}
+
+- Status: Beta
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/602887) as a [beta](../policy/development_stages_support.md#beta) in GitLab 19.7 [with a flag](../administration/feature_flags/_index.md) named `ai_catalog_flow_variables`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+To pass a credential, such as an API token for an external service, to a catalog-configured flow,
+set a flow variable on the flow with the GraphQL API.
+The variable is available as an environment variable in the jobs of that flow in that project.
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project.
+- The ID of the flow configuration. To get it, see [look up the consumer ID](#look-up-the-consumer-id).
+
+To set flow variables, use the `aiCatalogItemConsumerUpdate` mutation with the `variables` argument.
+For the variable attributes, see
+[`AiCatalogItemConsumerVariableInput`](graphql/reference/input_objects.md#aicatalogitemconsumervariableinput).
+
+```graphql
+mutation {
+  aiCatalogItemConsumerUpdate(input: {
+    id: "gid://gitlab/Ai::Catalog::ItemConsumer/<consumer_id>",
+    variables: [{ key: "SENTRY_TOKEN", value: "<token>", masked: true }]
+  }) {
+    errors
+    itemConsumer { variables { id key masked } }
+  }
+}
+```
+
+To update or delete a variable, pass its `id`, and `destroy: true` to delete it.
+To unmask an existing variable, include its `value` in the same request that sets `masked` to `false`.
+The API never returns the value of a masked variable.
+
+The following rules apply to flow variables:
+
+- Values are stored encrypted.
+- A flow can have at most 20 variables in a project.
+- Values are masked in the job log by default.
+  A masked value must have at least eight characters and no spaces.
+- Adding, changing, or deleting a variable records an audit event.
+  Audit events require GitLab Premium or Ultimate.
+  The audit event never includes the value.
+- Variables apply to one flow in one project.
+  Other flows, and the same flow enabled in another project, do not receive them.
+- You cannot set variables on a flow enabled for a top-level group.
+  Set the variables on the flow in each project that needs them.
+- Names that GitLab, the runner, or the job shell relies on are reserved, such as
+  names that start with `CI_`, `GITLAB_`, `GIT_`, `DUO_`, `FF_`, or `LD_`, or `PATH`,
+  `HOME`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY`.
+  Names are not case-sensitive.
+- When a flow variable has the same name as a CI/CD variable or ID token that GitLab
+  sets for the job, the GitLab value is used.
+  Variables from project integrations, such as Harbor, are the exception:
+  a flow variable with the same name replaces the integration variable.
+- External agents and flows that run only on GitLab-hosted runners do not support flow variables.
+
+Masking hides a value in the job log only. The agent can read every flow variable, so a value
+can reach the session output or the model's context, for example through prompt injection.
+Anyone who can run the flow can also ask the agent to write a value to a comment or a commit.
+Give a flow only the credentials it needs, with the narrowest scope the external service allows.
+
+To let the flow call an external service, add the service's domain to the
+[network policy](../user/duo_agent_platform/environment_sandbox.md#configure-a-network-policy).
 
 ### Check the status of a flow
 
@@ -256,7 +404,11 @@ from the beginning. The original flow is not modified and keeps its `failed` or 
 
 Only project-level flows with a `failed` or `stopped` status can be restarted. Restarting a
 flow with any other status, or a group-level flow, returns `403 Forbidden`. Restarting the same flow again while a restart is still
-in progress returns `409 Conflict`.
+in progress returns `409 Conflict`. If the `prevent_duplicate_sast_vulnerability_resolutions` feature flag
+is enabled, restarting a SAST vulnerability resolution while another resolution of the vulnerability is
+in progress also returns `409 Conflict`, as described in [Trigger a flow](#trigger-a-flow). If the
+`sast_fp_detection_one_session_per_vulnerability` feature flag is enabled, restarting a SAST false positive
+detection while another session of the flow is running for the vulnerability also returns `409 Conflict`.
 
 ```plaintext
 POST /ai/duo_workflows/workflows/:workflow_id/restart

@@ -17,35 +17,50 @@ RSpec.describe Projects::PipelinesController, '(JavaScript fixtures)', type: :co
     sign_in(user)
   end
 
-  it 'pipelines/pipelines.json' do
-    # A pipeline whose sha resolves to no commit.
-    no_commit_pipeline = create(:ci_pipeline, status: :success, project: project, sha: '0000')
-    no_commit_stage = create(:ci_stage, name: 'test', pipeline: no_commit_pipeline, project: project)
-    create(:ci_build, pipeline: no_commit_pipeline, ci_stage: no_commit_stage)
+  context 'with serialized pipelines' do
+    # No endpoint returns all of a project's pipelines in this shape, so serialize them directly.
+    let(:response) do
+      pipelines = Ci::PipelinesFinder.new(project, user).execute
 
-    # A pipeline whose commit has no author.
-    no_author_pipeline = create(:ci_pipeline, project: project, sha: RepoHelpers.another_sample_commit.id)
-    no_author_stage = create(:ci_stage, name: 'test', pipeline: no_author_pipeline, project: project)
-    create(:ci_build, pipeline: no_author_pipeline, ci_stage: no_author_stage)
+      Gitlab::Json.generate(
+        pipelines: PipelineSerializer.new(project: project, current_user: user).represent(
+          pipelines,
+          disable_coverage: true,
+          disable_failed_builds: true,
+          disable_manual_and_scheduled_actions: true,
+          disable_stage_actions: true,
+          preload: true,
+          preload_statuses: false,
+          preload_downstream_statuses: false
+        )
+      )
+    end
 
-    # The latest pipeline: full commit + author, three stages, and two downstream pipelines.
-    pipeline = create(:ci_pipeline, :with_test_reports, project: project, sha: commit.id, user: user)
-    build_stage = create(:ci_stage, name: 'build', pipeline: pipeline, project: project)
-    deploy_stage = create(:ci_stage, name: 'deploy', pipeline: pipeline, project: project)
-    create(:ci_build, pipeline: pipeline, ci_stage: build_stage)
-    create(:ci_build, pipeline: pipeline, ci_stage: pipeline.stage('test'))
-    create(:ci_build, status: :failed, pipeline: pipeline, ci_stage: deploy_stage)
-    create(:ci_sources_pipeline,
-      pipeline: create(:ci_pipeline, :with_job), source_job: create(:ci_bridge, pipeline: pipeline))
-    create(:ci_sources_pipeline,
-      pipeline: create(:ci_pipeline, :with_job), source_job: create(:ci_bridge, :retried, pipeline: pipeline))
+    it 'pipelines/pipelines.json' do
+      # A pipeline whose sha resolves to no commit.
+      no_commit_pipeline = create(:ci_pipeline, status: :success, project: project, sha: '0000')
+      no_commit_stage = create(:ci_stage, name: 'test', pipeline: no_commit_pipeline, project: project)
+      create(:ci_build, pipeline: no_commit_pipeline, ci_stage: no_commit_stage)
 
-    get :index, params: {
-      namespace_id: namespace,
-      project_id: project
-    }, format: :json
+      # A pipeline whose commit has no author.
+      no_author_pipeline = create(:ci_pipeline, project: project, sha: RepoHelpers.another_sample_commit.id)
+      no_author_stage = create(:ci_stage, name: 'test', pipeline: no_author_pipeline, project: project)
+      create(:ci_build, pipeline: no_author_pipeline, ci_stage: no_author_stage)
 
-    expect(response).to be_successful
+      # The latest pipeline: full commit + author, three stages, and two downstream pipelines.
+      pipeline = create(:ci_pipeline, :with_test_reports, project: project, sha: commit.id, user: user)
+      build_stage = create(:ci_stage, name: 'build', pipeline: pipeline, project: project)
+      deploy_stage = create(:ci_stage, name: 'deploy', pipeline: pipeline, project: project)
+      create(:ci_build, pipeline: pipeline, ci_stage: build_stage)
+      create(:ci_build, pipeline: pipeline, ci_stage: pipeline.stage('test'))
+      create(:ci_build, status: :failed, pipeline: pipeline, ci_stage: deploy_stage)
+      create(:ci_sources_pipeline,
+        pipeline: create(:ci_pipeline, :with_job), source_job: create(:ci_bridge, pipeline: pipeline))
+      create(:ci_sources_pipeline,
+        pipeline: create(:ci_pipeline, :with_job), source_job: create(:ci_bridge, :retried, pipeline: pipeline))
+
+      expect(Gitlab::Json::SafeParser.parse(response)['pipelines'].size).to eq(3)
+    end
   end
 
   it "pipelines/test_report.json" do

@@ -1,7 +1,7 @@
 <script>
 import { GlButton, GlCard, GlIcon, GlLink, GlTooltipDirective } from '@gitlab/ui';
 import { visitUrl } from '~/lib/utils/url_utility';
-import { __, s__, sprintf } from '~/locale';
+import { s__, sprintf } from '~/locale';
 import ManageViaMr from '~/vue_shared/security_configuration/components/manage_via_mr.vue';
 import { FEATURE_DISABLED_TOOLTIP } from '~/security_configuration/constants';
 import FeatureCardBadge from './feature_card_badge.vue';
@@ -39,10 +39,10 @@ export default {
     configurationButton() {
       const button = this.enabled
         ? {
-            text: this.$options.i18n.configureFeature,
+            text: s__('SecurityConfiguration|Configure %{feature}'),
           }
         : {
-            text: this.$options.i18n.enableFeature,
+            text: s__('SecurityConfiguration|Enable %{feature}'),
           };
 
       button.text = sprintf(button.text, { feature: this.shortName });
@@ -94,15 +94,6 @@ export default {
       visitUrl(this.feature.configurationPath);
     },
   },
-  i18n: {
-    enabled: s__('SecurityConfiguration|Enabled'),
-    notEnabled: s__('SecurityConfiguration|Not enabled'),
-    availableWith: s__('SecurityConfiguration|Available with Ultimate'),
-    configurationGuide: s__('SecurityConfiguration|Configuration guide'),
-    configureFeature: s__('SecurityConfiguration|Configure %{feature}'),
-    enableFeature: s__('SecurityConfiguration|Enable %{feature}'),
-    learnMore: __('Learn more'),
-  },
 };
 </script>
 
@@ -127,16 +118,16 @@ export default {
           <template v-if="enabled">
             <span>
               <gl-icon name="check-circle-filled" />
-              <span class="gl-text-success">{{ $options.i18n.enabled }}</span>
+              <span class="gl-text-success">{{ s__('SecurityConfiguration|Enabled') }}</span>
             </span>
           </template>
 
           <template v-else-if="available">
-            <span>{{ $options.i18n.notEnabled }}</span>
+            <span>{{ s__('SecurityConfiguration|Not enabled') }}</span>
           </template>
 
           <template v-else>
-            {{ $options.i18n.availableWith }}
+            {{ s__('SecurityConfiguration|Available with Ultimate') }}
           </template>
         </div>
       </div>
@@ -144,7 +135,7 @@ export default {
 
     <p class="gl-mb-0 gl-grow" :class="textClasses">
       {{ feature.description }}
-      <gl-link :href="feature.helpPath">{{ $options.i18n.learnMore }}.</gl-link>
+      <gl-link :href="feature.helpPath">{{ __('Learn more') }}.</gl-link>
     </p>
 
     <div class="gl-mt-5 gl-flex gl-justify-between">
@@ -176,13 +167,13 @@ export default {
           icon="external-link"
           :href="feature.configurationHelpPath"
         >
-          {{ $options.i18n.configurationGuide }}
+          {{ s__('SecurityConfiguration|Configuration guide') }}
         </gl-button>
       </template>
       <div v-if="hasSecondary" data-testid="secondary-feature">
         <gl-button
           v-if="available && feature.secondary.configurationPath"
-          v-gl-tooltip.left.viewport="feature.secondary.configurationText"
+          v-gl-tooltip.left="feature.secondary.configurationText"
           icon="settings"
           :href="feature.secondary.configurationPath"
           :aria-label="feature.secondary.configurationText"

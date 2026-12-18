@@ -64,7 +64,8 @@ module Gitlab
             job_router_failure: 'The Job Router failed to run this job.',
             job_token_expired: 'job token has expired',
             pipeline_variables_file_missing: 'pipeline variables file is missing',
-            id_token_burned_project_path: 'ID token issuance disabled for this project path'
+            id_token_burned_project_path: 'ID token issuance disabled for this project path',
+            id_token_target_audience_not_allowed: 'ID token target_audience only allowed for the token exchange'
           }.freeze
           # rubocop: enable Layout/LineLength
 

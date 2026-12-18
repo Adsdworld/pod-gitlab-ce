@@ -51,16 +51,18 @@ describe('PolicyEnforcedSetting', () => {
     expect(findWarning().exists()).toBe(false);
   };
 
-  describe('when the feature flag is disabled', () => {
-    it.each`
-      description  | enforcements
-      ${'enforce'} | ${[enforceRow]}
-      ${'warn'}    | ${[warnRow]}
-      ${'audit'}   | ${[auditRow]}
-      ${'no rows'} | ${[]}
-    `('renders the bare slot for $description', ({ enforcements }) => {
+  describe.each`
+    description  | enforcements
+    ${'enforce'} | ${[enforceRow]}
+    ${'warn'}    | ${[warnRow]}
+    ${'audit'}   | ${[auditRow]}
+    ${'no rows'} | ${[]}
+  `('when the feature flag is disabled with $description', ({ enforcements }) => {
+    beforeEach(() => {
       createComponent({ enforcements, policyStoreSettingEnforcement: false });
+    });
 
+    it('renders the bare slot', () => {
       expectUnchanged();
     });
   });
@@ -119,10 +121,14 @@ describe('PolicyEnforcedSetting', () => {
     it('does not render a warning notice', () => {
       expect(findWarning().exists()).toBe(false);
     });
+  });
 
-    it('still disables the control when an unknown row is listed first', () => {
+  describe('when an unknown row is listed before an enforce row', () => {
+    beforeEach(() => {
       createComponent({ enforcements: [{ mode: 'block', policy: warnPolicy }, enforceRow] });
+    });
 
+    it('still disables the control', () => {
       expect(findControl().attributes('disabled')).toBeDefined();
       expect(findPolicyLink().text()).toBe('Lock request access');
     });
@@ -149,21 +155,29 @@ describe('PolicyEnforcedSetting', () => {
     it('describes the control with the notice', () => {
       expect(findDescription().element).toBe(findWarning().element);
     });
+  });
 
-    it('omits the author message when there is none', () => {
+  describe('when a warn policy has no author message', () => {
+    beforeEach(() => {
       createComponent({ enforcements: [{ ...warnRow, message: null }] });
+    });
 
+    it('omits the author message', () => {
       expect(findWarning().text()).toContain(
         'This setting does not comply with the policy Request access review.',
       );
       expect(findWarning().text()).not.toContain('Disable request access before the audit.');
     });
+  });
 
-    it('shows only the strongest warn policy when several warn', () => {
+  describe('when several policies warn', () => {
+    beforeEach(() => {
       createComponent({
         enforcements: [warnRow, { ...warnRow, policy: auditPolicy, message: 'Second notice.' }],
       });
+    });
 
+    it('shows only the strongest warn policy', () => {
       expect(wrapper.findAllByTestId('policy-enforced-setting-warning')).toHaveLength(1);
       expect(findWarning().text()).toContain('Request access review');
       expect(findWarning().text()).not.toContain('Second notice.');
@@ -182,10 +196,14 @@ describe('PolicyEnforcedSetting', () => {
       expect(findPopover().text()).not.toContain('Request access audit');
     });
 
-    it('omits the list when no other policy is visible', () => {
-      createComponent({ enforcements: [enforceRow, auditRow] });
+    describe('when no other policy is visible', () => {
+      beforeEach(() => {
+        createComponent({ enforcements: [enforceRow, auditRow] });
+      });
 
-      expect(findPopover().text()).not.toContain('Also governed by');
+      it('omits the list', () => {
+        expect(findPopover().text()).not.toContain('Also governed by');
+      });
     });
   });
 });

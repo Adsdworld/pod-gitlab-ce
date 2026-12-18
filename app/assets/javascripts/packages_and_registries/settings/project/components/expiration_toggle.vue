@@ -1,6 +1,5 @@
 <script>
 import { GlFormGroup, GlToggle, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import {
   ENABLED_TOGGLE_DESCRIPTION,
   DISABLED_TOGGLE_DESCRIPTION,
@@ -8,9 +7,6 @@ import {
 
 export default {
   name: 'ExpirationToggle',
-  i18n: {
-    toggleLabel: s__('ContainerRegistry|Enable cleanup policy'),
-  },
   components: {
     GlFormGroup,
     GlToggle,
@@ -50,7 +46,7 @@ export default {
     <gl-toggle
       id="expiration-policy-toggle"
       v-model="enabled"
-      :label="$options.i18n.toggleLabel"
+      :label="s__('ContainerRegistry|Enable cleanup policy')"
       label-position="left"
       :disabled="disabled"
     />

@@ -11,6 +11,7 @@ const config = {
     '@storybook/addon-essentials',
     '@storybook/addon-a11y',
     '@storybook/addon-viewport',
+    '@storybook/addon-webpack5-compiler-babel',
     'storybook-dark-mode',
   ],
   framework: {
@@ -20,9 +21,6 @@ const config = {
         disableTelemetry: Boolean(process.env.CI),
       },
     },
-  },
-  docs: {
-    autodocs: true,
   },
   staticDirs: [
     {

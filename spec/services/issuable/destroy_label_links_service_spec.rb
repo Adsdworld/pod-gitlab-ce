@@ -11,7 +11,7 @@ RSpec.describe Issuable::DestroyLabelLinksService, feature_category: :team_plann
     end
 
     context 'when target is a MergeRequest' do
-      let_it_be(:target) { create(:merge_request) }
+      let_it_be(:target) { create(:merge_request, :skip_diff_creation) }
 
       it_behaves_like 'service deleting label links of an issuable'
     end

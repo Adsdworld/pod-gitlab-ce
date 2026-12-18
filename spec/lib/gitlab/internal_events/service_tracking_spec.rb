@@ -98,10 +98,21 @@ RSpec.describe Gitlab::InternalEvents::ServiceTracking, feature_category: :appli
 
             def execute
               obj = Object.new
-              def obj.persisted? = true
-              def obj.project = nil
-              def obj.namespace = nil
-              def obj.group = nil
+              def obj.persisted?
+                true
+              end
+
+              def obj.project
+                nil
+              end
+
+              def obj.namespace
+                nil
+              end
+
+              def obj.group
+                nil
+              end
               obj
             end
           end
@@ -122,7 +133,9 @@ RSpec.describe Gitlab::InternalEvents::ServiceTracking, feature_category: :appli
 
             def execute
               obj = Object.new
-              def obj.persisted? = false
+              def obj.persisted?
+                false
+              end
               obj
             end
           end

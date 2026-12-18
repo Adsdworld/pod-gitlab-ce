@@ -45,9 +45,7 @@ module Packages
       end
 
       def gomod_valid?(gomod)
-        if Feature.enabled?(:go_proxy_disable_gomod_validation, @project)
-          return gomod&.start_with?("module ")
-        end
+        return gomod&.start_with?("module ") if Feature.enabled?(:go_proxy_disable_gomod_validation, @project)
 
         gomod&.split("\n", 2)&.first == "module #{@name}"
       end

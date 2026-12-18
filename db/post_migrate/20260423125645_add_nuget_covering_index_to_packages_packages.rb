@@ -10,9 +10,7 @@ class AddNugetCoveringIndexToPackagesPackages < Gitlab::Database::Migration[2.3]
   WHERE_CLAUSE = 'package_type = 4 AND status <> 4'
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/622
     add_concurrent_index TABLE_NAME, COLUMNS, where: WHERE_CLAUSE, name: INDEX_NAME
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

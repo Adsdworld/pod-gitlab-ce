@@ -6,35 +6,35 @@ describe('parseUserDeletionObstacles', () => {
   const expectedSchedule = { name: 'Obstacle', type: OBSTACLE_TYPES.oncallSchedules };
   const expectedPolicy = { name: 'Obstacle', type: OBSTACLE_TYPES.escalationPolicies };
 
-  it('is undefined when user is not available', () => {
+  it('returns no obstacles for an unavailable user', () => {
     expect(parseUserDeletionObstacles()).toHaveLength(0);
   });
 
-  it('is empty when obstacles are not available for user', () => {
+  it('returns no obstacles for a user without obstacle data', () => {
     expect(parseUserDeletionObstacles({})).toHaveLength(0);
   });
 
-  it('is empty when user has no obstacles to deletion', () => {
+  it('returns no obstacles for a user with empty obstacle lists', () => {
     const input = { oncallSchedules: [], escalationPolicies: [] };
 
     expect(parseUserDeletionObstacles(input)).toHaveLength(0);
   });
 
-  it('returns obstacles with type when user is part of on-call schedules', () => {
+  it('returns obstacles with type for a user in on-call schedules', () => {
     const input = { oncallSchedules: mockObstacles, escalationPolicies: [] };
     const expectedOutput = [expectedSchedule];
 
     expect(parseUserDeletionObstacles(input)).toEqual(expectedOutput);
   });
 
-  it('returns obstacles with type when user is part of escalation policies', () => {
+  it('returns obstacles with type for a user in escalation policies', () => {
     const input = { oncallSchedules: [], escalationPolicies: mockObstacles };
     const expectedOutput = [expectedPolicy];
 
     expect(parseUserDeletionObstacles(input)).toEqual(expectedOutput);
   });
 
-  it('returns obstacles with type when user have every obstacle type', () => {
+  it('returns obstacles with type for a user with every obstacle type', () => {
     const input = { oncallSchedules: mockObstacles, escalationPolicies: mockObstacles };
     const expectedOutput = [expectedSchedule, expectedPolicy];
 

@@ -29,18 +29,16 @@ RSpec.describe "uploading designs", feature_category: :design_management do
     project.add_developer(current_user)
   end
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :create_design do
+  it_behaves_like 'authorizing granular token permissions for GraphQL', [:create_design, :read_design] do
     let(:user) { current_user }
     let(:boundary_object) { project }
-    # Select only the scalar `errors` field: the `designs` payload field resolves
-    # to a DesignType, which carries its own granular token directive.
     let(:mutation) do
       input = {
         project_path: project.full_path,
         iid: issue.iid,
         files: files.dup
       }
-      graphql_mutation(:design_management_upload, input, 'errors')
+      graphql_mutation(:design_management_upload, input, 'designs { id } errors')
     end
 
     let(:request) do

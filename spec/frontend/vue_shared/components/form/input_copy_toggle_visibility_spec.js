@@ -5,7 +5,6 @@ import InputCopyToggleVisibility from '~/vue_shared/components/input_copy_toggle
 import SimpleCopyButton from '~/vue_shared/components/simple_copy_button.vue';
 import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
-import { MOUSETRAP_COPY_KEYBOARD_SHORTCUT } from '~/lib/mousetrap';
 import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
 
 jest.mock('~/lib/utils/copy_to_clipboard');
@@ -26,15 +25,18 @@ describe('InputCopyToggleVisibility', () => {
   const findFormInput = () => findFormInputGroup().findComponent('input');
   const findRevealButton = () =>
     wrapper.findByRole('button', {
-      name: InputCopyToggleVisibility.i18n.toggleVisibilityLabelReveal,
+      name: 'Click to reveal',
     });
   const findHideButton = () =>
     wrapper.findByRole('button', {
-      name: InputCopyToggleVisibility.i18n.toggleVisibilityLabelHide,
+      name: 'Click to hide',
     });
   const findCopyButton = () => wrapper.findComponent(SimpleCopyButton);
   const triggerCopyShortcut = () => {
-    wrapper.vm.mousetrap.trigger(MOUSETRAP_COPY_KEYBOARD_SHORTCUT);
+    // Mousetrap reads `which`. `mod+c` is `ctrl+c` outside of macOS, and 67 is `c`
+    findFormInput().element.dispatchEvent(
+      new KeyboardEvent('keydown', { ctrlKey: true, which: 67 }),
+    );
   };
 
   function expectInputToBeMasked() {
@@ -59,12 +61,18 @@ describe('InputCopyToggleVisibility', () => {
       expectInputToBeMasked();
     });
 
-    it('sets clipboard when copying token via keyboard shortcut', () => {
+    it('does not set clipboard before copying', () => {
       expect(copyToClipboard).not.toHaveBeenCalled();
+    });
 
-      triggerCopyShortcut();
+    describe('when copying token via keyboard shortcut', () => {
+      beforeEach(() => {
+        triggerCopyShortcut();
+      });
 
-      expect(copyToClipboard).toHaveBeenCalledTimes(1);
+      it('sets clipboard', () => {
+        expect(copyToClipboard).toHaveBeenCalledTimes(1);
+      });
     });
 
     describe('copy button', () => {
@@ -77,7 +85,28 @@ describe('InputCopyToggleVisibility', () => {
     });
   });
 
-  describe('when input is readonly', () => {
+  describe('when the value is revealed', () => {
+    beforeEach(() => {
+      createComponent({
+        props: {
+          value: valueProp,
+          initialVisibility: true,
+        },
+      });
+    });
+
+    describe('when copying via keyboard shortcut', () => {
+      beforeEach(() => {
+        triggerCopyShortcut();
+      });
+
+      it('does not set clipboard', () => {
+        expect(copyToClipboard).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('with a readonly input', () => {
     describe('visibility toggle button', () => {
       beforeEach(() => {
         createComponent({
@@ -98,7 +127,7 @@ describe('InputCopyToggleVisibility', () => {
 
         const tooltip = getBinding(revealButton.element, 'gl-tooltip');
 
-        expect(tooltip.value).toBe(InputCopyToggleVisibility.i18n.toggleVisibilityLabelReveal);
+        expect(tooltip.value).toBe('Click to reveal');
       });
 
       describe('when clicked', () => {
@@ -120,7 +149,7 @@ describe('InputCopyToggleVisibility', () => {
 
           const tooltip = getBinding(hideButton.element, 'gl-tooltip');
 
-          expect(tooltip.value).toBe(InputCopyToggleVisibility.i18n.toggleVisibilityLabelHide);
+          expect(tooltip.value).toBe('Click to hide');
         });
 
         it('emits `visibility-change` event', () => {
@@ -156,28 +185,36 @@ describe('InputCopyToggleVisibility', () => {
       });
 
       describe('when input is clicked', () => {
-        it('selects input value', async () => {
-          const mockSelect = jest.fn();
+        let mockSelect;
+
+        beforeEach(async () => {
+          mockSelect = jest.fn();
           findFormInput().element.select = mockSelect;
           await findFormInput().trigger('click');
+        });
 
+        it('selects input value', () => {
           expect(mockSelect).toHaveBeenCalled();
         });
       });
 
       describe('when label is clicked', () => {
-        it('selects input value', async () => {
-          const mockSelect = jest.fn();
+        let mockSelect;
+
+        beforeEach(async () => {
+          mockSelect = jest.fn();
           findFormInput().element.select = mockSelect;
           await wrapper.find('label').trigger('click');
+        });
 
+        it('selects input value', () => {
           expect(mockSelect).toHaveBeenCalled();
         });
       });
     });
   });
 
-  describe('when input is editable', () => {
+  describe('with an editable input', () => {
     describe('and no `value` prop is passed', () => {
       beforeEach(() => {
         createComponent({
@@ -221,7 +258,7 @@ describe('InputCopyToggleVisibility', () => {
 
           const tooltip = getBinding(revealButton.element, 'gl-tooltip');
 
-          expect(tooltip.value).toBe(InputCopyToggleVisibility.i18n.toggleVisibilityLabelReveal);
+          expect(tooltip.value).toBe('Click to reveal');
         });
 
         it('renders a hide button once revealed', async () => {
@@ -234,7 +271,7 @@ describe('InputCopyToggleVisibility', () => {
 
           const tooltip = getBinding(hideButton.element, 'gl-tooltip');
 
-          expect(tooltip.value).toBe(InputCopyToggleVisibility.i18n.toggleVisibilityLabelHide);
+          expect(tooltip.value).toBe('Click to hide');
         });
       });
 
@@ -248,17 +285,24 @@ describe('InputCopyToggleVisibility', () => {
           });
         });
 
-        it('emits `input` event when editing', () => {
+        it('does not emit `input` event before editing', () => {
           expect(wrapper.emitted('input')).toBeUndefined();
+        });
+
+        describe('when editing', () => {
           const newVal = 'ding!';
 
-          const input = findFormInput();
-          input.element.value = newVal;
-          input.trigger('input');
+          beforeEach(() => {
+            const input = findFormInput();
+            input.element.value = newVal;
+            input.trigger('input');
+          });
 
-          expect(wrapper.emitted()).toHaveProperty('input');
-          expect(wrapper.emitted('input')).toHaveLength(1);
-          expect(wrapper.emitted('input')[0][0]).toBe(newVal);
+          it('emits `input` event', () => {
+            expect(wrapper.emitted()).toHaveProperty('input');
+            expect(wrapper.emitted('input')).toHaveLength(1);
+            expect(wrapper.emitted('input')[0][0]).toBe(newVal);
+          });
         });
 
         it('copies updated value to clipboard after editing', async () => {
@@ -275,24 +319,27 @@ describe('InputCopyToggleVisibility', () => {
           expect(copyToClipboard).toHaveBeenLastCalledWith(updatedValue);
         });
 
+        it('masks the value', () => {
+          expectInputToBeMasked();
+        });
+
         describe('when input is clicked', () => {
-          it('shows the actual value', async () => {
-            const input = findFormInput();
+          const selectionStart = 2;
+          const selectionEnd = 4;
+          let input;
 
-            expectInputToBeMasked();
-            await findFormInput().trigger('click');
-
-            expect(input.element.value).toBe(valueProp);
-          });
-
-          it('ensures the selection start/end are in the correct position once the actual value has been revealed', async () => {
-            const input = findFormInput();
-            const selectionStart = 2;
-            const selectionEnd = 4;
+          beforeEach(async () => {
+            input = findFormInput();
 
             input.element.setSelectionRange(selectionStart, selectionEnd);
             await input.trigger('click');
+          });
 
+          it('shows the actual value', () => {
+            expect(input.element.value).toBe(valueProp);
+          });
+
+          it('ensures the selection start/end are in the correct position once the actual value has been revealed', () => {
             expect(input.element.selectionStart).toBe(selectionStart);
             expect(input.element.selectionEnd).toBe(selectionEnd);
           });
@@ -354,16 +401,22 @@ describe('InputCopyToggleVisibility', () => {
     });
   });
 
-  describe('when `size` is used', () => {
-    it('passes no `size` prop', () => {
+  describe('without `size`', () => {
+    beforeEach(() => {
       createComponent();
+    });
 
+    it('passes no `size` prop', () => {
       expect(findFormInput().props('width')).toBe(null);
+    });
+  });
+
+  describe('with `size`', () => {
+    beforeEach(() => {
+      createComponent({ props: { size: 'md' } });
     });
 
     it('passes `size` prop to the input', () => {
-      createComponent({ props: { size: 'md' } });
-
       expect(findFormInput().props('width')).toBe('md');
     });
   });

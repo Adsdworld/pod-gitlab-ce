@@ -41,9 +41,7 @@ module Gitlab
 
       def html_fields_whitelisted
         markdown_fields.each_with_object([]) do |field, fields|
-          if @data[field].fetch(:whitelisted, false)
-            fields << html_field(field)
-          end
+          fields << html_field(field) if @data[field].fetch(:whitelisted, false)
         end
       end
     end

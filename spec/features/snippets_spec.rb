@@ -24,8 +24,8 @@ RSpec.describe 'Snippets', feature_category: :source_code_management do
     end
 
     it 'renders Vue application' do
-      expect(page).to have_selector('#js-snippet-view')
-      expect(page).not_to have_selector('.personal-snippets')
+      expect(page).to have_css('#js-snippet-view')
+      expect(page).to have_no_css('.personal-snippets')
     end
   end
 end

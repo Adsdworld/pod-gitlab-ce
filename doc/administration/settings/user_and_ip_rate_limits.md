@@ -25,11 +25,16 @@ The following limits are disabled by default:
 - [Authenticated dependency proxy requests (per user or deploy token)](#enable-authenticated-dependency-proxy-request-rate-limit).
 
 > [!note]
-> By default, all Git operations are first tried unauthenticated. Because of this, HTTP Git operations
-> may trigger the rate limits configured for unauthenticated requests.
+> Git HTTP clients can try a request without credentials before a request with credentials.
+> Requests without credentials can trigger the
+> [unauthenticated Git HTTP rate limit](../../rate_limits/git.md#configure-unauthenticated-git-http-rate-limits).
 
-The rate limits for API requests don't affect requests made by the frontend, as these are always
-counted as web traffic.
+General API rate limits exclude requests with a valid cross-site request forgery (CSRF) token from
+a browser session.
+With the LabKit rate limiter, these requests count as web traffic unless a specialized API limit applies.
+
+To find which rate limit counts a request when several apply, see
+[request rate limit precedence](../../rate_limits/precedence.md).
 
 ## Prerequisites
 
@@ -215,7 +220,7 @@ The following headers are included in all responses to help clients track their 
 
 | Header                | Example                      | Description                                                                                                                                                                                                      |
 |:----------------------|:-----------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `RateLimit-Limit`     | `60`                         | The request quota for the client each minute. If the rate limit period set in the **Admin** area is different from 1 minute, the value of this header is adjusted to approximately the nearest 60-minute period. |
+| `RateLimit-Limit`     | `60`                         | The request quota for the client each minute. If the rate limit period set in the **Admin** area is different from 1 minute, the value of this header is adjusted to approximately the nearest 60-second period. |
 | `RateLimit-Name`      | `throttle_authenticated_api` | Name of the throttle applied to the request.                                                                                                                                                                     |
 | `RateLimit-Observed`  | `67`                         | Number of requests associated with the client in the time window.                                                                                                                                                  |
 | `RateLimit-Remaining` | `33`                         | Remaining quota in the time window. The result of `RateLimit-Limit` - `RateLimit-Observed`.                                                                                                                     |

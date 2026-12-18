@@ -77,6 +77,66 @@ RSpec.describe Authn::AgnosticTokenIdentifier, feature_category: :system_access 
     end
   end
 
+  context 'when the personal access token prefix is a prefix of the instance token prefix' do
+    def with_overlapping_prefixes
+      RSpec::Mocks.with_temporary_scope do
+        stub_application_setting(instance_token_prefix: 'ACME', personal_access_token_prefix: 'ACME')
+
+        yield
+      end
+    end
+
+    let_it_be(:acme_deploy_token) { with_overlapping_prefixes { create(:deploy_token).token } }
+    let_it_be(:acme_feed_token) { with_overlapping_prefixes { create(:user).feed_token } }
+    let_it_be(:acme_incoming_email_token) { with_overlapping_prefixes { create(:user).incoming_email_token } }
+    let_it_be(:acme_oauth_application_secret) do
+      with_overlapping_prefixes { create(:oauth_application).plaintext_secret }
+    end
+
+    let_it_be(:acme_cluster_agent_token) do
+      with_overlapping_prefixes { create(:cluster_agent_token, token_encrypted: nil).token }
+    end
+
+    let_it_be(:acme_runner_authentication_token) do
+      with_overlapping_prefixes { create(:ci_runner, registration_type: :authenticated_user).token }
+    end
+
+    let_it_be(:acme_ci_trigger_token) do
+      with_overlapping_prefixes { create(:ci_trigger, project: create(:project)).token }
+    end
+
+    let_it_be(:acme_feature_flags_client_token) do
+      with_overlapping_prefixes { create(:operations_feature_flags_client).token }
+    end
+
+    let_it_be(:acme_personal_access_token) { with_overlapping_prefixes { create(:personal_access_token).token } }
+
+    before do
+      stub_application_setting(instance_token_prefix: 'ACME', personal_access_token_prefix: 'ACME')
+    end
+
+    where(:plaintext, :token_type) do
+      ref(:acme_deploy_token)                | ::Authn::Tokens::DeployToken
+      ref(:acme_feed_token)                  | ::Authn::Tokens::FeedToken
+      ref(:acme_incoming_email_token)        | ::Authn::Tokens::IncomingEmailToken
+      ref(:acme_oauth_application_secret)    | ::Authn::Tokens::OauthApplicationSecret
+      ref(:acme_cluster_agent_token)         | ::Authn::Tokens::ClusterAgentToken
+      ref(:acme_runner_authentication_token) | ::Authn::Tokens::RunnerAuthenticationToken
+      ref(:acme_ci_trigger_token)            | ::Authn::Tokens::CiTriggerToken
+      ref(:acme_feature_flags_client_token)  | ::Authn::Tokens::FeatureFlagsClientToken
+      ref(:acme_personal_access_token)       | ::Authn::Tokens::PersonalAccessToken
+      # Minted with the custom personal access token prefix before the instance prefix was set
+      'ACMEabcdefgh12345678'                 | ::Authn::Tokens::PersonalAccessToken
+    end
+
+    with_them do
+      it 'identifies the token by its own type' do
+        expect(plaintext).to start_with('ACME')
+        expect(token).to be_instance_of(token_type)
+      end
+    end
+  end
+
   context 'with CI Job tokens' do
     let(:plaintext) { create(:ci_build, status: status).token }
     let(:token_type) { ::Authn::Tokens::CiJobToken }
@@ -95,7 +155,10 @@ RSpec.describe Authn::AgnosticTokenIdentifier, feature_category: :system_access 
     end
 
     context 'when job is not running' do
-      let(:status) { :success }
+      let(:plaintext) do
+        job = create(:ci_build, status: :running)
+        job.token.tap { job.update!(status: :success) }
+      end
 
       it_behaves_like 'supported token type' do
         let(:token?) { true }

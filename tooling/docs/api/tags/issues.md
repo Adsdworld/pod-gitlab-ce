@@ -3,7 +3,7 @@ name: Issues
 external_docs: https://docs.gitlab.com/api/issues/
 ---
 Use this API to manage [issues](../../../../doc/user/project/issues/_index.md), their
-[links to related issues](../../../../doc/user/project/issues/related_issues.md), and issue
+[links to related issues](../../../../doc/user/work_items/linked_items.md), and issue
 statistics. You can:
 
 - Create, update, and delete issues.
@@ -14,6 +14,9 @@ statistics. You can:
 
 If a user is not a member of a private project, a `GET` request on that project results in a `404`
 status code.
+
+To help avoid abuse, administrators can limit the number of requests each user can make each minute
+to create an issue.
 
 > [!note]
 > The `references.relative` attribute is relative to the group or project of the issue being requested.

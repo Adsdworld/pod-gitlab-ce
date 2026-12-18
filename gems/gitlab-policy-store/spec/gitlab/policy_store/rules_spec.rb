@@ -10,7 +10,8 @@ RSpec.describe Gitlab::PolicyStore::Rules do
           { id: 'custom', name: 'Custom' },
           { id: 'calendar', name: 'Calendar' },
           { id: 'environment', name: 'Environment' },
-          { id: 'setting_validation', name: 'Project setting validation' }
+          { id: 'setting_validation', name: 'Project setting validation' },
+          { id: 'ai_tool_call_control', name: 'AI tool call control' }
         ]
       )
     end

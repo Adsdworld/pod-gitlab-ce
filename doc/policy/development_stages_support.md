@@ -48,7 +48,7 @@ Experimental features:
 Beta features:
 
 - Might not be ready for production use.
-- Are [supported on a commercially-reasonable effort basis](https://about.gitlab.com/support/statement-of-support/#experiment-beta-features),
+- Are [supported on a commercially-reasonable effort basis](https://support.gitlab.com/hc/en-us/articles/11625911285404-Statement-of-Support#user-content-experiment--beta-features),
   but with the expectation that issues require extra time and assistance from development to troubleshoot.
 - Might be unstable.
 - Have configuration and dependencies that are unlikely to change.

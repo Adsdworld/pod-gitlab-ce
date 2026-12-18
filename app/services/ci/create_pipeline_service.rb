@@ -28,6 +28,7 @@ module Ci
       Gitlab::Ci::Pipeline::Chain::RemoveUnwantedChatJobs,
       Gitlab::Ci::Pipeline::Chain::SeedBlock,
       Gitlab::Ci::Pipeline::Chain::EvaluateWorkflowRules,
+      Gitlab::Ci::Pipeline::Chain::Limit::JobCandidates,
       Gitlab::Ci::Pipeline::Chain::Seed,
       Gitlab::Ci::Pipeline::Chain::Limit::Size,
       Gitlab::Ci::Pipeline::Chain::Limit::ActiveJobs,
@@ -212,8 +213,7 @@ module Ci
         !::Ci::PipelineCreation::Requests.project_request?(project, params[:pipeline_creation_request]) &&
         pipeline.persisted? &&
         pipeline.full_error_messages.blank? &&
-        pipeline.failure_reason.blank? &&
-        Feature.enabled?(:track_ref_pipeline_creation, project)
+        pipeline.failure_reason.blank?
     end
 
     # rubocop:disable Gitlab/NoCodeCoverageComment

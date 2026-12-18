@@ -10,11 +10,11 @@ module Members
       def can_create_new_member?
         return false unless service_account_eligible_for_membership?
 
-        # This access check(`admin_project_member`) will write to safe request store cache for the user being added.
+        # This access check(`create_project_member`) will write to safe request store cache for the user being added.
         # This means any operations inside the same request will need to purge that safe request
         # store cache if operations are needed to be done inside the same request that checks max member access again on
         # that user.
-        Ability.allowed?(current_user, :admin_project_member, member.project) ||
+        Ability.allowed?(current_user, :create_project_member, member.project) ||
           adding_the_creator_as_owner_in_a_personal_project?
       end
 

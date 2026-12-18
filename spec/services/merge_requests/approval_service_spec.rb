@@ -92,6 +92,47 @@ RSpec.describe MergeRequests::ApprovalService, feature_category: :code_review_wo
       end
     end
 
+    context 'when the diff changed since a version with the asserted SHA' do
+      let(:sha) { merge_request.diff_head_sha }
+
+      subject(:service) { described_class.new(project: project, current_user: user, params: { sha: sha }) }
+
+      before do
+        allow(merge_request).to receive(:diff_changed_since_head?).with(sha, reviewed_diff: nil).and_return(true)
+      end
+
+      it_behaves_like 'no-op call'
+
+      it 'reports the diff_changed reason' do
+        expect(service.execute(merge_request).reason).to eq(:diff_changed)
+      end
+
+      context 'with the reviewed diff' do
+        let(:reviewed_diff) { merge_request.merge_request_diff }
+
+        subject(:service) do
+          described_class.new(project: project, current_user: user, params: { sha: sha }, reviewed_diff: reviewed_diff)
+        end
+
+        it 'checks only the versions since the reviewed diff' do
+          expect(merge_request).to receive(:diff_changed_since_head?)
+            .with(sha, reviewed_diff: reviewed_diff).and_return(false)
+
+          expect(service.execute(merge_request)).to be_success
+        end
+      end
+
+      context 'without a sha' do
+        let(:service) { described_class.new(project: project, current_user: user) }
+
+        it 'approves without checking the diff' do
+          expect(merge_request).not_to receive(:diff_changed_since_head?)
+
+          expect(service.execute(merge_request)).to be_success
+        end
+      end
+    end
+
     context 'with valid approval' do
       it 'resets approvals' do
         expect(merge_request.approvals).to receive(:reset)

@@ -24,19 +24,6 @@ exports[`Design management large image component renders image 1`] = `
 </div>
 `;
 
-exports[`Design management large image component renders loading state 1`] = `
-<div
-  class="gl-mx-auto gl-my-auto js-design-image"
-  isloading="true"
->
-  <img
-    alt=""
-    class="gl-border gl-max-h-full img-fluid"
-    src="null"
-  />
-</div>
-`;
-
 exports[`Design management large image component renders media broken icon on error 1`] = `
 <gl-icon-stub
   name="media-broken"

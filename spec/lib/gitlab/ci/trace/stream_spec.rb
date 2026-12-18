@@ -21,6 +21,16 @@ RSpec.describe Gitlab::Ci::Trace::Stream, :clean_gitlab_redis_cache, feature_cat
     it { is_expected.to delegate_method(:valid?).to(:stream).as(:present?) }
   end
 
+  describe '#archived?' do
+    it 'is false by default' do
+      expect(described_class.new { nil }.archived?).to be(false)
+    end
+
+    it 'is true when the stream reads an archived trace' do
+      expect(described_class.new(archived: true) { nil }.archived?).to be(true)
+    end
+  end
+
   describe '#limit' do
     shared_examples_for 'limits' do
       it 'if size is larger we start from beginning' do

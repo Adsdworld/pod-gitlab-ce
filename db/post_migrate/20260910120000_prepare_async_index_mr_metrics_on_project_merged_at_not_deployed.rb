@@ -11,9 +11,7 @@ class PrepareAsyncIndexMrMetricsOnProjectMergedAtNotDeployed < Gitlab::Database:
 
   def up
     # TODO: Follow-up to create index synchronously: https://gitlab.com/gitlab-org/gitlab/-/issues/628635
-    # rubocop:disable Migration/PreventIndexCreation -- partial index stays small; the sync follow-up drops the unused index_merge_request_metrics_on_first_deployed_to_production_at to keep the index count flat
     prepare_async_index TABLE_NAME, COLUMNS, name: INDEX_NAME, where: 'first_deployed_to_production_at IS NULL'
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

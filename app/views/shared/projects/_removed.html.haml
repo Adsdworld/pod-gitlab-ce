@@ -1,4 +1,6 @@
-- if project.self_deletion_scheduled?
+- deletion_in_progress_after_schedule = project.self_deletion_in_progress? && project.self_deletion_scheduled_deletion_created_on.present?
+
+- if project.self_deletion_scheduled? || deletion_in_progress_after_schedule
   .gl-flex.gl-items-center.gl-flex-wrap.project-title
     %span.small
       - marked_for_deletion_at = project.self_deletion_scheduled_deletion_created_on&.strftime(Date::DATE_FORMATS[:medium])

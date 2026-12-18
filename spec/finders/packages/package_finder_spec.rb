@@ -2,14 +2,14 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Packages::PackageFinder do
+RSpec.describe ::Packages::PackageFinder, feature_category: :package_registry do
   let_it_be(:project) { create(:project) }
   let_it_be_with_refind(:maven_package) { create(:maven_package, project: project) }
 
   describe '#execute' do
     let(:package_id) { maven_package.id }
 
-    subject { described_class.new(project, package_id).execute }
+    subject(:result) { described_class.new(project, package_id).execute }
 
     it { is_expected.to eq(maven_package) }
 
@@ -19,17 +19,17 @@ RSpec.describe ::Packages::PackageFinder do
       end
 
       it 'raises an exception' do
-        expect { subject }.to raise_exception(ActiveRecord::RecordNotFound)
+        expect { result }.to raise_exception(ActiveRecord::RecordNotFound)
       end
     end
 
-    context 'processing packages' do
-      let_it_be(:nuget_package) { create(:nuget_package, :processing, project: project) }
+    context 'when processing packages' do
+      let_it_be(:nuget_package) { create(:nuget_package, :processing, without_package_files: true, project: project) }
 
       let(:package_id) { nuget_package.id }
 
       it 'are not returned' do
-        expect { subject }.to raise_exception(ActiveRecord::RecordNotFound)
+        expect { result }.to raise_exception(ActiveRecord::RecordNotFound)
       end
     end
   end

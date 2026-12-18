@@ -64,7 +64,8 @@ RSpec.describe API::WorkItems::RelatedMergeRequests, feature_category: :portfoli
 
     context 'with an explicitly related merge request' do
       let_it_be(:explicitly_related_mr) do
-        create(:merge_request, source_project: project, source_branch: 'markdown').tap do |merge_request|
+        create(:merge_request, :skip_diff_creation, source_project: project,
+          source_branch: 'markdown').tap do |merge_request|
           create(:merge_request_issue,
             issue: work_item, merge_request: merge_request, link_type: :related, from_mr_description: false)
         end
@@ -89,8 +90,10 @@ RSpec.describe API::WorkItems::RelatedMergeRequests, feature_category: :portfoli
     end
 
     it 'orders merge requests by iid rather than by reference discovery order' do
-      lower_iid_mr = create(:merge_request, source_project: project, source_branch: "aaa-#{SecureRandom.hex(4)}")
-      higher_iid_mr = create(:merge_request, source_project: project, source_branch: "bbb-#{SecureRandom.hex(4)}")
+      lower_iid_mr = create(:merge_request, :skip_diff_creation, source_project: project,
+        source_branch: "aaa-#{SecureRandom.hex(4)}")
+      higher_iid_mr = create(:merge_request, :skip_diff_creation, source_project: project,
+        source_branch: "bbb-#{SecureRandom.hex(4)}")
 
       [higher_iid_mr, lower_iid_mr].each do |mr|
         create(:note, :system, project: project, noteable: work_item, author: user,

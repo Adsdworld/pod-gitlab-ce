@@ -19,5 +19,13 @@ module VsCode
     SETTINGS_TYPES = %w[settings extensions globalState machines keybindings snippets tasks profiles].freeze
     DEFAULT_SESSION = "1"
     NO_CONTENT_ETAG = "0"
+
+    # @note nginx gzip drops unquoted ETags and downgrades strong ones to weak, so emit the weak form.
+    #   Manifest refs must use the same format because the client compares them with the ETag.
+    # @param uuid [String]
+    # @return [String] quoted weak entity tag, for example `W/"<uuid>"`
+    def self.weak_etag(uuid)
+      %(W/"#{uuid}")
+    end
   end
 end

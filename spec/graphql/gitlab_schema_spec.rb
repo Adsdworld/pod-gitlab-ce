@@ -376,6 +376,42 @@ RSpec.describe GitlabSchema do
     end
   end
 
+  describe '.unauthorized_field', feature_category: :api do
+    def unauthorized_field_for(field)
+      error = GraphQL::UnauthorizedFieldError.new(object: nil, type: Types::QueryType, context: nil, field: field)
+
+      described_class.unauthorized_field(error)
+    end
+
+    where(:type, :value) do
+      [
+        [[GraphQL::Types::String], []],
+        [GraphQL::Types::Boolean, false],
+        [GraphQL::Types::String, 'Unauthorized']
+      ]
+    end
+
+    with_them do
+      it 'returns the value the field declares' do
+        field = Types::BaseField.new(name: 'test', type: type, null: false, if_unauthorized: value)
+
+        expect(unauthorized_field_for(field)).to eq(value)
+      end
+    end
+
+    it 'returns nil when the field declares no value' do
+      field = Types::BaseField.new(name: 'test', type: GraphQL::Types::String, null: true)
+
+      expect(unauthorized_field_for(field)).to be_nil
+    end
+
+    it 'returns nil for a field that does not support a value' do
+      field = GraphQL::Schema::Field.new(name: 'test', type: GraphQL::Types::String, null: true)
+
+      expect(unauthorized_field_for(field)).to be_nil
+    end
+  end
+
   describe 'validate_max_errors' do
     it 'reports at most 5 errors' do
       query = <<~GQL

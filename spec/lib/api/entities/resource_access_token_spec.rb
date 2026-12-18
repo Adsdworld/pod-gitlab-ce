@@ -12,6 +12,10 @@ RSpec.describe API::Entities::ResourceAccessToken, feature_category: :system_acc
       expect(json[:access_level]).to eq(Gitlab::Access::DEVELOPER)
     end
 
+    it 'exposes the human-readable role of the bot membership' do
+      expect(json[:role]).to eq('Developer')
+    end
+
     context 'when the bot user has no membership' do
       before do
         Member.where(user_id: token.user_id).delete_all
@@ -20,6 +24,10 @@ RSpec.describe API::Entities::ResourceAccessToken, feature_category: :system_acc
 
       it 'exposes a nil access level' do
         expect(json[:access_level]).to be_nil
+      end
+
+      it 'exposes a nil role' do
+        expect(json[:role]).to be_nil
       end
     end
   end

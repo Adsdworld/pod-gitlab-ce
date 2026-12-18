@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::SentryClient::IssueLink, feature_category: :observability do
+RSpec.describe ErrorTracking::SentryClient::IssueLink, feature_category: :incident_management do
   include SentryClientHelpers
 
   let_it_be(:sentry_url) { 'https://sentrytest.gitlab.com/api/0/projects/sentry-org/sentry-project' }

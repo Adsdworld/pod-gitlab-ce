@@ -78,6 +78,16 @@ RSpec.describe Gitlab::Git::Branch, feature_category: :source_code_management do
 
       expect(subject.cache_key).to eq("branch:#{digest}")
     end
+
+    context 'when dereferenced_target is nil' do
+      subject { described_class.new(repository, 'master', SeedRepo::LastCommit::ID, nil) }
+
+      it 'builds the key from the name and target only' do
+        digest = Digest::SHA1.hexdigest(['master', SeedRepo::LastCommit::ID, nil].join(':'))
+
+        expect(subject.cache_key).to eq("branch:#{digest}")
+      end
+    end
   end
 
   describe '#size' do

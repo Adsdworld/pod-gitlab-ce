@@ -24,9 +24,13 @@ module Wikis
       per_page = Kaminari.config.default_per_page
       offset = ([page.to_i, 1].max - 1) * per_page
 
-      return commits_for(entries[offset, per_page] || []) if entries
+      paginated_versions(limit: per_page, offset: offset)
+    end
 
-      repository.commits(head_sha, path: wiki_page.path, follow: false, limit: per_page, offset: offset)
+    def paginated_versions(limit:, offset:)
+      return commits_for(entries[offset, limit] || []) if entries
+
+      repository.commits(head_sha, path: wiki_page.path, follow: false, limit: limit, offset: offset)
     end
 
     def slug_at(commit_id)

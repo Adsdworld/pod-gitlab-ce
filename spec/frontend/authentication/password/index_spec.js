@@ -47,22 +47,36 @@ describe('initPasswordInput', () => {
     expect(input.dataset.trackActionForErrors).toBe('submit');
   });
 
-  it('defaults autocomplete to current-password when the attribute is absent', async () => {
-    await mountFixture({ 'data-autocomplete': undefined });
+  describe('when data-autocomplete is absent', () => {
+    beforeEach(async () => {
+      await mountFixture({ 'data-autocomplete': undefined });
+    });
 
-    expect(findInput().getAttribute('autocomplete')).toBe('current-password');
+    it('defaults autocomplete to current-password', () => {
+      expect(findInput().getAttribute('autocomplete')).toBe('current-password');
+    });
   });
 
-  it('requires the input by default and can be disabled through the dataset', async () => {
-    await mountFixture();
-    expect(findInput().required).toBe(true);
-    expect(findInput().disabled).toBe(false);
+  describe('by default', () => {
+    beforeEach(async () => {
+      await mountFixture();
+    });
 
-    resetHTMLFixture();
+    it('requires the input and does not disable it', () => {
+      expect(findInput().required).toBe(true);
+      expect(findInput().disabled).toBe(false);
+    });
+  });
 
-    await mountFixture({ 'data-required': 'false', 'data-disabled': 'true' });
-    expect(findInput().required).toBe(false);
-    expect(findInput().disabled).toBe(true);
+  describe('when the dataset disables and un-requires the input', () => {
+    beforeEach(async () => {
+      await mountFixture({ 'data-required': 'false', 'data-disabled': 'true' });
+    });
+
+    it('disables the input and does not require it', () => {
+      expect(findInput().required).toBe(false);
+      expect(findInput().disabled).toBe(true);
+    });
   });
 
   it('anchors the injected field error after the whole field', async () => {

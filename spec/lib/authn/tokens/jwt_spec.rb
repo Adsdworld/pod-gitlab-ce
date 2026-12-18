@@ -184,6 +184,38 @@ RSpec.describe Authn::Tokens::Jwt, feature_category: :system_access do
     end
   end
 
+  describe '#subject_gid' do
+    let(:gid) { job.to_global_id }
+    let(:payload) { { 'sub' => gid.to_s } }
+    let(:jwt) { described_class.new(payload: payload, subject_type: subject_type) }
+
+    subject(:subject_gid) { jwt.subject_gid }
+
+    it 'returns the GlobalID without querying the database', :aggregate_failures do
+      expect do
+        expect(subject_gid).to eq(gid)
+      end.not_to exceed_all_query_limit(0)
+    end
+
+    context 'without a payload' do
+      let(:payload) { nil }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with an invalid GlobalID' do
+      let(:payload) { { 'sub' => 'invalid-global-id' } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with the wrong subject type' do
+      let(:subject_type) { Project }
+
+      it { is_expected.to be_nil }
+    end
+  end
+
   describe '#expired?' do
     subject(:expired?) { jwt.expired? }
 

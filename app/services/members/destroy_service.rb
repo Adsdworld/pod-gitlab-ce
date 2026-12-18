@@ -191,19 +191,19 @@ module Members
     end
 
     def can_destroy_member?
-      can?(current_user, destroy_member_permission, member)
+      Ability.allowed?(current_user, destroy_member_permission, member)
     end
 
     def can_destroy_bot_member?
-      can?(current_user, destroy_bot_member_permission, member)
+      Ability.allowed?(current_user, destroy_bot_member_permission, member)
     end
 
     def can_destroy_member_access_request?
-      can?(current_user, :admin_member_access_request, member.source)
+      Ability.allowed?(current_user, :admin_member_access_request, member.source)
     end
 
     def can_withdraw_member_access_request?
-      can?(current_user, :withdraw_member_access_request, member)
+      Ability.allowed?(current_user, :withdraw_member_access_request, member)
     end
 
     def destroying_member_with_owner_access_level?
@@ -215,7 +215,7 @@ module Members
       when GroupMember
         destroy_group_member_permission
       when ProjectMember
-        :destroy_project_member
+        :delete_project_member
       else
         raise "Unknown member type: #{member}!"
       end
@@ -223,13 +223,13 @@ module Members
 
     # overridden in EE::Members::DestroyService
     def destroy_group_member_permission
-      :destroy_group_member
+      :delete_group_member
     end
 
     def destroy_bot_member_permission
       raise "Unsupported bot member type: #{member}" unless member.is_a?(ProjectMember)
 
-      :destroy_project_bot_member
+      :delete_project_bot_member
     end
 
     def enqueue_unassign_issuables

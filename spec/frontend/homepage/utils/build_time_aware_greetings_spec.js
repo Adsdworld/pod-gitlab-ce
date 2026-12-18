@@ -80,16 +80,30 @@ describe('getRandomGreeting', () => {
     expect(allGreetings).toContain(result);
   });
 
-  it('returns the first greeting when Math.random returns 0', () => {
-    jest.spyOn(Math, 'random').mockReturnValue(0);
-    const allGreetings = [...GREETING_MESSAGES, ...buildTimeAwareGreetings(wednesdayMorning)];
-    expect(getRandomGreeting(wednesdayMorning)).toBe(allGreetings[0]);
+  describe('when Math.random returns 0', () => {
+    let allGreetings;
+
+    beforeEach(() => {
+      jest.spyOn(Math, 'random').mockReturnValue(0);
+      allGreetings = [...GREETING_MESSAGES, ...buildTimeAwareGreetings(wednesdayMorning)];
+    });
+
+    it('returns the first greeting', () => {
+      expect(getRandomGreeting(wednesdayMorning)).toBe(allGreetings[0]);
+    });
   });
 
-  it('returns the last greeting when Math.random returns 0.999', () => {
-    jest.spyOn(Math, 'random').mockReturnValue(0.999);
-    const allGreetings = [...GREETING_MESSAGES, ...buildTimeAwareGreetings(wednesdayMorning)];
-    expect(getRandomGreeting(wednesdayMorning)).toBe(allGreetings[allGreetings.length - 1]);
+  describe('when Math.random returns 0.999', () => {
+    let allGreetings;
+
+    beforeEach(() => {
+      jest.spyOn(Math, 'random').mockReturnValue(0.999);
+      allGreetings = [...GREETING_MESSAGES, ...buildTimeAwareGreetings(wednesdayMorning)];
+    });
+
+    it('returns the last greeting', () => {
+      expect(getRandomGreeting(wednesdayMorning)).toBe(allGreetings[allGreetings.length - 1]);
+    });
   });
 
   it('passes the date parameter to buildTimeAwareGreetings', () => {

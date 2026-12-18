@@ -35,7 +35,7 @@ RSpec.describe 'admin/application_settings/_repository_storage.html.haml' do
     it 'lists only configured storages' do
       render
 
-      expect(rendered).not_to have_field('something_old')
+      expect(rendered).to have_no_field('something_old')
     end
   end
 end

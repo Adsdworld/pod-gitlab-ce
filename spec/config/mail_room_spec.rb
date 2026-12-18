@@ -107,6 +107,30 @@ RSpec.describe 'mail_room.yml', feature_category: :service_desk do
     end
   end
 
+  context 'when a credentials provider is configured' do
+    let(:gitlab_config_path) { 'spec/fixtures/config/mail_room_enabled.yml' }
+    let(:queues_config_path) { 'spec/fixtures/config/redis_credentials_provider.yml' }
+
+    it 'includes redis_username and the credentials_provider descriptor in both delivery and arbitration options' do
+      expected_options = {
+        redis_username: 'identity-object-id',
+        redis_credentials_provider: {
+          'provider' => 'azure',
+          'resource' => 'https://redis.azure.com'
+        }
+      }
+
+      expect(configuration[:mailboxes].length).to eq(2)
+      expect(configuration[:mailboxes].map { |m| m[:delivery_options] }).to all(include(expected_options))
+      expect(configuration[:mailboxes].map { |m| m[:arbitration_options] }).to all(include(expected_options))
+      # The identity is the top-level username; the descriptor stays pure token config.
+      configuration[:mailboxes].each do |mailbox|
+        expect(mailbox.dig(:delivery_options, :redis_credentials_provider)).not_to have_key('username')
+        expect(mailbox.dig(:arbitration_options, :redis_credentials_provider)).not_to have_key('username')
+      end
+    end
+  end
+
   def absolute_path(path)
     Rails.root.join(path).to_s
   end

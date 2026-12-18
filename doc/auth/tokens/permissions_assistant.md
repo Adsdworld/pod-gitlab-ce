@@ -7,7 +7,7 @@ title: Permissions Assistant
 
 {{< details >}}
 
-- Tier: Ultimate
+- Tier: Free, Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 
 {{< /details >}}
@@ -54,8 +54,14 @@ To use the Permissions Assistant:
 
 ### Tips for best results
 
-- Describe your use case specifically. For example, "I need to read issues and create merge
-  requests in a single project" gives better results than "I need API access."
+- Describe your use case specifically. For example:
+
+  > I need to read issues and create merge requests in a single project
+
+  This request gives better results than:
+
+  > I need API access
+
 - If the initial selection is too broad or too narrow, ask for adjustments.
 - Use the suggested prompts as a starting point if you are unsure how to describe your needs.
 - Suggestions are applied to the relevant access level (Group and project, User, or Global),
@@ -63,8 +69,8 @@ To use the Permissions Assistant:
 
 ## Example prompts
 
-- "I want to read and write to repositories via the API."
-- "I need to manage CI/CD pipelines and read job logs."
-- "I want to automate issue and merge request management."
-- "I need read-only access to projects and groups."
-- "I want to read all snippets, not just my own."
+- > I want to read and write to repositories via the API.
+- > I need to manage CI/CD pipelines and read job logs.
+- > I want to automate issue and merge request management.
+- > I need read-only access to projects and groups.
+- > I want to read all snippets, not just my own.

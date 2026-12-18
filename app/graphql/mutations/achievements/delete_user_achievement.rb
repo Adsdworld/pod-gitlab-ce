@@ -16,7 +16,7 @@ module Mutations
         required: true,
         description: 'Global ID of the user achievement being deleted.'
 
-      authorize :destroy_user_achievement
+      authorize :delete_user_achievement
 
       authorize_granular_token permissions: :delete_user_achievement,
         boundary_argument: :user_achievement_id,

@@ -22,7 +22,7 @@ require 'securerandom'
 
 module Support
   class PerTestCoverageFormatter < RSpec::Core::Formatters::BaseFormatter
-    RSpec::Core::Formatters.register self, :example_started, :example_finished, :stop
+    RSpec::Core::Formatters.register self, :example_group_started, :example_started, :example_finished, :stop
 
     PROJECT_DIR_PREFIX_RE = %r{\A#{Regexp.escape(ENV.fetch('CI_PROJECT_DIR', '/builds/gitlab-org/gitlab'))}/}
 
@@ -31,15 +31,21 @@ module Support
       @file = nil
     end
 
-    # Discard coverage accumulated before the example starts (e.g. spec files loaded
-    # between examples when test balancing is enabled) so it is not attributedto this example.
+    # Discard coverage from loading spec files. Nested groups keep their parent's setup.
+    def example_group_started(notification)
+      Coverage.result(stop: false, clear: true) if notification.group.top_level?
+    end
+
+    # Keep before(:all) and let_it_be coverage. It belongs to this group's examples.
     def example_started(_notification)
-      Coverage.result(stop: false, clear: true)
+      @setup_delta = Coverage.result(stop: false, clear: true)
     end
 
     def example_finished(notification)
       delta = Coverage.result(stop: false, clear: true)
-      per_file = extract_per_file(delta)
+      per_file = extract_per_file(@setup_delta || {}).merge(extract_per_file(delta)) do |_path, setup, own|
+        setup.zip(own).map { |a, b| a || b ? a.to_i + b.to_i : nil }
+      end
       return if per_file.empty?
 
       ensure_file_open

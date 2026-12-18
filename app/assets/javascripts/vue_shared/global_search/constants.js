@@ -56,6 +56,8 @@ export const SETTINGS_CATEGORY = s__('GlobalSearch|Settings');
 
 export const HELP_CATEGORY = s__('GlobalSearch|Help');
 
+export const ARCADE_CATEGORY = s__('GlobalSearch|Arcade');
+
 export const SEARCH_RESULTS_ORDER = [
   MERGE_REQUEST_CATEGORY,
   WORK_ITEMS_CATEGORY,
@@ -67,6 +69,7 @@ export const SEARCH_RESULTS_ORDER = [
   IN_THIS_PROJECT_CATEGORY,
   SETTINGS_CATEGORY,
   HELP_CATEGORY,
+  ARCADE_CATEGORY,
 ];
 export const SEARCH_LABELS = s__('GlobalSearch|Search labels');
 
@@ -75,8 +78,6 @@ export const DROPDOWN_HEADER = s__('GlobalSearch|Labels');
 export const AGGREGATIONS_ERROR_MESSAGE = s__('GlobalSearch|Fetching aggregations error.');
 
 export const NO_LABELS_FOUND = s__('GlobalSearch|No labels found');
-
-export const COMMAND_PALETTE_TIP = s__('GlobalSearch|Tip:');
 
 export const COMMAND_PALETTE_TYPE_PAGES = s__('GlobalSearch|Pages or actions');
 

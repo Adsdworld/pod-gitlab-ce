@@ -30,7 +30,7 @@ module Gitlab
               object = config_at_location(resolver)
               value = resolver.deep_resolve(object)
 
-              raise MissingReferenceError, missing_ref_error_message unless value
+              raise MissingReferenceError, missing_ref_error_message if value.nil?
 
               value
             end

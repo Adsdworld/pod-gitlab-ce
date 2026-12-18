@@ -120,14 +120,21 @@ describe('Confirm Danger Modal', () => {
       expect(findPrimaryActionAttributes('disabled')).toBe(false);
     });
 
-    it('emits a `confirm` event with the $event when the button is clicked', async () => {
-      const MOCK_EVENT = new Event('primaryEvent');
+    it('does not emit `confirm` before the button is clicked', () => {
       expect(wrapper.emitted('confirm')).toBeUndefined();
+    });
 
-      await findConfirmationInput().vm.$emit('input', phrase);
-      await findModal().vm.$emit('primary', MOCK_EVENT);
+    describe('when the button is clicked', () => {
+      const MOCK_EVENT = new Event('primaryEvent');
 
-      expect(wrapper.emitted('confirm')).toEqual([[MOCK_EVENT]]);
+      beforeEach(async () => {
+        await findConfirmationInput().vm.$emit('input', phrase);
+        await findModal().vm.$emit('primary', MOCK_EVENT);
+      });
+
+      it('emits a `confirm` event with the modal event', () => {
+        expect(wrapper.emitted('confirm')).toEqual([[MOCK_EVENT]]);
+      });
     });
   });
 
@@ -139,7 +146,7 @@ describe('Confirm Danger Modal', () => {
       await findModal().vm.$emit('hidden');
     });
 
-    it('clears the confirmation phrase, so a reopened modal asks for it again', () => {
+    it('clears the confirmation phrase and disables the confirm button', () => {
       expect(findConfirmationInput().attributes('value')).toBe('');
       expect(findPrimaryActionAttributes('disabled')).toBe(true);
     });
@@ -166,15 +173,19 @@ describe('Confirm Danger Modal', () => {
       createComponent({ props: { confirmLoading: true } });
     });
 
-    it('when confirmLoading switches from true to false, emits `change event`', async () => {
-      // setProps is justified here because we are testing the component's
-      // reactive behavior which constitutes an exception
-      // See https://docs.gitlab.com/ee/development/fe_guide/style/vue.html#setting-component-state
-      wrapper.setProps({ confirmLoading: false });
+    describe('when confirmLoading switches from true to false', () => {
+      beforeEach(async () => {
+        // setProps is justified here because we are testing the component's
+        // reactive behavior which constitutes an exception
+        // See https://docs.gitlab.com/ee/development/fe_guide/style/vue.html#setting-component-state
+        wrapper.setProps({ confirmLoading: false });
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('change')).toEqual([[false]]);
+      it('emits `change` event', () => {
+        expect(wrapper.emitted('change')).toEqual([[false]]);
+      });
     });
   });
 

@@ -120,13 +120,13 @@ describe('TriggersList', () => {
       expect(findInvalidBadge(1).exists()).toBe(true);
     });
 
-    it('displays a time ago label when last used', () => {
+    it('displays a time ago label for the last used date', () => {
       expect(findCell(0, 3).text()).toBe('Never');
 
       expect(findCell(1, 3).findComponent(TimeAgoTooltip).props('time')).toBe(triggers[1].lastUsed);
     });
 
-    it('displays a time ago label when expiration set', () => {
+    it('displays a time ago label for the expiration date', () => {
       expect(findCell(0, 4).text()).toBe('Never');
 
       expect(findCell(1, 4).findComponent(TimeAgoTooltip).props('time')).toBe(

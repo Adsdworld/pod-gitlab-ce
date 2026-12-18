@@ -22,9 +22,7 @@ RSpec.shared_examples 'sends git audit streaming event' do
       let(:key) { create(:key) }
 
       before do
-        if request
-          request.headers.merge! auth_env(user.username, nil, nil)
-        end
+        request.headers.merge! auth_env(user.username, nil, nil) if request
       end
 
       it 'sends the audit streaming event' do
@@ -66,6 +64,21 @@ RSpec.shared_examples 'sends git audit streaming event' do
 
         audit_flag = json_response["need_audit"] || json_response["NeedAudit"]
         expect(audit_flag).to be_truthy
+      end
+
+      context 'when no streaming destination would receive the event' do
+        before do
+          AuditEvents::Group::ExternalStreamingDestination.delete_all
+        end
+
+        it 'respond the need audit to be false' do
+          subject
+
+          expect(response).to have_gitlab_http_status(:ok)
+
+          audit_flag = json_response["need_audit"] || json_response["NeedAudit"]
+          expect(audit_flag).to be_falsy
+        end
       end
     end
   end

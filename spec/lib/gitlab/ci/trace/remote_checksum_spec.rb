@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Ci::Trace::RemoteChecksum, feature_category: :continuous_integration do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be(:job) { create(:ci_build, :success) }
 
   let(:file_store) { JobArtifactUploader::Store::LOCAL }
@@ -32,6 +34,34 @@ RSpec.describe Gitlab::Ci::Trace::RemoteChecksum, feature_category: :continuous_
 
         context 'with AWS as provider' do
           it { is_expected.to eq(checksum) }
+
+          context 'with the encryption and ETag of the HEAD response' do
+            let(:multipart_etag) { "#{checksum}-2" }
+
+            where(:encryption_attribute, :encryption, :etag, :result) do
+              :encryption                    | nil            | ref(:checksum)       | ref(:checksum)
+              :encryption                    | 'AES256'       | ref(:checksum)       | ref(:checksum)
+              :encryption                    | 'aws:kms'      | ref(:checksum)       | nil
+              :encryption                    | 'aws:kms:dsse' | ref(:checksum)       | nil
+              :encryption                    | nil            | ref(:multipart_etag) | nil
+              'X-Amz-Server-Side-Encryption' | 'AES256'       | ref(:checksum)       | ref(:checksum)
+              'X-Amz-Server-Side-Encryption' | 'aws:kms'      | ref(:checksum)       | nil
+            end
+
+            with_them do
+              before do
+                spy_file = spy(:file)
+                attributes = { :etag => etag, encryption_attribute => encryption }
+                allow(spy_file).to receive(:attributes).and_return(attributes)
+
+                allow_next_found_instance_of(Ci::JobArtifact) do |trace_artifact|
+                  allow(trace_artifact.file).to receive(:file) { spy_file }
+                end
+              end
+
+              it { is_expected.to eq(result) }
+            end
+          end
         end
 
         context 'with Google as provider' do

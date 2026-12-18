@@ -210,6 +210,10 @@ RSpec.describe IconsHelper, feature_category: :design_system do
       expect(file_type_icon_class('file', 0, 'filename.webp')).to eq 'doc-image'
     end
 
+    it 'returns doc-image class with .avif' do
+      expect(file_type_icon_class('file', 0, 'filename.avif')).to eq 'doc-image'
+    end
+
     it 'returns doc-compressed class with .tar' do
       expect(file_type_icon_class('file', 0, 'filename.tar')).to eq 'doc-compressed'
     end

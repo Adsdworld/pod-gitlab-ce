@@ -20,7 +20,7 @@ RSpec.describe Namespace::Detail, feature_category: :groups_and_projects do
     it { is_expected.to validate_length_of(:description).is_at_most(2000) }
 
     describe 'state_metadata' do
-      let(:namespace_detail) { create(:namespace).namespace_details }
+      let(:namespace_detail) { build_stubbed(:namespace).namespace_details }
 
       it 'validates json_schema when state_metadata changes' do
         namespace_detail.state_metadata = { invalid_key: 'value' }
@@ -30,6 +30,8 @@ RSpec.describe Namespace::Detail, feature_category: :groups_and_projects do
       end
 
       it 'does not validate json_schema when state_metadata is unchanged' do
+        namespace_detail = create(:namespace).namespace_details
+
         # Simulate invalid data already in the database
         namespace_detail.update_column(:state_metadata, { invalid_key: 'value' })
         namespace_detail.reload

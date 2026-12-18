@@ -6,7 +6,7 @@ import { ApolloLink } from '@apollo/client/core';
 export const WI_REALTIME_TAG_KEY = 'wi_realtime';
 
 // Every operation an eviction or `refetchQueries` can cause to re-fire, across list/table/board
-// view and the REST/GraphQL API flag, CE and EE.
+// view, CE and EE.
 export const REFETCHABLE_OPERATIONS = [
   'getWorkItemsSlim',
   'getWorkItemsSlimEE',
@@ -14,16 +14,16 @@ export const REFETCHABLE_OPERATIONS = [
   'getWorkItemsFullEE',
   'getWorkItemsRest',
   'getWorkItemsRestEE',
-  'getBoardWorkItems',
-  'getBoardWorkItemsEE',
   'getWorkItemsCountOnly',
   'getWorkItemsCountOnlyEE',
+  'getBoardColumnTotalsEE',
   'hasWorkItems',
 ];
 
 export const COUNT_OPERATIONS = [
   'getWorkItemsCountOnly',
   'getWorkItemsCountOnlyEE',
+  'getBoardColumnTotalsEE',
   'hasWorkItems',
 ];
 

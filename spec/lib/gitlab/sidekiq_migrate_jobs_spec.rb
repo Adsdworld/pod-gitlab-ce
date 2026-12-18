@@ -161,9 +161,7 @@ RSpec.describe Gitlab::SidekiqMigrateJobs, :clean_gitlab_redis_queues,
           calls = 0
 
           allow(migrator).to receive(:migrate_job_in_set).and_wrap_original do |meth, *args|
-            if calls == 0
-              travel_to(5.hours.from_now) { create_jobs(include_post_receive: false) }
-            end
+            travel_to(5.hours.from_now) { create_jobs(include_post_receive: false) } if calls == 0
 
             calls += 1
 

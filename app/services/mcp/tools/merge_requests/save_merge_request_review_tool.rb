@@ -9,28 +9,28 @@ module Mcp
         include Mcp::Tools::Concerns::UrlParser
         include Mcp::Tools::Concerns::MergeRequestResolution
 
+        CREATE_DISCUSSION_QUERY = load_graphql('merge_requests/create_discussion.mutation.graphql')
         CREATE_NOTE_QUERY = load_graphql('merge_requests/create_note.mutation.graphql')
         CREATE_DIFF_NOTE_QUERY = load_graphql('merge_requests/create_diff_note.mutation.graphql')
         TOGGLE_RESOLVE_QUERY = load_graphql('merge_requests/discussion_toggle_resolve.mutation.graphql')
         UPDATE_NOTE_QUERY = load_graphql('merge_requests/update_note.mutation.graphql')
+        NOTE_CREATING_METHODS = %w[create_note create_diff_note reply_discussion].freeze
 
         register_version VERSIONS[:v0_1_0], {}
 
+        def governed_containers
+          return [] if params[:method] == 'resolve_discussion'
+
+          [merge_request.project]
+        end
+
         def graphql_operation
           case params[:method]
+          when 'create_note' then params[:resolvable] ? CREATE_DISCUSSION_QUERY : CREATE_NOTE_QUERY
           when 'create_diff_note' then CREATE_DIFF_NOTE_QUERY
           when 'resolve_discussion' then TOGGLE_RESOLVE_QUERY
           when 'update_note' then UPDATE_NOTE_QUERY
           else CREATE_NOTE_QUERY
-          end
-        end
-
-        def operation_name
-          case params[:method]
-          when 'create_diff_note' then 'createDiffNote'
-          when 'resolve_discussion' then 'discussionToggleResolve'
-          when 'update_note' then 'updateNote'
-          else 'createNote'
           end
         end
 
@@ -157,7 +157,12 @@ module Mcp
               note_output(processed_result[:structuredContent])
             end
 
-          return ::Mcp::Tools::Base::Response.error('Operation returned no data') unless structured_content
+          unless structured_content
+            return mutation_response_without_details(
+              'Operation returned no data',
+              retry_warning: NOTE_CREATING_METHODS.include?(params[:method])
+            )
+          end
 
           formatted_content = [{ type: 'text', text: Gitlab::Json.dump(structured_content) }]
           ::Mcp::Tools::Base::Response.success(formatted_content, structured_content)
@@ -172,7 +177,9 @@ module Mcp
             'note_id' => model_id(note['id']),
             'discussion_id' => note.dig('discussion', 'id'),
             'web_url' => note['url']
-          }
+          }.tap do |output|
+            output['resolvable'] = note['resolvable'] if params[:resolvable]
+          end
         end
 
         def resolve_discussion_output(data)

@@ -12,7 +12,7 @@ class ReleasePolicy < BasePolicy
   rule { protected_tag }.policy do
     prevent :create_release
     prevent :update_release
-    prevent :destroy_release
+    prevent :delete_release
     prevent :publish_catalog_version
   end
 end

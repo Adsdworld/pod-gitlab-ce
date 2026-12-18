@@ -12,7 +12,7 @@ RSpec.describe 'Group Repository settings', :js, feature_category: :source_code_
     sign_in(user)
   end
 
-  context 'Deploy tokens' do
+  context 'for Deploy tokens' do
     let!(:deploy_token) { create(:deploy_token, :group, groups: [group]) }
 
     before do
@@ -25,7 +25,7 @@ RSpec.describe 'Group Repository settings', :js, feature_category: :source_code_
     end
   end
 
-  context 'Default branch' do
+  context 'for Default branch' do
     before do
       visit group_settings_repository_path(group)
     end

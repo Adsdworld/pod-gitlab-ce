@@ -160,6 +160,14 @@ RSpec.describe Admin::Organizations::HooksController, :without_current_organizat
         expect(response.body).not_to include('/admin/hooks')
       end
 
+      it 'renders the delivery logging callout' do
+        request
+
+        expect(response.body).to have_css(
+          ".js-persistent-callout[data-feature-id='#{Users::CalloutsHelper::WEB_HOOK_DELIVERY_LOGGING_CALLOUT}']"
+        )
+      end
+
       it_behaves_like 'system hook listing scoped to the organization' do
         def listed_system_hook_ids
           request

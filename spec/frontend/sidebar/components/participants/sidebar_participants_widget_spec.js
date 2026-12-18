@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
+import { mountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import SidebarParticipants from '~/sidebar/components/participants/sidebar_participants.vue';
 import SidebarParticipantsWidget from '~/sidebar/components/participants/sidebar_participants_widget.vue';
@@ -19,10 +20,11 @@ describe('Sidebar Participants Widget', () => {
 
   const createComponent = ({
     participantsQueryHandler = jest.fn().mockResolvedValue(epicParticipantsResponse()),
+    mountFn = shallowMount,
   } = {}) => {
     fakeApollo = createMockApollo([[epicParticipantsQuery, participantsQueryHandler]]);
 
-    wrapper = shallowMount(SidebarParticipantsWidget, {
+    wrapper = mountFn(SidebarParticipantsWidget, {
       apolloProvider: fakeApollo,
       propsData: {
         fullPath: 'group',
@@ -67,6 +69,13 @@ describe('Sidebar Participants Widget', () => {
         epicParticipantsResponse().data.namespace.issuable.participants.nodes,
       );
     });
+
+    it('links each participant to the `webPath` from the query', async () => {
+      createComponent({ mountFn: mountExtended });
+      await waitForPromises();
+
+      expect(wrapper.findByRole('link', { name: 'Jacki Kub' }).attributes('href')).toBe('/franc');
+    });
   });
 
   describe('when error occurs', () => {
@@ -87,7 +96,7 @@ describe('Sidebar Participants Widget', () => {
           },
         ],
       ] = wrapper.emitted('fetch-error');
-      expect(message).toBe(wrapper.vm.$options.i18n.fetchingError);
+      expect(message).toBe('An error occurred while fetching participants');
       expect(networkError).toEqual(mockError);
     });
   });

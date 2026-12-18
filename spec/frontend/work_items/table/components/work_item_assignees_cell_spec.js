@@ -45,9 +45,15 @@ describe('WorkItemAssigneesCell', () => {
     compositeIdentityEnforced: true,
   };
 
-  const item = buildWorkItemNode(1, { widgets: [buildAssigneesWidget([alice, bob])] });
-  const itemWithOneAssignee = buildWorkItemNode(2, { widgets: [buildAssigneesWidget([alice])] });
-  const itemWithoutAssignees = buildWorkItemNode(3, { widgets: [buildAssigneesWidget([])] });
+  const item = buildWorkItemNode(1, {
+    features: { __typename: 'WorkItemFeatures', assignees: buildAssigneesWidget([alice, bob]) },
+  });
+  const itemWithOneAssignee = buildWorkItemNode(2, {
+    features: { __typename: 'WorkItemFeatures', assignees: buildAssigneesWidget([alice]) },
+  });
+  const itemWithoutAssignees = buildWorkItemNode(3, {
+    features: { __typename: 'WorkItemFeatures', assignees: buildAssigneesWidget([]) },
+  });
 
   const users = [toAutocompletedUser(alice), toAutocompletedUser(bob), carol, agent];
   const projectUsersResponse = {
@@ -65,9 +71,14 @@ describe('WorkItemAssigneesCell', () => {
       workItem: {
         __typename: 'WorkItem',
         id: item.id,
-        widgets: [
-          { __typename: 'WorkItemWidgetAssignees', type: 'ASSIGNEES', allowsMultipleAssignees },
-        ],
+        features: {
+          __typename: 'WorkItemFeatures',
+          assignees: {
+            __typename: 'WorkItemWidgetAssignees',
+            type: 'ASSIGNEES',
+            allowsMultipleAssignees,
+          },
+        },
       },
     },
   });
@@ -182,7 +193,10 @@ describe('WorkItemAssigneesCell', () => {
         createComponent({
           props: {
             item: buildWorkItemNode(5, {
-              widgets: [buildAssigneesWidget([alice, bob, carol, dave, erin])],
+              features: {
+                __typename: 'WorkItemFeatures',
+                assignees: buildAssigneesWidget([alice, bob, carol, dave, erin]),
+              },
             }),
           },
         });
@@ -317,7 +331,6 @@ describe('WorkItemAssigneesCell', () => {
 
       expect(defaultMutationHandler).toHaveBeenCalledWith({
         input: { id: itemWithOneAssignee.id, assigneesWidget: { assigneeIds: [carol.id] } },
-        useWorkItemFeatures: true,
       });
     });
   });
@@ -347,7 +360,6 @@ describe('WorkItemAssigneesCell', () => {
 
       expect(defaultMutationHandler).toHaveBeenCalledWith({
         input: { id: itemWithOneAssignee.id, assigneesWidget: { assigneeIds: [carol.id] } },
-        useWorkItemFeatures: true,
       });
     });
   });
@@ -377,7 +389,10 @@ describe('WorkItemAssigneesCell', () => {
       webPath: agent.webPath,
     };
     const itemWithAgent = buildWorkItemNode(5, {
-      widgets: [buildAssigneesWidget([alice, agentFromRow])],
+      features: {
+        __typename: 'WorkItemFeatures',
+        assignees: buildAssigneesWidget([alice, agentFromRow]),
+      },
     });
 
     beforeEach(async () => {
@@ -414,7 +429,6 @@ describe('WorkItemAssigneesCell', () => {
 
       expect(defaultMutationHandler).toHaveBeenCalledWith({
         input: { id: item.id, assigneesWidget: { assigneeIds: [alice.id, bob.id, carol.id] } },
-        useWorkItemFeatures: true,
       });
       expect(findListbox().exists()).toBe(false);
     });
@@ -427,7 +441,6 @@ describe('WorkItemAssigneesCell', () => {
 
       expect(defaultMutationHandler).toHaveBeenCalledWith({
         input: { id: item.id, assigneesWidget: { assigneeIds: [] } },
-        useWorkItemFeatures: true,
       });
     });
 

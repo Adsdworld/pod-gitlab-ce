@@ -9,16 +9,14 @@ RSpec.describe TodoPolicy, feature_category: :notifications do
   let_it_be(:issue) { create(:issue, project: project) }
   let_it_be(:author) { create(:user) }
 
-  def permissions(user, todo)
-    described_class.new(user, todo)
-  end
+  subject { described_class.new(user, todo) }
 
   shared_examples 'grants the expected permissions' do |policy|
     it "grants #{policy} only when allowed" do
       if allowed
-        expect(permissions(user, todo)).to be_allowed(policy)
+        expect_allowed(policy)
       else
-        expect(permissions(user, todo)).to be_disallowed(policy)
+        expect_disallowed(policy)
       end
     end
   end

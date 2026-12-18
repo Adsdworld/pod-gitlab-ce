@@ -146,6 +146,31 @@ end
 `stub_permissions` doesn't stub checks on other subjects, such as `@user.can?(:read_code, project)`.
 Never stub the permission under test.
 
+### Permission checks outside policy specs
+
+In controller, service, and helper specs, when no real role produces the state under test,
+use `stub_ability` instead of stubbing `Ability.allowed?` by hand:
+
+```ruby
+context 'when user cannot read issue boards' do
+  before do
+    stub_ability(user, group, read_issue_board: false)
+  end
+
+  it 'returns not found' do
+    list_boards
+
+    expect(response).to have_gitlab_http_status(:not_found)
+  end
+end
+```
+
+`stub_ability` stubs only the given user, subject, and permissions, and runs the real policy for
+every other check. It raises when the subject's policy does not define the permission, and it
+also covers `can?` in views, controllers, and services, which call `Ability.allowed?`.
+Hand-written `allow(Ability).to receive(:allowed?)` stubs in the same spec keep working, so a file
+can move to `stub_ability` one example at a time.
+
 ### Specify the subject in every block
 
 Always define the subject explicitly inside each `describe` block using

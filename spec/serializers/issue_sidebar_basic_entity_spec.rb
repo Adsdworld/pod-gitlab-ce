@@ -166,9 +166,7 @@ RSpec.describe IssueSidebarBasicEntity, feature_category: :team_planning do
       it 'sets proper boolean value for show_crm_contacts' do
         allow(CustomerRelations::Contact).to receive(:exists_for_group?).with(group).and_return(contacts_exist_for_crm_group)
 
-        if is_reporter
-          project.crm_group.add_reporter(user)
-        end
+        project.crm_group.add_reporter(user) if is_reporter
 
         expect(entity[:show_crm_contacts]).to be(expected)
       end

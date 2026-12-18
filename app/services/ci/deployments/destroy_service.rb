@@ -4,7 +4,7 @@ module Ci
   module Deployments
     class DestroyService < BaseService
       def execute(deployment)
-        raise Gitlab::Access::AccessDeniedError unless can?(current_user, :destroy_deployment, deployment)
+        raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :delete_deployment, deployment)
 
         return ServiceResponse.error(message: 'Cannot destroy running deployment') if deployment&.running?
         return ServiceResponse.error(message: 'Deployment currently deployed to environment') if deployment&.last?

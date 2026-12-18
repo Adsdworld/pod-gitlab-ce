@@ -30,10 +30,107 @@ RSpec.describe ProjectsFinder, feature_category: :groups_and_projects do
     let(:params) { {} }
     let(:current_user) { user }
     let(:project_ids_relation) { nil }
-    let(:use_cte) { true }
-    let(:finder) { described_class.new(params: params.merge(use_cte: use_cte), current_user: current_user, project_ids_relation: project_ids_relation) }
+    let(:finder) { described_class.new(params: params.dup, current_user: current_user, project_ids_relation: project_ids_relation) }
 
     subject { finder.execute }
+
+    # The advanced finder is CE-stubbed to decline, so this only pins that the routing
+    # hook is wired and that nothing reaches Elasticsearch without the flag.
+    describe 'advanced finder routing' do
+      it 'consults the advanced finder' do
+        expect_next_instance_of(::Search::AdvancedFinders::ProjectsFinder) do |advanced|
+          expect(advanced).to receive(:use_elasticsearch_finder?).and_call_original
+        end
+
+        described_class.new(params: { search: 'A' }, current_user: user).execute
+      end
+
+      context 'when projects_advanced_finder is disabled' do
+        before do
+          stub_feature_flags(projects_advanced_finder: false)
+        end
+
+        it 'does not build the advanced finder at all' do
+          expect(::Search::AdvancedFinders::ProjectsFinder).not_to receive(:new)
+
+          described_class.new(params: { search: 'A' }, current_user: user).execute
+        end
+      end
+
+      def stub_elasticsearch_ids(ids)
+        allow_next_instance_of(::Search::AdvancedFinders::ProjectsFinder) do |advanced|
+          allow(advanced).to receive_messages(use_elasticsearch_finder?: true, execute: ids)
+        end
+      end
+
+      it 'still returns the PostgreSQL results while the advanced finder declines' do
+        found = described_class.new(params: { search: 'C' }, current_user: user).execute
+
+        expect(found).to contain_exactly(public_project)
+      end
+
+      # Subclasses keep their scope outside params, so the Elasticsearch path would drop
+      # it. Each is built with its real constructor arguments so the example reaches
+      # execute rather than dying in the constructor.
+      {
+        'GroupProjectsFinder' => -> { GroupProjectsFinder.new(group: group, params: { search: 'A' }, current_user: user) },
+        'StarredProjectsFinder' => -> { StarredProjectsFinder.new(user, params: { search: 'A' }, current_user: user) },
+        'ForkProjectsFinder' => -> { ForkProjectsFinder.new(public_project, params: { search: 'A' }, current_user: user) }
+      }.each do |name, build_finder|
+        it "does not route #{name} through the advanced finder" do
+          expect(::Search::AdvancedFinders::ProjectsFinder).not_to receive(:new)
+
+          # instance_exec so the lambda resolves the let helpers from the example.
+          instance_exec(&build_finder).execute
+        end
+      end
+
+      it 'still applies the always-on filters to an Elasticsearch-backed collection' do
+        deleting = create(:project, :public, name: 'narrow-deleting')
+        deleting.project_namespace.start_deletion!(transition_user: deleting.creator)
+        stub_elasticsearch_ids([deleting.id])
+
+        expect(described_class.new(params: { search: 'narrow' }, current_user: user).execute).to be_empty
+      end
+
+      # Elasticsearch searches name_with_namespace, which also matches the namespace, so
+      # the term is re-applied over the returned ids. That keeps the result a subset of
+      # PostgreSQL's, and the ILIKE is bounded to those ids rather than every project.
+      it 're-applies the search over an Elasticsearch-backed collection' do
+        stub_elasticsearch_ids([public_project.id])
+
+        expect(described_class.new(params: { search: 'no-such-project' }, current_user: user).execute).to be_empty
+      end
+
+      # filter_projects has no visibility step, so if the hits replaced init_collection
+      # the index alone would decide who sees a project. A stale document must not.
+      it 'does not return a project the user cannot see, even when Elasticsearch hits it' do
+        stub_elasticsearch_ids([private_project.id])
+
+        expect(described_class.new(params: { search: 'A' }, current_user: user).execute).to be_empty
+      end
+
+      # Without the id_in narrowing both projects come back, because PostgreSQL matches
+      # them equally. Only the Elasticsearch id set distinguishes them.
+      it 'excludes a visible match that Elasticsearch did not return' do
+        included = create(:project, :public, name: 'narrow-one')
+        create(:project, :public, name: 'narrow-two')
+
+        stub_elasticsearch_ids([included.id])
+
+        found = described_class.new(params: { search: 'narrow' }, current_user: user).execute
+
+        expect(found).to contain_exactly(included)
+      end
+
+      it 'does not reach Elasticsearch when a relation bound is set' do
+        expect(::Search::AdvancedFinders::ProjectsFinder).not_to receive(:new)
+
+        described_class.new(
+          params: { search: 'A' }, current_user: user, project_ids_relation: Project.limit(1)
+        ).execute
+      end
+    end
 
     shared_examples 'ProjectFinder#execute examples' do
       describe 'without a user' do
@@ -606,6 +703,22 @@ RSpec.describe ProjectsFinder, feature_category: :groups_and_projects do
         end
 
         it { is_expected.to match_array([organization_project]) }
+
+        context 'when the organization links a group' do
+          # rubocop:disable Gitlab/RSpec/AvoidCreateDefaultOrganization -- linked groups come from the default organization
+          let_it_be(:default_organization) { create(:organization, :default) }
+          # rubocop:enable Gitlab/RSpec/AvoidCreateDefaultOrganization
+          let_it_be(:linked_group) { create(:group, :public, organization: default_organization) }
+          let_it_be(:linked_group_project) { create(:project, :public, group: linked_group) }
+
+          before_all do
+            create(:organization_linked_group, organization: organization, group: linked_group)
+          end
+
+          it 'does not return projects in the linked group tree' do
+            is_expected.to contain_exactly(organization_project)
+          end
+        end
       end
 
       context 'filter by namespace_path' do
@@ -738,16 +851,6 @@ RSpec.describe ProjectsFinder, feature_category: :groups_and_projects do
       end
     end
 
-    describe 'with CTE flag disabled' do
-      let(:use_cte) { false }
-
-      it_behaves_like 'ProjectFinder#execute examples'
-    end
-
-    describe 'with CTE flag enabled' do
-      let(:use_cte) { true }
-
-      it_behaves_like 'ProjectFinder#execute examples'
-    end
+    it_behaves_like 'ProjectFinder#execute examples'
   end
 end

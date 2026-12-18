@@ -231,16 +231,12 @@ RSpec.describe Repositories::GitHttpController, feature_category: :source_code_m
     end
 
     context 'with valid Shell JWT for a blocked member' do
-      let_it_be(:blocked) { create(:user, :blocked) }
+      let_it_be(:blocked) { create(:user, :blocked, developer_of: project) }
 
       let(:headers) do
         workhorse_internal_api_request_header.merge(
           gitlab_shell_internal_api_request_header(claims: { 'gl_id' => "user-#{blocked.id}" })
         )
-      end
-
-      before_all do
-        project.add_developer(blocked)
       end
 
       it 'rejects the blocked user without leaking a Workhorse Gitaly payload', :aggregate_failures do
@@ -254,16 +250,12 @@ RSpec.describe Repositories::GitHttpController, feature_category: :source_code_m
     end
 
     context 'with valid Shell JWT for a deactivated member' do
-      let_it_be(:deactivated) { create(:user, :deactivated) }
+      let_it_be(:deactivated) { create(:user, :deactivated, developer_of: project) }
 
       let(:headers) do
         workhorse_internal_api_request_header.merge(
           gitlab_shell_internal_api_request_header(claims: { 'gl_id' => "user-#{deactivated.id}" })
         )
-      end
-
-      before_all do
-        project.add_developer(deactivated)
       end
 
       it 'rejects the deactivated user without leaking a Workhorse Gitaly payload', :aggregate_failures do
@@ -552,16 +544,12 @@ RSpec.describe Repositories::GitHttpController, feature_category: :source_code_m
     end
 
     context 'with valid Shell JWT for a read-only member' do
-      let_it_be(:read_only_user) { create(:user) }
+      let_it_be(:read_only_user) { create(:user, guest_of: project) }
 
       let(:headers) do
         workhorse_internal_api_request_header.merge(
           gitlab_shell_internal_api_request_header(claims: { 'gl_id' => "user-#{read_only_user.id}" })
         )
-      end
-
-      before_all do
-        project.add_guest(read_only_user)
       end
 
       it 'denies the push through GitAccess', :aggregate_failures do

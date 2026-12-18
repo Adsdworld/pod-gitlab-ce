@@ -46,6 +46,16 @@ RSpec.describe WriteLocalConfig do
         .not_to have_key('extends')
     end
 
+    it 'extends the consumer Coverband fragment only for the OAuth scenario with Coverband enabled' do
+      expect(described_class.build(domain: domain, qa_scenario: 'Test::Integration::OAuth', coverband_enabled: 'true'))
+        .to include('extends' => [
+          'caproni.github-oauth.yaml', 'caproni.oidc-consumer.yaml',
+          'caproni.coverband.yaml', 'caproni.oidc-consumer-coverband.yaml'
+        ])
+      expect(described_class.build(domain: domain, qa_scenario: 'Test::Integration::OAuth', coverband_enabled: 'false'))
+        .to include('extends' => ['caproni.github-oauth.yaml', 'caproni.oidc-consumer.yaml'])
+    end
+
     it 'extends the Istanbul fragment only when BABEL_ENV is istanbul' do
       expect(described_class.build(domain: domain, babel_env: 'istanbul'))
         .to include('extends' => ['caproni.istanbul.yaml'])

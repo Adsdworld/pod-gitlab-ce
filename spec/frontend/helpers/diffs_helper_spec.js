@@ -13,45 +13,69 @@ describe('diffs helper', () => {
   }
 
   describe('hasInlineLines', () => {
-    it('is false when the file does not exist', () => {
+    it('is false for a missing file', () => {
       expect(diffsHelper.hasInlineLines()).toBe(false);
     });
 
-    it('is false when the file does not have the highlighted_diff_lines property', () => {
-      const missingInline = getDiffFile({ highlighted_diff_lines: undefined });
+    describe('when the file does not have the highlighted_diff_lines property', () => {
+      let missingInline;
 
-      expect(diffsHelper.hasInlineLines(missingInline)).toBe(false);
+      beforeEach(() => {
+        missingInline = getDiffFile({ highlighted_diff_lines: undefined });
+      });
+
+      it('is false', () => {
+        expect(diffsHelper.hasInlineLines(missingInline)).toBe(false);
+      });
     });
 
-    it('is false when the file has zero highlighted_diff_lines', () => {
-      const emptyInline = getDiffFile({ highlighted_diff_lines: [] });
+    describe('when the file has zero highlighted_diff_lines', () => {
+      let emptyInline;
 
-      expect(diffsHelper.hasInlineLines(emptyInline)).toBe(false);
+      beforeEach(() => {
+        emptyInline = getDiffFile({ highlighted_diff_lines: [] });
+      });
+
+      it('is false', () => {
+        expect(diffsHelper.hasInlineLines(emptyInline)).toBe(false);
+      });
     });
 
-    it('is true when the file has at least 1 highlighted_diff_lines', () => {
+    it('is true for a file with at least 1 highlighted_diff_lines', () => {
       expect(diffsHelper.hasInlineLines(getDiffFile())).toBe(true);
     });
   });
 
   describe('hasParallelLines', () => {
-    it('is false when the file does not exist', () => {
+    it('is false for a missing file', () => {
       expect(diffsHelper.hasParallelLines()).toBe(false);
     });
 
-    it('is false when the file does not have the parallel_diff_lines property', () => {
-      const missingInline = getDiffFile({ parallel_diff_lines: undefined });
+    describe('when the file does not have the parallel_diff_lines property', () => {
+      let missingInline;
 
-      expect(diffsHelper.hasParallelLines(missingInline)).toBe(false);
+      beforeEach(() => {
+        missingInline = getDiffFile({ parallel_diff_lines: undefined });
+      });
+
+      it('is false', () => {
+        expect(diffsHelper.hasParallelLines(missingInline)).toBe(false);
+      });
     });
 
-    it('is false when the file has zero parallel_diff_lines', () => {
-      const emptyInline = getDiffFile({ parallel_diff_lines: [] });
+    describe('when the file has zero parallel_diff_lines', () => {
+      let emptyInline;
 
-      expect(diffsHelper.hasParallelLines(emptyInline)).toBe(false);
+      beforeEach(() => {
+        emptyInline = getDiffFile({ parallel_diff_lines: [] });
+      });
+
+      it('is false', () => {
+        expect(diffsHelper.hasParallelLines(emptyInline)).toBe(false);
+      });
     });
 
-    it('is true when the file has at least 1 parallel_diff_lines', () => {
+    it('is true for a file with at least 1 parallel_diff_lines', () => {
       expect(diffsHelper.hasParallelLines(getDiffFile())).toBe(true);
     });
   });

@@ -2,12 +2,18 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Projects > Snippets > User updates a snippet', :js, feature_category: :source_code_management, quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/580358' do
+RSpec.describe 'Projects > Snippets > User updates a snippet', :js, feature_category: :source_code_management do
   include Features::SnippetSpecHelpers
 
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, namespace: user.namespace) }
-  let_it_be_with_reload(:snippet) { create(:project_snippet, :repository, project: project, author: user) }
+  let_it_be_with_reload(:snippet) do
+    create(:project_snippet, :empty_repo, project: project, author: user).tap do |snippet|
+      snippet.repository.create_file(
+        user, snippet.file_name, snippet.content, message: 'Add file', branch_name: snippet.default_branch
+      )
+    end
+  end
 
   before do
     project.add_maintainer(user)
@@ -23,7 +29,7 @@ RSpec.describe 'Projects > Snippets > User updates a snippet', :js, feature_cate
 
     aggregate_failures do
       expect(snippet_get_first_blob_path).to eq blob.path
-      expect(snippet_get_first_blob_value).to have_content(blob.data.strip)
+      expect(snippet_get_first_blob_value).to have_text(blob.data.strip)
     end
   end
 
@@ -31,7 +37,7 @@ RSpec.describe 'Projects > Snippets > User updates a snippet', :js, feature_cate
     fill_in('snippet-title', with: 'Snippet new title')
     click_button('Save')
 
-    expect(page).to have_content('Snippet new title')
+    expect(page).to have_text('Snippet new title')
   end
 
   context 'when the git operation fails' do
@@ -46,8 +52,8 @@ RSpec.describe 'Projects > Snippets > User updates a snippet', :js, feature_cate
     end
 
     it 'renders edit page and displays the error' do
-      expect(page.find('.flash-container')).to have_content('Error updating the snippet - Error Message')
-      expect(page).to have_content('Edit snippet')
+      expect(page.find('.flash-container')).to have_text('Error updating the snippet - Error Message')
+      expect(page).to have_text('Edit snippet')
     end
   end
 end

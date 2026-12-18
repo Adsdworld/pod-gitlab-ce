@@ -25,7 +25,7 @@ module ReleaseHighlights
       @all_errors = []
 
       ReleaseHighlight.file_paths.each do |file_path|
-        instance = self.new(file: file_path)
+        instance = new(file: file_path)
 
         @all_errors.push([instance.errors, instance.file]) unless instance.valid?
       end

@@ -9,111 +9,57 @@ title: Work with projects in VS Code
 Use the GitLab for VS Code extension to work with GitLab projects:
 
 - Plan and track work in issues.
-- Use GitLab Duo for AI-native planning and coding.
 - Review and discuss changes in merge requests.
 - Compare branches and view files in GitLab.
 - Store and share code with snippets.
+- Use GitLab Duo for AI-native planning and coding.
 
 With the extension, you can complete many of these tasks directly in VS Code. For others, the
 extension opens GitLab in your browser.
+You do not need GitLab Duo to work with issues, merge requests, branches, files, or snippets.
 
 ## Prerequisites
 
 - [Authenticate the extension](setup.md#connect-to-gitlab) and connect to a repository on GitLab.
-- For GitLab Duo, review the [configuration requirements](setup.md#configure-gitlab-duo).
-
-## Use GitLab Duo as you work
-
-The GitLab for VS Code extension gives you access to use the GitLab Duo Agent Platform and
-GitLab Duo (non-agentic) as you work on your projects.
-
-### GitLab Duo Agent Platform
-
-{{< details >}}
-
-- Tier: Premium, Ultimate
-- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
-
-{{< /details >}}
-
-To use GitLab Duo Agentic Chat, agents, and flows:
-
-1. In the left sidebar, select **GitLab Duo Agent Platform** ({{< icon name="duo-agentic-chat" >}}).
-1. To interact with Agentic Chat, enter your prompt in the message box.
-1. To work with agents, under the message box, use the agent dropdown list to select
-   a foundational or custom agent to work with.
-1. To use the Software Development Flow,
-   [switch to the classic layout](../../user/gitlab_duo_chat/agentic_chat.md#change-the-layout-in-your-ide),
-   select the flows tab, and then enter your prompt.
-
-To use GitLab Duo Code Suggestions:
-
-1. In the bottom status bar, select **Duo** ({{< icon name="tanuki-ai" >}}) to check the feature status.
-1. Review and accept inline code suggestions as you author code.
-
-### GitLab Duo
-
-{{< details >}}
-
-- Tier: Premium, Ultimate
-- Add-on: GitLab Duo Pro or Enterprise, GitLab Duo with Amazon Q
-- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
-
-{{< /details >}}
-
-{{< history >}}
-
-- Access to GitLab Duo Non-Agentic Chat removed for GitLab Duo Core customers on May 21, 2026 as part of GitLab 19.0, with a feature flag named `no_duo_classic_for_duo_core_users`. Enabled by default.
-
-{{< /history >}}
-
-To use GitLab Duo Non-Agentic Chat:
-
-1. In the left sidebar, select **GitLab Duo Chat** ({{< icon name="duo-chat" >}}).
-1. In the message box, enter your question and press <kbd>Enter</kbd> or select **Send**.
-
-To use GitLab Duo Code Suggestions:
-
-1. In the bottom status bar, select **Duo** ({{< icon name="tanuki-ai" >}}) to check the feature status.
-1. Review and accept inline code suggestions as you author code.
+- To use GitLab Duo features, review the [configuration requirements](setup.md#configure-gitlab-duo).
 
 ## Create an issue
 
 To create an issue in the current project:
 
-1. In VS Code, select **View** > **Command Palette**.
-1. In the Command Palette, search for **GitLab: Create New Issue on Current Project**
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+1. In the Command Palette, search for {{< external-ui text="GitLab: Create New Issue on Current Project" >}}
    and press <kbd>Enter</kbd>.
 
-GitLab opens the **New issue** page in your default browser.
+GitLab opens the {{< ui text="New issue" >}} page in your default browser.
 
 ## Create a merge request
 
 To create a merge request in the current project, in the bottom status bar, select
-**Create MR** ({{< icon name="merge-request-open" >}}).
+{{< external-ui text="Create MR" >}} ({{< icon name="merge-request-open" >}}).
 
 Alternatively, you can use the Command Palette:
 
-1. In VS Code, select **View** > **Command Palette**.
-1. In the Command Palette, search for **GitLab: Create New Merge Request on Current Project**
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+1. In the Command Palette, search for {{< external-ui text="GitLab: Create New Merge Request on Current Project" >}}
    and press <kbd>Enter</kbd>.
 
-GitLab opens the **New merge request** page in your default browser.
+GitLab opens the {{< ui text="New merge request" >}} page in your default browser.
 
 ## View issues and merge requests
 
 To view issues and merge requests for a specific project:
 
-1. In VS Code, in the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}).
+1. In VS Code, in the left sidebar, select {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}).
 1. Expand the issues and merge requests section.
 1. Select a project to expand it.
 1. Select one of the following options to review the list of items:
-   - **Issues assigned to me**
-   - **Issues created by me**
-   - **Merge requests assigned to me**
-   - **Merge requests I'm reviewing**
-   - **Merge requests created by me**
-   - **All project merge requests**
+   - {{< external-ui text="Issues assigned to me" >}}
+   - {{< external-ui text="Issues created by me" >}}
+   - {{< external-ui text="Merge requests assigned to me" >}}
+   - {{< external-ui text="Merge requests I'm reviewing" >}}
+   - {{< external-ui text="Merge requests created by me" >}}
+   - {{< external-ui text="All project merge requests" >}}
    - Your [custom queries](custom_queries.md)
 1. Select an issue or merge request to open it in a new VS Code tab.
 
@@ -130,11 +76,11 @@ Prerequisites:
 
 To search your project:
 
-1. In VS Code, select **View** > **Command Palette**.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
 1. Select your desired search type:
-   - **GitLab: Search Project Issues (Supports Filters)**
-   - **GitLab: Search Project Merge Requests (Supports Filters)**
-   - **GitLab: Advanced Search (Issues, Merge Requests, Commits, Comments...)**
+   - {{< external-ui text="GitLab: Search Project Issues (Supports Filters)" >}}
+   - {{< external-ui text="GitLab: Search Project Merge Requests (Supports Filters)" >}}
+   - {{< external-ui text="GitLab: Advanced Search (Issues, Merge Requests, Commits, Comments...)" >}}
 1. Follow the prompts to enter your search values and refine your search.
 
 GitLab opens the results in a browser tab.
@@ -182,10 +128,10 @@ This search query looks for:
 
 To review, comment on, and approve merge requests in VS Code:
 
-1. In the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}).
+1. In the left sidebar, select {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}).
 1. Expand the issues and merge requests section, and then select your project.
 1. Select the merge request you want to review.
-1. Under the merge request's number and title, select **Overview** to read more about the merge request.
+1. Under the merge request's number and title, select {{< external-ui text="Overview" >}} to read more about the merge request.
 1. To review the proposed changes to a file, select the file from the list to show it in a VS Code tab.
    GitLab shows diff comments inline in the tab. In the list, deleted files are marked in red:
 
@@ -210,8 +156,8 @@ To use [GitLab quick actions](../../user/project/quick_actions.md) in issues and
 
 To compare your branch with your project's default branch, without creating a merge request:
 
-1. In VS Code, select **View** > **Command Palette**.
-1. In the Command Palette, search for **GitLab: Compare Current Branch with Default Branch** and
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+1. In the Command Palette, search for {{< external-ui text="GitLab: Compare Current Branch with Default Branch" >}} and
    press <kbd>Enter</kbd>.
 
 The extension opens a new browser tab. It shows a diff between the most recent commit on your branch, and
@@ -223,8 +169,8 @@ To open a file from your current GitLab project in the GitLab UI, with specific 
 
 1. Open your desired file in VS Code.
 1. Select the lines you want to highlight.
-1. In VS Code, select **View** > **Command Palette**.
-1. In the Command Palette, search for **GitLab: Open Active File on GitLab** and press <kbd>Enter</kbd>.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+1. In the Command Palette, search for {{< external-ui text="GitLab: Open Active File on GitLab" >}} and press <kbd>Enter</kbd>.
 
 ## Create a snippet
 
@@ -237,14 +183,14 @@ To create a snippet in VS Code:
    - To create a snippet using an entire file, open the file.
    - To create a snippet using a selection of a file, open the file and select the lines you want to
      include.
-1. In VS Code, select **View** > **Command Palette**.
-1. In the Command Palette, search for **GitLab: Create Snippet** and press <kbd>Enter</kbd>.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+1. In the Command Palette, search for {{< external-ui text="GitLab: Create Snippet" >}} and press <kbd>Enter</kbd>.
 1. Select the snippet's privacy level:
-   - **Private** snippets are visible only to project members.
-   - **Public** snippets are visible to everyone.
+   - {{< external-ui text="Private" >}} snippets are visible only to project members.
+   - {{< external-ui text="Public" >}} snippets are visible to everyone.
 1. Select the snippet's scope:
-   - **Snippet from file** uses the entire contents of the active file.
-   - **Snippet from selection** uses the lines you selected in the active file.
+   - {{< external-ui text="Snippet from file" >}} uses the entire contents of the active file.
+   - {{< external-ui text="Snippet from selection" >}} uses the lines you selected in the active file.
 
 GitLab opens the new snippet's page in a new browser tab.
 
@@ -254,14 +200,14 @@ When you review a merge request, create a snippet patch when you want to suggest
 
 1. On your local machine, check out the branch you want to propose changes to.
 1. In VS Code, edit all files you want to change. Do not commit your changes.
-1. In VS Code, select **View** > **Command Palette**.
-1. In the Command Palette, search for **GitLab: Create Snippet Patch** and press <kbd>Enter</kbd>.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+1. In the Command Palette, search for {{< external-ui text="GitLab: Create Snippet Patch" >}} and press <kbd>Enter</kbd>.
    This command runs a `git diff` command and creates a GitLab snippet in your project.
-1. Enter a **Patch name** and press <kbd>Enter</kbd>. GitLab uses this name as the
+1. Enter a {{< external-ui text="Patch name" >}} and press <kbd>Enter</kbd>. GitLab uses this name as the
    snippet title, and converts it into a filename appended with `.patch`.
 1. Select the snippet's privacy level:
-   - **Private** snippets are visible only to project members.
-   - **Public** snippets are visible to everyone.
+   - {{< external-ui text="Private" >}} snippets are visible only to project members.
+   - {{< external-ui text="Public" >}} snippets are visible to everyone.
 
 VS Code opens the snippet patch in a new browser tab. The snippet patch's
 description contains instructions on how to apply the patch.
@@ -271,11 +217,67 @@ description contains instructions on how to apply the patch.
 To insert an existing single-file or [multi-file](../../user/snippets.md#add-or-remove-multiple-files) snippet from a project you are a member of:
 
 1. Place your cursor where you want to insert the snippet.
-1. In VS Code, select **View** > **Command Palette**.
-1. Search for **GitLab: Insert Snippet** and press <kbd>Enter</kbd>.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+1. Search for {{< external-ui text="GitLab: Insert Snippet" >}} and press <kbd>Enter</kbd>.
 1. Select the project containing your snippet.
 1. Select the snippet to apply.
 1. For a multi-file snippet, select the file to apply.
+
+## Use GitLab Duo as you work
+
+The GitLab for VS Code extension gives you access to use the GitLab Duo Agent Platform and
+GitLab Duo (non-agentic) as you work on your projects.
+
+### GitLab Duo Agent Platform
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+{{< /details >}}
+
+To use GitLab Duo Agentic Chat, agents, and flows:
+
+1. In the Secondary Side Bar, select {{< external-ui text="GitLab Duo" >}}.
+1. To interact with Agentic Chat, enter your prompt in the message box.
+1. To work with agents, under the message box, use the agent dropdown list to select
+   a foundational or custom agent to work with.
+1. To use the Software Development Flow,
+   [switch to the classic layout](../../user/gitlab_duo_chat/agentic_chat.md#change-the-layout-in-your-ide),
+   select the flows tab, and then enter your prompt.
+
+To use GitLab Duo Code Suggestions:
+
+1. In the bottom status bar, select {{< external-ui text="Duo" >}} ({{< icon name="tanuki-ai" >}}) to check the feature status.
+1. Review and accept inline code suggestions as you author code.
+
+### GitLab Duo
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+- Add-on: GitLab Duo Pro or Enterprise, GitLab Duo with Amazon Q
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+{{< /details >}}
+
+{{< history >}}
+
+- Access to GitLab Duo Non-Agentic Chat removed for GitLab Duo Core customers on May 21, 2026 as part of GitLab 19.0, with a feature flag named `no_duo_classic_for_duo_core_users`. Enabled by default.
+- Feature flag `no_duo_classic_for_duo_core_users` [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276794) in GitLab 19.7.
+
+{{< /history >}}
+
+To use GitLab Duo Non-Agentic Chat:
+
+1. In the Secondary Side Bar, select {{< external-ui text="GitLab Duo Non-Agentic Chat" >}}.
+1. In the message box, enter your question and press <kbd>Enter</kbd> or select {{< external-ui text="Send" >}}.
+
+To use GitLab Duo Code Suggestions:
+
+1. In the bottom status bar, select {{< external-ui text="Duo" >}} ({{< icon name="tanuki-ai" >}}) to check the feature status.
+1. Review and accept inline code suggestions as you author code.
 
 ## Related topics
 

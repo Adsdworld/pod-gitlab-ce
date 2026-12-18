@@ -91,6 +91,7 @@ Term 2
 
 Use lists to present information in a format that is easier to scan.
 
+- Use a list when you have three or more parallel items.
 - Make all items in the list parallel.
   For example, do not start some items with nouns and others with verbs.
 - Start all items with a capital letter.
@@ -108,9 +109,9 @@ Use lists to present information in a format that is easier to scan.
   - Apples
   ```
 
-- Do not use [bold](text_and_formatting.md#bold) formatting to define keywords or concepts in a list. Use bold for UI element labels only. For example:
+- Do not use [bold](text_and_formatting.md#bold) formatting to define keywords or concepts in a list. For example:
 
-  - `**Start a review**: This is a description of the button that starts a review.`
+  - `{{</* ui text="Start a review" */>}}: This is a description of the button that starts a review.`
   - `Offline environments: This is a description of offline environments.`
 
   For keywords and concepts, consider a [reference topic](../topic_types/reference.md) or
@@ -171,7 +172,7 @@ The following items can be nested under a list item, so they render with the sam
 indentation as the list item:
 
 - [Code blocks](text_and_formatting.md#code-blocks)
-- [Blockquotes](shortcodes.md#blockquotes)
+- [Blockquotes](text_and_formatting.md#blockquotes)
 - [Alert boxes](shortcodes.md#alert-boxes)
 - [Illustrations](images_and_diagrams.md#illustrations)
 - [Tabs](shortcodes.md#tabs)

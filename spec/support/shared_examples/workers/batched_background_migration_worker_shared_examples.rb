@@ -56,9 +56,7 @@ RSpec.shared_examples 'it runs batched background migration jobs' do |tracking_d
 
     context 'when the base model does not exist' do
       before do
-        if Gitlab::Database.has_config?(tracking_database)
-          skip "because the base model for #{tracking_database} exists"
-        end
+        skip "because the base model for #{tracking_database} exists" if Gitlab::Database.has_config?(tracking_database)
       end
 
       it 'does nothing' do
@@ -181,6 +179,8 @@ RSpec.shared_examples 'it runs batched background migration jobs' do |tracking_d
                 Database::BatchedBackgroundMigration::CiExecutionWorker
               when :sec
                 Database::BatchedBackgroundMigration::SecExecutionWorker
+              when :pm
+                Database::BatchedBackgroundMigration::PmExecutionWorker
               end
             end
 

@@ -64,7 +64,7 @@ query GetSnippetQuery($ids: [SnippetID!], $projectId: ProjectID) {
         avatarUrl
         name
         username
-        webUrl
+        webPath
         status {
           __typename
           emoji

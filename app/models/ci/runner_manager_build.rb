@@ -8,13 +8,17 @@ module Ci
     self.primary_key = :build_id
 
     query_constraints :build_id, :partition_id
-    partitionable scope: :build, partitioned: true
+    partitionable partitioned: true
 
     alias_attribute :runner_manager_id, :runner_machine_id
 
     before_validation :ensure_project_id, on: :create
 
-    belongs_to :build, inverse_of: :runner_manager_build, class_name: 'Ci::Build'
+    belongs_to :build,
+      class_name: 'Ci::Build',
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :runner_manager_build
     belongs_to :runner_manager, foreign_key: :runner_machine_id, inverse_of: :runner_manager_builds,
       class_name: 'Ci::RunnerManager'
 

@@ -32,7 +32,7 @@ import { hasHorizontalOverflow } from '~/lib/utils/dom_utils';
  *
  * ```
  * <div
- *   v-tooltip-on-truncate.focus="{ container: 'body', title: 'My tooltip }"
+ *   v-tooltip-on-truncate.focus="{ placement: 'bottom', title: 'My tooltip' }"
  *   style="white-space: nowrap; text-overflow: ellipsis; overflow: hidden"
  * >
  *   A possibly long text...

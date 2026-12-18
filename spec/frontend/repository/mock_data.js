@@ -355,6 +355,7 @@ export const createCommitData = ({ pipelineEdges = defaultPipelineEdges, signatu
               name: 'Test',
               avatarUrl: 'https://test.com',
               webPath: '/test',
+              bot: false,
             },
             signature,
             pipelines: {

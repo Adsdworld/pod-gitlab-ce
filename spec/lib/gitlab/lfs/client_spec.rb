@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Lfs::Client do
+RSpec.describe Gitlab::Lfs::Client, feature_category: :source_code_management do
   let(:base_url) { "https://example.com" }
   let(:username) { 'user' }
   let(:password) { 'password' }
@@ -99,7 +99,7 @@ RSpec.describe Gitlab::Lfs::Client do
         'User-Agent' => git_lfs_user_agent
       }.merge(headers)
 
-      stub_request(:post, base_url + '/info/lfs/objects/batch').with(body: body, headers: headers)
+      stub_request(:post, "#{base_url}/info/lfs/objects/batch").with(body: body, headers: headers)
     end
   end
 

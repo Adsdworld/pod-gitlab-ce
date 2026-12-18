@@ -20,6 +20,18 @@ module API
       expose :resource_deploy_token_events, documentation: { type: 'Boolean' }
       expose :vulnerability_events, documentation: { type: 'Boolean' }
       expose :duo_flow_callback_enabled, documentation: { type: 'Boolean' }
+      expose :log_successful_deliveries,
+        documentation: {
+          type: 'Boolean', example: true,
+          desc: 'Whether successful deliveries are recorded in recent events. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/643569) in GitLab 19.7.'
+        }
+      expose :log_failed_deliveries,
+        documentation: {
+          type: 'Boolean', example: true,
+          desc: 'Whether failed deliveries are recorded in recent events. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/643569) in GitLab 19.7.'
+        }
     end
   end
 end

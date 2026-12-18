@@ -352,6 +352,23 @@ func TestBind_ClientLeavingBeforeStartOpensNoStream(t *testing.T) {
 	require.Equal(t, [][]string{nil}, rails.requests())
 }
 
+func TestBind_EmptyCloseFrameBeforeStartIsAnOrderlyLeave(t *testing.T) {
+	testhelper.ConfigureSecret()
+	hook := newLogHook(t)
+	dws := setupRecordingDWS(t)
+	rails, apiClient := setupBindingRails(t, dws.Addr)
+
+	conn := dialDuo(t, apiClient, "")
+	closeWebSocket(t, conn, websocket.CloseNoStatusReceived)
+
+	require.Eventually(t, func() bool {
+		return len(entriesWithPrefix(hook, "duo workflow client disconnected before starting")) == 1
+	}, 5*time.Second, 10*time.Millisecond)
+	require.Empty(t, entriesWithPrefix(hook, "duo workflow connection failed"))
+	assert.Never(t, func() bool { return len(dws.seen()) > 0 }, 300*time.Millisecond, 20*time.Millisecond)
+	require.Equal(t, [][]string{nil}, rails.requests())
+}
+
 func TestBind_ShutdownTellsAWaitingClientToReconnect(t *testing.T) {
 	testhelper.ConfigureSecret()
 	dws := setupRecordingDWS(t)

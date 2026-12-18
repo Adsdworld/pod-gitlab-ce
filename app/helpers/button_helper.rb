@@ -57,7 +57,9 @@ module ButtonHelper
     target = data.delete(:target)
     data[:clipboard_target] = target if target
 
-    data = { toggle: 'tooltip', placement: 'bottom', container: 'body', html: 'true' }.merge(data) unless hide_tooltip
+    # No fade: copy_to_clipboard.js puts the original title back once the tooltip is hidden, which would
+    # be visible during the fade-out.
+    data = { toggle: 'tooltip', placement: 'bottom', html: 'true', no_fade: 'true' }.merge(data) unless hide_tooltip
 
     render ::Pajamas::ButtonComponent.new(
       icon: hide_button_icon ? nil : 'copy-to-clipboard',

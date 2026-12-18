@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :package_registry do
-  subject { described_class.new(input) }
+  subject(:service) { described_class.new(input) }
 
   context 'with dpkg-deb --field output' do
     let(:input) do
@@ -42,7 +42,7 @@ RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :packa
         }
       }
 
-      expect(subject.execute.to_s).to eq(expected.to_s)
+      expect(service.execute.to_s).to eq(expected.to_s)
     end
   end
 
@@ -92,7 +92,7 @@ RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :packa
         }
       }
 
-      expect(subject.execute.to_s).to eq(expected.to_s)
+      expect(service.execute.to_s).to eq(expected.to_s)
     end
   end
 
@@ -100,7 +100,7 @@ RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :packa
     let(:input) { '' }
 
     it 'return a empty hash' do
-      expect(subject.execute).to eq({})
+      expect(service.execute).to eq({})
     end
   end
 
@@ -108,7 +108,8 @@ RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :packa
     let(:input) { ' continuation' }
 
     it 'raise error' do
-      expect { subject.execute }.to raise_error(described_class::InvalidDebian822Error, 'Parse error. Unexpected continuation line')
+      expect { service.execute }
+        .to raise_error(described_class::InvalidDebian822Error, 'Parse error. Unexpected continuation line')
     end
   end
 
@@ -122,7 +123,10 @@ RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :packa
     end
 
     it 'raise error' do
-      expect { subject.execute }.to raise_error(described_class::InvalidDebian822Error, "Duplicate field 'Source' in section 'Package: libsample0'")
+      expect { service.execute }
+        .to raise_error(
+          described_class::InvalidDebian822Error, "Duplicate field 'Source' in section 'Package: libsample0'"
+        )
     end
   end
 
@@ -134,7 +138,7 @@ RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :packa
     end
 
     it 'raise error' do
-      expect { subject.execute }.to raise_error(described_class::InvalidDebian822Error, 'Parse error on line Hello')
+      expect { service.execute }.to raise_error(described_class::InvalidDebian822Error, 'Parse error on line Hello')
     end
   end
 
@@ -148,7 +152,8 @@ RSpec.describe Packages::Debian::ParseDebian822Service, feature_category: :packa
     end
 
     it 'raise error' do
-      expect { subject.execute }.to raise_error(described_class::InvalidDebian822Error, "Duplicate section 'Package: libsample0'")
+      expect { service.execute }
+        .to raise_error(described_class::InvalidDebian822Error, "Duplicate section 'Package: libsample0'")
     end
   end
 end

@@ -63,7 +63,7 @@
     = link_button_to _('Cancel'), polymorphic_path([@project, issuable.class]), class: 'js-reset-autosave'
   - else
     = link_button_to _('Cancel'), polymorphic_path([@project, issuable]), class: 'js-reset-autosave'
-    - if can?(current_user, :"destroy_#{issuable.to_ability_name}", @project)
+    - if can?(current_user, :"delete_#{issuable.to_ability_name}", @project)
       - confirm_title = _('Delete %{issuableType}?') % { issuableType: issuable.human_class_name }
       - confirm_body = _('You’re about to permanently delete the %{issuableType} ‘%{strongOpen}%{issuableTitle}%{strongClose}’. To avoid data loss, consider %{strongOpen}closing this %{issuableType}%{strongClose} instead. Once deleted, it cannot be undone or recovered.') % { issuableType: issuable.human_class_name, issuableTitle: html_escape(issuable.title), strongOpen: '<strong>', strongClose: '</strong>' }
       - confirm_primary_btn_text = _('Delete %{issuableType}') % { issuableType: issuable.human_class_name }

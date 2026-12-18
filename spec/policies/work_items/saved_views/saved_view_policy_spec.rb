@@ -83,12 +83,11 @@ RSpec.describe WorkItems::SavedViews::SavedViewPolicy, feature_category: :planni
         end
 
         it 'allows reading public saved views' do
-          expect(policy).to be_allowed(:read_saved_view)
+          expect_allowed(:read_saved_view)
         end
 
         it 'disallows updating and deleting' do
-          expect(policy).to be_disallowed(:update_saved_view)
-          expect(policy).to be_disallowed(:delete_saved_view)
+          expect_disallowed(:update_saved_view, :delete_saved_view)
         end
       end
     end
@@ -123,12 +122,11 @@ RSpec.describe WorkItems::SavedViews::SavedViewPolicy, feature_category: :planni
         end
 
         it 'allows reading public saved views' do
-          expect(policy).to be_allowed(:read_saved_view)
+          expect_allowed(:read_saved_view)
         end
 
         it 'disallows updating and deleting' do
-          expect(policy).to be_disallowed(:update_saved_view)
-          expect(policy).to be_disallowed(:delete_saved_view)
+          expect_disallowed(:update_saved_view, :delete_saved_view)
         end
       end
     end

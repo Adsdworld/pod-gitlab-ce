@@ -44,7 +44,7 @@ RSpec.describe Analytics::CycleAnalytics::StageAggregation, feature_category: :v
 
             aggregation["last_#{model.table_name}_id"] = 12345
             aggregation["last_#{model.table_name}_updated_at"] = current_time
-            expect(aggregation.cursor_for(model)).to eq({ id: 12345, updated_at: current_time })
+            expect(aggregation.cursor_for(model)).to match({ id: 12345, updated_at: be_like_time(current_time) })
           end
         end
       end
@@ -76,6 +76,20 @@ RSpec.describe Analytics::CycleAnalytics::StageAggregation, feature_category: :v
       end
     end
 
+    describe '#restart_backfill' do
+      it 'clears the cursors, the last run and the completion' do
+        aggregation = create(:cycle_analytics_stage_aggregation, :completed, last_run_at: 1.hour.ago,
+          last_issues_id: 1, last_issues_updated_at: 1.day.ago,
+          last_merge_requests_id: 2, last_merge_requests_updated_at: 1.day.ago)
+
+        aggregation.restart_backfill
+
+        expect(aggregation).to have_attributes(
+          last_completed_at: nil, last_run_at: nil, last_issues_id: nil, last_issues_updated_at: nil,
+          last_merge_requests_id: nil, last_merge_requests_updated_at: nil)
+      end
+    end
+
     describe '#set_stats' do
       it 'appends stats to the runtime and processed_records attributes' do
         aggregation.set_stats(10, 20)
@@ -86,6 +100,15 @@ RSpec.describe Analytics::CycleAnalytics::StageAggregation, feature_category: :v
           processed_records: [20, 30]
         )
       end
+    end
+  end
+
+  describe '.completed' do
+    it 'returns only aggregations with a completed backfill' do
+      completed = create(:cycle_analytics_stage_aggregation, :completed)
+      create(:cycle_analytics_stage_aggregation)
+
+      expect(described_class.completed).to contain_exactly(completed)
     end
   end
 

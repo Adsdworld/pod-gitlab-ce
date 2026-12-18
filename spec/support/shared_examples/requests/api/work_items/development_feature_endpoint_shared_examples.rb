@@ -19,7 +19,7 @@
 #                          API's threshold (3) to absorb their irreducible per-record queries.
 RSpec.shared_examples 'a work item development feature endpoint' do
   it 'returns 404 when the work item does not exist' do
-    get api(api_request_path.sub("/#{work_item.iid}/", "/#{non_existing_record_iid}/"), user)
+    get api(work_item_path_with_iid(api_request_path, from: work_item.iid), user)
 
     expect(response).to have_gitlab_http_status(:not_found)
   end
@@ -61,6 +61,13 @@ RSpec.shared_examples 'a work item development feature endpoint' do
 
     expect(response).to have_gitlab_http_status(:ok)
     expect(json_response.size).to eq(expected_total)
+  end
+
+  it 'returns 400 when the cursor is past the paging limit' do
+    get api(api_request_path, user), params: { cursor: Base64.urlsafe_encode64({ offset: 10_001 }.to_json) }
+
+    expect(response).to have_gitlab_http_status(:bad_request)
+    expect(json_response['error']).to eq('cursor is past the paging limit')
   end
 
   it_behaves_like 'a work item endpoint guarding cursor pagination params'

@@ -30,8 +30,20 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
   it { is_expected.to belong_to(:trigger).class_name('Ci::Trigger').inverse_of(:pipelines) }
 
   it { is_expected.to have_many(:statuses) }
-  it { is_expected.to have_many(:variables) }
+
+  it 'has many variables with composite keys' do
+    is_expected.to have_many(:variables).class_name('Ci::PipelineVariable')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline)
+  end
+
   it { is_expected.to have_many(:builds) }
+
+  it 'has many messages with composite keys' do
+    is_expected.to have_many(:messages).class_name('Ci::PipelineMessage')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline)
+  end
 
   it 'has many statuses_order_id_desc keyed by commit_id' do
     is_expected.to have_many(:statuses_order_id_desc)
@@ -43,10 +55,19 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
   it { is_expected.to have_many(:build_trace_chunks).through(:builds) }
 
   it { is_expected.to have_many(:triggered_pipelines) }
-  it { is_expected.to have_many(:pipeline_artifacts) }
+
+  it 'has many pipeline artifacts with composite keys' do
+    is_expected.to have_many(:pipeline_artifacts).class_name('Ci::PipelineArtifact')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline).dependent(:destroy)
+  end
 
   Ci::PipelineArtifact.file_types.each_key do |file_type|
-    it { is_expected.to have_one(:"pipeline_artifacts_#{file_type}").class_name('Ci::PipelineArtifact').inverse_of(:pipeline) }
+    it "has one #{file_type} pipeline artifact with composite keys" do
+      is_expected.to have_one(:"pipeline_artifacts_#{file_type}").class_name('Ci::PipelineArtifact')
+        .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:pipeline)
+    end
   end
 
   it { is_expected.to have_many(:job_environments).class_name('Environments::Job').inverse_of(:pipeline) }
@@ -71,21 +92,49 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
       .with_foreign_key(:auto_canceled_by_id).inverse_of(:auto_canceled_by)
   end
 
-  it 'has many sourced_pipelines keyed by source_pipeline_id' do
+  it 'has many sourced_pipelines with composite keys' do
     is_expected.to have_many(:sourced_pipelines).class_name('Ci::Sources::Pipeline')
-      .with_foreign_key(:source_pipeline_id).inverse_of(:source_pipeline)
+      .with_query_constraints([:source_pipeline_id, :source_partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:source_pipeline)
   end
 
-  it { is_expected.to have_one(:source_pipeline) }
-  it { is_expected.to have_one(:chat_data) }
+  it 'has one source_pipeline with composite keys' do
+    is_expected.to have_one(:source_pipeline).class_name('Ci::Sources::Pipeline')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline)
+  end
+
+  it 'has one chat_data with composite keys' do
+    is_expected.to have_one(:chat_data).class_name('Ci::PipelineChatData')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline)
+  end
+
   it { is_expected.to have_one(:triggered_by_pipeline) }
   it { is_expected.to have_one(:source_job) }
-  it { is_expected.to have_one(:pipeline_metadata) }
-  it { is_expected.to have_one(:workload) }
 
-  it 'has many daily_build_group_report_results keyed by last_pipeline_id' do
+  it 'has one pipeline_metadata with composite keys' do
+    is_expected.to have_one(:pipeline_metadata).class_name('Ci::PipelineMetadata')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline)
+  end
+
+  it 'has one pipeline_processing_data with composite keys' do
+    is_expected.to have_one(:pipeline_processing_data).class_name('Ci::PipelineProcessingData')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline)
+  end
+
+  it 'has one workload with composite keys' do
+    is_expected.to have_one(:workload).class_name('Ci::Workloads::Workload')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:pipeline)
+  end
+
+  it 'has many daily_build_group_report_results with composite keys' do
     is_expected.to have_many(:daily_build_group_report_results).class_name('Ci::DailyBuildGroupReportResult')
-      .with_foreign_key(:last_pipeline_id).inverse_of(:last_pipeline)
+      .with_query_constraints([:last_pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:last_pipeline)
   end
 
   it { is_expected.to have_many(:latest_builds_report_results).through(:latest_builds).source(:report_results) }
@@ -554,6 +603,35 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
     end
   end
 
+  describe 'merge status updates on state transition' do
+    let_it_be(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+    let(:pipeline) do
+      create(:ci_pipeline, project: project, ref: merge_request.source_branch, sha: merge_request.diff_head_sha)
+    end
+
+    let(:store) { Gitlab::EtagCaching::Store.new }
+    let(:widget_key) do
+      Gitlab::Routing.url_helpers.cached_widget_project_json_merge_request_path(project, merge_request, format: :json)
+    end
+
+    # AtomicProcessingService sets the status this way and expires the pipeline cache only afterwards.
+    it 'expires the cached widget ETag before triggering the merge status subscription' do
+      store.touch(widget_key)
+      etag_before = store.get(widget_key)
+      etag_at_trigger = nil
+      allow(GraphqlTriggers).to receive(:merge_request_merge_status_updated) do
+        etag_at_trigger = store.get(widget_key)
+      end
+
+      pipeline.set_status('running', skip_cache_expiration: true)
+
+      expect(GraphqlTriggers).to have_received(:merge_request_merge_status_updated)
+        .with(an_object_having_attributes(id: merge_request.id))
+      expect(etag_at_trigger).to be_present
+      expect(etag_at_trigger).not_to eq(etag_before)
+    end
+  end
+
   describe 'unlocking pipelines based on state transition' do
     let(:ci_ref) { create(:ci_ref) }
     let(:unlock_previous_pipelines_worker_spy) { class_spy(::Ci::Refs::UnlockPreviousPipelinesWorker) }
@@ -907,12 +985,13 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
     let_it_be(:pipeline1) { create(:ci_pipeline, name: 'Build pipeline') }
     let_it_be(:pipeline2) { create(:ci_pipeline, name: 'Chatops pipeline') }
+    let_it_be(:pipeline3) { create(:ci_pipeline, name: 'Build pipeline', partition_id: 101) }
 
     context 'when name exists' do
       let(:name) { 'Build pipeline' }
 
       it 'performs exact compare' do
-        is_expected.to contain_exactly(pipeline1)
+        is_expected.to contain_exactly(pipeline1, pipeline3)
       end
     end
 
@@ -921,6 +1000,91 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
       it 'returns empty' do
         is_expected.to be_empty
+      end
+    end
+  end
+
+  describe '.for_name_with_metadata_lookup' do
+    let_it_be(:project) { create(:project) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:pipeline1) do
+      create(:ci_pipeline, :failed, project: project, user: user, name: 'Build pipeline', ref: 'master')
+    end
+
+    let_it_be(:pipeline2) do
+      create(:ci_pipeline, :success, project: project, user: user, name: 'Build pipeline',
+        ref: 'feature', partition_id: 101)
+    end
+
+    let_it_be(:other_user_pipeline) { create(:ci_pipeline, project: project, name: 'Build pipeline') }
+    let_it_be(:other_project_pipeline) { create(:ci_pipeline, user: user, name: 'Build pipeline') }
+    let_it_be(:other_name_pipeline) do
+      create(:ci_pipeline, project: project, user: user, name: 'Other pipeline')
+    end
+
+    let(:name) { 'Build pipeline' }
+
+    subject(:pipelines) do
+      described_class.for_project(project).for_user(user).for_name_with_metadata_lookup(name, project.id)
+    end
+
+    it 'retains project and user filters across partitions' do
+      expect(pipelines.order(id: :desc)).to eq([pipeline2, pipeline1])
+    end
+
+    it 'supports filters and ordering after the lookup', :aggregate_failures do
+      expect(pipelines.for_status(:failed)).to contain_exactly(pipeline1)
+      expect(pipelines.order(ref: :asc)).to eq([pipeline2, pipeline1])
+    end
+
+    it 'supports cursor conditions and bounded counts', :aggregate_failures do
+      expect(pipelines.where(id: ...pipeline2.id)).to contain_exactly(pipeline1)
+      expect(pipelines.page.total_count_with_limit(:all, limit: 1)).to eq(2)
+    end
+
+    context 'when the name is absent' do
+      let(:name) { 'Missing pipeline' }
+
+      it 'returns no pipelines' do
+        expect(pipelines).to be_empty
+      end
+    end
+
+    context 'when the caller has no project or user filter' do
+      subject(:pipelines) { described_class.for_name_with_metadata_lookup(name, project.id) }
+
+      it 'returns named pipelines from all users in the project', :aggregate_failures do
+        expect(pipelines).to contain_exactly(pipeline1, pipeline2, other_user_pipeline)
+        expect(pipelines.page.total_count_with_limit(:all, limit: 1)).to eq(2)
+      end
+    end
+
+    context 'when the relation already carries order, limit, offset or eager loading' do
+      where(:scoped_relation) do
+        [
+          -> { described_class.order_id_desc },
+          -> { described_class.limit(5) },
+          -> { described_class.offset(3) },
+          -> { described_class.preload(:pipeline_metadata) },
+          -> { described_class.includes(:project) }
+        ]
+      end
+
+      with_them do
+        it 'raises' do
+          expect { scoped_relation.call.for_name_with_metadata_lookup(name, project.id) }
+            .to raise_error(ArgumentError, /rebuilds the relation/)
+        end
+      end
+    end
+
+    context 'when the relation is a null scope' do
+      subject(:pipelines) { described_class.none.for_name_with_metadata_lookup(name, project.id) }
+
+      it 'short-circuits without a query' do
+        recorder = ActiveRecord::QueryRecorder.new { pipelines.to_a }
+
+        expect(recorder.log).to be_empty
       end
     end
   end
@@ -1133,16 +1297,6 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
     it 'contains pipelines created due to specified source' do
       expect(subject).to contain_exactly(web_pipeline)
-    end
-  end
-
-  describe '.preload_pipeline_metadata' do
-    let_it_be(:pipeline) { create(:ci_pipeline, project: project, user: user, name: 'Chatops pipeline') }
-
-    it 'loads associations' do
-      result = described_class.preload_pipeline_metadata.first
-
-      expect(result.association(:pipeline_metadata).loaded?).to be(true)
     end
   end
 
@@ -1724,6 +1878,14 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
       it 'returns the workload ref as-is' do
         is_expected.to eq(workload_ref)
       end
+    end
+  end
+
+  describe '#resource_parent' do
+    let(:pipeline) { build_stubbed(:ci_pipeline) }
+
+    it 'returns the project' do
+      expect(pipeline.resource_parent).to eq(pipeline.project)
     end
   end
 
@@ -2997,7 +3159,7 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
         it 'does not update on transitioning to running' do
           pipeline.run
 
-          expect(pipeline.started_at).to eq started_at
+          expect(pipeline.started_at).to be_like_time(started_at)
         end
       end
     end
@@ -3187,7 +3349,7 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
     end
 
     describe 'pipeline caching' do
-      let(:transition_args) {}
+      let(:transition_args) { nil }
 
       subject(:cancel_pipeline) { pipeline.cancel(**transition_args) }
 
@@ -3356,6 +3518,18 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
     end
 
     describe 'bridge triggered pipeline' do
+      # Other jobs, such as hooks, notifications and reports, do not change these statuses and are slow.
+      def run_with_status_workers
+        workers = [PipelineProcessWorker, ::Ci::PipelineBridgeStatusWorker]
+        workers.each(&:clear)
+
+        result = yield
+
+        workers.each(&:drain) while workers.any? { |worker| worker.jobs.any? }
+
+        result
+      end
+
       shared_examples 'upstream downstream pipeline' do
         let!(:source_pipeline) { create(:ci_sources_pipeline, pipeline: downstream_pipeline, source_job: bridge) }
         let!(:job) { downstream_pipeline.builds.first }
@@ -3371,19 +3545,19 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
           context 'when the downstream pipeline first fails then retries and succeeds' do
             it 'makes the upstream pipeline successful' do
-              Sidekiq::Testing.inline! { job.drop! }
+              run_with_status_workers { job.drop! }
 
               expect(downstream_pipeline.reload).to be_failed
               expect(upstream_pipeline.reload).to be_failed
 
-              Sidekiq::Testing.inline! do
-                new_job = Ci::RetryJobService.new(project, project.users.first).execute(job)[:job]
-
-                expect(downstream_pipeline.reload).to be_running
-                expect(upstream_pipeline.reload).to be_running
-
-                new_job.success!
+              new_job = run_with_status_workers do
+                Ci::RetryJobService.new(project, project.users.first).execute(job)[:job]
               end
+
+              expect(downstream_pipeline.reload).to be_running
+              expect(upstream_pipeline.reload).to be_running
+
+              run_with_status_workers { new_job.success! }
 
               expect(downstream_pipeline.reload).to be_success
               expect(upstream_pipeline.reload).to be_success
@@ -3392,19 +3566,19 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
           context 'when the downstream pipeline first succeeds then retries and fails' do
             it 'makes the upstream pipeline failed' do
-              Sidekiq::Testing.inline! { job.success! }
+              run_with_status_workers { job.success! }
 
               expect(downstream_pipeline.reload).to be_success
               expect(upstream_pipeline.reload).to be_success
 
-              Sidekiq::Testing.inline! do
-                new_job = Ci::RetryJobService.new(project, project.users.first).execute(job)[:job]
-
-                expect(downstream_pipeline.reload).to be_running
-                expect(upstream_pipeline.reload).to be_running
-
-                new_job.drop!
+              new_job = run_with_status_workers do
+                Ci::RetryJobService.new(project, project.users.first).execute(job)[:job]
               end
+
+              expect(downstream_pipeline.reload).to be_running
+              expect(upstream_pipeline.reload).to be_running
+
+              run_with_status_workers { new_job.drop! }
 
               expect(downstream_pipeline.reload).to be_failed
               expect(upstream_pipeline.reload).to be_failed
@@ -3421,21 +3595,21 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
             context 'when the downstream pipeline first fails then retries and succeeds' do
               it 'makes upstream pipelines successful' do
-                Sidekiq::Testing.inline! { job.drop! }
+                run_with_status_workers { job.drop! }
 
                 expect(downstream_pipeline.reload).to be_failed
                 expect(upstream_pipeline.reload).to be_failed
                 expect(upstream_of_upstream_pipeline.reload).to be_failed
 
-                Sidekiq::Testing.inline! do
-                  new_job = Ci::RetryJobService.new(project, project.users.first).execute(job)[:job]
-
-                  expect(downstream_pipeline.reload).to be_running
-                  expect(upstream_pipeline.reload).to be_running
-                  expect(upstream_of_upstream_pipeline.reload).to be_running
-
-                  new_job.success!
+                new_job = run_with_status_workers do
+                  Ci::RetryJobService.new(project, project.users.first).execute(job)[:job]
                 end
+
+                expect(downstream_pipeline.reload).to be_running
+                expect(upstream_pipeline.reload).to be_running
+                expect(upstream_of_upstream_pipeline.reload).to be_running
+
+                run_with_status_workers { new_job.success! }
 
                 expect(downstream_pipeline.reload).to be_success
                 expect(upstream_pipeline.reload).to be_success
@@ -3457,7 +3631,7 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
       end
 
       context 'multi-project pipelines' do
-        let!(:downstream_project) { create(:project, :repository) }
+        let_it_be(:downstream_project) { create(:project, :repository) }
         let!(:upstream_pipeline) { create(:ci_pipeline) }
         let!(:downstream_pipeline) { create(:ci_pipeline, :with_job, project: downstream_project) }
 
@@ -3602,7 +3776,7 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
       end
 
       context 'when pipeline has merge requests' do
-        let(:merge_request) do
+        let_it_be_with_reload(:merge_request) do
           create(
             :merge_request,
             :simple,
@@ -4575,32 +4749,13 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
     end
   end
 
-  describe '.newest_without_schedules' do
-    let_it_be(:merged_commit_pipeline) do
-      create(
-        :ci_pipeline,
-        status: 'success',
-        ref: 'master',
-        sha: '123',
-        source: :push
-      )
-    end
+  describe '.oldest_without_schedules' do
+    let_it_be(:schedule_pipeline) { create(:ci_pipeline, sha: '123', source: :schedule) }
+    let_it_be(:push_pipeline) { create(:ci_pipeline, sha: '123', source: :push) }
+    let_it_be(:web_pipeline) { create(:ci_pipeline, sha: '123', source: :web) }
 
-    let_it_be(:schedule_pipeline) do
-      create(
-        :ci_pipeline,
-        status: 'success',
-        ref: 'master',
-        sha: '123',
-        source: :schedule
-      )
-    end
-
-    it 'does not return pipelines ran by pipeline schedules' do
-      pipelines = described_class.newest_without_schedules
-
-      expect(pipelines.length).to eq(1)
-      expect(pipelines).not_to include(schedule_pipeline)
+    it 'returns the oldest pipelines first, without the ones run by pipeline schedules' do
+      expect(described_class.for_sha('123').oldest_without_schedules).to eq([push_pipeline, web_pipeline])
     end
   end
 
@@ -5939,8 +6094,8 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
   end
 
   describe 'notifications when pipeline success or failed' do
-    let(:namespace) { create(:namespace) }
-    let(:project) { create(:project, :repository, namespace: namespace) }
+    let_it_be(:namespace) { create(:namespace) }
+    let_it_be_with_refind(:project) { create(:project, :repository, namespace: namespace) }
 
     let(:pipeline) do
       create(
@@ -6717,6 +6872,122 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
     end
   end
 
+  describe '#has_self_or_descendant_report_type?' do
+    let(:pipeline) { create(:ci_pipeline, :success) }
+
+    def artifact_queries_for(report_types)
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        report_types.each { |report_type| pipeline.has_self_or_descendant_report_type?(report_type) }
+      end
+
+      recorder.log.select { |query| query.include?('FROM "p_ci_job_artifacts"') }
+    end
+
+    shared_examples 'self or descendant report type lookup' do
+      it 'returns the same result as has_self_or_descendant_reports? for every report type' do
+        create(:ci_job_artifact, :sast, job: create(:ci_build, pipeline: pipeline))
+        child_pipeline = create(:ci_pipeline, :success, partition_id: 101, child_of: pipeline)
+        create(:ci_job_artifact, :jacoco, job: create(:ci_build, pipeline: child_pipeline))
+
+        report_types = Enums::Ci::JobArtifact.report_file_types.keys
+
+        expected = report_types.index_with do |report_type|
+          Ci::Pipeline.find(pipeline.id).has_self_or_descendant_reports?(Ci::JobArtifact.of_report_type(report_type))
+        end
+
+        expect(expected.values_at(:sast, :coverage)).to all(be(true))
+        expect(expected.values_at(:secret_detection, :test)).to all(be(false))
+        expect(report_types.index_with { |report_type| pipeline.has_self_or_descendant_report_type?(report_type) })
+          .to eq(expected)
+      end
+
+      it 'does not use artifacts of retried jobs' do
+        create(:ci_job_artifact, :sast, job: create(:ci_build, :retried, pipeline: pipeline))
+
+        expect(pipeline.has_self_or_descendant_report_type?(:sast)).to be(false)
+      end
+    end
+
+    it_behaves_like 'self or descendant report type lookup'
+
+    it 'looks up the artifacts of the hierarchy once for all report types' do
+      create(:ci_job_artifact, :sast, job: create(:ci_build, pipeline: pipeline))
+
+      artifact_queries = artifact_queries_for(%i[sast secret_detection codequality terraform])
+
+      expect(artifact_queries.size).to eq(1)
+      expect(artifact_queries.first).to include('"p_ci_job_artifacts"."partition_id"')
+        .and include('"p_ci_job_artifacts"."job_id" IN (SELECT "p_ci_builds"."id"')
+    end
+
+    it 'checks the feature flag once per pipeline' do
+      allow(Feature).to receive(:enabled?).and_call_original
+      expect(Feature).to receive(:enabled?)
+        .with(:ci_pipeline_report_file_types_single_query, pipeline.project).once.and_call_original
+
+      %i[sast secret_detection codequality].each do |report_type|
+        pipeline.has_self_or_descendant_report_type?(report_type)
+        pipeline.complete_and_has_self_or_descendant_report_type?(report_type)
+      end
+    end
+
+    context 'when ci_pipeline_report_file_types_single_query is disabled' do
+      before do
+        stub_feature_flags(ci_pipeline_report_file_types_single_query: false)
+      end
+
+      it_behaves_like 'self or descendant report type lookup'
+
+      it 'runs one EXISTS query per report type' do
+        create(:ci_job_artifact, :sast, job: create(:ci_build, pipeline: pipeline))
+
+        artifact_queries = artifact_queries_for(%i[sast secret_detection codequality terraform])
+
+        expect(artifact_queries.size).to eq(4)
+        expect(artifact_queries).to all(include('SELECT 1 AS one FROM "p_ci_job_artifacts"'))
+      end
+    end
+  end
+
+  describe '#complete_and_has_self_or_descendant_report_type?' do
+    subject { pipeline.complete_and_has_self_or_descendant_report_type?(:codequality) }
+
+    let(:pipeline) { create(:ci_pipeline, :success) }
+
+    before do
+      child_pipeline = create(:ci_pipeline, :success, child_of: pipeline)
+      create(:ci_job_artifact, :codequality, job: create(:ci_build, pipeline: child_pipeline))
+    end
+
+    shared_examples 'complete self or descendant report type lookup' do
+      it { is_expected.to be(true) }
+
+      context 'when the pipeline is not complete' do
+        before do
+          pipeline.update!(status: 'running')
+        end
+
+        it { is_expected.to be(false) }
+      end
+    end
+
+    it_behaves_like 'complete self or descendant report type lookup'
+
+    context 'when ci_pipeline_report_file_types_single_query is disabled' do
+      before do
+        stub_feature_flags(ci_pipeline_report_file_types_single_query: false)
+      end
+
+      it_behaves_like 'complete self or descendant report type lookup'
+
+      it 'uses complete_and_has_self_or_descendant_reports?' do
+        expect(pipeline).to receive(:complete_and_has_self_or_descendant_reports?).and_call_original
+
+        is_expected.to be(true)
+      end
+    end
+  end
+
   describe '#complete_or_manual_and_has_reports?' do
     subject(:complete_or_manual_and_has_reports?) do
       pipeline.complete_or_manual_and_has_reports?(
@@ -6854,12 +7125,12 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
         create(:ci_build, :artifacts, pipeline: pipeline)
       end
 
-      let_it_be(:pipeline) { create(:ci_pipeline, :success) }
+      let(:pipeline) { create(:ci_pipeline, :success) }
 
       it { expect(subject).to be_falsey }
 
       context 'when the child pipeline has code quality reports' do
-        let_it_be(:child_pipeline) { create(:ci_pipeline, :with_codequality_report, child_of: pipeline) }
+        let!(:child_pipeline) { create(:ci_pipeline, :with_codequality_report, child_of: pipeline) }
 
         it { expect(subject).to be_truthy }
       end
@@ -6889,6 +7160,20 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
       ref(:reporter)   | %w[public]
       ref(:developer)  | %w[public private]
       ref(:maintainer) | %w[public private maintainer]
+    end
+  end
+
+  describe '#latest_builds_report_results' do
+    let_it_be(:pipeline) { create(:ci_pipeline, :success) }
+    let_it_be(:latest_build) { create(:ci_build, :success, :report_results, pipeline: pipeline) }
+
+    before_all do
+      create(:ci_build, :success, :report_results, pipeline: pipeline, retried: true)
+      create(:ci_build, :success, :report_results, pipeline: create(:ci_pipeline, :success))
+    end
+
+    it 'returns the report results of the latest builds of the pipeline only' do
+      expect(pipeline.latest_builds_report_results).to match_array(latest_build.report_results)
     end
   end
 
@@ -7028,6 +7313,134 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
       it 'includes the suite for a developer' do
         expect(pipeline.accessible_test_report_summary(developer).test_suites.keys).to contain_exactly('workload')
+      end
+    end
+  end
+
+  describe '#accessible_test_report_stored_totals' do
+    let_it_be(:maintainer) { create(:user, maintainer_of: project) }
+    let_it_be(:developer) { create(:user, developer_of: project) }
+    let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+    let_it_be(:rspec_build) { create(:ci_build, :success, name: 'rspec', pipeline: pipeline) }
+    let_it_be(:java_build) { create(:ci_build, :success, name: 'java', pipeline: pipeline) }
+    let_it_be(:rspec_artifact) { create(:ci_job_artifact, :junit, job: rspec_build) }
+    let_it_be(:java_artifact) { create(:ci_job_artifact, :junit, :maintainer_only_access, job: java_build) }
+
+    let(:user) { maintainer }
+
+    subject(:totals) { pipeline.accessible_test_report_stored_totals(user) }
+
+    def create_stored_test_report(report_pipeline)
+      build = create(:ci_build, :success, pipeline: report_pipeline)
+      artifact = create(:ci_job_artifact, :junit, job: build)
+      create(:ci_job_artifact_report, :validated, job_artifact: artifact, decompressed_size: 1)
+      create(:ci_build_report_result, :with_junit_success, build: build, project: project)
+    end
+
+    it 'counts a test report without a stored size or test cases as zero' do
+      create(:ci_job_artifact_report, :validated, job_artifact: rspec_artifact)
+
+      expect(totals).to eq(decompressed_size: 0, test_cases: 0)
+    end
+
+    it 'counts the test cases of a stored result that has no duration' do
+      create(:ci_build_report_result, build: rspec_build, project: project,
+        data: { tests: { name: 'rspec', success: 2 } })
+
+      expect(totals[:test_cases]).to eq(2)
+    end
+
+    context 'when the sizes and test cases are stored' do
+      before do
+        create(:ci_job_artifact_report, :validated, job_artifact: rspec_artifact, decompressed_size: 100)
+        create(:ci_job_artifact_report, :validated, job_artifact: java_artifact, decompressed_size: 20)
+        create(:ci_build_report_result, :with_junit_success, build: rspec_build, project: project)
+        create(:ci_build_report_result, :with_junit_success, build: java_build, project: project)
+      end
+
+      it 'adds up the sizes and test cases of the test reports' do
+        expect(totals).to eq(decompressed_size: 120, test_cases: 4)
+      end
+
+      it 'does not run more queries when the hierarchy has more test reports', :request_store do
+        child_pipeline = create(:ci_pipeline, child_of: pipeline)
+        create_stored_test_report(child_pipeline)
+        RequestStore.clear!
+        control = ActiveRecord::QueryRecorder.new do
+          described_class.find(pipeline.id).accessible_test_report_stored_totals(user)
+        end
+
+        [pipeline, child_pipeline, create(:ci_pipeline, child_of: pipeline)].each do |report_pipeline|
+          create_stored_test_report(report_pipeline)
+        end
+
+        RequestStore.clear!
+        totals = nil
+        expect { totals = described_class.find(pipeline.id).accessible_test_report_stored_totals(user) }
+          .not_to exceed_query_limit(control)
+        expect(totals).to eq(decompressed_size: 124, test_cases: 12)
+      end
+
+      it 'leaves out a report that is not a test report' do
+        coverage_artifact = create(:ci_job_artifact, :cobertura, job: rspec_build)
+        create(:ci_job_artifact_report, :validated, job_artifact: coverage_artifact, decompressed_size: 7)
+
+        expect(totals).to eq(decompressed_size: 120, test_cases: 4)
+      end
+
+      context 'when the user cannot read every test report' do
+        let(:user) { developer }
+
+        it 'leaves out the test reports the user cannot read' do
+          expect(totals).to eq(decompressed_size: 100, test_cases: 2)
+        end
+      end
+
+      context 'when there is no user' do
+        let(:user) { nil }
+
+        it 'leaves out every test report of a private project' do
+          expect(totals).to eq(decompressed_size: 0, test_cases: 0)
+        end
+      end
+
+      context 'when a child pipeline has a test report' do
+        let_it_be(:child_pipeline) { create(:ci_pipeline, child_of: pipeline) }
+        let_it_be(:child_build) { create(:ci_build, :success, name: 'child', pipeline: child_pipeline) }
+        let_it_be(:child_artifact) { create(:ci_job_artifact, :junit, job: child_build) }
+
+        before do
+          create(:ci_job_artifact_report, :validated, job_artifact: child_artifact, decompressed_size: 3)
+          create(:ci_build_report_result, :with_junit_success, build: child_build, project: project)
+        end
+
+        it 'includes the test report of the child pipeline' do
+          expect(totals).to eq(decompressed_size: 123, test_cases: 6)
+        end
+      end
+
+      context 'when a child pipeline in another partition has a test report' do
+        before do
+          child_pipeline = create(:ci_pipeline, partition_id: 101, child_of: pipeline)
+          child_build = create(:ci_build, :success, name: 'child', pipeline: child_pipeline)
+          child_artifact = create(:ci_job_artifact, :junit, job: child_build)
+          create(:ci_job_artifact_report, :validated, job_artifact: child_artifact, decompressed_size: 5)
+          create(:ci_build_report_result, :with_junit_success, build: child_build, project: project)
+        end
+
+        it 'includes the test report of the child pipeline' do
+          expect(totals).to eq(decompressed_size: 125, test_cases: 6)
+        end
+      end
+    end
+
+    context 'when a test report is faulty' do
+      before do
+        create(:ci_job_artifact_report, :faulty, job_artifact: rspec_artifact, decompressed_size: 100)
+      end
+
+      it 'leaves out the size of the faulty test report' do
+        expect(totals[:decompressed_size]).to eq(0)
       end
     end
   end
@@ -7365,6 +7778,40 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
       create_list(:ci_build, 2, :codequality_reports, pipeline: pipeline)
 
       expect(pipeline_queries.call).to eq(control)
+    end
+
+    it 'memoizes the report per user', :aggregate_failures do
+      found_pipeline = described_class.find(pipeline.id)
+      report = found_pipeline.accessible_codequality_reports(developer)
+
+      expect(report.degradations_count).to eq(3)
+      expect(found_pipeline.accessible_codequality_reports(developer)).to equal(report)
+      expect(found_pipeline.accessible_codequality_reports(nil)).not_to equal(report)
+    end
+
+    context 'when the codequality_report_size_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(codequality_report_size_limit: false)
+      end
+
+      it 'does not memoize the report', :aggregate_failures do
+        found_pipeline = described_class.find(pipeline.id)
+        report = found_pipeline.accessible_codequality_reports(developer)
+
+        expect(report.degradations_count).to eq(3)
+        expect(found_pipeline.accessible_codequality_reports(developer)).not_to equal(report)
+      end
+    end
+
+    context 'when a report artifact is larger than the size limit' do
+      before do
+        stub_const('Ci::Artifactable::CODEQUALITY_MAX_BYTES', 1.byte)
+      end
+
+      it 'raises an error' do
+        expect { described_class.find(pipeline.id).accessible_codequality_reports(developer) }
+          .to raise_error(::Ci::JobArtifact::FileTooLargeError)
+      end
     end
   end
 
@@ -8582,30 +9029,89 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
 
     let(:pipeline) { create(:ci_pipeline, :success, :with_test_reports) }
 
-    context 'when artifacts are not expired' do
-      it { is_expected.to be_truthy }
-    end
-
-    context 'when artifacts are expired' do
-      before do
-        pipeline.job_artifacts.first.update!(expire_at: Date.yesterday)
+    let(:artifact_queries) do
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        pipeline.has_self_or_descendant_report_type?(:sast)
+        pipeline.has_test_reports?
       end
 
-      it { is_expected.to be_truthy }
+      recorder.log.select { |query| query.include?('FROM "p_ci_job_artifacts"') }
     end
 
-    context 'when artifacts are removed' do
-      before do
-        pipeline.job_artifacts.each(&:destroy)
+    shared_examples 'test reports lookup' do
+      context 'when artifacts are not expired' do
+        it { is_expected.to be_truthy }
       end
 
-      it { is_expected.to be_falsey }
+      context 'when artifacts are expired' do
+        before do
+          pipeline.job_artifacts.first.update!(expire_at: Date.yesterday)
+        end
+
+        it { is_expected.to be_truthy }
+      end
+
+      context 'when artifacts are locked' do
+        before do
+          pipeline.job_artifacts.update_all(locked: Ci::JobArtifact.lockeds[:artifacts_locked])
+        end
+
+        it { is_expected.to be_truthy }
+      end
+
+      context 'when artifacts are removed' do
+        before do
+          pipeline.job_artifacts.each(&:destroy)
+        end
+
+        it { is_expected.to be_falsey }
+      end
+
+      context 'when the pipeline is still running and with test reports' do
+        let(:pipeline) { create(:ci_pipeline, :running, :with_test_reports) }
+
+        it { is_expected.to be_truthy }
+      end
+
+      context 'when only a retried job has test reports' do
+        let(:pipeline) { create(:ci_pipeline, :success) }
+
+        before do
+          create(:ci_job_artifact, :junit, job: create(:ci_build, :retried, pipeline: pipeline))
+        end
+
+        it { is_expected.to be_falsey }
+      end
+
+      context 'when a child pipeline in another partition has test reports' do
+        let(:pipeline) { create(:ci_pipeline, :success) }
+
+        before do
+          child_pipeline = create(:ci_pipeline, :success, partition_id: 101, child_of: pipeline)
+          create(:ci_job_artifact, :junit, job: create(:ci_build, pipeline: child_pipeline))
+        end
+
+        it { is_expected.to be_truthy }
+      end
     end
 
-    context 'when the pipeline is still running and with test reports' do
-      let(:pipeline) { create(:ci_pipeline, :running, :with_test_reports) }
+    it_behaves_like 'test reports lookup'
 
-      it { is_expected.to be_truthy }
+    it 'answers from the report file types of the hierarchy' do
+      expect(artifact_queries.size).to eq(1)
+    end
+
+    context 'when ci_pipeline_report_file_types_single_query is disabled' do
+      before do
+        stub_feature_flags(ci_pipeline_report_file_types_single_query: false)
+      end
+
+      it_behaves_like 'test reports lookup'
+
+      it 'runs its own EXISTS query' do
+        expect(artifact_queries.size).to eq(2)
+        expect(artifact_queries.last).to start_with('SELECT 1 AS one FROM "p_ci_builds"')
+      end
     end
   end
 
@@ -9025,10 +9531,12 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
         end
 
         it 'raises errors when expected' do
+          subject_call = expect { subject }
+
           if errors
-            expect { subject }.to raise_error(ArgumentError, 'Unknown auto_cancel_on_job_failure value: invalid value')
+            subject_call.to raise_error(ArgumentError, 'Unknown auto_cancel_on_job_failure value: invalid value')
           else
-            expect { subject }.not_to raise_error
+            subject_call.not_to raise_error
           end
         end
       end

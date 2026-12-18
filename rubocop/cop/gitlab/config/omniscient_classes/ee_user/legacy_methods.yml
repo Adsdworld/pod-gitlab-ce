@@ -40,11 +40,9 @@ EE::User:
 - elastic_reference
 - email_changed_hook
 - email_domain
-- enforce_top_level_group_limit?
 - enterprise_user?
 - enterprise_user_email_change
 - enterprise_user_of_group?
-- exempt_from_top_level_group_limit?
 - expired_sso_session_saml_providers
 - expired_sso_session_saml_providers_with_access_restricted
 - external?
@@ -68,7 +66,6 @@ EE::User:
 - namespace_union_for_membership
 - namespace_union_for_owned
 - notify_admins_of_dormant_user_blocked
-- owned_free_or_trial_groups_with_limit
 - owns_group_without_trial?
 - owns_paid_namespace?
 - paid_in_current_license?

@@ -351,7 +351,7 @@ For example, if you include `Closes #4, #6, Related to #5` in a merge request
 description:
 
 - Issues `#4` and `#6` are closed automatically when the MR is merged.
-- Issue `#5` is marked as a [related issue](related_issues.md), but it's not closed automatically.
+- Issue `#5` is marked as a [related issue](../../work_items/linked_items.md), but it's not closed automatically.
 
 Alternatively, when you [create a merge request from an issue](../merge_requests/creating_merge_requests.md#from-an-issue),
 it inherits the issue's milestone and labels.
@@ -433,6 +433,41 @@ The default issue closing pattern regex:
 \b((?:[Cc]los(?:e[sd]?|ing)|\b[Ff]ix(?:e[sd]|ing)?|\b[Rr]esolv(?:e[sd]?|ing)|\b[Ii]mplement(?:s|ed|ing)?)(:?) +(?:(?:issues? +)?%{issue_ref}(?:(?: *,? +and +| *,? *)?)|([A-Z][A-Z0-9_]+-\d+))+)
 ```
 
+#### Prevent negated keywords from closing issues
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273985) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `ignore_negated_issue_closing_keywords`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Prevent a closing keyword from closing issues when the keyword directly follows `not`, `cannot`,
+`never`, or a word that ends in `n't`.
+For example, `This doesn't fix #24` does not close `#24`.
+A single line break between the words has the same effect, but a blank line does not.
+Other phrasing, like `doesn't fully fix #24`, still closes the issue.
+
+The setting is off by default, so negated keywords still close issues until you turn it on.
+The setting covers merge requests and commits in your project, even for issues in other projects.
+The check also applies to a
+[custom issue closing pattern](../../../administration/issue_closing_pattern.md).
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project.
+
+To ignore negated closing keywords:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Repository" >}}.
+1. Expand {{< ui text="Branch defaults" >}}.
+1. Select the {{< ui text="ProjectSettings|Ignore negated closing keywords" >}} checkbox.
+1. Select {{< ui text="Save changes" >}}.
+
 #### Disable automatic issue closing
 
 You can turn off the automatic issue closing feature on a per-project basis
@@ -497,6 +532,7 @@ This setting is remembered and affects all issues, tasks, epics, objectives, and
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181184) in GitLab 17.10.
+- [Moved](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/275811) from the actions menu to the page header in GitLab 19.7.
 
 {{< /history >}}
 
@@ -504,14 +540,13 @@ Issue attributes are shown in a sidebar to the right of the description when spa
 
 To hide the sidebar and increase space for the description:
 
-1. On an issue, in the upper-right corner, select **More actions** ({{< icon name="ellipsis_v" >}}).
-1. Select **Hide sidebar**.
+- On an issue, in the upper-right corner, select {{< ui text="Hide sidebar" >}} ({{< icon name="sidebar-right" >}}).
 
 This setting is remembered and affects all issues, tasks, epics, objectives, and key results.
 
-To show the sidebar again:
+To show the sidebar again, select {{< ui text="Show sidebar" >}} ({{< icon name="sidebar-right" >}}).
 
-- Repeat the previous steps and select **Show sidebar**.
+On narrow screens, the sidebar appears below the description, and you cannot hide it.
 
 ## Delete an issue
 
@@ -524,6 +559,10 @@ To show the sidebar again:
 Prerequisites:
 
 - You must have the Planner or Owner role for a project.
+
+> [!warning]
+> Deleting an issue is permanent and cannot be reversed.
+> In GitLab Ultimate, the audit event for the deletion is available only through [audit event streaming](../../compliance/audit_event_streaming.md).
 
 To delete an issue:
 
@@ -726,6 +765,8 @@ To filter the list of issues:
      GitLab shows issues where either `Sidney`, `Zhang`, or both of them are assignees.
 1. Enter the text to filter the attribute by.
    You can filter some attributes by **None** or **Any**.
+   The {{< ui text="SearchToken|Assignee" >}} and {{< ui text="Author" >}} dropdown lists show only active users.
+   To filter by a blocked or deactivated user, type their username without the `@`.
 1. Repeat this process to filter by multiple attributes. Multiple attributes are joined by a logical
    `AND`.
 1. Press <kbd>Enter</kbd> or select the search icon ({{< icon name="search" >}}).

@@ -45,6 +45,8 @@ module API
 
         route_setting :authorization, permissions: :read_member, boundary_type: boundary
         get ":id/members", feature_category: feature_category do
+          check_rate_limit_by_user_or_ip!(:member_list_api)
+
           source = find_source(source_type, params[:id])
 
           authorize_read_source_member!(source_type, source)
@@ -97,6 +99,8 @@ module API
         # rubocop: disable CodeReuse/ActiveRecord
         route_setting :authorization, permissions: :read_member, boundary_type: boundary
         get ":id/members/:user_id", feature_category: feature_category do
+          check_rate_limit_by_user_or_ip!(:member_lookup_api)
+
           source = find_source(source_type, params[:id])
 
           authorize_read_source_member!(source_type, source)
@@ -122,6 +126,8 @@ module API
         # rubocop: disable CodeReuse/ActiveRecord
         route_setting :authorization, permissions: :read_member, boundary_type: boundary
         get ":id/members/all/:user_id", feature_category: feature_category do
+          check_rate_limit_by_user_or_ip!(:member_lookup_api)
+
           source = find_source(source_type, params[:id])
 
           authorize_read_source_member!(source_type, source)
@@ -158,6 +164,11 @@ module API
         post ":id/members", feature_category: feature_category do
           source = find_source(source_type, params[:id])
 
+          # Members::CreateService checks permission, so a request without it still counts here,
+          # against the caller's own budget.
+          member_count = params[:user_id].to_s.split(',').uniq.size + params[:username].to_s.split(',').uniq.size
+          check_member_add_update_rate_limit!(source, member_count: member_count)
+
           create_service_params = params.merge(source: source)
 
           if add_multiple_members?(params[:user_id].to_s, params[:username])
@@ -190,6 +201,7 @@ module API
           member = source_members(source).find_by!(user_id: params[:user_id])
 
           authorize_update_source_member!(source_type, member)
+          check_member_add_update_rate_limit!(source)
 
           result = ::Members::UpdateService
             .new(current_user, declared_params(include_missing: false).merge({ source: source }))

@@ -153,30 +153,6 @@ RSpec.describe IssuesHelper, feature_category: :team_planning do
     end
   end
 
-  describe '#show_moved_service_desk_issue_warning?' do
-    let_it_be_with_reload(:project1) { create(:project, service_desk_enabled: true) }
-    let_it_be_with_reload(:project2) { create(:project, service_desk_enabled: true) }
-    let_it_be(:support_bot) { create(:support_bot) }
-    let_it_be_with_reload(:new_issue) { create(:issue, :ticket, author: support_bot, project: project2) }
-    let_it_be_with_reload(:old_issue) do
-      create(:issue, :ticket, author: support_bot, project: project1, moved_to: new_issue)
-    end
-
-    before do
-      allow(Gitlab::Email::IncomingEmail).to receive_messages(enabled?: true, supports_wildcard?: true)
-    end
-
-    it 'is true when moved issue project has service desk disabled' do
-      project2.update!(service_desk_enabled: false)
-
-      expect(helper.show_moved_service_desk_issue_warning?(new_issue)).to be(true)
-    end
-
-    it 'is false when moved issue project has service desk enabled' do
-      expect(helper.show_moved_service_desk_issue_warning?(new_issue)).to be(false)
-    end
-  end
-
   describe '#issue_header_actions_data' do
     let(:current_user) { create(:user) }
     let(:merge_request) { create(:merge_request, :opened, source_project: project, author: current_user) }
@@ -188,6 +164,7 @@ RSpec.describe IssuesHelper, feature_category: :team_planning do
         can?: true,
         issuable_sidebar: issuable_sidebar_issue
       )
+      stub_ability(current_user, project, create_incident: true)
     end
 
     it 'returns expected result' do
@@ -195,6 +172,7 @@ RSpec.describe IssuesHelper, feature_category: :team_planning do
         can_create_issue: 'true',
         can_create_incident: 'true',
         can_destroy_issue: 'true',
+        can_move_issue: 'false',
         can_reopen_issue: 'true',
         can_report_spam: 'false',
         can_update_issue: 'true',
@@ -210,6 +188,17 @@ RSpec.describe IssuesHelper, feature_category: :team_planning do
       }
 
       expect(helper.issue_header_actions_data(project, issue, current_user, issuable_sidebar_issue)).to include(expected)
+    end
+
+    context 'when the user can move the issue' do
+      before do
+        project.add_planner(current_user)
+      end
+
+      it 'returns can_move_issue as true' do
+        expect(helper.issue_header_actions_data(project, issue, current_user, issuable_sidebar_issue))
+          .to include(can_move_issue: 'true')
+      end
     end
   end
 

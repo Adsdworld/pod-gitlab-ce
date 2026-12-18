@@ -46,24 +46,52 @@ module Resolvers
       end
 
       def linked_items_grouped_by_source(linked_items, item_ids)
-        linked_items.each_with_object({}) do |item, result|
-          # Find the ID of the item that this item links to
-          target_id = [item.issue_link_source_id, item.issue_link_target_id].find { |id| id != item.id }
-          # Skip items that don't link to our target or that the user can't read
-          # We optimize authorization for items with the same properties to avoid redundant checks
-          next unless item_ids.include?(target_id) && can_read_linked_item?(item)
+        items = linked_items.to_a
+        items_to_authorize = items.reject { |item| same_public_visibility_as_source?(item) }
+        preload_authorization_associations(items_to_authorize)
 
-          result[target_id] ||= []
-          result[target_id] << item
+        DeclarativePolicy.user_scope do
+          items.each_with_object({}) do |item, result|
+            target_id = linked_target_id(item)
+            next unless item_ids.include?(target_id) && can_read_linked_item?(item)
+
+            result[target_id] ||= []
+            result[target_id] << item
+          end
         end
       end
 
+      def preload_authorization_associations(items)
+        return if items.size <= 1
+
+        ActiveRecord::Associations::Preloader.new(
+          records: items.filter_map(&:project),
+          associations: [:namespace, :organization]
+        ).call
+        Ability.preload_for_batch_checks(current_user, items)
+        ActiveRecord::Associations::Preloader.new(
+          records: items,
+          associations: { namespace: [:route, { parent: :route }] }
+        ).call
+
+        ::Namespaces::Preloaders::NamespaceRootAncestorPreloader.new(items.filter_map(&:namespace)).execute
+      end
+
+      def linked_target_id(item)
+        [item.issue_link_source_id, item.issue_link_target_id].find { |id| id != item.id }
+      end
+
       def can_read_linked_item?(item)
-        return true if work_item.work_item_type_id == item.work_item_type_id &&
-          work_item.resource_parent == item.resource_parent &&
-          work_item.confidential == item.confidential
+        return true if same_public_visibility_as_source?(item)
 
         Ability.allowed?(current_user, :read_work_item, item)
+      end
+
+      def same_public_visibility_as_source?(item)
+        !item.confidential? &&
+          !item.hidden? &&
+          work_item.work_item_type_id == item.work_item_type_id &&
+          work_item.resource_parent == item.resource_parent
       end
     end
   end

@@ -3,7 +3,7 @@ table_name: grafana_integrations
 classes:
 - GrafanaIntegration
 feature_categories:
-- observability
+- incident_management
 description: Stores per-project Grafana host URL and access token for embedding Grafana
   dashboards in issues. Feature is deprecated and scheduled for removal.
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/17234

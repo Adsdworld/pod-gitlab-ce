@@ -1,4 +1,4 @@
-import { serialize, builders } from '../../serialization_utils';
+import { serialize, builders, roundTrip } from '../../serialization_utils';
 
 const {
   paragraph,
@@ -446,6 +446,77 @@ there
   );
 });
 
+describe('when an html table cell holds inline content that needs escaping', () => {
+  const escapedTable = () =>
+    table(
+      tableRow(tableHeader(paragraph('header'))),
+      tableRow(tableCell(paragraph('one'), paragraph('two'))),
+      tableRow(tableCell(paragraph('a*b'))),
+    );
+
+  describe('in a blockquote', () => {
+    it('prefixes every line', () => {
+      expect(serialize(blockquote(paragraph('before'), escapedTable()))).toBe(
+        `
+> before
+>
+> <table>
+> <tr>
+> <th>header</th>
+> </tr>
+> <tr>
+> <td>
+>
+> one
+>
+> two
+> </td>
+> </tr>
+> <tr>
+> <td>
+>
+> a\\*b
+> </td>
+> </tr>
+> </table>
+>
+`.trimStart(),
+      );
+    });
+  });
+
+  describe('in a list item', () => {
+    it('indents every line', () => {
+      expect(serialize(bulletList(listItem(paragraph('x'), escapedTable())))).toBe(
+        `
+* x
+
+  <table>
+  <tr>
+  <th>header</th>
+  </tr>
+  <tr>
+  <td>
+
+  one
+
+  two
+  </td>
+  </tr>
+  <tr>
+  <td>
+
+  a\\*b
+  </td>
+  </tr>
+  </table>
+
+`.trimStart(),
+      );
+    });
+  });
+});
+
 it('correctly serializes tables with misplaced header cells', () => {
   expect(
     serialize(
@@ -577,4 +648,266 @@ it('correctly serializes task table items', () => {
 | [~] | [~] | [~] |
     `.trim(),
   );
+});
+
+describe('with HTML attributes', () => {
+  const headerRow = (attrs = {}) =>
+    tableRow(tableHeader(attrs, paragraph('Name')), tableHeader(paragraph('City')));
+  const bodyRow = (attrs = {}) =>
+    tableRow(tableCell(attrs, paragraph('Ahmed')), tableCell(paragraph('Cairo')));
+
+  const serializeToDOM = (content) =>
+    new window.DOMParser().parseFromString(serialize(content), 'text/html').body;
+
+  describe.each`
+    level            | selector   | content
+    ${'table'}       | ${'table'} | ${() => table({ htmlAttributes: { dir: 'rtl', lang: 'ar' } }, headerRow(), bodyRow())}
+    ${'row'}         | ${'tr'}    | ${() => table(tableRow({ htmlAttributes: { dir: 'rtl', lang: 'ar' } }, tableHeader(paragraph('Name')), tableHeader(paragraph('City'))), bodyRow())}
+    ${'header cell'} | ${'th'}    | ${() => table(headerRow({ htmlAttributes: { dir: 'rtl', lang: 'ar' } }), bodyRow())}
+    ${'body cell'}   | ${'td'}    | ${() => table(headerRow(), bodyRow({ htmlAttributes: { dir: 'rtl', lang: 'ar' } }))}
+  `('when the $level has them', ({ selector, content }) => {
+    let body;
+
+    beforeEach(() => {
+      body = serializeToDOM(content());
+    });
+
+    it('serializes an HTML table', () => {
+      expect(body.querySelectorAll('table')).toHaveLength(1);
+    });
+
+    it('keeps the attributes', () => {
+      const element = body.querySelector(selector);
+
+      expect(element.getAttribute('dir')).toBe('rtl');
+      expect(element.getAttribute('lang')).toBe('ar');
+    });
+  });
+
+  describe('when a spanning cell has them', () => {
+    let cell;
+
+    beforeEach(() => {
+      cell = serializeToDOM(
+        table(
+          headerRow(),
+          tableRow(tableCell({ colspan: 2, htmlAttributes: { dir: 'rtl' } }, paragraph('Ahmed'))),
+        ),
+      ).querySelector('td');
+    });
+
+    it('keeps both the span and the attributes', () => {
+      expect(cell.getAttribute('colspan')).toBe('2');
+      expect(cell.getAttribute('dir')).toBe('rtl');
+    });
+  });
+
+  const section = (tag, index, htmlAttributes = {}) => ({ tag, index, htmlAttributes });
+
+  describe('when sections have them', () => {
+    const row = (rowSection, text) => tableRow({ section: rowSection }, tableCell(paragraph(text)));
+
+    describe('when one section has them', () => {
+      let body;
+
+      beforeEach(() => {
+        body = serializeToDOM(
+          table(
+            tableRow({ section: section('thead', 0) }, tableHeader(paragraph('Name'))),
+            row(section('tbody', 1, { dir: 'rtl', align: 'right' }), 'Ahmed'),
+            row(section('tfoot', 2, { valign: 'top' }), 'Total'),
+          ),
+        );
+      });
+
+      it('serializes an HTML table', () => {
+        expect(body.querySelectorAll('table')).toHaveLength(1);
+      });
+
+      it('writes every section', () => {
+        expect(
+          Array.from(body.querySelector('table').children, (child) => [
+            child.tagName,
+            child.rows.length,
+          ]),
+        ).toEqual([
+          ['THEAD', 1],
+          ['TBODY', 1],
+          ['TFOOT', 1],
+        ]);
+      });
+
+      it('keeps the attributes of each section', () => {
+        expect(body.querySelector('thead').getAttributeNames()).toEqual([]);
+        expect(body.querySelector('tbody').getAttribute('dir')).toBe('rtl');
+        expect(body.querySelector('tbody').getAttribute('align')).toBe('right');
+        expect(body.querySelector('tfoot').getAttribute('valign')).toBe('top');
+      });
+    });
+
+    describe('when adjacent sections have the same ones', () => {
+      let bodies;
+
+      beforeEach(() => {
+        bodies = serializeToDOM(
+          table(
+            row(section('tbody', 0, { dir: 'rtl' }), 'Ahmed'),
+            row(section('tbody', 0, { dir: 'rtl' }), 'Fatima'),
+            row(section('tbody', 1, { dir: 'rtl' }), 'Omar'),
+          ),
+        ).querySelectorAll('tbody');
+      });
+
+      it('keeps the sections apart', () => {
+        expect(Array.from(bodies, (tbody) => tbody.rows.length)).toEqual([2, 1]);
+      });
+
+      it('keeps the attributes of each section', () => {
+        expect(Array.from(bodies, (tbody) => tbody.getAttribute('dir'))).toEqual(['rtl', 'rtl']);
+      });
+    });
+  });
+
+  describe('when sections have none', () => {
+    describe('when nothing else has them', () => {
+      it('serializes a Markdown table', () => {
+        expect(
+          serializeToDOM(
+            table(
+              tableRow({ section: section('thead', 0) }, tableHeader(paragraph('Name'))),
+              tableRow({ section: section('tbody', 1) }, tableCell(paragraph('Ahmed'))),
+            ),
+          ).querySelector('table'),
+        ).toBeNull();
+      });
+    });
+
+    describe('when a row has them', () => {
+      it('does not write the sections', () => {
+        expect(
+          serializeToDOM(
+            table(
+              tableRow({ section: section('thead', 0) }, tableHeader(paragraph('Name'))),
+              tableRow(
+                { htmlAttributes: { dir: 'rtl' }, section: section('tbody', 1) },
+                tableCell(paragraph('Ahmed')),
+              ),
+            ),
+          ).querySelector('thead'),
+        ).toBeNull();
+      });
+    });
+  });
+
+  describe('when loaded from rendered HTML', () => {
+    const createElement = (tagName, attributes = {}, children = []) => {
+      const element = document.createElement(tagName);
+
+      Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
+      element.append(...children);
+
+      return element;
+    };
+
+    const renderedTable = ({
+      tableAttributes = {},
+      bodyAttributes = {},
+      rowAttributes = {},
+    } = {}) =>
+      createElement('table', tableAttributes, [
+        createElement('thead', {}, [
+          createElement('tr', {}, [
+            createElement('th', {}, ['Name']),
+            createElement('th', {}, ['City']),
+          ]),
+        ]),
+        createElement('tbody', bodyAttributes, [
+          createElement('tr', rowAttributes, [
+            createElement('td', {}, ['Ahmed']),
+            createElement('td', {}, ['Cairo']),
+          ]),
+        ]),
+      ]).outerHTML;
+
+    const roundTripToDOM = async (html) =>
+      new window.DOMParser().parseFromString(await roundTrip(html), 'text/html').body;
+
+    it('keeps the attributes of a row', async () => {
+      const body = await roundTripToDOM(
+        renderedTable({ rowAttributes: { dir: 'rtl', lang: 'ar' } }),
+      );
+
+      expect(body.querySelectorAll('tr')[1].getAttribute('dir')).toBe('rtl');
+      expect(body.querySelectorAll('tr')[1].getAttribute('lang')).toBe('ar');
+    });
+
+    it('keeps the attributes of a section', async () => {
+      const body = await roundTripToDOM(
+        renderedTable({ bodyAttributes: { dir: 'rtl', lang: 'ar' } }),
+      );
+
+      expect(body.querySelector('thead').getAttributeNames()).toEqual([]);
+      expect(body.querySelector('tbody').getAttribute('dir')).toBe('rtl');
+      expect(body.querySelector('tbody').getAttribute('lang')).toBe('ar');
+    });
+
+    describe.each`
+      ancestor         | wrap
+      ${'its row'}     | ${(cells) => createElement('tbody', {}, [createElement('tr', { align: 'right' }, cells)])}
+      ${'its section'} | ${(cells) => createElement('tbody', { align: 'right' }, [createElement('tr', {}, cells)])}
+    `('when a cell aligns left and $ancestor aligns right', ({ wrap }) => {
+      let cells;
+
+      beforeEach(async () => {
+        const body = await roundTripToDOM(
+          createElement('table', {}, [
+            wrap([
+              createElement('td', { align: 'left' }, ['Ahmed']),
+              createElement('td', {}, ['Cairo']),
+            ]),
+          ]).outerHTML,
+        );
+
+        cells = body.querySelectorAll('td');
+      });
+
+      it('keeps the cell’s alignment', () => {
+        expect(cells[0].getAttribute('align')).toBe('left');
+      });
+
+      it('does not give an alignment to a cell without one', () => {
+        expect(cells[1].hasAttribute('align')).toBe(false);
+      });
+    });
+
+    it('keeps the vertical alignment of a cell', async () => {
+      const body = await roundTripToDOM(
+        createElement('table', {}, [
+          createElement('tbody', {}, [
+            createElement('tr', {}, [createElement('td', { valign: 'top' }, ['Ahmed'])]),
+          ]),
+        ]).outerHTML,
+      );
+
+      expect(body.querySelector('td').getAttribute('valign')).toBe('top');
+    });
+
+    it('serializes a Markdown table when only unsupported attributes are present', async () => {
+      const body = await roundTripToDOM(
+        renderedTable({
+          tableAttributes: { class: 'pasted', width: '100' },
+          bodyAttributes: { class: 'pasted' },
+          rowAttributes: { class: 'pasted', height: '20' },
+        }),
+      );
+
+      expect(body.querySelector('table')).toBeNull();
+    });
+  });
+
+  describe('when there are none', () => {
+    it('serializes a Markdown table', () => {
+      expect(serializeToDOM(table(headerRow(), bodyRow())).querySelector('table')).toBeNull();
+    });
+  });
 });

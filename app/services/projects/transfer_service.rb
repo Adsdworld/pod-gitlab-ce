@@ -250,6 +250,15 @@ module Projects
     # rubocop: enable CodeReuse/ActiveRecord
 
     def proceed_to_transfer
+      commit_transfer
+      run_post_commit_steps
+    ensure
+      track_post_commit_failure { refresh_permissions }
+    end
+
+    def commit_transfer
+      transaction = nil
+
       Gitlab::Database::WithLockRetries.new(
         connection: ApplicationRecord.connection,
         logger: Gitlab::AppLogger,
@@ -260,6 +269,7 @@ module Projects
           %w[routes redirect_routes], url: 'https://gitlab.com/gitlab-org/gitlab/-/issues/424282'
         ) do
           Project.transaction do
+            transaction = Project.connection.current_transaction
             project.expire_caches_before_rename(@old_path)
 
             # Apply changes to the project
@@ -290,16 +300,27 @@ module Projects
           end
         end
       end
+    rescue Exception => e # rubocop:disable Lint/RescueException -- side effects must be undone on any failure, including interrupts; the exception is re-raised
+      # run_after_commit blocks run once the outer WithLockRetries transaction commits, and raise into this rescue.
+      # Rails then skips the remaining after-commit callbacks of every record in the transaction; they are not retried.
+      return track_post_commit_failure { raise e } if transaction&.state&.committed?
 
-      remove_paid_features
-      update_pending_builds
-
-      post_update_hooks(project, @old_group)
-    rescue Exception # rubocop:disable Lint/RescueException
       rollback_side_effects
       raise
-    ensure
-      refresh_permissions
+    end
+
+    # The transfer has already committed, so a failure here must not roll it back or report it as failed.
+    # Each step is rescued separately so one failure does not skip the others.
+    def run_post_commit_steps
+      track_post_commit_failure { remove_paid_features }
+      track_post_commit_failure { update_pending_builds }
+      track_post_commit_failure { post_update_hooks(project, @old_group) }
+    end
+
+    def track_post_commit_failure
+      yield
+    rescue StandardError => e
+      Gitlab::ErrorTracking.track_and_raise_for_dev_exception(e, project_id: project.id)
     end
 
     # Translate the persistence error into the service's own TransferError so it
@@ -433,6 +454,10 @@ module Projects
     end
 
     def rollback_side_effects
+      # save_project! left the target parent_id dirty on the cached project namespace, and the
+      # worker saves that object again in cancel_transfer!. Reset it before project.reset, which
+      # replaces the cached association.
+      project.project_namespace.reset
       project.reset
       update_namespace_and_visibility(@old_namespace)
       update_repository_configuration

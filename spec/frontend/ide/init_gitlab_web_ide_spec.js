@@ -109,6 +109,7 @@ describe('ide/init_gitlab_web_ide', () => {
 
   beforeEach(() => {
     gon.current_username = TEST_USERNAME;
+    gon.features = { webIdeProjectWideTextSearch: true };
     process.env.GITLAB_WEB_IDE_PUBLIC_PATH = TEST_GITLAB_WEB_IDE_PUBLIC_PATH;
     ideContainer = {
       element: document.createElement('div'),
@@ -161,6 +162,7 @@ describe('ide/init_gitlab_web_ide', () => {
         featureFlags: {
           languageServerWebIDE: true,
           additionalSourceControlOperations: true,
+          projectWideTextSearch: true,
         },
         editorFont: {
           fallbackFontFamily: 'monospace',
@@ -207,6 +209,27 @@ describe('ide/init_gitlab_web_ide', () => {
 
         expect(ideContainer.show).toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('when web_ide_project_wide_text_search feature flag is disabled', () => {
+    beforeEach(() => {
+      gon.features = { webIdeProjectWideTextSearch: false };
+
+      createSubject();
+    });
+
+    it('disables project-wide text search', () => {
+      expect(start).toHaveBeenCalledWith(
+        ideContainer.element,
+        expect.objectContaining({
+          featureFlags: {
+            languageServerWebIDE: true,
+            additionalSourceControlOperations: true,
+            projectWideTextSearch: false,
+          },
+        }),
+      );
     });
   });
 

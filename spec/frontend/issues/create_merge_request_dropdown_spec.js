@@ -52,6 +52,30 @@ describe('CreateMergeRequestDropdown', () => {
     });
   });
 
+  describe('getDroplabConfig', () => {
+    const findTextSetter = () =>
+      dropdown
+        .getDroplabConfig()
+        .InputSetter.find(
+          ({ input, valueAttribute }) =>
+            valueAttribute === 'data-text' && input !== dropdown.createTargetButton,
+        );
+
+    it('sets the selected text on the button when it has no label element', () => {
+      expect(findTextSetter().input).toBe(dropdown.createMergeRequestButton);
+    });
+
+    it('sets the selected text on the label element so the button icon is kept', () => {
+      const label = document.createElement('span');
+      label.classList.add('js-create-merge-request-text');
+      document.querySelector('.js-create-merge-request').appendChild(label);
+
+      dropdown = new CreateMergeRequestDropdown(document.getElementById('dummy-wrapper-element'));
+
+      expect(findTextSetter().input).toBe(label);
+    });
+  });
+
   describe('enable', () => {
     beforeEach(() => {
       dropdown.createMergeRequestButton.classList.add('disabled');

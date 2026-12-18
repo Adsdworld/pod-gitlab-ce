@@ -7,4 +7,12 @@ class TermAgreement < ApplicationRecord
   scope :accepted, -> { where(accepted: true) }
 
   validates :user, :term, presence: true
+
+  before_create :set_term_uuid
+
+  private
+
+  def set_term_uuid
+    self.term_uuid = term.uuid
+  end
 end

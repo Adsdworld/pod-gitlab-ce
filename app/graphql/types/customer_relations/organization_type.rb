@@ -6,6 +6,7 @@ module Types
       graphql_name 'CustomerRelationsOrganization'
 
       authorize :read_crm_organization
+      authorize_granular_token permissions: :read_crm_organization, boundary: :group, boundary_type: :group
 
       field :id,
         GraphQL::Types::ID,

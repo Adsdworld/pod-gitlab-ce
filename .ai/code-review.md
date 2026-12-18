@@ -23,3 +23,10 @@ Prefer the smallest change that correctly solves the problem. When reviewing, fl
 ## Debugging during review
 
 When a bug resists 1–2 fix attempts, stop speculating through code alone. Ask the author or user to verify runtime state directly: console output, DevTools element inspection, computed styles, network requests. Formulate precise questions ("what classes are on this element?", "what does this variable log as?") — one targeted observation resolves what many iterations of code guessing cannot.
+
+## Merge requests from forks
+
+When `source_project_id` differs from `target_project_id`, the merge request comes from a fork, and its head pipeline and jobs belong to the fork.
+Read `head_pipeline.project_id` from the merge request, and query pipelines and jobs under `projects/<head_pipeline.project_id>`.
+The target project returns `404 Not found` for these pipelines.
+To read the merge request's files, query the target project with `ref=refs/merge-requests/<iid>/head`.

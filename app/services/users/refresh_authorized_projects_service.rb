@@ -14,8 +14,6 @@ module Users
   #     service = Users::RefreshAuthorizedProjectsService.new(some_user)
   #     service.execute
   class RefreshAuthorizedProjectsService
-    include Gitlab::Utils::StrongMemoize
-
     attr_reader :user, :source
 
     # user - The User for which to refresh the authorized projects.
@@ -34,7 +32,7 @@ module Users
 
       return user if Authz::ProjectAuthorizations::BlockedUserRefreshSkip.skip_and_log?(user, skipped_in: :user_refresh)
 
-      wait_for_writers if shared_path?
+      wait_for_writers
 
       @finder = AuthorizedProjectUpdate::FindRecordsDueForRefreshService.new(
         user,
@@ -44,7 +42,7 @@ module Users
         skip_projects_pending_refresh: safety_net_refresh?,
         skip_deleted_projects: safety_net_refresh?,
         archived_grants: (:report if Feature.enabled?(:log_archived_project_authorization_grants, user)),
-        read_current_from_primary: shared_path?
+        read_current_from_primary: true
       )
       remove, add = finder.execute
 
@@ -65,14 +63,7 @@ module Users
     # remove - The project IDs of the authorization rows to remove.
     # add - Rows to insert in the form `[{ user_id: user_id, project_id: project_id, access_level: access_level}, ...]`
     def update_authorizations(remove, add)
-      authorization_changes = if shared_path?
-                                write_through_shared_path(remove, add)
-                              else
-                                ProjectAuthorizations::Changes.new do |changes|
-                                  changes.add(add)
-                                  changes.remove_projects_for_user(user, remove)
-                                end.apply!
-                              end
+      authorization_changes = write_through_shared_path(remove, add)
 
       user.update!(project_authorizations_recalculated_at: Time.zone.now)
 
@@ -82,12 +73,6 @@ module Users
       # out of sync. As such we force a reload of the User object.
       user.reset
     end
-
-    # Checked once, so the wait and the write always take the same path.
-    def shared_path?
-      Feature.enabled?(:authz_refresh_write_path, user)
-    end
-    strong_memoize_attr :shared_path?
 
     # Runs before the comparison reads stored rows; otherwise a writer still holding the lock could commit an
     # older result after it. The wait's transaction counts as a write, so it mustn't stick the calculation to the
@@ -126,7 +111,6 @@ module Users
         # Compared with the counts above, these show when a write differed from what the refresh found.
         'authorized_projects_refresh.requested_remove_count': remove.size,
         'authorized_projects_refresh.requested_add_count': add.size,
-        'authorized_projects_refresh.shared_write_path': shared_path?,
         # most often there's only a few entries in remove and add, but limit it to the first 5
         # entries to avoid flooding the logs
         'authorized_projects_refresh.rows_deleted_slice': remove.first(5),

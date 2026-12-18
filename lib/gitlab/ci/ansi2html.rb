@@ -245,8 +245,8 @@ module Gitlab
         def evaluate_command_stack(stack)
           return unless command = stack.shift
 
-          if self.respond_to?("on_#{command}", true)
-            self.__send__("on_#{command}", stack) # rubocop:disable GitlabSecurity/PublicSend
+          if respond_to?("on_#{command}", true)
+            __send__("on_#{command}", stack) # rubocop:disable GitlabSecurity/PublicSend
           end
 
           evaluate_command_stack(stack)
@@ -273,9 +273,7 @@ module Gitlab
             fg_color = @fg_color
             # Most terminals show bold colored text in the light color variant
             # Let's mimic that here
-            if @style_mask & STYLE_SWITCHES[:bold] != 0
-              fg_color.sub!(/fg-([a-z]{2,}+)/, 'fg-l-\1')
-            end
+            fg_color.sub!(/fg-([a-z]{2,}+)/, 'fg-l-\1') if @style_mask & STYLE_SWITCHES[:bold] != 0
 
             css_classes << fg_color
           end

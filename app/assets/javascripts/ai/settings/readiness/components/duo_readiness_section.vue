@@ -34,14 +34,19 @@ export default {
 
 <template>
   <section data-testid="readiness-section">
-    <component :is="headingTag" class="gl-heading-4 gl-mb-1" data-testid="readiness-section-title">
+    <component
+      :is="headingTag"
+      class="gl-heading-4"
+      :class="subtitle ? 'gl-mb-1' : 'gl-mb-3'"
+      data-testid="readiness-section-title"
+    >
       {{ title }}
     </component>
     <p v-if="subtitle" class="gl-mb-4 gl-text-subtle" data-testid="readiness-section-subtitle">
       {{ subtitle }}
     </p>
     <div :class="frameClass">
-      <slot></slot>
+      <slot />
     </div>
   </section>
 </template>

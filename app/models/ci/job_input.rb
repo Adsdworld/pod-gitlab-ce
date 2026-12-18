@@ -21,10 +21,12 @@ module Ci
 
     ignore_columns %i[input_type sensitive], remove_with: '18.7', remove_after: '2025-12-01'
 
-    partitionable scope: :job, partitioned: true
+    partitionable partitioned: true
 
-    belongs_to :job, ->(build_name) { in_partition(build_name) },
-      class_name: 'Ci::Build', partition_foreign_key: :partition_id,
+    belongs_to :job,
+      class_name: 'Ci::Build',
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :inputs
 
     belongs_to :project

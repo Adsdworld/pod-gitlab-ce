@@ -7,6 +7,7 @@ module Git
 
     JIRA_SYNC_BATCH_SIZE = 20
     JIRA_SYNC_BATCH_DELAY = 10.seconds
+    CHANGED_PATHS_BATCH_SIZE = 20
     DUO_WORKFLOW_TRAILER = 'Duo-Workflow-Definition'
 
     def execute
@@ -316,18 +317,37 @@ module Git
       limited_commits.select do |commit|
         next if commit.merge_commit?
 
-        commit.raw_deltas.any? { |delta| delta.new_path == ci_config_path && delta.new_file? }
+        changed_paths_for(commit).any? { |path| path.new_path == ci_config_path && path.new_file? }
       end
     end
 
     def commit_paths
       strong_memoize(:commit_paths) do
-        limited_commits.to_h do |commit|
-          paths = Set.new(commit.raw_deltas.map(&:new_path))
-          [commit, paths]
+        # FindChangedPaths has no single-request equivalent of diffing a merge commit against its
+        # first parent, so merge commits keep their own call, made only when their paths are needed.
+        limited_commits.index_with do |commit|
+          paths = commit.merge_commit? ? commit.raw_deltas : changed_paths_for(commit)
+          Set.new(paths.map(&:new_path))
         end
       end
     end
+
+    def changed_paths_for(commit)
+      changed_paths_by_commit_id.fetch(commit.id, [])
+    end
+
+    # find_renames reports a rename as one RENAMED path rather than a delete plus an add, like CommitDelta,
+    # but at a 30% similarity threshold instead of 50%, as Gitlab::DataBuilder::Push already does.
+    def changed_paths_by_commit_id
+      # One FindChangedPaths call spends a single deadline on the whole batch, where CommitDelta
+      # spent one per commit, so keep the batch at the size Gitlab::DataBuilder::Push already uses.
+      limited_commits
+        .reject(&:merge_commit?)
+        .each_slice(CHANGED_PATHS_BATCH_SIZE)
+        .flat_map { |batch| project.repository.find_changed_paths!(batch, find_renames: true) }
+        .group_by(&:commit_id)
+    end
+    strong_memoize_attr :changed_paths_by_commit_id
 
     def process_commit_worker_delay
       process_commit_worker_pool&.get_and_increment_delay || 0

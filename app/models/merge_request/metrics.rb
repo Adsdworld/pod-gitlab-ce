@@ -28,7 +28,7 @@ class MergeRequest::Metrics < ApplicationRecord
     def record!(mr)
       inserted_columns = %i[merge_request_id target_project_id updated_at created_at]
       sql = <<~SQL
-        INSERT INTO #{self.table_name} (#{inserted_columns.join(', ')})
+        INSERT INTO #{table_name} (#{inserted_columns.join(', ')})
         VALUES (#{mr.id}, #{mr.target_project_id}, NOW(), NOW())
         ON CONFLICT (merge_request_id)
         DO UPDATE SET

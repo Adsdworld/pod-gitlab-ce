@@ -9,25 +9,30 @@ if (process.env.RAILS_ENV !== 'production') {
 
 const fs = require('fs');
 const path = require('path');
-const glob = require('glob');
 const pjs = require('postcss');
+const { WEBPACK_OUTPUT_PATH } = require('../../config/webpack.constants');
 
-const paths = glob.sync('public/assets/page_bundles/_mixins_and_variables_and_functions*.css', {
-  cwd: path.join(__dirname, '..', '..'),
-});
+const ENTRY = 'styles/page_bundles/_mixins_and_variables_and_functions';
 
-if (!paths[0]) {
-  console.log('Could not find mixins test file');
+const manifest = JSON.parse(
+  fs.readFileSync(path.join(WEBPACK_OUTPUT_PATH, 'manifest.rspack.json'), 'utf-8'),
+);
+const entry = manifest.entrypoints[ENTRY];
+
+if (!entry) {
+  console.log(`Could not find the ${ENTRY} entry in the Rspack manifest`);
   process.exit(1);
 }
 
-console.log(`Checking ${paths[0]} for side effects`);
+const cssFiles = entry.assets.filter((asset) => asset.endsWith('.css'));
 
-const file = fs.readFileSync(paths[0], 'utf-8');
+const hasSideEffects = cssFiles.some((asset) => {
+  console.log(`Checking ${asset} for side effects`);
+  const file = fs.readFileSync(path.join(WEBPACK_OUTPUT_PATH, asset), 'utf-8');
+  return pjs.parse(file).nodes.some((node) => node.type !== 'comment');
+});
 
-const parsed = pjs.parse(file);
-
-if (parsed.nodes.every((node) => ['comment'].includes(node.type))) {
+if (!hasSideEffects) {
   console.log('The file does not introduce any side effects, we are all good.');
   process.exit(0);
 }

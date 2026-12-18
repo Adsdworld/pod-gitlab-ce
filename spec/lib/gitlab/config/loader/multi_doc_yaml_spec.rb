@@ -68,6 +68,141 @@ RSpec.describe Gitlab::Config::Loader::MultiDocYaml, feature_category: :pipeline
       end
     end
 
+    context 'when the YAML file starts with a YAML directive' do
+      let(:loader) do
+        described_class.new(yml, max_documents: 2, allowed_leading_directives: ['%YAML 1.1'])
+      end
+
+      let(:yml) do
+        <<~YAML
+        %YAML 1.1
+        ---
+        test:
+          script: echo
+        YAML
+      end
+
+      it 'loads the document' do
+        expect(loader.load!).to contain_exactly({ test: { script: 'echo' } })
+      end
+
+      context 'when no directives are allowed' do
+        let(:loader) { described_class.new(yml, max_documents: 2) }
+
+        it 'raises an error' do
+          expect { loader.load! }.to raise_error(::Gitlab::Config::Loader::FormatError)
+        end
+      end
+
+      context 'with a header and comments before the directive' do
+        let(:yml) do
+          <<~YAML
+          # A comment
+          %YAML 1.1
+          ---
+          spec:
+            inputs:
+              env:
+          ---
+          test:
+            script: echo "$[[ inputs.env ]]"
+          YAML
+        end
+
+        it 'loads the header and the content' do
+          expect(loader.load!).to contain_exactly(
+            { spec: { inputs: { env: nil } } },
+            { test: { script: 'echo "$[[ inputs.env ]]"' } }
+          )
+        end
+      end
+
+      context 'with a UTF-8 BOM before the directive' do
+        let(:yml) { "\xEF\xBB\xBF%YAML 1.1\n---\ntest:\n  script: echo\n" }
+
+        it 'loads the document' do
+          expect(loader.load!).to contain_exactly({ test: { script: 'echo' } })
+        end
+      end
+
+      context 'with a Windows-1252 comment before the directive' do
+        let(:yml) { "# café\n%YAML 1.1\n---\ntest:\n  script: echo\n".encode(Encoding::Windows_1252) }
+
+        it 'loads the document' do
+          expect(loader.load!).to contain_exactly({ test: { script: 'echo' } })
+        end
+      end
+
+      context 'when the directive preamble exceeds the YAML size limit' do
+        it 'rejects the preamble before checking its encoding' do
+          stub_application_setting(max_yaml_size_bytes: "%YAML 1.1\n".bytesize - 1)
+
+          expect(Gitlab::EncodingHelper).not_to receive(:valid_utf8?)
+          expect { loader.load! }.to raise_error(Gitlab::Config::Loader::Yaml::DataTooLargeError)
+        end
+      end
+
+      context 'with a directive that is not allowed' do
+        let(:yml) do
+          <<~YAML
+          %YAML 1.1
+          %TAG !e! tag:example.com,2026:
+          ---
+          test:
+            script: echo
+          YAML
+        end
+
+        it 'raises an error' do
+          expect { loader.load! }.to raise_error(::Gitlab::Config::Loader::FormatError)
+        end
+      end
+
+      context 'with a YAML version that is not allowed' do
+        let(:yml) do
+          <<~YAML
+          %YAML 1.2
+          ---
+          test:
+            script: echo
+          YAML
+        end
+
+        it 'raises an error' do
+          expect { loader.load! }.to raise_error(::Gitlab::Config::Loader::FormatError)
+        end
+      end
+
+      context 'with more than the maximum number of documents' do
+        let(:yml) do
+          <<~YAML
+          %YAML 1.1
+          --- a: 1
+          --- b: 2
+          --- c: 3
+          YAML
+        end
+
+        it 'does not count the directive as a document' do
+          expect(loader.load!).to contain_exactly({ a: 1 }, { b: 2 })
+        end
+      end
+
+      context 'without a document start after the directive' do
+        let(:yml) do
+          <<~YAML
+          %YAML 1.1
+          test:
+            script: echo
+          YAML
+        end
+
+        it 'raises an error' do
+          expect { loader.load! }.to raise_error(::Gitlab::Config::Loader::FormatError)
+        end
+      end
+    end
+
     context 'when the delimiter is followed by content on the same line' do
       let(:yml) do
         <<~YAML

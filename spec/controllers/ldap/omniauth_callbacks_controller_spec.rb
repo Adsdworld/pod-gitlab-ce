@@ -11,6 +11,32 @@ RSpec.describe Ldap::OmniauthCallbacksController, feature_category: :system_acce
     expect(request.env['warden']).to be_authenticated
   end
 
+  context 'with a pending IAM login challenge' do
+    let(:valid_challenge) { 'a' * 64 }
+    let(:iam_redirect_url) { "https://iam.example.com/oauth2/authorize?login_verifier=#{'b' * 64}" }
+    let(:accept_service) do
+      instance_double(
+        Authn::IamService::AcceptLoginChallengeService,
+        execute: ServiceResponse.success(payload: { redirect_to: iam_redirect_url })
+      )
+    end
+
+    before do
+      stub_feature_flags(iam_svc_login: true)
+      allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+      allow(Authn::IamService::AcceptLoginChallengeService).to receive(:new).and_return(accept_service)
+      session[:login_challenge] = valid_challenge
+    end
+
+    it 'accepts the challenge and redirects to IAM' do
+      post provider
+
+      expect(response).to redirect_to(iam_redirect_url)
+      expect(Authn::IamService::AcceptLoginChallengeService).to have_received(:new)
+        .with(challenge: valid_challenge, user: user, client_id: nil, signed_in_at: nil)
+    end
+  end
+
   it 'creates an authentication event record' do
     expect { post provider }.to change { AuthenticationEvent.count }.by(1)
     expect(AuthenticationEvent.last.provider).to eq(provider.to_s)
@@ -78,6 +104,20 @@ RSpec.describe Ldap::OmniauthCallbacksController, feature_category: :system_acce
 
       expect(request.env['warden']).not_to be_authenticated
       expect(response).to redirect_to(new_user_session_path)
+    end
+
+    context 'with a pending IAM login challenge' do
+      before do
+        stub_feature_flags(iam_svc_login: true)
+        allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+        session[:login_challenge] = 'a' * 64
+      end
+
+      it 'keeps the challenge on the sign-in URL' do
+        post provider
+
+        expect(response).to redirect_to(new_user_session_path(login_challenge: 'a' * 64))
+      end
     end
   end
 

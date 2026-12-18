@@ -200,7 +200,7 @@ module API
                     permissions: :delete_conan_package, boundary_type: :project
 
                   delete urgency: :low do
-                    authorize_destroy_package!(project)
+                    authorize_delete_package!(project)
 
                     not_found!('Package') unless package
 
@@ -448,7 +448,7 @@ module API
                           permissions: :delete_conan_package, boundary_type: :project
 
                         delete urgency: :low do
-                          authorize_destroy_package!(project)
+                          authorize_delete_package!(project)
 
                           not_found!('Package') unless package
 

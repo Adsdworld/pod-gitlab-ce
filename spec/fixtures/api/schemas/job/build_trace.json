@@ -16,6 +16,7 @@
     "id": { "type": "integer" },
     "status": { "type": "string" },
     "complete": { "type": "boolean" },
+    "archived": { "type": "boolean" },
     "state": { "type": ["string", "null"] },
     "append": { "type": ["boolean", "null"] },
     "truncated": { "type": ["boolean", "null"] },

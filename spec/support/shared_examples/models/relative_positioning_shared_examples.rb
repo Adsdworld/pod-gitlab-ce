@@ -21,6 +21,8 @@ RSpec.shared_examples 'a class that supports relative positioning' do
 
   let(:set_size) { item1.class.mover.context(item1).scoped_items.count }
   let(:items_with_nil_position_sample_quantity) { 100 }
+  let(:min_position) { described_class.relative_positioning_min_position }
+  let(:max_position) { described_class.relative_positioning_max_position }
 
   def create_item(params = {})
     create(factory, params.merge(default_params))
@@ -38,6 +40,13 @@ RSpec.shared_examples 'a class that supports relative positioning' do
 
   def as_items(items)
     items.map { |item| as_item(item) }
+  end
+
+  def expect_positioned_in_order(query, items)
+    siblings = query.to_a
+
+    expect(siblings.map(&:relative_position)).to all(be_present)
+    expect(as_items(siblings.sort_by { |item| [item.relative_position, item.id] })).to eq(as_items(items))
   end
 
   describe '#scoped_items' do
@@ -82,8 +91,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
       expect(items.sort_by(&:relative_position)).to eq(items)
       expect(item1.relative_position).to be(1000)
 
-      expect(sibling_query.where(relative_position: nil)).not_to exist
-      expect(as_items(sibling_query.reorder(:relative_position, :id))).to eq(as_items([item1, item2, item3]))
+      expect_positioned_in_order(sibling_query, [item1, item2, item3])
     end
 
     it 'preserves relative position' do
@@ -200,8 +208,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
       items.map(&:reload)
 
       expect(items.sort_by(&:relative_position)).to eq(items)
-      expect(sibling_query.where(relative_position: nil)).not_to exist
-      expect(as_items(sibling_query.reorder(:relative_position, :id))).to eq(as_items(items))
+      expect_positioned_in_order(sibling_query, items)
       expect(item3.relative_position).to be(1000)
     end
 
@@ -300,11 +307,11 @@ RSpec.shared_examples 'a class that supports relative positioning' do
     end
 
     it 'can move the item before an item at MIN_POSITION' do
-      item1.update!(relative_position: RelativePositioning::MIN_POSITION)
+      item1.update!(relative_position: min_position)
 
       new_item.move_before(item1)
 
-      expect(new_item.relative_position).to be >= RelativePositioning::MIN_POSITION
+      expect(new_item.relative_position).to be >= min_position
       expect(new_item.relative_position).to be < item1.reload.relative_position
     end
 
@@ -329,7 +336,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
 
       before do
         item1.update!(relative_position: start - (RelativePositioning::IDEAL_DISTANCE * 0))
-        item2.update!(relative_position: start - (RelativePositioning::IDEAL_DISTANCE * 1))
+        item2.update!(relative_position: start - RelativePositioning::IDEAL_DISTANCE)
         item3.update!(relative_position: start - (RelativePositioning::IDEAL_DISTANCE * 2))
       end
 
@@ -351,7 +358,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
       end
 
       context 'there is no space to the left after moving STEPS times' do
-        let(:start) { RelativePositioning::MIN_POSITION + (2 * RelativePositioning::IDEAL_DISTANCE) }
+        let(:start) { min_position + (2 * RelativePositioning::IDEAL_DISTANCE) }
 
         it 'rebalances to the right' do
           expect { RelativePositioning::STEPS.succ.times { leap_frog } }
@@ -380,7 +387,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
       end
 
       it 'can move the item after an item at MAX_POSITION' do
-        item1.update!(relative_position: RelativePositioning::MAX_POSITION)
+        item1.update!(relative_position: max_position)
 
         new_item.move_after(item1)
         expect(new_item.relative_position).to be_valid_position
@@ -413,7 +420,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
       before do
         start = RelativePositioning::START_POSITION
         item1.update!(relative_position: start + (RelativePositioning::IDEAL_DISTANCE * 0))
-        item2.update!(relative_position: start + (RelativePositioning::IDEAL_DISTANCE * 1))
+        item2.update!(relative_position: start + RelativePositioning::IDEAL_DISTANCE)
         item3.update!(relative_position: start + (RelativePositioning::IDEAL_DISTANCE * 2))
       end
 
@@ -462,26 +469,26 @@ RSpec.shared_examples 'a class that supports relative positioning' do
     end
 
     it 'positions the item at MIN_POSITION when there is only one space left' do
-      item2.update!(relative_position: RelativePositioning::MIN_POSITION + 1)
+      item2.update!(relative_position: min_position + 1)
 
       new_item.move_to_start
 
-      expect(new_item.relative_position).to eq RelativePositioning::MIN_POSITION
+      expect(new_item.relative_position).to eq min_position
     end
 
     it 'rebalances when there is already an item at the MIN_POSITION' do
-      item2.update!(relative_position: RelativePositioning::MIN_POSITION)
+      item2.update!(relative_position: min_position)
 
       new_item.move_to_start
       item2.reset
 
       expect(new_item.relative_position).to be < item2.relative_position
-      expect(new_item.relative_position).to be >= RelativePositioning::MIN_POSITION
+      expect(new_item.relative_position).to be >= min_position
     end
 
     it 'deals with a run of elements at the start' do
-      item1.update!(relative_position: RelativePositioning::MIN_POSITION + 1)
-      item2.update!(relative_position: RelativePositioning::MIN_POSITION)
+      item1.update!(relative_position: min_position + 1)
+      item2.update!(relative_position: min_position)
 
       new_item.move_to_start
       item1.reset
@@ -489,7 +496,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
 
       expect(item2.relative_position).to be < item1.relative_position
       expect(new_item.relative_position).to be < item2.relative_position
-      expect(new_item.relative_position).to be >= RelativePositioning::MIN_POSITION
+      expect(new_item.relative_position).to be >= min_position
     end
 
     context 'when NoSpaceLeft is raised' do
@@ -535,26 +542,26 @@ RSpec.shared_examples 'a class that supports relative positioning' do
     end
 
     it 'positions the item at MAX_POSITION when there is only one space left' do
-      item2.update!(relative_position: RelativePositioning::MAX_POSITION - 1)
+      item2.update!(relative_position: max_position - 1)
 
       new_item.move_to_end
 
-      expect(new_item.relative_position).to eq RelativePositioning::MAX_POSITION
+      expect(new_item.relative_position).to eq max_position
     end
 
     it 'rebalances when there is already an item at the MAX_POSITION' do
-      item2.update!(relative_position: RelativePositioning::MAX_POSITION)
+      item2.update!(relative_position: max_position)
 
       new_item.move_to_end
       item2.reset
 
       expect(new_item.relative_position).to be > item2.relative_position
-      expect(new_item.relative_position).to be <= RelativePositioning::MAX_POSITION
+      expect(new_item.relative_position).to be <= max_position
     end
 
     it 'deals with a run of elements at the end' do
-      item1.update!(relative_position: RelativePositioning::MAX_POSITION - 1)
-      item2.update!(relative_position: RelativePositioning::MAX_POSITION)
+      item1.update!(relative_position: max_position - 1)
+      item2.update!(relative_position: max_position)
 
       new_item.move_to_end
       item1.reset
@@ -562,7 +569,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
 
       expect(item2.relative_position).to be > item1.relative_position
       expect(new_item.relative_position).to be > item2.relative_position
-      expect(new_item.relative_position).to be <= RelativePositioning::MAX_POSITION
+      expect(new_item.relative_position).to be <= max_position
     end
 
     context 'when NoSpaceLeft is raised' do
@@ -716,17 +723,17 @@ RSpec.shared_examples 'a class that supports relative positioning' do
 
     context 'there are other items with the same position as lhs and we need to shift right' do
       let(:middle) { new_item }
-      let(:left) { create_item(relative_position: RelativePositioning::MIN_POSITION) }
-      let(:right) { create_item(relative_position: RelativePositioning::MIN_POSITION + 1) }
+      let(:left) { create_item(relative_position: min_position) }
+      let(:right) { create_item(relative_position: min_position + 1) }
 
-      let!(:other) { create_item(relative_position: RelativePositioning::MIN_POSITION) }
+      let!(:other) { create_item(relative_position: min_position) }
 
       it_behaves_like 'moves item between'
 
       it 'keeps the other items in the same position' do
         middle.move_between(left, right)
 
-        expect(other.reset.relative_position).to eq(RelativePositioning::MIN_POSITION)
+        expect(other.reset.relative_position).to eq(min_position)
       end
     end
 
@@ -772,7 +779,7 @@ RSpec.shared_examples 'a class that supports relative positioning' do
   end
 
   def be_valid_position
-    be_between(RelativePositioning::MIN_POSITION, RelativePositioning::MAX_POSITION)
+    be_between(min_position, max_position)
   end
 
   def between_exclusive?(left, middle, right)
@@ -784,11 +791,11 @@ RSpec.shared_examples 'a class that supports relative positioning' do
   end
 
   def run_at_end(size = 3)
-    (RelativePositioning::MAX_POSITION - size)..RelativePositioning::MAX_POSITION
+    (max_position - size)..max_position
   end
 
   def run_at_start(size = 3)
-    (RelativePositioning::MIN_POSITION..).take(size)
+    (min_position..).take(size)
   end
 end
 

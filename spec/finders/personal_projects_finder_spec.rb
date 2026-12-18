@@ -69,4 +69,19 @@ RSpec.describe PersonalProjectsFinder, feature_category: :groups_and_projects do
       it { is_expected.to eq([private_project_shared, internal_project, private_project_self, public_project]) }
     end
   end
+
+  describe 'when the source user has a private profile' do
+    let_it_be(:private_profile_user) { create(:user, private_profile: true) }
+    let_it_be(:private_profile_project) { create(:project, :public, namespace: private_profile_user.namespace) }
+
+    let(:finder) { described_class.new(private_profile_user) }
+
+    it 'returns no projects to a user who cannot read the profile' do
+      expect(finder.execute(current_user)).to be_empty
+    end
+
+    it 'returns the projects to an admin', :enable_admin_mode do
+      expect(finder.execute(admin)).to eq([private_profile_project])
+    end
+  end
 end

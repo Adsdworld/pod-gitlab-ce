@@ -63,7 +63,6 @@ export default {
   avatarClasses: AVATAR_CLASSES,
   i18n: {
     hideComments: __('Hide comments'),
-    showComments: __('Show comments'),
   },
 };
 </script>

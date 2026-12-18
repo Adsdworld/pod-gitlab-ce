@@ -55,6 +55,40 @@ RSpec.describe 'admin/sessions/new.html.haml', feature_category: :system_access 
       expect(rendered).to have_css('.js-oauth-login')
     end
 
+    it 'shows the divider when the password form is shown' do
+      allow(view).to receive(:allow_admin_mode_password_authentication_for_web?).and_return(true)
+
+      render
+
+      expect(rendered).to have_selector('[data-testid="admin-password-field"]')
+      expect(rendered).to have_selector('[data-testid="divider"]')
+    end
+
+    it 'does not show the divider when the password form is not shown' do
+      allow(view).to receive(:allow_admin_mode_password_authentication_for_web?).and_return(false)
+
+      render
+
+      expect(rendered).to have_no_selector('[data-testid="admin-password-field"]')
+      expect(rendered).to have_css('.js-oauth-login')
+      expect(rendered).to have_no_content(_('or sign in with'))
+    end
+
+    it 'shows the divider below the LDAP form when the password form is not shown', :aggregate_failures do
+      allow(view).to receive(:omniauth_callback_path).with(:user, 'ldapmain').and_return('/ldapmain')
+      allow(view).to receive_messages(
+        allow_admin_mode_password_authentication_for_web?: false,
+        ldap_servers: [{ provider_name: 'ldapmain', label: 'LDAP' }.with_indifferent_access],
+        form_based_providers: [:ldapmain],
+        ldap_sign_in_enabled?: true
+      )
+
+      render
+
+      expect(rendered).to have_field(_('Username'))
+      expect(rendered).to have_content(_('or sign in with'))
+    end
+
     context 'when step-up auth config is set' do
       let(:oidc_step_up_auth_options) { build(:omniauth_provider_config) }
 

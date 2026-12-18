@@ -168,7 +168,6 @@ export default {
                       : timeEstimate,
                 },
               },
-              useWorkItemFeatures: true,
             },
           })
           .then(({ data }) => {

@@ -70,11 +70,6 @@ export default {
       return validateHexColor(color);
     },
   },
-  i18n: {
-    colorDeletionInputLabel: s__('Preferences|Color for removed lines'),
-    colorAdditionInputLabel: s__('Preferences|Color for added lines'),
-    previewLabel: s__('Preferences|Preview'),
-  },
 };
 </script>
 <template>
@@ -82,7 +77,7 @@ export default {
     <diffs-colors-preview />
     <color-picker
       v-model="deletionColor"
-      :label="$options.i18n.colorDeletionInputLabel"
+      :label="s__('Preferences|Color for removed lines')"
       :state="isValidColor(deletionColor)"
       :suggested-colors="suggestedColors"
     />
@@ -94,7 +89,7 @@ export default {
     />
     <color-picker
       v-model="additionColor"
-      :label="$options.i18n.colorAdditionInputLabel"
+      :label="s__('Preferences|Color for added lines')"
       :state="isValidColor(additionColor)"
       :suggested-colors="suggestedColors"
     />

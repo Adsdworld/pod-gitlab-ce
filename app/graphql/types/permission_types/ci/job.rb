@@ -6,6 +6,8 @@ module Types
       class Job < BasePermissionType
         graphql_name 'JobPermissions'
 
+        authorize_granular_token parent_authorizes: :read_job
+
         abilities :read_job_artifacts, :read_build
         ability_field :update_build, calls_gitaly: true
         ability_field :cancel_build, calls_gitaly: true

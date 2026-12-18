@@ -172,8 +172,8 @@ class ProjectFeature < ApplicationRecord
   end
 
   def package_registry_access_level=(value)
-    super(value).tap do
-      project.packages_enabled = self.package_registry_access_level != DISABLED if project
+    super.tap do
+      project.packages_enabled = package_registry_access_level != DISABLED if project
     end
   end
 
@@ -193,7 +193,7 @@ class ProjectFeature < ApplicationRecord
     self.pages_access_level ||= if ::Gitlab::Pages.access_control_is_forced?
                                   PRIVATE
                                 else
-                                  self.project&.public? ? ENABLED : PRIVATE
+                                  project&.public? ? ENABLED : PRIVATE
                                 end
   end
 
@@ -226,7 +226,7 @@ class ProjectFeature < ApplicationRecord
     validator = ->(field) do
       level = public_send(field) || ENABLED # rubocop:disable GitlabSecurity/PublicSend
       not_allowed = level > repository_access_level
-      self.errors.add(field, "cannot have higher visibility level than repository access level") if not_allowed
+      errors.add(field, "cannot have higher visibility level than repository access level") if not_allowed
     end
 
     %i[merge_requests_access_level builds_access_level].each(&validator)

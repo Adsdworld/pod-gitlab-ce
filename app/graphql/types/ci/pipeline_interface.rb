@@ -22,6 +22,11 @@ module Types
 
       field_class ::Types::Ci::PipelineBaseField
 
+      field :commit,
+        type: 'Types::Repositories::CommitType',
+        null: true,
+        description: 'Git commit of the pipeline.',
+        calls_gitaly: true
       field :id, GraphQL::Types::ID, null: true,
         description: 'ID of the pipeline.'
       field :iid, GraphQL::Types::String, null: true,
@@ -34,11 +39,6 @@ module Types
         type: 'Types::UserType',
         null: true,
         description: 'Pipeline user.'
-      field :commit,
-        type: 'Types::Repositories::CommitType',
-        null: true,
-        description: 'Git commit of the pipeline.',
-        calls_gitaly: true
 
       def self.resolve_type(_object, _context)
         PipelineType

@@ -141,6 +141,102 @@ RSpec.describe Gitlab::Auth::Identity, :request_store, feature_category: :system
     end
   end
 
+  describe '.link_temporarily' do
+    let(:storage) { ::Gitlab::SafeRequestStore.storage }
+
+    before do
+      primary_user.update!(composite_identity_enforced: true)
+    end
+
+    it 'links the identity in the block and returns the value of the block' do
+      result = described_class.link_temporarily(primary_user, scoped_user, context: :authentication) do
+        described_class.currently_linked.scoped_user
+      end
+
+      expect(result).to eq(scoped_user)
+    end
+
+    it 'removes the link after the block' do
+      described_class.link_temporarily(primary_user, scoped_user) { nil }
+
+      expect(described_class.currently_linked).to be_nil
+      expect(described_class.new(primary_user)).not_to be_linked
+    end
+
+    it 'removes the link when the block raises' do
+      expect { described_class.link_temporarily(primary_user, scoped_user) { raise ArgumentError } }
+        .to raise_error(ArgumentError)
+
+      expect(described_class.currently_linked).to be_nil
+    end
+
+    it 'restores a composite identity Set that was in the request store before the block' do
+      storage[described_class::COMPOSITE_IDENTITY_USERS_KEY] = Set.new
+
+      described_class.link_temporarily(primary_user, scoped_user) { nil }
+
+      expect(storage[described_class::COMPOSITE_IDENTITY_USERS_KEY]).to eq(Set.new)
+    end
+
+    it 'keeps a link that was in the request store before the block' do
+      other_service_account = create(:user, :service_account, composite_identity_enforced: true)
+      described_class.link_from_scoped_user(other_service_account, create(:user))
+
+      linked_in_block = described_class.link_temporarily(primary_user, scoped_user, context: :authentication) do
+        described_class.currently_linked.primary_user
+      end
+
+      expect(linked_in_block).to eq(primary_user)
+      expect(described_class.currently_linked.primary_user).to eq(other_service_account)
+      expect(described_class.new(primary_user)).not_to be_linked
+    end
+
+    # The keys come from the link code itself, so the example also checks a key that the link code adds later.
+    it 'removes every request store key that a link writes' do
+      keys_before = storage.keys
+      described_class.link_from_scoped_user(primary_user, scoped_user, context: :authentication)
+      link_keys = storage.keys - keys_before
+      link_keys.each { |key| storage.delete(key) }
+
+      described_class.link_temporarily(primary_user, scoped_user, context: :authentication) { nil }
+
+      expect(link_keys).not_to be_empty
+      expect(storage.keys & link_keys).to be_empty
+    end
+
+    # DeclarativePolicy caches policies and conditions under /dp/ keys.
+    it 'drops the policy results that the block caches' do
+      keys_before = storage.keys
+      policy_keys_in_block = nil
+
+      described_class.link_temporarily(primary_user, scoped_user) do
+        Ability.allowed?(scoped_user, :read_user, primary_user)
+        policy_keys_in_block = (storage.keys - keys_before).grep(%r{\A/dp/})
+      end
+
+      expect(policy_keys_in_block).not_to be_empty
+      expect((storage.keys - keys_before).grep(%r{\A/dp/})).to be_empty
+    end
+
+    it 'keeps the other request store keys that the block writes' do
+      described_class.link_temporarily(primary_user, scoped_user) { storage[:other_key] = 'value' }
+
+      expect(storage[:other_key]).to eq('value')
+    end
+
+    context 'when the user does not enforce composite identity' do
+      before do
+        primary_user.update!(composite_identity_enforced: false)
+      end
+
+      it 'runs the block without a link' do
+        linked = described_class.link_temporarily(primary_user, scoped_user) { described_class.currently_linked }
+
+        expect(linked).to be_nil
+      end
+    end
+  end
+
   describe '.find_primary_user_by_scoped_user_id' do
     let(:scoped_user_id) { scoped_user.id }
 

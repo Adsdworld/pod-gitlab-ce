@@ -235,11 +235,7 @@ RSpec.describe Gitlab::HttpIO, feature_category: :job_artifacts do
     end
 
     context 'when failures are spread across chunks' do
-      let(:buffer_size) { 32.kilobytes }
-
-      before do
-        stub_const("Gitlab::HttpIO::BUFFER_SIZE", buffer_size)
-      end
+      let(:http_io) { described_class.new(url, size, chunk_size: 32.kilobytes) }
 
       it 'shares one budget across the whole read rather than allowing one per chunk' do
         requests = 0
@@ -375,7 +371,7 @@ RSpec.describe Gitlab::HttpIO, feature_category: :job_artifacts do
             expect(instance).to receive(:request).once.and_call_original
           end
 
-          http_io.each_line { |line| }
+          http_io.each_line { |_line| nil }
         end
       end
     end
@@ -586,6 +582,76 @@ RSpec.describe Gitlab::HttpIO, feature_category: :job_artifacts do
       expect(http_io.read).to eq(file_body)
 
       expect(a_request(:get, url)).to have_been_made.times(chunk_count)
+    end
+  end
+
+  describe 'with a chunk_size' do
+    let(:http_io) { described_class.new(url, size, chunk_size: chunk_size) }
+
+    before do
+      stub_remote_url_206(url, file_path)
+    end
+
+    where(chunk_size: [64.kilobytes, 256.kilobytes])
+
+    with_them do
+      it 'requests chunks of that size', :aggregate_failures do
+        expect(http_io.read).to eq(file_body)
+
+        expect(a_request(:get, url)).to have_been_made.times((size.to_f / chunk_size).ceil)
+      end
+
+      it 'reads from the chunk that holds the position', :aggregate_failures do
+        offset = 150_000
+        chunk_start = (offset / chunk_size) * chunk_size
+        range = "bytes=#{chunk_start}-#{chunk_start + chunk_size - 1}"
+
+        http_io.seek(offset)
+
+        expect(http_io.read(10)).to eq(file_body.byteslice(offset, 10))
+        expect(a_request(:get, url).with(headers: { 'Range' => range })).to have_been_made.once
+      end
+    end
+  end
+
+  describe 'with max_chunk_requests' do
+    let(:http_io) do
+      described_class.new(url, size, chunk_size: chunk_size, max_chunk_requests: max_chunk_requests)
+    end
+
+    let(:chunk_size) { 32.kilobytes }
+    let(:chunk_count) { (size.to_f / chunk_size).ceil }
+
+    before do
+      stub_remote_url_206(url, file_path)
+    end
+
+    context 'when the read needs as many chunks as the limit' do
+      let(:max_chunk_requests) { chunk_count }
+
+      it 'reads the whole file' do
+        expect(http_io.read).to eq(file_body)
+      end
+    end
+
+    context 'when the read needs more chunks than the limit' do
+      let(:max_chunk_requests) { chunk_count - 1 }
+
+      it 'raises ChunkRequestLimitExceededError after the limit', :aggregate_failures do
+        expect { http_io.read }.to raise_error(described_class::ChunkRequestLimitExceededError)
+        expect(a_request(:get, url)).to have_been_made.times(max_chunk_requests)
+      end
+    end
+
+    context 'when the read returns to the previous chunk' do
+      let(:max_chunk_requests) { 2 }
+
+      it 'does not count a request' do
+        http_io.read(chunk_size + 1)
+        http_io.seek(0)
+
+        expect(http_io.read(10)).to eq(file_body.byteslice(0, 10))
+      end
     end
   end
 

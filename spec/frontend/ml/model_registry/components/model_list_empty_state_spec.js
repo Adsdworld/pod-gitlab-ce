@@ -49,9 +49,13 @@ describe('ml/model_registry/components/model_list_empty_state.vue', () => {
     expect(getBinding(findDocsButton().element, 'gl-modal').value).toBe(MLFLOW_USAGE_MODAL_ID);
   });
 
-  it('does not render actions when showActionButtons prop is false', () => {
-    createWrapper({ showActionButtons: false });
+  describe('when showActionButtons prop is false', () => {
+    beforeEach(() => {
+      createWrapper({ showActionButtons: false });
+    });
 
-    expect(wrapper.findComponent(GlButton).exists()).toBe(false);
+    it('does not render actions', () => {
+      expect(wrapper.findComponent(GlButton).exists()).toBe(false);
+    });
   });
 });

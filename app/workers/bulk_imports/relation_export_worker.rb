@@ -67,6 +67,12 @@ module BulkImports
 
       return unless @user && portable
 
+      if params['offline_export_id']
+        offline_export = ::Import::Offline::Export.find_by_id(params['offline_export_id'])
+        return unless offline_export
+        return if offline_export.canceled?
+      end
+
       config = BulkImports::FileTransfer.config_for(
         portable,
         offline: params['offline_export_id'].present?

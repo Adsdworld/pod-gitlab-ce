@@ -21,13 +21,13 @@ RSpec.describe ::Packages::Helm::PackagesFinder, feature_category: :package_regi
       context 'with channel' do
         it { is_expected.to eq([helm_package]) }
 
-        context 'ignores duplicate package files' do
+        context 'when there are duplicate package files' do
           let_it_be(:package_file1) { create(:helm_package_file, package: helm_package) }
           let_it_be(:package_file2) { create(:helm_package_file, package: helm_package) }
 
           it { is_expected.to eq([helm_package]) }
 
-          context 'let clients use select id' do
+          context 'when clients use select id' do
             subject { finder.execute.pluck_primary_key }
 
             it { is_expected.to eq([helm_package.id]) }

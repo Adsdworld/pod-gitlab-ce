@@ -51,30 +51,36 @@ describe('OfflineTransfer storage_config_validation.js', () => {
   });
 
   describe('isStorageConfigValid', () => {
-    it('returns true when every field passes validation', () => {
-      expect(isStorageConfigValid(validConfig)).toBe(true);
+    describe('when every field passes validation', () => {
+      it('returns true', () => {
+        expect(isStorageConfigValid(validConfig)).toBe(true);
+      });
     });
 
-    it.each([
+    describe.each([
       ['a required field is empty', { ...validConfig, bucketName: '' }],
       ['a required field is missing', { ...validConfig, accessKeyId: undefined }],
       [
         'a field exceeds its max length',
         { ...validConfig, region: 'a'.repeat(MAX_REGION_LENGTH + 1) },
       ],
-    ])('returns false when %s', (_, config) => {
-      expect(isStorageConfigValid(config)).toBe(false);
+    ])('when %s', (_, config) => {
+      it('returns false', () => {
+        expect(isStorageConfigValid(config)).toBe(false);
+      });
     });
   });
 
   describe('isImportStorageConfigValid', () => {
     const validImportConfig = { ...validConfig, exportPrefix: 'my-export' };
 
-    it('returns true when every field including the export prefix passes', () => {
-      expect(isImportStorageConfigValid(validImportConfig)).toBe(true);
+    describe('when every field including the export prefix passes', () => {
+      it('returns true', () => {
+        expect(isImportStorageConfigValid(validImportConfig)).toBe(true);
+      });
     });
 
-    it.each([
+    describe.each([
       ['the export prefix is empty', { ...validImportConfig, exportPrefix: '' }],
       ['the export prefix is missing', validConfig],
       ['the export prefix is whitespace only', { ...validImportConfig, exportPrefix: '   ' }],
@@ -83,8 +89,10 @@ describe('OfflineTransfer storage_config_validation.js', () => {
         { ...validImportConfig, exportPrefix: 'a'.repeat(MAX_EXPORT_PREFIX_LENGTH + 1) },
       ],
       ['a shared storage field is invalid', { ...validImportConfig, bucketName: '' }],
-    ])('returns false when %s', (_, config) => {
-      expect(isImportStorageConfigValid(config)).toBe(false);
+    ])('when %s', (_, config) => {
+      it('returns false', () => {
+        expect(isImportStorageConfigValid(config)).toBe(false);
+      });
     });
 
     it('accepts an export prefix exactly at the length the database allows', () => {

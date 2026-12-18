@@ -1,6 +1,5 @@
 <script>
 import { GlFormGroup } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import ChronicDurationInput from '~/admin/application_settings/runner_token_expiration/components/chronic_duration_input.vue';
 import ExpirationIntervalDescription from './expiration_interval_description.vue';
 
@@ -54,32 +53,24 @@ export default {
       Object.assign(obj, { valid: event.valid, feedback: event.feedback });
     },
   },
-  i18n: {
-    instanceRunnerTitle: s__('AdminSettings|Instance runners expiration'),
-    instanceRunnerDescription: s__(
-      'AdminSettings|Set the expiration time of authentication tokens of newly registered instance runners. Authentication tokens are automatically reset at these intervals.',
-    ),
-    groupRunnerTitle: s__('AdminSettings|Group runners expiration'),
-    groupRunnerDescription: s__(
-      'AdminSettings|Set the expiration time of authentication tokens of newly registered group runners.',
-    ),
-    projectRunnerTitle: s__('AdminSettings|Project runners expiration'),
-    projectRunnerDescription: s__(
-      'AdminSettings|Set the expiration time of authentication tokens of newly registered project runners.',
-    ),
-  },
 };
 </script>
 <template>
   <div>
     <gl-form-group
-      :label="$options.i18n.instanceRunnerTitle"
+      :label="s__('AdminSettings|Instance runners expiration')"
       label-for="group_runner_token_expiration_interval"
       :invalid-feedback="perInput.instance.feedback"
       :state="perInput.instance.valid"
     >
       <template #description>
-        <expiration-interval-description :message="$options.i18n.instanceRunnerDescription" />
+        <expiration-interval-description
+          :message="
+            s__(
+              'AdminSettings|Set the expiration time of authentication tokens of newly registered instance runners. Authentication tokens are automatically reset at these intervals.',
+            )
+          "
+        />
       </template>
       <chronic-duration-input
         id="group_runner_token_expiration_interval"
@@ -90,13 +81,19 @@ export default {
       />
     </gl-form-group>
     <gl-form-group
-      :label="$options.i18n.groupRunnerTitle"
+      :label="s__('AdminSettings|Group runners expiration')"
       label-for="group_runners_expiration"
       :invalid-feedback="perInput.group.feedback"
       :state="perInput.group.valid"
     >
       <template #description>
-        <expiration-interval-description :message="$options.i18n.groupRunnerDescription" />
+        <expiration-interval-description
+          :message="
+            s__(
+              'AdminSettings|Set the expiration time of authentication tokens of newly registered group runners.',
+            )
+          "
+        />
       </template>
       <chronic-duration-input
         id="group_runners_expiration"
@@ -107,13 +104,19 @@ export default {
       />
     </gl-form-group>
     <gl-form-group
-      :label="$options.i18n.projectRunnerTitle"
+      :label="s__('AdminSettings|Project runners expiration')"
       label-for="project_runners_expiration"
       :invalid-feedback="perInput.project.feedback"
       :state="perInput.project.valid"
     >
       <template #description>
-        <expiration-interval-description :message="$options.i18n.projectRunnerDescription" />
+        <expiration-interval-description
+          :message="
+            s__(
+              'AdminSettings|Set the expiration time of authentication tokens of newly registered project runners.',
+            )
+          "
+        />
       </template>
       <chronic-duration-input
         id="project_runners_expiration"

@@ -28,6 +28,8 @@ module Gitlab
           program(calendar.calendar_statements)
         when "setting_validation"
           program(Emitters::SettingValidation.new(**emitter_kwargs).setting_validation_statements)
+        when "ai_tool_call_control"
+          program(Emitters::AiToolCallControl.new(**emitter_kwargs).ai_tool_call_control_statements)
         else invalid!("unsupported rule type #{reported_value(source['type'])}")
         end
       end

@@ -276,7 +276,7 @@ Prerequisites:
 1. Enter a root URL for **Custom Git clone URL for HTTP(S)**.
 1. Select **Save changes**.
 
-## Configure defaults for RSA, DSA, ECDSA, ED25519, ECDSA_SK, ED25519_SK SSH keys
+## Configure defaults for RSA, DSA, ECDSA, ED25519, ECDSA_SK, ED25519_SK, MLDSA44_ED25519 SSH keys
 
 These options specify the [permitted types and lengths](../../security/ssh_keys_restrictions.md) for SSH keys.
 
@@ -425,3 +425,6 @@ To change access to the MCP server for your instance:
 1. Select **Save changes**.
 
 When you turn off this setting, the MCP API rejects all requests.
+
+For an overview of administering the GitLab MCP server, see
+[set up the GitLab MCP server for your organization](../../user/model_context_protocol/mcp_server.md#set-up-the-gitlab-mcp-server-for-your-organization).

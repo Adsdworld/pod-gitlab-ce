@@ -3,6 +3,7 @@ import { GlLineChart } from '@gitlab/ui/src/charts';
 import { shallowMount } from '@vue/test-utils';
 import PipelineDurationChart from '~/ci/analytics/project_ci_cd_analytics/components/pipeline_duration_chart.vue';
 import { stubComponent } from 'helpers/stub_component';
+import { useTimeZoneWestOfUtc } from 'jest/ci/analytics/time_zone_helper';
 
 describe('PipelineDurationChart', () => {
   let wrapper;
@@ -44,7 +45,7 @@ describe('PipelineDurationChart', () => {
           type: 'value',
         },
         xAxis: {
-          name: 'Time',
+          name: 'Date (UTC)',
           type: 'category',
         },
       },
@@ -114,6 +115,26 @@ describe('PipelineDurationChart', () => {
       });
 
       expect(findLineChart().text()).toMatchInterpolatedText(expectedTooltip);
+    });
+
+    describe('when the viewer is in a time zone west of UTC', () => {
+      useTimeZoneWestOfUtc();
+
+      beforeEach(() => {
+        createComponent({
+          stubs: {
+            GlLineChart: stubComponent(GlLineChart, {
+              template: `<div>
+                          <slot name="tooltip-title" :params="{ value: '2021-12-01' }"></slot>
+                        </div>`,
+            }),
+          },
+        });
+      });
+
+      it('shows the date of the data point', () => {
+        expect(findLineChart().text()).toBe('Dec 1, 2021');
+      });
     });
   });
 });

@@ -1,6 +1,6 @@
 <script>
 import { GlAlert, GlButton, GlForm, GlFormGroup } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import { visitUrl } from '~/lib/utils/url_utility';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
@@ -93,14 +93,6 @@ export default {
     id: 'model-version-description',
     name: 'model-version-description',
   },
-  i18n: {
-    actionPrimaryText: s__('MlModelRegistry|Save changes'),
-    actionSecondaryText: __('Cancel'),
-    descriptionPlaceholder: s__('MlModelRegistry|Enter some description'),
-    descriptionLabel: s__('MlModelRegistry|Description'),
-    title: s__('MlModelRegistry|Edit model version'),
-    optionalText: s__('MlModelRegistry|(Optional)'),
-  },
 };
 </script>
 
@@ -115,15 +107,15 @@ export default {
       >{{ errorMessage }}
     </gl-alert>
 
-    <page-heading :heading="$options.i18n.title" />
+    <page-heading :heading="s__('MlModelRegistry|Edit model version')" />
 
     <gl-form>
       <gl-form-group
-        :label="$options.i18n.descriptionLabel"
+        :label="s__('MlModelRegistry|Description')"
         data-testid="description-group-id"
         label-for="descriptionId"
         optional
-        :optional-text="$options.i18n.optionalText"
+        :optional-text="s__('MlModelRegistry|(Optional)')"
         class="common-note-form gfm-form js-main-target-form new-note gl-grow"
       >
         <markdown-editor
@@ -137,17 +129,16 @@ export default {
           :render-markdown-path="markdownPreviewPath"
           :markdown-docs-path="markdownDocPath"
           :disable-attachments="disableAttachments"
-          :placeholder="$options.i18n.nameDescriptionPlaceholder"
           :restricted-tool-bar-items="markdownEditorRestrictedToolBarItems"
           @input="setDescription"
         />
 
         <div class="gl-mt-5 gl-flex gl-gap-3">
           <gl-button data-testid="primary-button" variant="confirm" @click="edit"
-            >{{ $options.i18n.actionPrimaryText }}
+            >{{ s__('MlModelRegistry|Save changes') }}
           </gl-button>
           <gl-button data-testid="secondary-button" variant="default" :href="modelVersionPath"
-            >{{ $options.i18n.actionSecondaryText }}
+            >{{ __('Cancel') }}
           </gl-button>
         </div>
       </gl-form-group>

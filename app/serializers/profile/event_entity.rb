@@ -43,7 +43,9 @@ module Profile
     expose :noteable, if: ->(event) { event.visible_to_user?(current_user) && event.note? } do
       expose(:type) { |event| event.target.noteable_type }
       expose(:reference_link_text) { |event| event.target.noteable.reference_link_text }
-      expose(:web_url) { |event| Gitlab::UrlBuilder.build(event.target.noteable) }
+      expose(:web_url) do |event|
+        Gitlab::UrlBuilder.build(event.target).presence || Gitlab::UrlBuilder.build(event.target.noteable)
+      end
       expose(:first_line_in_markdown) do |event|
         first_line_in_markdown(event.target, :note, 150, project: event.project)
       end

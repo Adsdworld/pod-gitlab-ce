@@ -15,12 +15,6 @@ module Banzai
         end
       end
 
-      def allow_iframes_in_markdown_enabled?(*containers)
-        actors_for(containers).any? do |actor|
-          ::Feature.enabled?(:allow_iframes_in_markdown, actor, type: :wip)
-        end
-      end
-
       private
 
       def actors_for(containers)

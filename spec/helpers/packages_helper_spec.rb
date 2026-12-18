@@ -131,6 +131,10 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
     subject { helper.show_cleanup_policy_link(project.reload) }
 
     context 'when user has permission' do
+      before_all do
+        project.add_owner(user)
+      end
+
       where(:config_registry, :project_registry, :nil_policy, :container_repositories_exist, :expected_result) do
         false | false | false | false | false
         false | false | false | true  | false
@@ -152,7 +156,6 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       with_them do
         before do
-          project.add_owner(user)
           allow(helper).to receive(:current_user).and_return(user)
           stub_config(registry: { enabled: config_registry })
           allow(project).to receive(:feature_available?).with(:container_registry, user).and_return(project_registry)
@@ -168,8 +171,11 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
     end
 
     context 'when user does not have permission' do
-      before do
+      before_all do
         project.add_developer(user)
+      end
+
+      before do
         allow(helper).to receive(:current_user).and_return(user)
         stub_config(registry: { enabled: true })
         allow(project).to receive(:feature_available?).with(:container_registry, user).and_return(true)
@@ -182,8 +188,11 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
     end
 
     context 'when container expiration policy is disabled' do
-      before do
+      before_all do
         project.add_owner(user)
+      end
+
+      before do
         allow(helper).to receive(:current_user).and_return(user)
         stub_config(registry: { enabled: true })
         allow(project).to receive(:feature_available?).with(:container_registry, user).and_return(true)
@@ -271,7 +280,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
       end
 
       context "with owner" do
-        before do
+        before_all do
           group.add_owner(user)
         end
 
@@ -335,7 +344,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
     end
 
     context 'when user has permission' do
-      before do
+      before_all do
         group.add_owner(user)
       end
 
@@ -391,7 +400,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
     end
 
     context 'when user has permission' do
-      before do
+      before_all do
         project.add_owner(user)
       end
 
@@ -457,7 +466,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user has permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, project).and_return(true)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, project).and_return(true)
         end
 
         it { is_expected.to be(true) }
@@ -465,7 +474,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user does not have permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, project).and_return(false)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, project).and_return(false)
         end
 
         it { is_expected.to be(false) }
@@ -479,7 +488,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user has permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, project).and_return(true)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, project).and_return(true)
         end
 
         it { is_expected.to be(false) }
@@ -487,7 +496,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user does not have permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, project).and_return(false)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, project).and_return(false)
         end
 
         it { is_expected.to be(false) }
@@ -509,7 +518,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user has permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, group).and_return(true)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, group).and_return(true)
         end
 
         it { is_expected.to be(true) }
@@ -517,7 +526,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user does not have permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, group).and_return(false)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, group).and_return(false)
         end
 
         it { is_expected.to be(false) }
@@ -531,7 +540,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user has permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, group).and_return(true)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, group).and_return(true)
         end
 
         it { is_expected.to be(false) }
@@ -539,7 +548,7 @@ RSpec.describe PackagesHelper, feature_category: :package_registry do
 
       context 'when user does not have permission' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :destroy_package, group).and_return(false)
+          allow(Ability).to receive(:allowed?).with(user, :delete_package, group).and_return(false)
         end
 
         it { is_expected.to be(false) }

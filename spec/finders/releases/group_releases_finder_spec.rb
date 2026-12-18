@@ -26,7 +26,7 @@ RSpec.describe Releases::GroupReleasesFinder, feature_category: :groups_and_proj
 
   shared_examples_for 'when the user is not part of the group' do
     before do
-      allow(Ability).to receive(:allowed?).with(user, :read_release, group).and_return(false)
+      stub_ability(user, group, read_release: false)
     end
 
     it 'returns no releases' do
@@ -36,7 +36,7 @@ RSpec.describe Releases::GroupReleasesFinder, feature_category: :groups_and_proj
 
   shared_examples_for 'preload' do
     before do
-      allow(Ability).to receive(:allowed?).with(user, :read_release, group).and_return(true)
+      stub_ability(user, group, read_release: true)
     end
 
     it 'preloads associations on the returned releases', :aggregate_failures do
@@ -182,7 +182,7 @@ RSpec.describe Releases::GroupReleasesFinder, feature_category: :groups_and_proj
                 create_list(:release, 3, project: projects[0], author: user)
 
                 expect do
-                  releases
+                  described_class.new(group, user, params).execute(**args)
                 end.not_to exceed_all_query_limit(control)
               end
             end

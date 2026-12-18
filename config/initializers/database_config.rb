@@ -10,7 +10,7 @@ Gitlab.ee do
   if Gitlab::Geo.geo_database_configured?
     # Make sure connects_to for geo gets called outside of config/routes.rb first
     # See InitializerConnections.warn_if_database_connection
-    Geo::TrackingBase
+    Geo::TrackingBase # rubocop:disable Lint/Void -- referenced to trigger autoload
   end
 
   if Gitlab::Runtime.sidekiq? && Gitlab::Geo.geo_database_configured?

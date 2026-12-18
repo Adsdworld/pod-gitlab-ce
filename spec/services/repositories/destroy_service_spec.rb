@@ -12,7 +12,7 @@ RSpec.describe Repositories::DestroyService, feature_category: :source_code_mana
   subject { described_class.new(repository).execute }
 
   it 'removes the repository' do
-    expect(project.gitlab_shell.repository_exists?(project.repository_storage, path + '.git')).to be_truthy
+    expect(project.gitlab_shell.repository_exists?(project.repository_storage, "#{path}.git")).to be_truthy
 
     subject
 
@@ -20,7 +20,7 @@ RSpec.describe Repositories::DestroyService, feature_category: :source_code_mana
     # trigger the callback
     project.touch
 
-    expect(project.gitlab_shell.repository_exists?(project.repository_storage, path + '.git')).to be_falsey
+    expect(project.gitlab_shell.repository_exists?(project.repository_storage, "#{path}.git")).to be_falsey
   end
 
   context 'on a read-only instance' do
@@ -29,11 +29,11 @@ RSpec.describe Repositories::DestroyService, feature_category: :source_code_mana
     end
 
     it 'schedules the repository deletion' do
-      expect(project.gitlab_shell.repository_exists?(project.repository_storage, path + '.git')).to be_truthy
+      expect(project.gitlab_shell.repository_exists?(project.repository_storage, "#{path}.git")).to be_truthy
 
       subject
 
-      expect(project.gitlab_shell.repository_exists?(project.repository_storage, path + '.git')).to be_falsey
+      expect(project.gitlab_shell.repository_exists?(project.repository_storage, "#{path}.git")).to be_falsey
     end
   end
 
@@ -93,7 +93,7 @@ RSpec.describe Repositories::DestroyService, feature_category: :source_code_mana
     let(:repository) { project.wiki.repository }
 
     it 'schedules the repository deletion' do
-      expect(project.gitlab_shell.repository_exists?(project.repository_storage, path + '.git')).to be_truthy
+      expect(project.gitlab_shell.repository_exists?(project.repository_storage, "#{path}.git")).to be_truthy
 
       subject
 
@@ -101,7 +101,7 @@ RSpec.describe Repositories::DestroyService, feature_category: :source_code_mana
       # trigger the callback
       project.touch
 
-      expect(project.gitlab_shell.repository_exists?(project.repository_storage, path + '.git')).to be_falsey
+      expect(project.gitlab_shell.repository_exists?(project.repository_storage, "#{path}.git")).to be_falsey
     end
   end
 end

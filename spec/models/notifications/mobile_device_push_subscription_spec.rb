@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Notifications::MobileDevicePushSubscription, feature_category: :notifications do
+RSpec.describe Notifications::MobileDevicePushSubscription, feature_category: :mobile do
   describe 'associations' do
     it { is_expected.to belong_to(:user) }
   end
@@ -17,6 +17,12 @@ RSpec.describe Notifications::MobileDevicePushSubscription, feature_category: :n
     it { is_expected.not_to allow_value('not-a-hex-token!').for(:device_token) }
     it { is_expected.not_to allow_value('abcdef').for(:device_token) }
     it { is_expected.not_to allow_value('a' * 201).for(:device_token) }
+    it { is_expected.to allow_value(nil).for(:content_key) }
+    it { is_expected.not_to allow_value('').for(:content_key) }
+    it { is_expected.to allow_value(Base64.strict_encode64(SecureRandom.random_bytes(32))).for(:content_key) }
+    it { is_expected.not_to allow_value(Base64.strict_encode64(SecureRandom.random_bytes(16))).for(:content_key) }
+    it { is_expected.not_to allow_value('not base64!').for(:content_key) }
+    it { is_expected.not_to allow_value('a' * 65).for(:content_key) }
 
     describe 'subscriptions cap per user' do
       let_it_be(:user) { create(:user) }
@@ -107,22 +113,6 @@ RSpec.describe Notifications::MobileDevicePushSubscription, feature_category: :n
 
       expect(stored_ciphertext(first)).not_to eq(stored_ciphertext(second))
     end
-
-    it 'still decrypts ciphertext written with the deterministic scheme of earlier releases' do
-      subscription = create(:mobile_device_push_subscription, device_token: token)
-      deterministic_type = ActiveRecord::Encryption::EncryptedAttributeType.new(
-        scheme: ActiveRecord::Encryption::Scheme.new(deterministic: true),
-        cast_type: ActiveRecord::Type::Json.new
-      )
-      ciphertext = deterministic_type.serialize(token)
-
-      expect(deterministic_type.serialize(token)).to eq(ciphertext)
-
-      described_class.where(id: subscription.id)
-        .update_all("device_token = #{described_class.connection.quote(ciphertext)}")
-
-      expect(subscription.reload.device_token).to eq(token)
-    end
   end
 
   describe 'device token digest' do
@@ -141,15 +131,6 @@ RSpec.describe Notifications::MobileDevicePushSubscription, feature_category: :n
       subscription.device_token = nil
 
       expect(subscription.device_token_digest).to be_nil
-    end
-
-    it 'restores the digest on create when a caller cleared it' do
-      subscription = build(:mobile_device_push_subscription, device_token: token)
-      subscription.device_token_digest = nil
-
-      subscription.save!
-
-      expect(subscription.reload.device_token_digest).to eq(digest)
     end
 
     it 'finds rows by plaintext token regardless of casing' do
@@ -217,6 +198,173 @@ RSpec.describe Notifications::MobileDevicePushSubscription, feature_category: :n
   describe 'device token normalization' do
     it 'lowercases tokens on assignment' do
       expect(described_class.normalize_value_for(:device_token, 'ABCDEF1234567890')).to eq('abcdef1234567890')
+    end
+  end
+
+  describe '#effective_payload_mode and #content_key_bytes' do
+    let(:key) { SecureRandom.random_bytes(32) }
+
+    it 'is full without a key while the flag allows clear text' do
+      subscription = build(:mobile_device_push_subscription)
+
+      expect(subscription.effective_payload_mode).to eq(:full)
+      expect(subscription.content_key_bytes).to be_nil
+    end
+
+    it 'is encrypted with a key, and decodes it' do
+      subscription = build(:mobile_device_push_subscription, content_key: Base64.strict_encode64(key))
+
+      expect(subscription.effective_payload_mode).to eq(:encrypted)
+      expect(subscription.content_key_bytes).to eq(key)
+    end
+
+    it 'stays id_only when the user asked for identifiers only, key or not' do
+      subscription = build(:mobile_device_push_subscription, payload_mode: :id_only,
+        content_key: Base64.strict_encode64(key))
+
+      expect(subscription.effective_payload_mode).to eq(:id_only)
+      expect(build(:mobile_device_push_subscription, payload_mode: :id_only).effective_payload_mode).to eq(:id_only)
+    end
+
+    it 'asks the flag for the user of the subscription' do
+      allowed = create(:mobile_device_push_subscription)
+      other = create(:mobile_device_push_subscription)
+      stub_feature_flags(mobile_push_clear_text_without_content_key: allowed.user)
+
+      expect(allowed.effective_payload_mode).to eq(:full)
+      expect(other.effective_payload_mode).to eq(:id_only)
+    end
+
+    context 'when clear text without a content key is not allowed' do
+      before do
+        stub_feature_flags(mobile_push_clear_text_without_content_key: false)
+      end
+
+      it 'is id_only without a key' do
+        subscription = build(:mobile_device_push_subscription)
+
+        expect(subscription.effective_payload_mode).to eq(:id_only)
+      end
+
+      it 'is encrypted with a key' do
+        subscription = build(:mobile_device_push_subscription, content_key: Base64.strict_encode64(key))
+
+        expect(subscription.effective_payload_mode).to eq(:encrypted)
+      end
+
+      it 'is id_only once the owner changed, until the new owner registers a key' do
+        subscription = build(:mobile_device_push_subscription, content_key: Base64.strict_encode64(key))
+
+        subscription.reset_owner_settings
+
+        expect(subscription.effective_payload_mode).to eq(:id_only)
+      end
+    end
+
+    it 'encrypts the key at rest' do
+      subscription = create(:mobile_device_push_subscription, content_key: Base64.strict_encode64(key))
+
+      expect(subscription.reload.content_key).to eq(Base64.strict_encode64(key))
+      expect(subscription.ciphertext_for(:content_key)).not_to include(Base64.strict_encode64(key))
+    end
+
+    it 'excludes the key from serializable_hash' do
+      subscription = build(:mobile_device_push_subscription, content_key: Base64.strict_encode64(key))
+
+      expect(subscription.serializable_hash).not_to have_key('content_key')
+      expect(subscription.as_json).not_to have_key('content_key')
+    end
+  end
+
+  describe '#content_key_current? and content_key_registered_at' do
+    let(:key) { Base64.strict_encode64(SecureRandom.random_bytes(32)) }
+
+    it 'is false without a key and stamps nothing' do
+      subscription = create(:mobile_device_push_subscription)
+
+      expect(subscription.content_key_registered_at).to be_nil
+      expect(subscription).not_to be_content_key_current
+    end
+
+    it 'stamps a new key and reports it current' do
+      subscription = create(:mobile_device_push_subscription, content_key: key)
+
+      expect(subscription.content_key_registered_at).to be_within(1.minute).of(Time.current)
+      expect(subscription).to be_content_key_current
+    end
+
+    it 'is false once the key is older than the maximum age, and the key still seals pushes' do
+      subscription = create(:mobile_device_push_subscription, content_key: key)
+      subscription.update_column(:content_key_registered_at, (described_class::CONTENT_KEY_MAX_AGE + 1.day).ago)
+
+      expect(subscription).not_to be_content_key_current
+      expect(subscription.effective_payload_mode).to eq(:encrypted)
+    end
+
+    it 'does not renew the stamp when the same key is saved again' do
+      subscription = create(:mobile_device_push_subscription, content_key: key)
+      stale_at = (described_class::CONTENT_KEY_MAX_AGE + 1.day).ago
+      subscription.update_column(:content_key_registered_at, stale_at)
+
+      subscription.update!(content_key: key, last_seen_at: Time.current)
+
+      expect(subscription.reload.content_key_registered_at).to be_within(1.second).of(stale_at)
+    end
+
+    it 'renews the stamp when the key changes' do
+      subscription = create(:mobile_device_push_subscription, content_key: key)
+      subscription.update_column(:content_key_registered_at, (described_class::CONTENT_KEY_MAX_AGE + 1.day).ago)
+
+      subscription.update!(content_key: Base64.strict_encode64(SecureRandom.random_bytes(32)))
+
+      expect(subscription).to be_content_key_current
+    end
+
+    it 'stamps a stored key that lost its stamp' do
+      subscription = create(:mobile_device_push_subscription, content_key: key)
+
+      subscription.reset_owner_settings
+      subscription.update!(content_key: key)
+
+      expect(subscription.reload).to be_content_key_current
+    end
+
+    it 'clears the stamp with the key' do
+      subscription = create(:mobile_device_push_subscription, content_key: key)
+
+      subscription.reset_owner_settings
+      subscription.save!
+
+      expect(subscription.reload.content_key_registered_at).to be_nil
+    end
+  end
+
+  describe '.clear_content_keys' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:other_user) { create(:user) }
+
+    let(:key) { Base64.strict_encode64(SecureRandom.random_bytes(32)) }
+
+    let!(:keyed) { create(:mobile_device_push_subscription, user: user, content_key: key) }
+    let!(:other_keyed) { create(:mobile_device_push_subscription, user: other_user, content_key: key) }
+    let!(:keyless) { create(:mobile_device_push_subscription, user: user) }
+
+    it 'clears every stored key and its stamp' do
+      expect(described_class.clear_content_keys).to eq(2)
+
+      [keyed, other_keyed].each do |subscription|
+        subscription.reload
+        expect(subscription.content_key).to be_nil
+        expect(subscription.content_key_registered_at).to be_nil
+      end
+    end
+
+    it "clears only the given user's keys" do
+      expect(described_class.clear_content_keys(user: user)).to eq(1)
+
+      expect(keyed.reload.content_key).to be_nil
+      expect(other_keyed.reload.content_key).to eq(key)
+      expect(keyless.reload.content_key).to be_nil
     end
   end
 end

@@ -42,7 +42,7 @@ To roll back a Linux package instance to an earlier GitLab version:
    # If on Ubuntu: remove the current package
    sudo dpkg -r gitlab-ee
 
-   # If on Centos: remove the current package
+   # If on RHEL, AlmaLinux, or Oracle Linux: remove the current package
    sudo yum remove gitlab-ee
    ```
 
@@ -54,7 +54,7 @@ To roll back a Linux package instance to an earlier GitLab version:
    # Ubuntu
    sudo apt-cache madison gitlab-ee
 
-   # CentOS:
+   # RHEL, AlmaLinux, or Oracle Linux
    sudo yum --showduplicates list gitlab-ee
    ```
 
@@ -66,7 +66,7 @@ To roll back a Linux package instance to an earlier GitLab version:
    # Ubuntu
    sudo apt install gitlab-ee=19.2.1-ee.0
 
-   # CentOS:
+   # RHEL, AlmaLinux, or Oracle Linux (replace el8 with el9 or el10 to match your OS version)
    sudo yum install gitlab-ee-19.2.1-ee.0.el8
    ```
 

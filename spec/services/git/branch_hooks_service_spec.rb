@@ -115,7 +115,7 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
 
       context 'with changing CI config' do
         before do
-          allow_next_instance_of(Gitlab::Git::Diff) do |diff|
+          allow_next_instance_of(Gitlab::Git::ChangedPath) do |diff|
             allow(diff).to receive(:new_path).and_return('.gitlab-ci.yml')
           end
         end
@@ -221,7 +221,7 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
 
       context 'with creating CI config' do
         before do
-          allow_next_instance_of(Gitlab::Git::Diff) do |diff|
+          allow_next_instance_of(Gitlab::Git::ChangedPath) do |diff|
             allow(diff).to receive_messages(new_path: '.gitlab-ci.yml', new_file?: true)
           end
         end
@@ -312,7 +312,7 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
           before do
             project.ci_config_path = 'config/ci.yml'
 
-            allow_next_instance_of(Gitlab::Git::Diff) do |diff|
+            allow_next_instance_of(Gitlab::Git::ChangedPath) do |diff|
               allow(diff).to receive_messages(new_path: 'config/ci.yml', new_file?: true)
             end
           end
@@ -327,7 +327,7 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
 
         context 'when the CI config file is updated, not created' do
           before do
-            allow_next_instance_of(Gitlab::Git::Diff) do |diff|
+            allow_next_instance_of(Gitlab::Git::ChangedPath) do |diff|
               allow(diff).to receive_messages(new_path: '.gitlab-ci.yml', new_file?: false)
             end
           end
@@ -340,7 +340,7 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
 
         context 'when a non-CI config file is created' do
           before do
-            allow_next_instance_of(Gitlab::Git::Diff) do |diff|
+            allow_next_instance_of(Gitlab::Git::ChangedPath) do |diff|
               allow(diff).to receive_messages(new_path: 'README.md', new_file?: true)
             end
           end
@@ -440,6 +440,109 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
       end
     end
 
+    context "with several commits pushed to an existing branch" do
+      let(:branch) { 'ci-config-tracking' }
+      let(:oldrev) { project.commit(project.default_branch).id }
+      let(:newrev) { pushed_shas.last }
+
+      let(:pushed_shas) do
+        Array.new(3) do |i|
+          project.repository.create_file(
+            user, "ci-config-tracking-#{i}.txt", 'content',
+            message: "Add file #{i}", branch_name: branch
+          )
+        end
+      end
+
+      before do
+        project.repository.add_branch(user, branch, project.default_branch)
+        pushed_shas
+      end
+
+      it 'reads the changed paths of every commit in a single Gitaly call', :aggregate_failures do
+        allow(Gitlab::GitalyClient).to receive(:call).and_call_original
+
+        execute_service
+
+        expect(event.push_event_payload.commit_count).to eq(3)
+        expect(Gitlab::GitalyClient).to have_received(:call)
+          .with(anything, :diff_service, :find_changed_paths, any_args).once
+        expect(Gitlab::GitalyClient).not_to have_received(:call)
+          .with(anything, :diff_service, :commit_delta, any_args)
+      end
+    end
+
+    context "with a merge commit pushed to a branch other than the default branch" do
+      let(:branch) { 'feature' }
+      let(:merge_commit) { project.repository.commits(project.default_branch, limit: 20).find(&:merge_commit?) }
+      let(:oldrev) { merge_commit.parent_ids.first }
+      let(:newrev) { merge_commit.id }
+
+      it 'does not read the changed paths of the merge commit' do
+        allow(Gitlab::GitalyClient).to receive(:call).and_call_original
+
+        execute_service
+
+        expect(Gitlab::GitalyClient).not_to have_received(:call)
+          .with(anything, :diff_service, :commit_delta, any_args)
+      end
+    end
+
+    context "with a commit renaming another file to the CI config path" do
+      let(:branch) { 'ci-config-rename' }
+
+      let(:oldrev) do
+        project.repository.add_branch(user, branch, project.default_branch)
+        project.repository.create_file(
+          user, 'old-ci.yml', 'job: {}', message: 'Add old-ci.yml', branch_name: branch
+        )
+      end
+
+      let(:newrev) do
+        project.repository.update_file(
+          user, '.gitlab-ci.yml', 'job: {}',
+          previous_path: 'old-ci.yml', message: 'Rename old-ci.yml', branch_name: branch
+        )
+      end
+
+      before do
+        oldrev
+        newrev
+      end
+
+      # FindChangedPaths detects the rename and reports a single path, so the CI config counts as renamed
+      # rather than created. Without find_renames, it would report an add and track it.
+      it 'does not track the create_ci_config_file event' do
+        expect { execute_service }.not_to trigger_internal_events('create_ci_config_file')
+      end
+    end
+
+    context "with a commit deleting the CI config on the default branch" do
+      let(:oldrev) do
+        project.repository.create_file(
+          user, '.gitlab-ci.yml', 'job: {}', message: 'Add CI config', branch_name: branch
+        )
+      end
+
+      let(:newrev) do
+        project.repository.delete_file(
+          user, '.gitlab-ci.yml', message: 'Delete CI config', branch_name: branch
+        )
+      end
+
+      before do
+        oldrev
+        newrev
+      end
+
+      it 'tracks commit_change_to_ciconfigfile only' do
+        expect { execute_service }
+          .to trigger_internal_events('commit_change_to_ciconfigfile')
+          .with(user: user, project: project, additional_properties: { author_source: 'human' })
+          .and not_trigger_internal_events('create_ci_config_file')
+      end
+    end
+
     context "with a new default branch" do
       let(:oldrev) { Gitlab::Git::SHA1_BLANK_SHA }
 
@@ -506,7 +609,7 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
 
     let(:blank_sha) { Gitlab::Git::SHA1_BLANK_SHA }
 
-    def clears_cache(extended: [])
+    def expect_cache_cleared(extended: [])
       expect(service).to receive(:invalidated_file_types).and_return(extended)
 
       if extended.present?
@@ -518,8 +621,8 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
       service.execute
     end
 
-    def clears_extended_cache
-      clears_cache(extended: %w[readme])
+    def expect_extended_cache_cleared
+      expect_cache_cleared(extended: %w[readme])
     end
 
     context 'on default branch' do
@@ -531,18 +634,18 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
 
         let(:oldrev) { blank_sha }
 
-        it { clears_cache }
+        it { expect_cache_cleared }
       end
 
       context 'update' do
-        it { clears_extended_cache }
+        it { expect_extended_cache_cleared }
       end
 
       context 'remove' do
         let(:newrev) { blank_sha }
 
         # TODO: this case should pass, but we only take account of added files
-        it { clears_cache }
+        it { expect_cache_cleared }
       end
     end
 
@@ -552,17 +655,17 @@ RSpec.describe Git::BranchHooksService, :clean_gitlab_redis_shared_state, featur
       context 'create' do
         let(:oldrev) { blank_sha }
 
-        it { clears_cache }
+        it { expect_cache_cleared }
       end
 
       context 'update' do
-        it { clears_cache }
+        it { expect_cache_cleared }
       end
 
       context 'remove' do
         let(:newrev) { blank_sha }
 
-        it { clears_cache }
+        it { expect_cache_cleared }
       end
     end
   end

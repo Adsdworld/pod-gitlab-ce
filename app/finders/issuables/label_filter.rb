@@ -3,7 +3,7 @@
 module Issuables
   class LabelFilter < BaseFilter
     include Gitlab::Utils::StrongMemoize
-    extend Gitlab::Cache::RequestCache
+    extend Gitlab::SafeRequestStore::RequestCache
 
     def filter(issuables)
       filtered = by_label(issuables)

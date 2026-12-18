@@ -166,6 +166,18 @@ RSpec.describe API::Terraform::StateVersion, feature_category: :infrastructure_a
   describe 'DELETE /projects/:id/terraform/state/:name/versions/:serial' do
     subject(:request) { delete api(state_version_path), headers: auth_header }
 
+    context 'when delete_terraform_state is denied' do
+      before do
+        stub_ability(maintainer, project, delete_terraform_state: false)
+      end
+
+      it 'returns forbidden' do
+        request
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+    end
+
     it_behaves_like 'authorizing granular token permissions', :delete_terraform_state_version do
       let(:boundary_object) { project }
       let(:user) { maintainer }

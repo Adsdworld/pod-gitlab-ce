@@ -4,6 +4,8 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/migration/schema_addition_methods_no_post'
 
 RSpec.describe RuboCop::Cop::Migration::SchemaAdditionMethodsNoPost, feature_category: :database do
+  let(:msg) { 'This method may not be used in post migrations. Please see documentation here: https://docs.gitlab.com/development/migration_style_guide/#choose-an-appropriate-migration-type' }
+
   before do
     allow(cop).to receive(:time_enforced?).and_return true
   end
@@ -12,7 +14,7 @@ RSpec.describe RuboCop::Cop::Migration::SchemaAdditionMethodsNoPost, feature_cat
     expect_offense(<<~RUBY)
       def up
         add_column(:table, :column, :boolean)
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{described_class::MSG}
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
       end
     RUBY
   end
@@ -21,7 +23,7 @@ RSpec.describe RuboCop::Cop::Migration::SchemaAdditionMethodsNoPost, feature_cat
     expect_offense(<<~RUBY)
       def up
         create_table
-        ^^^^^^^^^^^^ #{described_class::MSG}
+        ^^^^^^^^^^^^ #{msg}
       end
     RUBY
   end

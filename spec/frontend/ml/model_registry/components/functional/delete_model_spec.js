@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import Vue, { h } from 'vue';
 import VueApollo from 'vue-apollo';
 import DeleteModel from '~/ml/model_registry/components/functional/delete_model.vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
@@ -37,14 +37,10 @@ describe('ml/model_registry/components/functional/delete_model', () => {
       },
       scopedSlots: {
         default(props) {
-          return this.$createElement('button', {
-            attrs: {
-              'data-testid': 'trigger-button',
-            },
-            on: {
-              click: () => {
-                return props.deleteModel();
-              },
+          return h('button', {
+            'data-testid': 'trigger-button',
+            onClick: () => {
+              return props.deleteModel();
             },
           });
         },
@@ -63,13 +59,17 @@ describe('ml/model_registry/components/functional/delete_model', () => {
 
   describe('Model deletion', () => {
     describe('When deletion is successful', () => {
-      it('Emits event when successful', async () => {
-        const resolver = jest.fn().mockResolvedValue(destroyModelResponses.success);
+      let resolver;
+
+      beforeEach(async () => {
+        resolver = jest.fn().mockResolvedValue(destroyModelResponses.success);
 
         createWrapper({ resolver });
 
         await clickButton();
+      });
 
+      it('Emits event', () => {
         expect(resolver).toHaveBeenLastCalledWith({
           id: 'gid://gitlab/Ml::Model/1234',
           projectPath: 'project/path',

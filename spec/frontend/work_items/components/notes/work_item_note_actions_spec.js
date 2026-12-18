@@ -41,6 +41,7 @@ describe('Work Item Note Actions', () => {
   const findDisclosureDropdownGroup = () => wrapper.findComponent(GlDisclosureDropdownGroup);
   const findCompactActionsGroup = () => wrapper.findByTestId('compact-actions-group');
   const findEditNoteAction = () => wrapper.findComponentByTestId('edit-note-action');
+  const findResolveButton = () => wrapper.findByTestId('resolve-line-button');
 
   const addEmojiMutationResolver = jest.fn().mockResolvedValue({
     data: {
@@ -63,6 +64,9 @@ describe('Work Item Note Actions', () => {
     hasCommentTodo = false,
     isCommentTodoLoading = false,
     todoForComment = true,
+    canResolve = false,
+    isResolved = false,
+    resolvedBy = {},
   } = {}) => {
     wrapper = shallowMountExtended(WorkItemNoteActions, {
       propsData: {
@@ -82,6 +86,9 @@ describe('Work Item Note Actions', () => {
         duoSessionId,
         hasCommentTodo,
         isCommentTodoLoading,
+        canResolve,
+        isResolved,
+        resolvedBy,
       },
       provide: { glFeatures: { todoForComment } },
       stubs: {
@@ -109,38 +116,58 @@ describe('Work Item Note Actions', () => {
   });
 
   describe('dropdown group', () => {
-    it('renders dropdown group when either canReportAbuse or showEdit is true', () => {
-      createComponent({ canReportAbuse: true, showEdit: true });
+    describe('when either canReportAbuse or showEdit is true', () => {
+      beforeEach(() => {
+        createComponent({ canReportAbuse: true, showEdit: true });
+      });
 
-      expect(findDisclosureDropdownGroup().exists()).toBe(true);
+      it('renders dropdown group', () => {
+        expect(findDisclosureDropdownGroup().exists()).toBe(true);
+      });
     });
 
-    it('does not render dropdown group when both canReportAbuse and showEdit are false', () => {
-      createComponent({ canReportAbuse: false, showEdit: false });
+    describe('when both canReportAbuse and showEdit are false', () => {
+      beforeEach(() => {
+        createComponent({ canReportAbuse: false, showEdit: false });
+      });
 
-      expect(findDisclosureDropdownGroup().exists()).toBe(false);
+      it('does not render dropdown group', () => {
+        expect(findDisclosureDropdownGroup().exists()).toBe(false);
+      });
     });
 
-    it('renders reportAbuse button inside dropdown group when canReportAbuse is true', () => {
-      createComponent({ canReportAbuse: true });
+    describe('when canReportAbuse is true', () => {
+      beforeEach(() => {
+        createComponent({ canReportAbuse: true });
+      });
 
-      expect(findDisclosureDropdownGroup().exists()).toBe(true);
-      expect(findReportAbuseToAdminButton().exists()).toBe(true);
+      it('renders reportAbuse button inside dropdown group', () => {
+        expect(findDisclosureDropdownGroup().exists()).toBe(true);
+        expect(findReportAbuseToAdminButton().exists()).toBe(true);
+      });
     });
 
-    it('renders delete note button inside dropdown group when showEdit is true', () => {
-      createComponent({ showEdit: true });
+    describe('when showEdit is true', () => {
+      beforeEach(() => {
+        createComponent({ showEdit: true });
+      });
 
-      expect(findDisclosureDropdownGroup().exists()).toBe(true);
-      expect(findDeleteNoteButton().exists()).toBe(true);
+      it('renders delete note button inside dropdown group', () => {
+        expect(findDisclosureDropdownGroup().exists()).toBe(true);
+        expect(findDeleteNoteButton().exists()).toBe(true);
+      });
     });
 
-    it('renders both reportAbuse and delete note buttons when both canReportAbuse and showEdit are true', () => {
-      createComponent({ canReportAbuse: true, showEdit: true });
+    describe('when both canReportAbuse and showEdit are true', () => {
+      beforeEach(() => {
+        createComponent({ canReportAbuse: true, showEdit: true });
+      });
 
-      expect(findDisclosureDropdownGroup().exists()).toBe(true);
-      expect(findReportAbuseToAdminButton().exists()).toBe(true);
-      expect(findDeleteNoteButton().exists()).toBe(true);
+      it('renders both reportAbuse and delete note buttons', () => {
+        expect(findDisclosureDropdownGroup().exists()).toBe(true);
+        expect(findReportAbuseToAdminButton().exists()).toBe(true);
+        expect(findDeleteNoteButton().exists()).toBe(true);
+      });
     });
   });
 
@@ -151,18 +178,26 @@ describe('Work Item Note Actions', () => {
       expect(findReplyButton().exists()).toBe(true);
     });
 
-    it('is hidden when showReply false', () => {
-      createComponent({ showReply: false });
+    describe('when showReply false', () => {
+      beforeEach(() => {
+        createComponent({ showReply: false });
+      });
 
-      expect(findReplyButton().exists()).toBe(false);
+      it('is hidden', () => {
+        expect(findReplyButton().exists()).toBe(false);
+      });
     });
   });
 
   describe('edit button', () => {
-    it('is visible when `showEdit` prop is true', () => {
-      createComponent();
+    describe('when `showEdit` prop is true', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findEditButton().exists()).toBe(true);
+      it('is visible', () => {
+        expect(findEditButton().exists()).toBe(true);
+      });
     });
 
     it('is only shown inline above the sm breakpoint', () => {
@@ -171,53 +206,74 @@ describe('Work Item Note Actions', () => {
       expect(findEditButton().classes()).toContain('note-hidden-xs');
     });
 
-    it('is hidden when `showEdit` prop is false', () => {
-      createComponent({ showEdit: false });
+    describe('when `showEdit` prop is false', () => {
+      beforeEach(() => {
+        createComponent({ showEdit: false });
+      });
 
-      expect(findEditButton().exists()).toBe(false);
+      it('is hidden', () => {
+        expect(findEditButton().exists()).toBe(false);
+      });
     });
 
-    it('emits `start-editing` event when clicked', () => {
-      createComponent();
-      findEditButton().vm.$emit('click');
+    describe('when clicked', () => {
+      beforeEach(() => {
+        createComponent();
+        findEditButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('start-editing')).toEqual([[]]);
+      it('emits `start-editing` event', () => {
+        expect(wrapper.emitted('start-editing')).toEqual([[]]);
+      });
     });
   });
 
   describe('compact actions in the overflow menu', () => {
-    it('is not rendered when there is no session and the user cannot edit', () => {
-      createComponent({ showEdit: false, duoSessionId: null });
+    describe('when there is no session and the user cannot edit', () => {
+      beforeEach(() => {
+        createComponent({ showEdit: false, duoSessionId: null });
+      });
 
-      expect(findCompactActionsGroup().exists()).toBe(false);
+      it('is not rendered', () => {
+        expect(findCompactActionsGroup().exists()).toBe(false);
+      });
     });
 
-    it.each`
+    describe.each`
       showEdit | duoSessionId
       ${true}  | ${null}
       ${false} | ${42}
       ${true}  | ${42}
-    `(
-      'is rendered and hidden above the sm breakpoint when showEdit=$showEdit and duoSessionId=$duoSessionId',
-      ({ showEdit, duoSessionId }) => {
+    `('when showEdit=$showEdit and duoSessionId=$duoSessionId', ({ showEdit, duoSessionId }) => {
+      beforeEach(() => {
         createComponent({ showEdit, duoSessionId });
-
-        expect(findCompactActionsGroup().exists()).toBe(true);
-        expect(findCompactActionsGroup().classes()).toContain('note-only-xs');
-      },
-    );
-
-    describe('edit action', () => {
-      it('is rendered when `showEdit` prop is true', () => {
-        createComponent({ showEdit: true });
-
-        expect(findEditNoteAction().exists()).toBe(true);
       });
 
-      it('is not rendered when `showEdit` prop is false', () => {
-        createComponent({ showEdit: false });
+      it('is rendered and hidden above the sm breakpoint', () => {
+        expect(findCompactActionsGroup().exists()).toBe(true);
+        expect(findCompactActionsGroup().classes()).toContain('note-only-xs');
+      });
+    });
 
-        expect(findEditNoteAction().exists()).toBe(false);
+    describe('edit action', () => {
+      describe('when `showEdit` prop is true', () => {
+        beforeEach(() => {
+          createComponent({ showEdit: true });
+        });
+
+        it('is rendered', () => {
+          expect(findEditNoteAction().exists()).toBe(true);
+        });
+      });
+
+      describe('when `showEdit` prop is false', () => {
+        beforeEach(() => {
+          createComponent({ showEdit: false });
+        });
+
+        it('is not rendered', () => {
+          expect(findEditNoteAction().exists()).toBe(false);
+        });
       });
 
       it('is tracked the same as the inline edit button', () => {
@@ -229,31 +285,43 @@ describe('Work Item Note Actions', () => {
         });
       });
 
-      it('emits `start-editing` and closes the dropdown when clicked', () => {
-        createComponent({ showEdit: true });
+      describe('when clicked', () => {
+        beforeEach(() => {
+          createComponent({ showEdit: true });
 
-        findEditNoteAction().vm.$emit('action');
+          findEditNoteAction().vm.$emit('action');
+        });
 
-        expect(wrapper.emitted('start-editing')).toEqual([[]]);
-        expect(showSpy).toHaveBeenCalled();
+        it('emits `start-editing` and closes the dropdown', () => {
+          expect(wrapper.emitted('start-editing')).toEqual([[]]);
+          expect(showSpy).toHaveBeenCalled();
+        });
       });
     });
   });
 
   describe('emoji picker', () => {
-    it('is visible when `showAwardEmoji` prop is true', () => {
-      createComponent();
+    describe('when `showAwardEmoji` prop is true', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findEmojiButton().exists()).toBe(true);
-      expect(findEmojiButton().props('customEmojiPath')).toBe(
-        '/groups/gitlab-org/-/custom_emoji/new',
-      );
+      it('is visible', () => {
+        expect(findEmojiButton().exists()).toBe(true);
+        expect(findEmojiButton().props('customEmojiPath')).toBe(
+          '/groups/gitlab-org/-/custom_emoji/new',
+        );
+      });
     });
 
-    it('is hidden when `showAwardEmoji` prop is false', () => {
-      createComponent({ showAwardEmoji: false });
+    describe('when `showAwardEmoji` prop is false', () => {
+      beforeEach(() => {
+        createComponent({ showAwardEmoji: false });
+      });
 
-      expect(findEmojiButton().exists()).toBe(false);
+      it('is hidden', () => {
+        expect(findEmojiButton().exists()).toBe(false);
+      });
     });
   });
 
@@ -276,15 +344,19 @@ describe('Work Item Note Actions', () => {
       expect(findDeleteNoteButton().exists()).toBe(false);
     });
 
-    it('should emit `delete-note` event when delete note action is clicked', () => {
-      createComponent({
-        showEdit: true,
+    describe('when delete note action is clicked', () => {
+      beforeEach(() => {
+        createComponent({
+          showEdit: true,
+        });
+
+        findDeleteNoteButton().vm.$emit('action');
       });
 
-      findDeleteNoteButton().vm.$emit('action');
-
-      expect(wrapper.emitted('delete-note')).toEqual([[]]);
-      expect(showSpy).toHaveBeenCalled();
+      it('should emit `delete-note` event', () => {
+        expect(wrapper.emitted('delete-note')).toEqual([[]]);
+        expect(showSpy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -296,11 +368,15 @@ describe('Work Item Note Actions', () => {
       expect(findCopyLinkButton().exists()).toBe(true);
     });
 
-    it('should emit `notify-copy-done` event when copy link note action is clicked', () => {
-      findCopyLinkButton().vm.$emit('action');
+    describe('when copy link note action is clicked', () => {
+      beforeEach(() => {
+        findCopyLinkButton().vm.$emit('action');
+      });
 
-      expect(wrapper.emitted('notify-copy-done')).toEqual([[]]);
-      expect(showSpy).toHaveBeenCalled();
+      it('should emit `notify-copy-done` event', () => {
+        expect(wrapper.emitted('notify-copy-done')).toEqual([[]]);
+        expect(showSpy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -311,23 +387,31 @@ describe('Work Item Note Actions', () => {
       expect(findAssignUnassignButton().exists()).toBe(false);
     });
 
-    it('should display assign/unassign when the props is true', () => {
-      createComponent({
-        showAssignUnassign: true,
+    describe('when `showAssignUnassign` prop is true', () => {
+      beforeEach(() => {
+        createComponent({
+          showAssignUnassign: true,
+        });
       });
 
-      expect(findAssignUnassignButton().exists()).toBe(true);
+      it('should display assign/unassign', () => {
+        expect(findAssignUnassignButton().exists()).toBe(true);
+      });
     });
 
-    it('should emit `assign-user` event when assign note action is clicked', () => {
-      createComponent({
-        showAssignUnassign: true,
+    describe('when assign note action is clicked', () => {
+      beforeEach(() => {
+        createComponent({
+          showAssignUnassign: true,
+        });
+
+        findAssignUnassignButton().vm.$emit('action');
       });
 
-      findAssignUnassignButton().vm.$emit('action');
-
-      expect(wrapper.emitted('assign-user')).toEqual([[]]);
-      expect(showSpy).toHaveBeenCalled();
+      it('should emit `assign-user` event', () => {
+        expect(wrapper.emitted('assign-user')).toEqual([[]]);
+        expect(showSpy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -338,23 +422,31 @@ describe('Work Item Note Actions', () => {
       expect(findReportAbuseToAdminButton().exists()).toBe(false);
     });
 
-    it('should display assign/unassign when the props is true', () => {
-      createComponent({
-        canReportAbuse: true,
+    describe('when `canReportAbuse` prop is true', () => {
+      beforeEach(() => {
+        createComponent({
+          canReportAbuse: true,
+        });
       });
 
-      expect(findReportAbuseToAdminButton().exists()).toBe(true);
+      it('should display report abuse', () => {
+        expect(findReportAbuseToAdminButton().exists()).toBe(true);
+      });
     });
 
-    it('should emit `report-abuse` event when report abuse action is clicked', () => {
-      createComponent({
-        canReportAbuse: true,
+    describe('when report abuse action is clicked', () => {
+      beforeEach(() => {
+        createComponent({
+          canReportAbuse: true,
+        });
+
+        findReportAbuseToAdminButton().vm.$emit('action');
       });
 
-      findReportAbuseToAdminButton().vm.$emit('action');
-
-      expect(wrapper.emitted('report-abuse')).toEqual([[]]);
-      expect(showSpy).toHaveBeenCalled();
+      it('should emit `report-abuse` event', () => {
+        expect(wrapper.emitted('report-abuse')).toEqual([[]]);
+        expect(showSpy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -424,19 +516,62 @@ describe('Work Item Note Actions', () => {
       expect(wrapper.emitted('more-actions-shown')).toBeUndefined();
     });
 
-    it('emits more-actions-shown when the menu opens', async () => {
-      createComponent();
-      await openMoreActions();
+    describe('when the menu opens', () => {
+      beforeEach(async () => {
+        createComponent();
+        await openMoreActions();
+      });
 
-      expect(wrapper.emitted('more-actions-shown')).toHaveLength(1);
+      it('emits more-actions-shown', () => {
+        expect(wrapper.emitted('more-actions-shown')).toHaveLength(1);
+      });
     });
 
-    it('renders the add to-do item when the comment has no to-do', async () => {
-      createComponent();
-      await openMoreActions();
+    it.each(['mouseover', 'focusin'])(
+      'emits more-actions-shown once on %s, before the menu opens',
+      async (eventName) => {
+        createComponent();
+        await wrapper.findComponent({ ref: 'dropdown' }).trigger(eventName);
 
-      expect(findAddCommentTodoItem().exists()).toBe(true);
-      expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+        expect(wrapper.emitted('more-actions-shown')).toHaveLength(1);
+        expect(findAddCommentTodoItem().exists()).toBe(false);
+
+        await openMoreActions();
+
+        expect(wrapper.emitted('more-actions-shown')).toHaveLength(1);
+        expect(findAddCommentTodoItem().exists()).toBe(true);
+      },
+    );
+
+    describe('when todoForComment is disabled', () => {
+      beforeEach(() => {
+        createComponent({ todoForComment: false });
+      });
+
+      it('does not emit more-actions-shown on mouseover', async () => {
+        await wrapper.findComponent({ ref: 'dropdown' }).trigger('mouseover');
+
+        expect(wrapper.emitted('more-actions-shown')).toBeUndefined();
+      });
+
+      it('hides both to-do items after the menu opens', async () => {
+        await openMoreActions();
+
+        expect(findAddCommentTodoItem().exists()).toBe(false);
+        expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+      });
+    });
+
+    describe('when the comment has no to-do', () => {
+      beforeEach(async () => {
+        createComponent();
+        await openMoreActions();
+      });
+
+      it('renders the add to-do item', () => {
+        expect(findAddCommentTodoItem().exists()).toBe(true);
+        expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+      });
     });
 
     it('shows a New badge on the add to-do item', async () => {
@@ -470,62 +605,121 @@ describe('Work Item Note Actions', () => {
       ]);
     });
 
-    it('renders the to-do item when the user cannot edit or report abuse', async () => {
-      createComponent({ showEdit: false, canReportAbuse: false });
-      await openMoreActions();
+    describe('when the user cannot edit or report abuse', () => {
+      beforeEach(async () => {
+        createComponent({ showEdit: false, canReportAbuse: false });
+        await openMoreActions();
+      });
 
-      expect(findAddCommentTodoItem().exists()).toBe(true);
+      it('renders the to-do item', () => {
+        expect(findAddCommentTodoItem().exists()).toBe(true);
+      });
     });
 
-    it('renders the mark done item when the comment has a to-do', async () => {
-      createComponent({ hasCommentTodo: true });
-      await openMoreActions();
+    describe('when the comment has a to-do', () => {
+      beforeEach(async () => {
+        createComponent({ hasCommentTodo: true });
+        await openMoreActions();
+      });
 
-      expect(findMarkCommentTodoDoneItem().exists()).toBe(true);
-      expect(findAddCommentTodoItem().exists()).toBe(false);
+      it('renders the mark done item', () => {
+        expect(findMarkCommentTodoDoneItem().exists()).toBe(true);
+        expect(findAddCommentTodoItem().exists()).toBe(false);
+      });
     });
 
-    it('hides both to-do items while the to-do state loads', async () => {
-      createComponent({ isCommentTodoLoading: true });
-      await openMoreActions();
+    describe.each`
+      hasCommentTodo | findItem                               | testId                                | item
+      ${false}       | ${() => findAddCommentTodoItem()}      | ${'comment-todo-action-loading'}      | ${'add'}
+      ${true}        | ${() => findMarkCommentTodoDoneItem()} | ${'comment-todo-done-action-loading'} | ${'mark done'}
+    `('when the $item to-do state is loaded', ({ hasCommentTodo, findItem, testId }) => {
+      beforeEach(async () => {
+        createComponent({ hasCommentTodo });
+        await openMoreActions();
+      });
 
-      expect(findAddCommentTodoItem().exists()).toBe(false);
-      expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+      it('enables the item with no spinner', () => {
+        expect(findItem().props('disabled')).toBe(false);
+        expect(wrapper.findByTestId(testId).exists()).toBe(false);
+      });
     });
 
-    it('hides both to-do items when the user is signed out', async () => {
-      isLoggedIn.mockReturnValue(false);
-      createComponent();
-      await openMoreActions();
+    it.each`
+      hasCommentTodo | findItem                               | testId                                | item
+      ${false}       | ${() => findAddCommentTodoItem()}      | ${'comment-todo-action-loading'}      | ${'add'}
+      ${true}        | ${() => findMarkCommentTodoDoneItem()} | ${'comment-todo-done-action-loading'} | ${'mark done'}
+    `(
+      'keeps the $item item visible and disabled with a spinner while the to-do state loads or changes',
+      async ({ hasCommentTodo, findItem, testId }) => {
+        createComponent({ hasCommentTodo, isCommentTodoLoading: true });
+        await openMoreActions();
 
-      expect(findAddCommentTodoItem().exists()).toBe(false);
-      expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+        expect(findItem().exists()).toBe(true);
+        expect(findItem().props('disabled')).toBe(true);
+        expect(wrapper.findByTestId(testId).exists()).toBe(true);
+      },
+    );
+
+    describe('when the user is signed out', () => {
+      beforeEach(async () => {
+        isLoggedIn.mockReturnValue(false);
+        createComponent();
+        await openMoreActions();
+      });
+
+      it('hides both to-do items', () => {
+        expect(findAddCommentTodoItem().exists()).toBe(false);
+        expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+      });
     });
 
-    it('hides both to-do items when todoForComment is disabled', async () => {
-      createComponent({ todoForComment: false });
-      await openMoreActions();
+    describe('when the add to-do item is actioned', () => {
+      beforeEach(async () => {
+        createComponent();
+        await openMoreActions();
 
-      expect(findAddCommentTodoItem().exists()).toBe(false);
-      expect(findMarkCommentTodoDoneItem().exists()).toBe(false);
+        findAddCommentTodoItem().vm.$emit('action');
+      });
+
+      it('emits create-comment-todo', () => {
+        expect(wrapper.emitted('create-comment-todo')).toHaveLength(1);
+      });
     });
 
-    it('emits create-comment-todo when the add to-do item is actioned', async () => {
-      createComponent();
-      await openMoreActions();
+    describe('when the mark done item is actioned', () => {
+      beforeEach(async () => {
+        createComponent({ hasCommentTodo: true });
+        await openMoreActions();
 
-      findAddCommentTodoItem().vm.$emit('action');
+        findMarkCommentTodoDoneItem().vm.$emit('action');
+      });
 
-      expect(wrapper.emitted('create-comment-todo')).toHaveLength(1);
+      it('emits mark-comment-todo-done', () => {
+        expect(wrapper.emitted('mark-comment-todo-done')).toHaveLength(1);
+      });
+    });
+  });
+
+  describe('resolve button', () => {
+    describe('with an unresolved thread', () => {
+      beforeEach(() => {
+        createComponent({ canResolve: true });
+      });
+
+      it('shows "Resolve thread"', () => {
+        expect(findResolveButton().attributes('title')).toBe('Resolve thread');
+      });
     });
 
-    it('emits mark-comment-todo-done when the mark done item is actioned', async () => {
-      createComponent({ hasCommentTodo: true });
-      await openMoreActions();
+    describe('with a resolved thread', () => {
+      beforeEach(() => {
+        createComponent({ canResolve: true, isResolved: true, resolvedBy: { name: "Tom O'Neil" } });
+      });
 
-      findMarkCommentTodoDoneItem().vm.$emit('action');
-
-      expect(wrapper.emitted('mark-comment-todo-done')).toHaveLength(1);
+      it('shows who resolved the thread', () => {
+        expect(findResolveButton().attributes('title')).toBe("Resolved by Tom O'Neil");
+        expect(findResolveButton().attributes('aria-label')).toBe("Resolved by Tom O'Neil");
+      });
     });
   });
 
@@ -537,12 +731,18 @@ describe('Work Item Note Actions', () => {
         expect(findAuthorBadge().exists()).toBe(false);
       });
 
-      it('shows the author badge when the work item is author by the current User', () => {
-        createComponent({ isWorkItemAuthor: true });
+      describe('when the work item is author by the current User', () => {
+        beforeEach(() => {
+          createComponent({ isWorkItemAuthor: true });
+        });
 
-        expect(findAuthorBadge().exists()).toBe(true);
-        expect(findAuthorBadge().text()).toBe('Author');
-        expect(findAuthorBadge().attributes('title')).toBe('This user is the author of this task.');
+        it('shows the author badge', () => {
+          expect(findAuthorBadge().exists()).toBe(true);
+          expect(findAuthorBadge().text()).toBe('Author');
+          expect(findAuthorBadge().attributes('title')).toBe(
+            'This user is the author of this task.',
+          );
+        });
       });
     });
 
@@ -553,14 +753,18 @@ describe('Work Item Note Actions', () => {
         expect(findMaxAccessLevelBadge().exists()).toBe(false);
       });
 
-      it('shows the access badge when we have a valid value', () => {
-        createComponent({ maxAccessLevelOfAuthor: 'Owner' });
+      describe('when we have a valid value', () => {
+        beforeEach(() => {
+          createComponent({ maxAccessLevelOfAuthor: 'Owner' });
+        });
 
-        expect(findMaxAccessLevelBadge().exists()).toBe(true);
-        expect(findMaxAccessLevelBadge().text()).toBe('Owner');
-        expect(findMaxAccessLevelBadge().attributes('title')).toBe(
-          'This user has the owner role in the Project name project.',
-        );
+        it('shows the access badge', () => {
+          expect(findMaxAccessLevelBadge().exists()).toBe(true);
+          expect(findMaxAccessLevelBadge().text()).toBe('Owner');
+          expect(findMaxAccessLevelBadge().attributes('title')).toBe(
+            'This user has the owner role in the Project name project.',
+          );
+        });
       });
     });
 

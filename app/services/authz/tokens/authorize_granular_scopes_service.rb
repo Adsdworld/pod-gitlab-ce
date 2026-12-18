@@ -11,13 +11,15 @@ module Authz
       NOT_FOUND_MESSAGE = '404 Not Found'
 
       def self.access_denied_message(token:, permissions:, boundary_type: nil)
-        labels = permissions.map do |permission|
+        "Access denied: This operation requires a fine-grained #{token.class.model_name.human.downcase} " \
+          "with the following #{[boundary_type, 'permissions'].compact.join(' ')}: [#{permission_labels(permissions)}]."
+      end
+
+      def self.permission_labels(permissions)
+        permissions.map do |permission|
           assignable = Authz::PermissionGroups::Assignable.preferred_for_permission(permission)
           "#{assignable.resource_name}: #{assignable.action.titleize}"
         end.uniq.sort.join(', ')
-
-        "Access denied: This operation requires a fine-grained #{token.class.model_name.human.downcase} " \
-          "with the following #{[boundary_type, 'permissions'].compact.join(' ')}: [#{labels}]."
       end
 
       # A request only the public access rule of Authz::BoundaryPolicy admits is denied unless
@@ -123,7 +125,10 @@ module Authz
         resource = denied_boundary.boundary
         return false unless resource.is_a?(::Project) || resource.is_a?(::Group)
 
-        !Ability.allowed?(token.user, :read_boundary, resource)
+        # A personal agent's token runs as the agent's owner.
+        user = ::Gitlab::Auth::PersonalAgent.acting_user(token.user)
+
+        !Ability.allowed?(user, :read_boundary, resource)
       end
 
       def resource_unresolved?

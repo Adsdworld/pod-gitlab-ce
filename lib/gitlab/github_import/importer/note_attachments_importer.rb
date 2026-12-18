@@ -8,14 +8,16 @@ module Gitlab
 
         SUPPORTED_RECORD_TYPES = [::Release.name, ::Issue.name, ::MergeRequest.name, ::Note.name].freeze
 
-        # note_text - An instance of `Gitlab::GithubImport::Representation::NoteText`.
-        # project - An instance of `Project`.
-        # client - An instance of `Gitlab::GithubImport::Client`.
-        def initialize(note_text, project, client)
+        # note_text - A Representation::NoteText. project - A Project. client - A Gitlab::GithubImport::Client.
+        # reuse_upload - Optional callable returning an existing upload link for an attachment, or nil to download it.
+        # record_upload - Optional callable receiving each attachment and the upload downloaded for it.
+        def initialize(note_text, project, client, reuse_upload: nil, record_upload: nil)
           @note_text = note_text
           @project = project
           @client = client
           @web_endpoint = client.web_endpoint
+          @reuse_upload = reuse_upload
+          @record_upload = record_upload
         end
 
         def execute
@@ -121,7 +123,7 @@ module Gitlab
             convert_project_content_link(attachment.url, project_import_source)
           elsif attachment.media?(project_import_source) || attachment.doc_belongs_to_project?(project_import_source) ||
               attachment.user_attachment?
-            download_attachment(attachment)
+            @reuse_upload&.call(attachment) || download_attachment(attachment)
           else # url to other GitHub project
             attachment.url
           end
@@ -158,10 +160,15 @@ module Gitlab
           filepath = web_endpoint == ::Octokit::Default.web_endpoint ? file.path : update_ghe_video_path(file)
 
           uploader = File.open(filepath, 'rb') { |f| UploadService.new(project, f, FileUploader).execute }
+          record_upload(attachment, uploader)
 
           uploader.to_h[:url]
         ensure
           downloader&.delete
+        end
+
+        def record_upload(attachment, uploader)
+          @record_upload&.call(attachment, uploader.upload)
         end
 
         def options
@@ -222,3 +229,5 @@ module Gitlab
     end
   end
 end
+
+Gitlab::GithubImport::Importer::NoteAttachmentsImporter.prepend_mod

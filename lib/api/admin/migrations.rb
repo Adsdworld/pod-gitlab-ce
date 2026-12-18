@@ -28,7 +28,7 @@ module API
           params do
             optional :database,
               type: String,
-              values: Gitlab::Database.all_database_names,
+              values: Gitlab::Database.sorted_database_names,
               desc: 'Database name to query.',
               default: 'main'
           end
@@ -72,7 +72,7 @@ module API
           params do
             optional :database,
               type: String,
-              values: Gitlab::Database.all_database_names,
+              values: Gitlab::Database.sorted_database_names,
               desc: 'Database name for which the migration is skipped.',
               default: 'main'
             requires :timestamp,

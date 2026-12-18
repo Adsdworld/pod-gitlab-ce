@@ -1,5 +1,5 @@
 import { GlBadge, GlCollapsibleListbox, GlDaterangePicker, GlFormGroup, GlIcon } from '@gitlab/ui';
-import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import DateRangeFilter from '~/explore/analytics_dashboards/components/date_range_filter.vue';
 import {
@@ -9,6 +9,11 @@ import {
   DEFAULT_SELECTED_DATE_RANGE_OPTION,
 } from '~/explore/analytics_dashboards/components/constants';
 import { dateRangeOptionToFilter } from '~/explore/analytics_dashboards/components/utils';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  CHART_STYLE_MODERN,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 
 describe('DateRangeFilter', () => {
   /** @type {import('helpers/vue_test_utils_helper').ExtendedWrapper} */
@@ -261,5 +266,66 @@ describe('DateRangeFilter', () => {
         expect(findDateRangePicker().props('defaultMinDate')).toEqual(new Date(2018, 6, 7));
       });
     });
+  });
+
+  describe('in the modern theme', () => {
+    const findToggle = () => wrapper.find('[data-testid="base-dropdown-toggle"] button');
+    const findUtcIcon = () => wrapper.findByTestId('date-range-utc-icon');
+
+    beforeEach(() => {
+      wrapper = mountExtended(DateRangeFilter, {
+        directives: {
+          GlTooltip: createMockDirective('gl-tooltip'),
+        },
+        provide: { [CHART_STYLER_INJECTION_KEY]: createStyler(CHART_STYLE_MODERN) },
+      });
+    });
+
+    it('drops the visible Date range label', () => {
+      expect(wrapper.findComponent(GlFormGroup).exists()).toBe(false);
+      expect(wrapper.text()).not.toContain('Date range');
+    });
+
+    it('shows Period and the selected option on the toggle', () => {
+      expect(wrapper.findByTestId('dashboard-filter-toggle-label').text()).toBe('Period');
+      expect(wrapper.findByTestId('dashboard-filter-toggle-value').text()).toBe('Last 30 days');
+      expect(findToggle().attributes('aria-label')).toBe('Period: Last 30 days');
+    });
+
+    it('names the panel after the toggle', () => {
+      const listbox = wrapper.find('[role="listbox"]');
+
+      expect(listbox.attributes('aria-labelledby')).toBe(findToggle().attributes('id'));
+    });
+
+    it('updates the toggle when another option is picked', async () => {
+      await findCollapsibleListBox().vm.$emit('select', dateRangeOption.key);
+
+      expect(findToggle().attributes('aria-label')).toBe(`Period: ${dateRangeOption.text}`);
+    });
+
+    it('moves the UTC note next to the dates', () => {
+      expect(findUtcIcon().attributes('title')).toBe(
+        'Dates and times are displayed in the UTC timezone.',
+      );
+      expect(getBinding(findUtcIcon().element, 'gl-tooltip')).toBeDefined();
+    });
+
+    describe('with a custom range selected', () => {
+      beforeEach(() => findCollapsibleListBox().vm.$emit('select', customRangeOption.key));
+
+      it('keeps the From and To labels for screen readers only, so the toggle stays in line', () => {
+        expect(findDateRangePicker().props('labelClass')).toBe('gl-sr-only');
+        expect(wrapper.findByTestId('dashboard-filters-date-range').classes()).toContain(
+          '@sm/panel:gl-items-start',
+        );
+      });
+    });
+  });
+
+  it('keeps the UTC note off the dates in the classic theme', () => {
+    createWrapper();
+
+    expect(wrapper.findByTestId('date-range-utc-icon').exists()).toBe(false);
   });
 });

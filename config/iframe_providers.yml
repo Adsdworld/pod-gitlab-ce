@@ -1,7 +1,8 @@
 # Providers of external content that can be embedded in GitLab Flavored Markdown.
 # See lib/banzai/iframe_providers.rb.
 #
-# Each provider is keyed by its ID, which administrators use to enable it.
+# Each provider is keyed by its ID, which administrators use to enable it.  Administrators can
+# add providers, or replace these by ID, with `gitlab.iframe_providers` in gitlab.yml.
 #
 #   name:                 Provider name shown to users and administrators (required).
 #   matches:              URL patterns accepted as input; a URL is accepted if any pattern
@@ -62,4 +63,15 @@ figma:
   view: https://www.figma.com/{type}/{id}
   additional_csp_hosts:
     - www.figma.com
+  sandbox: [allow-scripts, allow-same-origin, allow-popups]
+
+miro:
+  name: Miro
+  matches:
+    - host: miro.com
+      path: /app/board/{id}
+    - host: miro.com
+      path: /app/live-embed/{id}
+  src: https://miro.com/app/live-embed/{id}/?embedMode=view_only_without_ui&autoplay=true
+  view: https://miro.com/app/board/{id}/
   sandbox: [allow-scripts, allow-same-origin, allow-popups]

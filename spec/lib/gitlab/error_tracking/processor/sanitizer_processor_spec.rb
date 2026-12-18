@@ -81,6 +81,7 @@ RSpec.describe Gitlab::ErrorTracking::Processor::SanitizerProcessor, :sentry do
           'HTTP_AUTHORIZATION' => 'Bearer 123456',
           'HTTP_PRIVATE_TOKEN' => 'abcdef',
           'HTTP_JOB_TOKEN' => 'secret123',
+          'HTTP_JOB_SCOPED_RUNNER_TOKEN' => 'gljsrt-secret',
           'HTTP_X_FORGE_OAUTH_SYSTEM' => 'forge-system-token',
           'HTTP_X_GITLAB_JIRA_USER_DELEGATION' => 'delegation-jwt',
           'HTTP_GITLAB_WORKHORSE_PROXY_START' => 123456,
@@ -96,6 +97,7 @@ RSpec.describe Gitlab::ErrorTracking::Processor::SanitizerProcessor, :sentry do
           'Authorization' => '[FILTERED]',
           'Private-Token' => '[FILTERED]',
           'Job-Token' => '[FILTERED]',
+          'Job-Scoped-Runner-Token' => '[FILTERED]',
           'X-Forge-Oauth-System' => '[FILTERED]',
           'X-Gitlab-Jira-User-Delegation' => '[FILTERED]',
           'Gitlab-Workhorse-Proxy-Start' => '123456'

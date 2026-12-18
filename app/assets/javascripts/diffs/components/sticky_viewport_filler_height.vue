@@ -93,7 +93,7 @@ export default {
     this.observeRootVisibility();
     this.cacheViewportHeight();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disconnectRoot();
     this.disconnectParent();
     this.disconnectViewport();
@@ -158,6 +158,6 @@ export default {
 
 <template>
   <div ref="root" :style="{ height }">
-    <slot></slot>
+    <slot />
   </div>
 </template>

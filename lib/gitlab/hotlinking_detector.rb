@@ -2,7 +2,7 @@
 
 module Gitlab
   class HotlinkingDetector
-    IMAGE_FORMATS = %w[image/jpeg image/apng image/png image/webp image/svg+xml image/*].freeze
+    IMAGE_FORMATS = %w[image/jpeg image/apng image/png image/webp image/avif image/svg+xml image/*].freeze
     MEDIA_FORMATS = %w[video/webm video/ogg video/* application/ogg audio/webm audio/ogg audio/wav audio/*].freeze
     CSS_FORMATS = %w[text/css].freeze
     INVALID_FORMATS = (IMAGE_FORMATS + MEDIA_FORMATS + CSS_FORMATS).freeze
@@ -19,7 +19,9 @@ module Gitlab
         return false if request_accepts.empty?
 
         # Workaround for IE8 weirdness
-        return false if IMAGE_FORMATS.include?(request_accepts.first) && request_accepts.include?("application/x-ms-application")
+        if IMAGE_FORMATS.include?(request_accepts.first) && request_accepts.include?("application/x-ms-application")
+          return false
+        end
 
         # Block all other media requests if the first format is a media type
         return true if INVALID_FORMATS.include?(request_accepts.first)
@@ -47,7 +49,9 @@ module Gitlab
         return request.accepts if request.respond_to?(:accepts)
 
         # Grape doesn't parse it, so we can use the Rails system for this
-        return Mime::Type.parse(request.headers["Accept"]) if request.respond_to?(:headers) && request.headers["Accept"].present?
+        if request.respond_to?(:headers) && request.headers["Accept"].present?
+          return Mime::Type.parse(request.headers["Accept"])
+        end
 
         []
       end

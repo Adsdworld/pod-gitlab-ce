@@ -21,7 +21,7 @@ module API
       expose :repository_update_events, documentation: { type: 'Boolean' }
       expose :enable_ssl_verification, documentation: { type: 'Boolean' }
       expose :organization_id,
-        if: ->(hook, _) { hook.is_a?(SystemHook) },
+        if: ->(hook, _) { hook.is_a?(::SystemHook) },
         documentation: { type: 'Integer', example: 1 }
 
       expose :alert_status, documentation: { type: 'String', example: 'executable' }

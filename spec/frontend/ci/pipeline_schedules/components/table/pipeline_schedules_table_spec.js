@@ -75,16 +75,24 @@ describe('Pipeline schedules table', () => {
       },
     );
 
-    it('emits no update-sorting event when called with unsortable column', () => {
-      findTable().vm.$emit('sort-changed', { sortBy: 'actions', sortDesc: false });
+    describe('when called with unsortable column', () => {
+      beforeEach(() => {
+        findTable().vm.$emit('sort-changed', { sortBy: 'actions', sortDesc: false });
+      });
 
-      expect(wrapper.emitted('update-sorting')).toBeUndefined();
+      it('emits no update-sorting event', () => {
+        expect(wrapper.emitted('update-sorting')).toBeUndefined();
+      });
     });
 
-    it('emits no update-sorting event when called with unknown column', () => {
-      findTable().vm.$emit('sort-changed', { sortBy: 'not-defined-never', sortDesc: false });
+    describe('when called with unknown column', () => {
+      beforeEach(() => {
+        findTable().vm.$emit('sort-changed', { sortBy: 'not-defined-never', sortDesc: false });
+      });
 
-      expect(wrapper.emitted('update-sorting')).toBeUndefined();
+      it('emits no update-sorting event', () => {
+        expect(wrapper.emitted('update-sorting')).toBeUndefined();
+      });
     });
   });
 
@@ -95,21 +103,24 @@ describe('Pipeline schedules table', () => {
       await waitForPromises();
     });
 
-    it.each`
+    describe.each`
       description      | selector
       ${'description'} | ${TH_DESCRIPTION_TEST_ID}
       ${'target'}      | ${TH_TARGET_TEST_ID}
       ${'next'}        | ${TH_NEXT_TEST_ID}
-    `('updates sort with new direction when sorting by $description', async ({ selector }) => {
+    `('sorting by $description', ({ selector }) => {
       const [[attr, value]] = Object.entries(selector);
       const columnHeader = () => wrapper.find(`[${attr}="${value}"]`);
-      expect(columnHeader().attributes('aria-sort')).toBe('none');
-      columnHeader().trigger('click');
-      await waitForPromises();
-      expect(columnHeader().attributes('aria-sort')).toBe('ascending');
-      columnHeader().trigger('click');
-      await waitForPromises();
-      expect(columnHeader().attributes('aria-sort')).toBe('descending');
+
+      it('updates sort with new direction', async () => {
+        expect(columnHeader().attributes('aria-sort')).toBe('none');
+        columnHeader().trigger('click');
+        await waitForPromises();
+        expect(columnHeader().attributes('aria-sort')).toBe('ascending');
+        columnHeader().trigger('click');
+        await waitForPromises();
+        expect(columnHeader().attributes('aria-sort')).toBe('descending');
+      });
     });
   });
 });

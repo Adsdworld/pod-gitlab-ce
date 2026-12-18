@@ -2,7 +2,6 @@
 import { GlDrawer, GlButton, GlFormTextarea, GlAccordion, GlAccordionItem } from '@gitlab/ui';
 import { DRAWER_Z_INDEX } from '~/lib/utils/constants';
 import { getContentWrapperHeight } from '~/lib/utils/dom_utils';
-import { s__ } from '~/locale';
 
 export default {
   name: 'ManageExclusionsDrawer',
@@ -63,21 +62,6 @@ export default {
       this.$emit('close');
     },
   },
-  i18n: {
-    title: s__('DuoFeatures|Manage Exclusions'),
-    filesAndDirectoriesLabel: s__('DuoFeatures|Files or directories'),
-    filesAndDirectoriesHelp: s__('DuoFeatures|Add each exclusion on a separate line.'),
-    saveExclusions: s__('DuoFeatures|Save exclusions'),
-    cancel: s__('DuoFeatures|Cancel'),
-    viewExamples: s__('DuoFeatures|View examples of exclusions.'),
-    exampleEnvFiles: s__('DuoFeatures|Excludes all .env files'),
-    exampleSecretsDirectory: s__('DuoFeatures|Excludes entire secrets directory'),
-    exampleKeyFiles: s__('DuoFeatures|Excludes all .key files in any subdirectory'),
-    exampleSpecificFile: s__('DuoFeatures|Excludes the specified file'),
-    exampleAllowFile: s__(
-      'DuoFeatures|Allows the specified file in the specified directory, even if excluded by previous rules',
-    ),
-  },
   DRAWER_Z_INDEX,
 };
 </script>
@@ -91,16 +75,16 @@ export default {
     @close="handleCancel"
   >
     <template #title>
-      <h2 class="gl-heading-3 gl-mb-0">{{ $options.i18n.title }}</h2>
+      <h2 class="gl-heading-3 gl-mb-0">{{ s__('DuoFeatures|Manage Exclusions') }}</h2>
     </template>
 
     <div class="gl-flex gl-flex-col gl-gap-4 gl-p-4">
       <div>
         <label for="exclusion-rules-textarea" class="gl-mb-2 gl-block gl-font-bold">
-          {{ $options.i18n.filesAndDirectoriesLabel }}
+          {{ s__('DuoFeatures|Files or directories') }}
         </label>
         <p class="gl-mb-3 gl-text-subtle">
-          {{ $options.i18n.filesAndDirectoriesHelp }}
+          {{ s__('DuoFeatures|Add each exclusion on a separate line.') }}
         </p>
         <gl-form-textarea
           id="exclusion-rules-textarea"
@@ -113,7 +97,7 @@ export default {
 
       <gl-accordion :header-level="3" class="gl-border-t gl-pt-4">
         <gl-accordion-item
-          :title="$options.i18n.viewExamples"
+          :title="s__('DuoFeatures|View examples of exclusions.')"
           class="gl-font-normal"
           data-testid="examples-accordion"
         >
@@ -122,27 +106,32 @@ export default {
               <ul class="gl-mb-0 gl-p-0">
                 <li>
                   <!-- eslint-disable-next-line @gitlab/vue-require-i18n-strings -->
-                  <code class="gl-font-monospace">*.env</code> - {{ $options.i18n.exampleEnvFiles }}
+                  <code class="gl-font-monospace">*.env</code> -
+                  {{ s__('DuoFeatures|Excludes all .env files') }}
                 </li>
                 <li>
                   <!-- eslint-disable-next-line @gitlab/vue-require-i18n-strings -->
                   <code class="gl-font-monospace">secrets/</code> -
-                  {{ $options.i18n.exampleSecretsDirectory }}
+                  {{ s__('DuoFeatures|Excludes entire secrets directory') }}
                 </li>
                 <li>
                   <!-- eslint-disable-next-line @gitlab/vue-require-i18n-strings -->
                   <code class="gl-font-monospace">**/*.key</code> -
-                  {{ $options.i18n.exampleKeyFiles }}
+                  {{ s__('DuoFeatures|Excludes all .key files in any subdirectory') }}
                 </li>
                 <li>
                   <!-- eslint-disable-next-line @gitlab/vue-require-i18n-strings -->
                   <code class="gl-font-monospace">config/production.yml</code> -
-                  {{ $options.i18n.exampleSpecificFile }}
+                  {{ s__('DuoFeatures|Excludes the specified file') }}
                 </li>
                 <li>
                   <!-- eslint-disable-next-line @gitlab/vue-require-i18n-strings -->
                   <code class="gl-font-monospace">!secrets/file.json</code> -
-                  {{ $options.i18n.exampleAllowFile }}
+                  {{
+                    s__(
+                      'DuoFeatures|Allows the specified file in the specified directory, even if excluded by previous rules',
+                    )
+                  }}
                 </li>
               </ul>
             </blockquote>
@@ -156,10 +145,10 @@ export default {
           data-testid="save-exclusions-button"
           @click.prevent.stop="handleSave"
         >
-          {{ $options.i18n.saveExclusions }}
+          {{ s__('DuoFeatures|Save exclusions') }}
         </gl-button>
         <gl-button data-testid="cancel-button" @click="handleCancel">
-          {{ $options.i18n.cancel }}
+          {{ s__('DuoFeatures|Cancel') }}
         </gl-button>
       </div>
     </div>

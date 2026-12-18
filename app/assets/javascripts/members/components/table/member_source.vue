@@ -1,17 +1,10 @@
 <script>
 import { GlSprintf, GlLink } from '@gitlab/ui';
-import { s__, __ } from '~/locale';
+import { s__ } from '~/locale';
 import PrivateIcon from '../icons/private_icon.vue';
 
 export default {
   name: 'MemberSource',
-  i18n: {
-    private: __('Private'),
-    inheritedMember: s__('Members|Inherited from %{group}'),
-    sharedMember: s__('Members|Invited group %{group}'),
-    directMember: s__('Members|Direct member'),
-    directMemberWithCreatedBy: s__('Members|Direct member by %{createdBy}'),
-  },
   components: { GlSprintf, GlLink, PrivateIcon },
   props: {
     member: {
@@ -41,17 +34,17 @@ export default {
     message() {
       if (this.isDirectMember) {
         if (this.showCreatedBy) {
-          return this.$options.i18n.directMemberWithCreatedBy;
+          return s__('Members|Direct member by %{createdBy}');
         }
 
-        return this.$options.i18n.directMember;
+        return s__('Members|Direct member');
       }
 
       if (this.isInheritedMember) {
-        return this.$options.i18n.inheritedMember;
+        return s__('Members|Inherited from %{group}');
       }
 
-      return this.$options.i18n.sharedMember;
+      return s__('Members|Invited group %{group}');
     },
   },
 };
@@ -59,7 +52,7 @@ export default {
 
 <template>
   <div v-if="isSharedWithGroupPrivate" class="gl-flex gl-gap-x-2">
-    <span>{{ $options.i18n.private }}</span>
+    <span>{{ __('Private') }}</span>
     <private-icon />
   </div>
   <div v-else>

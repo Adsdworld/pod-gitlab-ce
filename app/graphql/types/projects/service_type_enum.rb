@@ -23,7 +23,7 @@ module Types
 
         def integration_names
           Integration.available_integration_names(
-            include_instance_specific: false, include_dev: false, include_disabled: true
+            include_instance_specific: false, include_group_specific: false, include_dev: false, include_disabled: true
           )
         end
       end

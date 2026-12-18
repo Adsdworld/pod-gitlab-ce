@@ -42,7 +42,7 @@ describe('HelpCenter component', () => {
   };
 
   const PRIVACY_HELP_ITEM = {
-    text: HelpCenter.i18n.privacy,
+    text: 'Privacy statement',
     href: `${PROMO_URL}/privacy`,
     extraAttrs: trackingAttrs('privacy'),
   };
@@ -50,37 +50,37 @@ describe('HelpCenter component', () => {
   const getDefaultHelpItems = (customSidebarData = sidebarData) => [
     { text: HelpCenter.i18n.help, href: helpPagePath(), extraAttrs: trackingAttrs('help') },
     {
-      text: HelpCenter.i18n.support,
+      text: 'Support',
       href: customSidebarData.support_path,
       extraAttrs: trackingAttrs('support'),
     },
     {
-      text: HelpCenter.i18n.docs,
+      text: 'GitLab documentation',
       href: '/help/docs',
       extraAttrs: trackingAttrs('gitlab_documentation'),
     },
     {
-      text: HelpCenter.i18n.university,
+      text: 'GitLab University',
       href: 'https://university.gitlab.com',
       extraAttrs: trackingAttrs('gitlab_university'),
     },
     {
-      text: HelpCenter.i18n.plans,
+      text: 'Compare GitLab plans',
       href: customSidebarData.compare_plans_url,
       extraAttrs: trackingAttrs('compare_gitlab_plans'),
     },
     {
-      text: HelpCenter.i18n.forum,
+      text: 'GitLab community forum',
       href: FORUM_URL,
       extraAttrs: trackingAttrs('community_forum'),
     },
     {
-      text: HelpCenter.i18n.contribute,
+      text: 'Contribute to GitLab',
       href: CONTRIBUTE_URL,
       extraAttrs: trackingAttrs('contribute_to_gitlab'),
     },
     {
-      text: HelpCenter.i18n.feedback,
+      text: 'Provide feedback',
       href: `${PROMO_URL}/submit-feedback`,
       extraAttrs: trackingAttrs('submit_feedback'),
     },
@@ -95,7 +95,7 @@ describe('HelpCenter component', () => {
       expect(findDropdownGroup(0).props('group').items).toEqual(getDefaultHelpItems());
 
       expect(findDropdownGroup(1).props('group').items).toEqual([
-        expect.objectContaining({ text: HelpCenter.i18n.shortcuts }),
+        expect.objectContaining({ text: 'Keyboard shortcuts' }),
       ]);
     });
 
@@ -124,7 +124,7 @@ describe('HelpCenter component', () => {
         createWrapper(customSidebarData);
 
         const helpItems = findDropdownGroup(0).props('group').items;
-        const plansItem = helpItems.find((item) => item.text === HelpCenter.i18n.plans);
+        const plansItem = helpItems.find((item) => item.text === 'Compare GitLab plans');
 
         expect(plansItem.href).toBe('/custom/billing/path');
       });
@@ -133,7 +133,7 @@ describe('HelpCenter component', () => {
         createWrapper();
 
         const helpItems = findDropdownGroup(0).props('group').items;
-        const plansItem = helpItems.find((item) => item.text === HelpCenter.i18n.plans);
+        const plansItem = helpItems.find((item) => item.text === 'Compare GitLab plans');
 
         expect(plansItem.href).toBe(sidebarData.compare_plans_url);
       });
@@ -150,7 +150,7 @@ describe('HelpCenter component', () => {
       it('shows version information as first item', () => {
         expect(findDropdownGroup(0).props('group').items).toEqual([
           {
-            text: HelpCenter.i18n.version,
+            text: 'Your GitLab version',
             href: helpPagePath('update/_index.md'),
             version: '16.0',
             extraAttrs: trackingAttrs('version_help_dropdown'),
@@ -171,7 +171,7 @@ describe('HelpCenter component', () => {
         expect(findDropdownGroup(0).props('group').items).toEqual([
           ...getDefaultHelpItems(customSidebarData),
           expect.objectContaining({
-            text: HelpCenter.i18n.terms,
+            text: 'Terms and privacy',
             href: '/-/users/terms',
             extraAttrs: {
               ...trackingAttrs('terms'),

@@ -5,6 +5,9 @@ module Resolvers
     class TestReportSummaryResolver < BaseResolver
       type ::Types::Ci::TestReportSummaryType, null: true
 
+      authorize_granular_token permissions: :read_pipeline_test_report_summary, boundary: :project,
+        boundary_type: :project
+
       alias_method :pipeline, :object
 
       def resolve(**args)

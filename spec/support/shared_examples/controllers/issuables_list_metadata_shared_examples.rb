@@ -63,9 +63,7 @@ RSpec.shared_examples 'issuables list meta-data' do |issuable_type, action = nil
     control = ActiveRecord::QueryRecorder.new { get_action(action, project) }
     issuable = create_issuable(issuable_type, project, source_branch: 'csv')
 
-    if issuable_type == :merge_request
-      issuable.update!(source_project: fork_project(project))
-    end
+    issuable.update!(source_project: fork_project(project)) if issuable_type == :merge_request
 
     expect { get_action(action, project) }.not_to exceed_query_limit(control)
   end

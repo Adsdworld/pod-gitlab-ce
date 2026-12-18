@@ -13,7 +13,7 @@ Gem::Specification.new do |spec|
     and reports the inconsistencies."
   spec.homepage = "https://gitlab.com/gitlab-org/gitlab/-/tree/master/gems/gitlab-schema-validation"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.2"
+  spec.required_ruby_version = ">= 3.3"
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.files = Dir['lib/**/*.rb']
@@ -22,12 +22,10 @@ Gem::Specification.new do |spec|
   spec.add_dependency "diffy"
   spec.add_dependency "pg_query"
 
-  spec.add_development_dependency "gitlab-styles", "~> 14.0"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "pg", "~> 1.5.9"
   spec.add_development_dependency "pry"
   spec.add_development_dependency "rspec", "~> 3.13"
   spec.add_development_dependency "rspec-benchmark", "~> 0.6.0"
   spec.add_development_dependency "rspec-parameterized", "~> 1.0"
-  spec.add_development_dependency "rubocop", "~> 1.71"
-  spec.add_development_dependency "rubocop-rspec", "~> 3.0"
 end

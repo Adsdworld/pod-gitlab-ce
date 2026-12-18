@@ -43,7 +43,7 @@ RSpec.describe Analytics::CycleAnalytics::Aggregation, feature_category: :value_
           aggregation.last_full_issues_id = 1111
           aggregation.last_full_issues_updated_at = current_time
 
-          expect(aggregation.cursor_for(:full, Issue)).to eq({ id: 1111, updated_at: current_time })
+          expect(aggregation.cursor_for(:full, Issue)).to match({ id: 1111, updated_at: be_like_time(current_time) })
         end
       end
     end
@@ -214,24 +214,6 @@ RSpec.describe Analytics::CycleAnalytics::Aggregation, feature_category: :value_
         expect(last_two).to eq([aggregation1, aggregation3])
       end
     end
-
-    context 'when an organization is given' do
-      let_it_be(:other_organization) { create(:organization) }
-      let_it_be(:other_aggregation) do
-        create(:cycle_analytics_aggregation, last_incremental_run_at: nil,
-          namespace: create(:group, organization: other_organization))
-      end
-
-      it 'loads only the aggregations of the organization' do
-        expect(described_class.load_batch(2.days.ago, organization: other_organization).to_a)
-          .to contain_exactly(other_aggregation)
-      end
-
-      it 'loads aggregations of every organization without an organization' do
-        expect(described_class.load_batch(2.days.ago).to_a)
-          .to contain_exactly(aggregation1, aggregation2, aggregation3, aggregation4, other_aggregation)
-      end
-    end
   end
 
   describe '#estimated_next_run_at' do
@@ -243,7 +225,7 @@ RSpec.describe Analytics::CycleAnalytics::Aggregation, feature_category: :value_
     let(:minutes_until_next_aggregation) { 7.minutes }
 
     context 'when aggregation was not yet executed for the given group' do
-      let(:aggregation) { create(:cycle_analytics_aggregation, last_incremental_run_at: nil) }
+      let(:aggregation) { build_stubbed(:cycle_analytics_aggregation, last_incremental_run_at: nil) }
 
       it { expect(aggregation.estimated_next_run_at).to be_nil }
     end

@@ -6,7 +6,7 @@ identifiers:
 - project
 - namespace
 - user
-product_group: source_code
+product_group: change_record
 product_categories:
 - source_code_management
 milestone: '17.1'

@@ -132,7 +132,7 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
 
               expect(subject).not_to receive(:disable_idle_in_transaction_timeout)
 
-              subject.run {}
+              subject.run { nil }
             end
           end
 
@@ -148,7 +148,7 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
 
               expect(subject).to receive(:disable_idle_in_transaction_timeout).once
 
-              subject.run {}
+              subject.run { nil }
             end
 
             it 'disables the transaction timeout for the transaction while it sleeps' do
@@ -163,7 +163,7 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
               expect(Gitlab::Database::TransactionTimeout).to receive(:disable).with(connection, local: true).once
               expect(Gitlab::Database::TransactionTimeout).not_to receive(:reset)
 
-              subject.run {}
+              subject.run { nil }
             end
           end
         end
@@ -183,7 +183,7 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
 
             expect(subject).not_to receive(:disable_lock_timeout)
 
-            subject.run {}
+            subject.run { nil }
           end
         end
 
@@ -194,7 +194,7 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
 
             expect(subject).to receive(:disable_lock_timeout)
 
-            subject.run {}
+            subject.run { nil }
           end
         end
       end
@@ -259,11 +259,11 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
 
   context 'restore local database variables' do
     it 'restores lock_timeout' do
-      expect { subject.run {} }.not_to change { connection.execute("SHOW lock_timeout").to_a }
+      expect { subject.run { nil } }.not_to change { connection.execute("SHOW lock_timeout").to_a }
     end
 
     it 'restores idle_in_transaction_session_timeout' do
-      expect { subject.run {} }.not_to change { connection.execute("SHOW idle_in_transaction_session_timeout").to_a }
+      expect { subject.run { nil } }.not_to change { connection.execute("SHOW idle_in_transaction_session_timeout").to_a }
     end
   end
 
@@ -276,14 +276,14 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
       expect(connection).to receive(:execute).with("SET LOCAL lock_timeout TO '15ms'").and_call_original
       expect(connection).to receive(:release_savepoint).with('active_record_1')
 
-      subject.run {}
+      subject.run { nil }
     end
 
     it 'calls `sleep` after the first iteration fails, using the configured sleep time' do
       expect(subject).to receive(:run_block_with_lock_timeout).and_raise(ActiveRecord::LockWaitTimeout).twice
       expect(subject).to receive(:sleep).with(0.025)
 
-      subject.run {}
+      subject.run { nil }
     end
   end
 
@@ -293,13 +293,13 @@ RSpec.describe Gitlab::Database::WithLockRetries, feature_category: :database do
     it 'prevents running inside already open transaction' do
       allow(connection).to receive(:transaction_open?).and_return(true)
 
-      expect { subject.run {} }.to raise_error(/should not run inside already open transaction/)
+      expect { subject.run { nil } }.to raise_error(/should not run inside already open transaction/)
     end
 
     it 'does not raise the error if not inside open transaction' do
       allow(connection).to receive(:transaction_open?).and_return(false)
 
-      expect { subject.run {} }.not_to raise_error
+      expect { subject.run { nil } }.not_to raise_error
     end
   end
 end

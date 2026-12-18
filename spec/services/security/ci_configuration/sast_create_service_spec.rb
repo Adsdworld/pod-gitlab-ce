@@ -27,7 +27,7 @@ RSpec.describe Security::CiConfiguration::SastCreateService, :snowplow,
 
   RSpec.shared_examples_for 'commits directly to the default branch' do
     it 'commits directly to the default branch' do
-      expect(project).to receive(:default_branch).twice.and_return('master')
+      allow(project).to receive(:default_branch).and_return('master')
 
       expect(result.status).to eq(:success)
       expect(result.payload[:success_path]).to match(/#{Gitlab::Routing.url_helpers.project_new_merge_request_url(project, {})}(.*)description(.*)source_branch/)
@@ -65,6 +65,23 @@ RSpec.describe Security::CiConfiguration::SastCreateService, :snowplow,
       end
 
       it_behaves_like 'commits directly to the default branch'
+
+      context 'when no default branch name is configured' do
+        let(:project) { create(:project_empty_repo) }
+        let(:fallback_branch_name) { Gitlab::DefaultBranch.value }
+
+        before do
+          stub_application_setting(default_branch_name: nil)
+        end
+
+        it 'commits to the fallback branch', :aggregate_failures do
+          expect(project.default_branch).to be_nil
+
+          expect(result.status).to eq(:success)
+          expect(result.payload[:branch]).to eq(fallback_branch_name)
+          expect(project.repository.blob_at(fallback_branch_name, '.gitlab-ci.yml')).to be_present
+        end
+      end
     end
   end
 

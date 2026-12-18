@@ -11,5 +11,7 @@ module Ml
 
     belongs_to :project, optional: false
     belongs_to :model_version, class_name: 'Ml::ModelVersion', optional: false
+
+    scope :for_model_version_ids, ->(ids) { where(model_version_id: ids) }
   end
 end

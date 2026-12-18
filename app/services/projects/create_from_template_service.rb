@@ -38,7 +38,7 @@ module Projects
 
       return built_in_template_allowed? if built_in_template
 
-      project.errors.add(:template_name, _("'%{template_name}' is unknown or invalid") % { template_name: template_name })
+      project.errors.add(:template_name, format(_("'%{template_name}' is unknown or invalid"), template_name: template_name))
       false
     end
 

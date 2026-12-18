@@ -8,6 +8,8 @@ module Types
 
       description 'Group that can access the current project by authenticating with a CI/CD job token.'
 
+      authorize_granular_token parent_authorizes: :read_job_token_scope_allowlist
+
       field :avatar_url,
         type: GraphQL::Types::String,
         null: true,

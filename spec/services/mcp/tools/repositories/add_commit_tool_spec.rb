@@ -31,11 +31,12 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitTool, feature_category: :mcp_s
   describe 'versioning' do
     it 'registers the commitCreate mutation' do
       expect(tool.version).to eq('0.1.0')
-      expect(tool.operation_name).to eq('commitCreate')
       expect(tool.graphql_operation).to include('mutation addCommit')
       expect(tool.graphql_operation).to include('commitCreate(input: $input)')
     end
   end
+
+  it_behaves_like 'an MCP GraphQL tool that infers its root field', 'commitCreate'
 
   describe '#build_variables' do
     it 'maps tool arguments to CommitCreateInput' do

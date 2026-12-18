@@ -9,8 +9,8 @@
 
 - mirror_status = render_if_exists "projects/home_mirror"
 
-= render ::Layouts::DetailLayout.new(sidebar_first: true, options: { id: 'js-project-show-empty-page', class: 'project-home-layout' }) do |c|
-  - c.with_heading do
+= render ::Layouts::DetailLayout.new(sidebar_first: true, sidebar_label: s_('ProjectPage|Project information'), options: { id: 'js-project-show-empty-page', class: 'project-home-layout' }) do |c|
+  - c.with_heading_wrapper do
     = render "home_panel"
   - if mirror_status.present?
     - c.with_description do
@@ -18,25 +18,23 @@
   - c.with_sidebar do
     = render "sidebar"
 
-  .project-buttons.gl-mb-5{ data: { testid: 'quick-actions-container' } }
-    .project-clone-holder.gl-block{ class: '@sm/panel:gl-hidden' }
-      = render "shared/mobile_clone_panel"
+  - if @project.can_current_user_push_to_default_branch?
+    .project-buttons.gl-mb-5{ data: { testid: 'quick-actions-container' } }
+      .project-clone-holder.gl-block{ class: '@sm/panel:gl-hidden' }
+        = render "shared/mobile_clone_panel"
 
-    .project-clone-holder.gl-hidden.gl-justify-end.gl-w-full.gl-gap-3{ class: '@sm/panel:gl-flex' }
-      = render 'shared/web_ide_button', blob: nil
-      = render "projects/buttons/code", ref: @ref, ref_type: @ref_type
+      .project-clone-holder.gl-hidden.gl-justify-end.gl-w-full.gl-gap-3{ class: '@sm/panel:gl-flex' }
+        = render 'shared/web_ide_button', blob: nil
+        = render "projects/buttons/code", ref: @ref, ref_type: @ref_type
 
-  = render Pajamas::CardComponent.new(card_options: { class: 'gl-mb-5' }, body_options: { class: 'gl-p-5 gl-rounded-base' }) do |card|
-    - card.with_body do
-      %h2.gl-text-lg.gl-my-0= _('The repository for this project is empty')
-      - if @project.can_current_user_push_code?
-        %p.gl-m-0.gl-mt-2.gl-text-subtle= _('To get started, clone the repository or upload some files.')
-
-  - if can?(current_user, :push_code, @project)
+    = render Pajamas::CardComponent.new(card_options: { class: 'gl-mb-5' }, body_options: { class: 'gl-p-5 gl-rounded-base' }) do |card|
+      - card.with_body do
+        %h2.gl-text-lg.gl-my-0= _('The repository for this project is empty')
+        %p.gl-m-0.gl-mt-2.gl-text-subtle= _('Add files in your browser, or push them with Git.')
 
     %h2= _('Command line instructions')
     %p
-      = _('You can also upload existing files from your computer using the instructions below.')
+      = _('Push files from your computer with Git.')
     .git-empty.js-git-empty
       %h3.h4= _('Configure your Git identity')
       - git_get_started_doc = link_to('', help_page_path('topics/git/get_started.md'), target: '_blank', rel: 'noopener noreferrer')
@@ -71,3 +69,9 @@
           = render_if_exists 'projects/empty_kerberos_pane'
       - else
         = render partial: 'empty_git_instructions', locals: { protocol: 'https' }
+  - else
+    .gl-pt-5{ data: { testid: 'empty-repository-no-push' } }
+      .gl-border-t.gl-border-t-default
+        = render Pajamas::EmptyStateComponent.new(svg_path: 'illustrations/empty-state/empty-commit-md.svg', title: _('The repository for this project is empty'), header_level: 2) do |empty_state|
+          - empty_state.with_description do
+            = empty_repository_first_files_description(@project)

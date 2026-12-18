@@ -130,7 +130,7 @@ RSpec.describe 'User creates release', :js, feature_category: :continuous_delive
     it 'creates release with preselected tag' do
       expect(page).to have_button 'v1.1.0'
 
-      open_tag_popover 'v1.1.0'
+      open_tag_dropdown 'v1.1.0'
 
       expect(page).not_to have_selector('[data-testid="create-from-field"]')
 

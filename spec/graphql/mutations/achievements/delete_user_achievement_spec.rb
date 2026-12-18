@@ -51,5 +51,5 @@ RSpec.describe Mutations::Achievements::DeleteUserAchievement, feature_category:
     end
   end
 
-  specify { expect(described_class).to require_graphql_authorizations(:destroy_user_achievement) }
+  specify { expect(described_class).to require_graphql_authorizations(:delete_user_achievement) }
 end

@@ -231,7 +231,7 @@ When [compatibility mode is enabled in Amazon OpenSearch Service](https://docs.a
 Running `gitlab:elastic:info` indicates `Server distribution` as Elasticsearch and its version.
 To check if compatibility mode is enabled, query the cluster's settings directly:
 
-```json
+```shell
 curl --user "<username>:<password>" \
   "<opensearch_url>/_cluster/settings?include_defaults=true&pretty" \
   | grep -A2 override_main_response_version

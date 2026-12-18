@@ -9,7 +9,7 @@ module Security
         super(project, current_user)
         @params = params
         @commit_on_default = commit_on_default
-        @branch_name = project.default_branch if @commit_on_default
+        @branch_name = project.default_branch_or_main if @commit_on_default
       end
 
       private

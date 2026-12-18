@@ -25,3 +25,5 @@ module Namespaces
     end
   end
 end
+
+Namespaces::TemplateSetting.prepend_mod

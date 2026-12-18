@@ -10,14 +10,19 @@
 = render partial: 'flash_messages'
 
 - if show_group_overview_sidebar?(@group)
-  = render ::Layouts::DetailLayout.new(sidebar_first: true) do |c|
-    - c.with_heading do
+  - show_trial_checklist = show_trial_first_steps_checklist?(@group)
+  - sidebar_label = show_trial_checklist ? s_('TrialFirstSteps|Get started with your trial') : s_('GroupPage|Group information')
+  = render ::Layouts::DetailLayout.new(sidebar_first: true, sidebar_label: sidebar_label) do |c|
+    - c.with_heading_wrapper do
       = render 'groups/home_panel_heading', group: @group
     - if current_user
       - c.with_actions do
         = render 'groups/home_panel_actions'
     - c.with_sidebar do
-      = render 'groups/sidebar', group: @group
+      - if show_trial_checklist
+        = render_if_exists 'groups/trial_first_steps_checklist', group: @group
+      - else
+        = render 'groups/sidebar', group: @group
 
     #js-groups-show-app{ data: { app_data: groups_show_app_data(@group) } }
 

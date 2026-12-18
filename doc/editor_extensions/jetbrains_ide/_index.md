@@ -11,17 +11,17 @@ with JetBrains IDEs like IntelliJ, PyCharm, GoLand, Webstorm, and Rubymine.
 
 The plugin includes the following features:
 
-- On the right tool window bar, **GitLab Duo Agent Platform** ({{< icon name="duo-agentic-chat" >}}):
+- On the right tool window bar, {{< external-ui text="GitLab Duo Agent Platform" >}} ({{< icon name="duo-agentic-chat" >}}):
   Interact with GitLab Duo Agentic Chat, and select a foundational or custom agent to work with.
   To use the Software Development Flow, [switch to the classic layout](../../user/gitlab_duo_chat/agentic_chat.md#change-the-layout-in-your-ide),
   which has separate chat and flows tabs. Learn more about the
   [difference between Chat and the flow](../software_development.md#flow-and-chat-comparison).
-- In the status bar, **Duo** ({{< icon name="tanuki-ai" >}}): Check the feature status of
+- In the status bar, {{< external-ui text="Duo" >}} ({{< icon name="tanuki-ai" >}}): Check the feature status of
   GitLab Duo Code Suggestions and review suggestions in
   your file as you author code.
-- On the right tool window bar, **GitLab Duo Non-Agentic Chat** ({{< icon name="duo-chat" >}}): Interact with
+- On the right tool window bar, {{< external-ui text="GitLab Duo Non-Agentic Chat" >}} ({{< icon name="duo-chat" >}}): Interact with
   GitLab Duo Non-Agentic Chat. Or select some code and then, in the floating toolbar, select
-  **GitLab Duo Quick Chat** ({{< icon name="tanuki-ai" >}}) for in-line conversations.
+  {{< external-ui text="GitLab Duo Quick Chat" >}} ({{< icon name="tanuki-ai" >}}) for in-line conversations.
 
 To get started, [install and configure](setup.md) the plugin.
 
@@ -48,19 +48,19 @@ for the top-level group of your
 
 To update your extension to the latest version:
 
-1. In your JetBrains IDE, go to **Settings** > **Plugins**.
-1. From **Marketplace**, select **GitLab Duo** published by **GitLab, Inc.**.
-1. Select **Update** to update to the latest plugin version.
+1. In your JetBrains IDE, go to {{< external-ui text="Settings" >}} > {{< external-ui text="Plugins" >}}.
+1. From {{< external-ui text="Marketplace" >}}, select {{< external-ui text="GitLab Duo" >}} published by **GitLab, Inc.**.
+1. Select {{< external-ui text="Update" >}} to update to the latest plugin version.
 
 ## Enable telemetry
 
 The GitLab Duo plugin uses the telemetry settings in your JetBrains IDE to send usage and error
 information to GitLab. To enable telemetry in your JetBrains IDE:
 
-1. Go to your IDE's top menu bar and select **Settings**. For example, in PyCharm, select **PyCharm** > **Settings**.
-1. In the left sidebar, expand **Tools**, then select **GitLab Duo**.
-1. Under **Advanced**, select the **Enable telemetry** checkbox.
-1. Select **OK** or **Apply** to save your changes.
+1. Go to your IDE's top menu bar and select {{< external-ui text="Settings" >}}. For example, in PyCharm, select {{< external-ui text="PyCharm" >}} > {{< external-ui text="Settings" >}}.
+1. In the left sidebar, expand {{< external-ui text="Tools" >}}, then select {{< external-ui text="GitLab Duo" >}}.
+1. Under {{< external-ui text="Advanced" >}}, select the {{< external-ui text="Enable telemetry" >}} checkbox.
+1. Select {{< external-ui text="OK" >}} or {{< external-ui text="Apply" >}} to save your changes.
 
 ## Integrate with 1Password CLI
 
@@ -92,13 +92,13 @@ To integrate the GitLab Duo plugin for JetBrains IDEs with the 1Password CLI:
 
 From the IDE:
 
-1. Go to your IDE's top menu bar and select **Settings**.
-1. In the left sidebar, expand **Tools**, then select **GitLab Duo**.
-1. Under **Authentication**, select the **1Password CLI** tab.
-1. Select **Integrate with 1Password CLI**.
-1. Optional. For **Secret reference**, paste the secret reference you copied from 1Password.
-1. Optional. To verify your credentials, select **Verify Setup**.
-1. Select **OK** or **Save**.
+1. Go to your IDE's top menu bar and select {{< external-ui text="Settings" >}}.
+1. In the left sidebar, expand {{< external-ui text="Tools" >}}, then select {{< external-ui text="GitLab Duo" >}}.
+1. Under {{< external-ui text="Authentication" >}}, select the {{< external-ui text="1Password CLI" >}} tab.
+1. Select {{< external-ui text="Integrate with 1Password CLI" >}}.
+1. Optional. For {{< external-ui text="Secret reference" >}}, paste the secret reference you copied from 1Password.
+1. Optional. To verify your credentials, select {{< external-ui text="Verify Setup" >}}.
+1. Select {{< external-ui text="OK" >}} or {{< external-ui text="Save" >}}.
 
 ## Report issues with the plugin
 
@@ -110,14 +110,14 @@ If you encounter an error while using GitLab Duo, you can also report it with yo
 built-in error reporting tool:
 
 1. To access the tool, either:
-   - When an error occurs, in the error message, select **See details and submit report**.
+   - When an error occurs, in the error message, select {{< external-ui text="See details and submit report" >}}.
    - In the status bar, on the bottom right, select the exclamation mark.
-1. In the **IDE Internal Errors** dialog, describe the error.
-1. Select **Report and clear all**.
+1. In the {{< external-ui text="IDE Internal Errors" >}} dialog, describe the error.
+1. Select {{< external-ui text="Report and clear all" >}}.
 1. Your browser opens a GitLab issue form, pre-populated with debug information.
 1. Follow the prompts in the issue template to fill out the description, providing
    as much context as you can.
-1. Select **Create issue** to file the bug report.
+1. Select {{< ui text="Create issue" >}} to file the bug report.
 
 ## Related topics
 

@@ -3,7 +3,7 @@
 module Gitlab
   module QuickActions
     class TimelineTextAndDateTimeSeparator
-      DATETIME_REGEX = %r{(\d{2,4}[\-.]\d{1,2}[\-.]\d{1,2} \d{1,2}:\d{2})}
+      DATETIME_REGEX = %r{(\d{2,4}[-.]\d{1,2}[-.]\d{1,2} \d{1,2}:\d{2})}
       MIXED_DELIMITER = %r{([/.])}
       TIME_REGEX = %r{(\d{1,2}:\d{2})}
 

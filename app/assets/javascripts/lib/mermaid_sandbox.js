@@ -1,20 +1,11 @@
 import DOMPurify from 'dompurify';
 import { merge } from 'lodash-es';
+import { logError } from '~/lib/logger';
 import { getParameterByName } from '~/lib/utils/url_utility';
-import { resetServiceWorkersPublicPath } from '~/lib/utils/webpack';
 
-const resetWebpackPublicPath = (relativeRootPath) => {
-  if (!relativeRootPath) {
-    return;
-  }
-
-  window.gon = { relative_url_root: relativeRootPath };
-  resetServiceWorkersPublicPath();
-};
-
-const setIframeRenderedSize = (h, w) => {
+const setIframeRenderedSize = (h, w, layout = {}) => {
   const { origin } = window.location;
-  window.parent.postMessage({ h, w }, origin);
+  window.parent.postMessage({ h, w, ...layout }, origin);
 };
 
 // Links can't open from within the sandbox: popups are blocked,
@@ -48,19 +39,46 @@ const delegateLinkClicksToParent = () => {
   document.addEventListener('auxclick', onClick);
 };
 
+const postRenderedSize = () => {
+  const element = document.getElementById('app');
+  const svgElement = element?.firstElementChild;
+  if (!svgElement) return;
+
+  const { height, width } = svgElement.getBoundingClientRect();
+  // Only diagrams rendered with `useMaxWidth` scale with the iframe width
+  const naturalWidth = parseFloat(svgElement.style.maxWidth);
+  // Gantt charts take their width from the iframe, so they have no natural width
+  const isGantt = svgElement.getAttribute('aria-roledescription') === 'gantt';
+  const bodyMargin = document.documentElement.clientWidth - element.clientWidth;
+  const layout = Number.isFinite(naturalWidth) && !isGantt ? { nw: naturalWidth + bodyMargin } : {};
+
+  setIframeRenderedSize(height, width, layout);
+};
+
+// The parent can resize the iframe to the natural width, which reflows the diagram
+const postRenderedSizeOnWidthChange = () => {
+  let lastWidth = document.documentElement.clientWidth;
+
+  window.addEventListener('resize', () => {
+    const width = document.documentElement.clientWidth;
+    if (width === lastWidth) return;
+
+    lastWidth = width;
+    postRenderedSize();
+  });
+};
+
 const drawDiagram = async (mermaid, source) => {
   const element = document.getElementById('app');
   const insertSvg = (svgCode) => {
     // eslint-disable-next-line no-unsanitized/property
     element.innerHTML = svgCode;
-
     element.firstElementChild.removeAttribute('height');
-    const { height, width } = element.firstElementChild.getBoundingClientRect();
 
-    setIframeRenderedSize(height, width);
+    postRenderedSize();
   };
 
-  const { svg } = await mermaid.mermaidAPI.render('mermaid', source);
+  const { svg } = await mermaid.render('mermaid', source);
   insertSvg(svg);
 };
 
@@ -133,16 +151,21 @@ const configureDOMPurify = () => {
 };
 
 const addListener = (mermaid) => {
+  let previousDraw = Promise.resolve();
+
   window.addEventListener(
     'message',
     (event) => {
       if (event.origin !== window.location.origin) {
         return;
       }
-      const { source, relativeRootPath } = event.data;
-      proxiedUrls = event.data.proxiedUrls;
-      resetWebpackPublicPath(relativeRootPath);
-      drawDiagram(mermaid, source);
+      const { source } = event.data;
+      previousDraw = previousDraw
+        .then(() => {
+          proxiedUrls = event.data.proxiedUrls;
+          return drawDiagram(mermaid, source);
+        })
+        .catch(logError);
     },
     false,
   );
@@ -153,4 +176,5 @@ export function initMermaidSandbox(mermaid, configOverrides = {}) {
   configureDOMPurify();
   initMermaid(mermaid, configOverrides);
   delegateLinkClicksToParent();
+  postRenderedSizeOnWidthChange();
 }

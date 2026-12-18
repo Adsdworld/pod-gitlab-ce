@@ -20,6 +20,23 @@ RSpec.describe Repositories::CommitsFinder, feature_category: :source_code_manag
     end
   end
 
+  describe '#per_page' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:per_page, :expected) do
+      nil | 20
+      0   | 20
+      5   | 5
+      150 | 100
+    end
+
+    with_them do
+      let(:params) { { per_page: per_page } }
+
+      it { expect(finder.per_page).to eq(expected) }
+    end
+  end
+
   describe '#execute' do
     context 'with offset pagination (gitaly_pagination: false)' do
       subject(:commits) { finder.execute(gitaly_pagination: false) }

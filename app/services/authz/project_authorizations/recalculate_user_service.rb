@@ -11,6 +11,8 @@ module Authz
     # The projects are taken in sorted slices. Each slice is compared without the lock, and only its changed
     # projects are recalculated and written under it, so the unchanged majority never takes the lock. A run
     # stopped by the runtime limiter returns a cursor, and the next run resumes after it.
+    #
+    # A user that no longer exists loses all their rows instead, see #remove_deleted_user_rows.
     class RecalculateUserService
       # Matches WriteBatchService's chunks, so each slice's changes are written in one transaction.
       SLICE_SIZE = WriteBatchService::BATCH_SIZE
@@ -34,24 +36,38 @@ module Authz
       #   :written, the WriteBatchService::Result of the rows this run wrote
       def execute
         written = WriteBatchService::Result.new(0, 0)
-        user = ::User.find_by_id(user_id)
-        return response(nil, written) unless user
-        return response(nil, written) if BlockedUserRefreshSkip.skip_and_log?(user, skipped_in: :user_refresh)
+
+        # Checked before waiting, so any writer that starts after the wait finds the user gone and inserts nothing.
+        # On the primary, since callers like RefreshAuthorizedProjectsService may keep the session on replicas.
+        user_exists = ::Gitlab::Database::LoadBalancing::SessionMap.current(::User.load_balancer).use_primary do
+          ::User.uncached { ::User.id_in(user_id).exists? }
+        end
 
         # Before reading any stored rows: a writer still holding the lock may commit a result calculated before
         # this change, after we've compared against its old rows. Writers that start later see the change.
         WriteBatchService.wait_for_user_writers(user_id)
+        return remove_deleted_user_rows unless user_exists
+
+        slices, changed = WriteBatchService.read_together do
+          user = ::User.find_by_id(user_id)
+          # Deleted since the check above, so loose foreign key cleanup still has their rows to remove.
+          next if user.nil? || BlockedUserRefreshSkip.skip_and_log?(user, skipped_in: :user_refresh)
+
+          slices = candidate_project_ids.each_slice(SLICE_SIZE).to_a
+          [slices, slices.empty? ? [] : changed_project_ids(slices.first)]
+        end
+        return response(nil, written) unless slices
 
         finished = nil
         stopped = false
-        candidate_project_ids.each_slice(SLICE_SIZE) do |slice|
+        slices.each_with_index do |slice, index|
           # The first slice always runs, so every run makes progress.
           if finished && runtime_limiter&.over_time?
             stopped = true
             break
           end
 
-          changed = changed_project_ids(slice)
+          changed = WriteBatchService.read_together { changed_project_ids(slice) } if index > 0
           written += WriteBatchService.new(user_id: user_id).execute(changed) { |ids| calculate(ids) } if changed.any?
           finished = slice.last
         end
@@ -62,6 +78,29 @@ module Authz
       private
 
       attr_reader :user_id, :group_ids, :project_ids, :cursor, :runtime_limiter
+
+      # @note Loose foreign key cleanup normally removes these rows, but rows written after it ran would stay
+      #   forever. Ignores the cursor: rows only disappear, so the next run reads what's left, and the returned
+      #   cursor only marks the run unfinished.
+      def remove_deleted_user_rows
+        written = WriteBatchService::Result.new(0, 0)
+        stored = ::ProjectAuthorization.project_ids_and_access_levels_for(user_id).map(&:first).uniq
+        finished = nil
+        stopped = false
+
+        stored.each_slice(SLICE_SIZE) do |slice|
+          if finished && runtime_limiter&.over_time?
+            stopped = true
+            break
+          end
+
+          # The writer deletes them under the lock. It only calculates if it finds the user after all.
+          written += WriteBatchService.new(user_id: user_id).execute(slice) { |ids| calculate(ids) }
+          finished = slice.last
+        end
+
+        response(stopped ? finished : nil, written)
+      end
 
       # Without the lock. WriteBatchService recalculates the changed projects under it, so an answer that is
       # stale by then only costs work.

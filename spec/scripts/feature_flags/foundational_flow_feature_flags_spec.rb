@@ -216,6 +216,76 @@ RSpec.describe FoundationalFlowFeatureFlags, feature_category: :feature_flags do
     end
   end
 
+  describe '.concurrency_feature_flag_name' do
+    subject(:feature_flag_name) { described_class.concurrency_feature_flag_name(described_class.parse(source)) }
+
+    context 'when concurrency has a feature_flag' do
+      let(:source) do
+        <<~RUBY
+        module X
+          module_function
+
+          def configuration
+            {
+              foundational_flow_reference: "x/v1",
+              feature_flag: "flow_flag",
+              concurrency: { live_statuses: %i[created running], feature_flag: "concurrency_flag" }
+            }
+          end
+        end
+        RUBY
+      end
+
+      it { is_expected.to eq('concurrency_flag') }
+    end
+
+    context 'when concurrency has no feature_flag' do
+      let(:source) do
+        <<~RUBY
+        module X
+          module_function
+
+          def configuration
+            { foundational_flow_reference: "x/v1", concurrency: { live_statuses: %i[created running] } }
+          end
+        end
+        RUBY
+      end
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'when there is no concurrency' do
+      let(:source) do
+        <<~RUBY
+        module X
+          module_function
+
+          def configuration
+            { foundational_flow_reference: "x/v1", feature_flag: "flow_flag" }
+          end
+        end
+        RUBY
+      end
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'when there is no configuration method at all' do
+      let(:source) do
+        <<~RUBY
+        module X
+          def something_else
+            { concurrency: { feature_flag: "nope" } }
+          end
+        end
+        RUBY
+      end
+
+      it { is_expected.to be_nil }
+    end
+  end
+
   describe '.parse' do
     it 'returns nil for unparsable source instead of raising' do
       expect(described_class.parse('def broken(')).to be_nil

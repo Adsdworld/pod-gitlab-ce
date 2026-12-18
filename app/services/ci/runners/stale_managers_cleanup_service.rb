@@ -3,15 +3,13 @@
 module Ci
   module Runners
     class StaleManagersCleanupService
-      MAX_DELETIONS = 1000
       SUB_BATCH_LIMIT = 100
       # Stops before the 300-second apdex target of urgency :low jobs. The next run picks up the rest.
       MAX_RUNTIME = 4.minutes
       # Pending loose foreign key records are counted up to this multiple of the limit for the run's log.
       LFK_PENDING_LOG_FACTOR = 10
-      # The cron runs every 10 minutes. Without the feature flag, the lease keeps the previous hourly behavior.
-      LEGACY_LEASE_KEY = 'ci:runners:stale_managers_cleanup:legacy'
-      LEGACY_INTERVAL = 55.minutes
+      # Must match the ci_runners_stale_machines_cleanup_worker cron in config/schedule.yml, or each run may start
+      # at the same runner type.
       CRON_INTERVAL = 10.minutes
 
       def initialize
@@ -22,12 +20,6 @@ module Ci
       end
 
       def execute
-        unless Feature.enabled?(:stale_runner_manager_cleanup_by_partition, :instance)
-          return ServiceResponse.success(payload: { skipped: true }) unless legacy_lease.try_obtain
-
-          return ServiceResponse.success(payload: delete_stale_runner_managers)
-        end
-
         lfk_pending_records = lfk_pending_records_for_log
         delete_by_runner_type
 
@@ -98,30 +90,6 @@ module Ci
 
       def settings
         Gitlab::CurrentSettings.current_application_settings
-      end
-
-      def legacy_lease
-        Gitlab::ExclusiveLease.new(LEGACY_LEASE_KEY, timeout: LEGACY_INTERVAL)
-      end
-
-      def delete_stale_runner_managers
-        batch_counts = []
-        total_deleted_count = 0
-        loop do
-          sub_batch_limit = [SUB_BATCH_LIMIT, MAX_DELETIONS].min
-
-          # delete_all discards part of the `stale` scope query, so we explicitly wrap it with a SELECT as a workaround
-          deleted_count = Ci::RunnerManager.id_in(Ci::RunnerManager.stale.limit(sub_batch_limit)).delete_all
-          batch_counts << deleted_count
-          total_deleted_count += deleted_count
-
-          break if deleted_count == 0 || total_deleted_count >= MAX_DELETIONS
-        end
-
-        {
-          total_deleted: total_deleted_count,
-          batch_counts: batch_counts
-        }
       end
     end
   end

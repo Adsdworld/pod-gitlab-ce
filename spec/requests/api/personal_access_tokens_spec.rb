@@ -2,8 +2,15 @@
 
 require 'spec_helper'
 
-RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category: :system_access do
+RSpec.describe API::PersonalAccessTokens, :aggregate_failures, factory_default: :keep,
+  feature_category: :system_access do
   let_it_be(:path) { '/personal_access_tokens' }
+  let_it_be(:admin_user) { create(:admin) }
+  let_it_be(:current_user) { create(:user) }
+  let_it_be(:other_user) { create(:user) }
+  let_it_be(:project) { create(:project) }
+  let_it_be(:other_project) { create(:project) }
+  let_it_be(:granular_pat_factory_user) { create_default(:user) }
 
   describe 'GET /personal_access_tokens' do
     using RSpec::Parameterized::TableSyntax
@@ -35,51 +42,58 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
     # returned value.
 
     context 'logged in as an Administrator' do
-      let_it_be(:current_user) { create(:admin) }
+      let_it_be(:current_user) { admin_user }
       let_it_be(:current_users_token) { create(:personal_access_token, :admin_mode, user: current_user) }
 
       it 'returns all PATs by default' do
-        get api(path, current_user)
+        get api(path, personal_access_token: current_users_token)
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response.count).to eq(PersonalAccessToken.all.count)
       end
 
-      it 'avoids N+1 queries when listing personal access tokens' do
-        token = create(:personal_access_token)
-        token.last_used_ips.create!(organization: token.organization, ip_address: '192.0.2.30')
+      it_behaves_like 'a REST list endpoint without N+1 queries', skip_cached: false do
+        def create_token_with_ip(ip_address)
+          token = create(:personal_access_token)
+          token.last_used_ips.create!(organization: token.organization, ip_address: ip_address)
+        end
 
-        get api(path, current_user) # warm-up
-
-        control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(path, current_user) }
-
-        extra_token = create(:personal_access_token)
-        extra_token.last_used_ips.create!(organization: extra_token.organization, ip_address: '192.0.2.31')
-
-        expect { get api(path, current_user) }.not_to exceed_all_query_limit(control)
+        let(:api_request) { -> { get api(path, personal_access_token: current_users_token) } }
+        let(:add_record) { -> { create_token_with_ip('192.0.2.31') } }
       end
 
-      it 'avoids N+1 queries when rendering granular_scopes for project-scoped tokens' do
-        project = create(:project)
-        create(:granular_pat, user: current_user, permissions: ['read_job'],
-          boundary: ::Authz::Boundary.for(project))
+      context 'with a project-scoped granular token' do
+        let_it_be(:project_granular_token) do
+          create(:granular_pat, user: current_user, permissions: ['read_job'],
+            boundary: ::Authz::Boundary.for(project))
+        end
 
-        get api(path, current_user) # warm-up
+        it 'avoids N+1 queries when rendering granular_scopes for project-scoped tokens' do
+          get api(path, current_user) # warm-up
 
-        control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(path, current_user) }
+          control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(path, current_user) }
 
-        other_project = create(:project)
-        create(:granular_pat, user: current_user, permissions: ['read_job'],
-          boundary: ::Authz::Boundary.for(other_project))
+          create(:granular_pat, user: current_user, permissions: ['read_job'],
+            boundary: ::Authz::Boundary.for(other_project))
 
-        expect { get api(path, current_user) }.not_to exceed_all_query_limit(control)
+          expect { get api(path, current_user) }.not_to exceed_all_query_limit(control)
+        end
+
+        it 'resolves project_id for a project-scoped granular token' do
+          get api(path, personal_access_token: current_users_token)
+
+          pat_response = json_response.find { |pat| pat['id'] == project_granular_token.id }
+          expect(pat_response['granular_scopes']).to contain_exactly(
+            a_hash_including('permissions' => ['read_job'], 'project_id' => project.id, 'group_id' => nil)
+          )
+        end
       end
 
       it 'returns granular_scopes for a granular token' do
         token = create(:granular_pat, user: current_user, permissions: ['read_job'],
           boundary: ::Authz::Boundary.for(::Authz::GranularScope::Access::INSTANCE))
 
-        get api(path, current_user)
+        get api(path, personal_access_token: current_users_token)
 
         pat_response = json_response.find { |pat| pat['id'] == token.id }
         expect(pat_response['granular_scopes']).to contain_exactly(
@@ -87,25 +101,12 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
         )
       end
 
-      it 'resolves project_id for a project-scoped granular token' do
-        project = create(:project)
-        token = create(:granular_pat, user: current_user, permissions: ['read_job'],
-          boundary: ::Authz::Boundary.for(project))
-
-        get api(path, current_user)
-
-        pat_response = json_response.find { |pat| pat['id'] == token.id }
-        expect(pat_response['granular_scopes']).to contain_exactly(
-          a_hash_including('permissions' => ['read_job'], 'project_id' => project.id, 'group_id' => nil)
-        )
-      end
-
       context 'filtered with user_id parameter' do
-        let_it_be(:token) { create(:personal_access_token) }
+        let_it_be(:token) { create(:personal_access_token, user: other_user) }
         let_it_be(:token_impersonated) { create(:personal_access_token, impersonation: true, user: token.user) }
 
         it 'returns only PATs belonging to that user' do
-          get api(path, current_user, admin_mode: true), params: { user_id: token.user.id }
+          get api(path, personal_access_token: current_users_token), params: { user_id: token.user.id }
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response.count).to eq(2)
@@ -114,19 +115,15 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
         end
 
         context 'validations for user_id parameter' do
-          let_it_be(:user) { create(:user) }
-          let_it_be(:admin_token) { create(:personal_access_token, :admin_mode, user: current_user) }
-          let_it_be(:user_token) { create(:personal_access_token, user: user) }
-
           it 'returns 404 if user_id is provided but does not exist' do
-            get api(path, current_user, admin_mode: true), params: { user_id: non_existing_record_id }
+            get api(path, personal_access_token: current_users_token), params: { user_id: non_existing_record_id }
 
             expect(response).to have_gitlab_http_status(:not_found)
             expect(json_response['message']).to eq("404 Not Found")
           end
 
           it 'returns 404 if user_id is explicitly blank' do
-            get api(path, current_user, admin_mode: true), params: { user_id: '' }
+            get api(path, personal_access_token: current_users_token), params: { user_id: '' }
 
             expect(response).to have_gitlab_http_status(:not_found)
             expect(json_response['message']).to eq("404 Not Found")
@@ -134,41 +131,46 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
         end
       end
 
-      context 'filter with revoked parameter' do
-        let_it_be(:revoked_token) { create(:personal_access_token, revoked: true) }
-        let_it_be(:not_revoked_token1) { create(:personal_access_token, revoked: false) }
-        let_it_be(:not_revoked_token2) { create(:personal_access_token, revoked: false) }
+      context 'with a revoked and an active token of another user' do
+        let_it_be(:revoked_token) { create(:personal_access_token, revoked: true, user: other_user) }
+        let_it_be(:not_revoked_token1) { create(:personal_access_token, revoked: false, user: other_user) }
 
-        where(:revoked, :status, :result_count, :result) do
-          true   | :ok          | 1 | lazy { [revoked_token.id] }
-          false  | :ok          | 3 | lazy { [not_revoked_token1.id, not_revoked_token2.id, current_users_token.id] }
-          'asdf' | :bad_request | 1 | { "error" => "revoked is invalid" }
+        context 'filter with revoked parameter' do
+          let_it_be(:not_revoked_token2) { create(:personal_access_token, revoked: false, user: other_user) }
+
+          where(:revoked, :status, :result_count, :result) do
+            true   | :ok          | 1 | lazy { [revoked_token.id] }
+            false  | :ok          | 3 | lazy { [not_revoked_token1.id, not_revoked_token2.id, current_users_token.id] }
+            'asdf' | :bad_request | 1 | { "error" => "revoked is invalid" }
+          end
+
+          with_them do
+            it_behaves_like 'response as expected', revoked: params[:revoked]
+          end
         end
 
-        with_them do
-          it_behaves_like 'response as expected', revoked: params[:revoked]
-        end
-      end
+        context 'filter with active parameter' do
+          let_it_be(:inactive_token2) do
+            create(:personal_access_token, expires_at: Time.new(2022, 1, 1, 0, 0, 0), user: other_user)
+          end
 
-      context 'filter with active parameter' do
-        let_it_be(:inactive_token1) { create(:personal_access_token, revoked: true) }
-        let_it_be(:inactive_token2) { create(:personal_access_token, expires_at: Time.new(2022, 01, 01, 00, 00, 00)) }
-        let_it_be(:active_token) { create(:personal_access_token) }
+          where(:state, :status, :result_count, :result) do
+            'inactive' | :ok          | 2 | lazy { [revoked_token.id, inactive_token2.id] }
+            'active'   | :ok          | 2 | lazy { [not_revoked_token1.id, current_users_token.id] }
+            'all'      | :ok          | 4 | lazy { PersonalAccessToken.ids }
+            'asdf'     | :bad_request | 1 | { "error" => "state does not have a valid value" }
+          end
 
-        where(:state, :status, :result_count, :result) do
-          'inactive' | :ok          | 2 | lazy { [inactive_token1.id, inactive_token2.id] }
-          'active'   | :ok          | 2 | lazy { [active_token.id, current_users_token.id] }
-          'all'      | :ok          | 4 | lazy { PersonalAccessToken.ids }
-          'asdf'     | :bad_request | 1 | { "error" => "state does not have a valid value" }
-        end
-
-        with_them do
-          it_behaves_like 'response as expected', state: params[:state]
+          with_them do
+            it_behaves_like 'response as expected', state: params[:state]
+          end
         end
       end
 
       context 'filter with created parameter' do
-        let_it_be(:token1) { create(:personal_access_token, created_at: DateTime.new(2022, 01, 01, 12, 30, 25)) }
+        let_it_be(:token1) do
+          create(:personal_access_token, created_at: DateTime.new(2022, 1, 1, 12, 30, 25), user: other_user)
+        end
 
         context 'test created_before' do
           where(:created_at, :status, :result_count, :result) do
@@ -202,8 +204,11 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       context 'filter with last_used parameter' do
-        let_it_be(:token1) { create(:personal_access_token, last_used_at: DateTime.new(2022, 01, 01, 12, 30, 25)) }
-        let_it_be(:never_used_token) { create(:personal_access_token) }
+        let_it_be(:token1) do
+          create(:personal_access_token, last_used_at: DateTime.new(2022, 1, 1, 12, 30, 25), user: other_user)
+        end
+
+        let_it_be(:never_used_token) { create(:personal_access_token, user: other_user) }
 
         context 'test last_used_before' do
           where(:last_used_at, :status, :result_count, :result) do
@@ -244,7 +249,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       context 'filter with expires parameter' do
-        let_it_be(:token1) { create(:personal_access_token, expires_at: Date.new(2022, 01, 01)) }
+        let_it_be(:token1) { create(:personal_access_token, expires_at: Date.new(2022, 1, 1), user: other_user) }
 
         context 'test expires_before' do
           where(:expires_at, :status, :result_count, :result) do
@@ -275,8 +280,8 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       context 'filter with search parameter' do
-        let_it_be(:token1) { create(:personal_access_token, name: 'test_1') }
-        let_it_be(:token2) { create(:personal_access_token, name: 'test_2') }
+        let_it_be(:token1) { create(:personal_access_token, name: 'test_1', user: other_user) }
+        let_it_be(:token2) { create(:personal_access_token, name: 'test_2', user: other_user) }
 
         where(:pattern, :status, :result_count, :result) do
           'test'   | :ok | 2 | lazy { [token1.id, token2.id] }
@@ -291,8 +296,8 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       context 'filter created_before/created_after combined with last_used_before/last_used_after' do
-        let_it_be(:date) { DateTime.new(2022, 01, 02) }
-        let_it_be(:token1) { create(:personal_access_token, created_at: date, last_used_at: date) }
+        let_it_be(:date) { DateTime.new(2022, 1, 2) }
+        let_it_be(:token1) { create(:personal_access_token, created_at: date, last_used_at: date, user: other_user) }
 
         where(:date_before, :date_after, :status, :result_count, :result) do
           '2022-01-03' | '2022-01-01' | :ok | 1 | lazy { [token1.id] }
@@ -317,7 +322,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       context 'filter created_before and created_after combined is valid' do
-        let_it_be(:token1) { create(:personal_access_token, created_at: DateTime.new(2022, 01, 02)) }
+        let_it_be(:token1) { create(:personal_access_token, created_at: DateTime.new(2022, 1, 2), user: other_user) }
 
         where(:created_before, :created_after, :status, :result) do
           '2022-01-02' | '2022-01-02' | :ok | lazy { [token1.id] }
@@ -340,7 +345,9 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       context 'filter last_used_before and last_used_after combined is valid' do
-        let_it_be(:token1) { create(:personal_access_token, last_used_at: DateTime.new(2022, 01, 02)) }
+        let_it_be(:token1) do
+          create(:personal_access_token, last_used_at: DateTime.new(2022, 1, 2), user: other_user)
+        end
 
         where(:last_used_before, :last_used_after, :status, :result) do
           '2022-01-02' | '2022-01-02' | :ok | lazy { [token1.id] }
@@ -364,7 +371,6 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
     end
 
     context 'logged in as a non-Administrator' do
-      let_it_be(:current_user) { create(:user) }
       let_it_be(:current_users_token) { create(:personal_access_token, user: current_user) }
 
       it_behaves_like 'authorizing granular token permissions', :read_personal_access_token do
@@ -401,10 +407,8 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       context 'filtered with user_id parameter' do
-        let_it_be(:user) { create(:user) }
-
         it 'returns PATs belonging to the specific user' do
-          get api(path, current_user, personal_access_token: current_users_token), params: { user_id: current_user.id }
+          get api(path, personal_access_token: current_users_token), params: { user_id: current_user.id }
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response.count).to eq(1)
@@ -413,40 +417,43 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
         end
 
         it 'is unauthorized if filtered by a user other than current_user' do
-          get api(path, current_user, personal_access_token: current_users_token), params: { user_id: user.id }
+          get api(path, personal_access_token: current_users_token), params: { user_id: other_user.id }
 
           expect(response).to have_gitlab_http_status(:unauthorized)
         end
       end
 
-      context 'filter with revoked parameter' do
+      context 'with a revoked token of the user and an active token of another user' do
         let_it_be(:users_revoked_token) { create(:personal_access_token, revoked: true, user: current_user) }
-        let_it_be(:not_revoked_token) { create(:personal_access_token, revoked: false) }
-        let_it_be(:oter_revoked_token) { create(:personal_access_token, revoked: true) }
+        let_it_be(:not_revoked_token) { create(:personal_access_token, revoked: false, user: other_user) }
 
-        where(:revoked, :status, :result_count, :result) do
-          true   | :ok          | 1 | lazy { [users_revoked_token.id] }
-          false  | :ok          | 1 | lazy { [current_users_token.id] }
+        context 'filter with revoked parameter' do
+          let_it_be(:oter_revoked_token) { create(:personal_access_token, revoked: true, user: other_user) }
+
+          where(:revoked, :status, :result_count, :result) do
+            true   | :ok          | 1 | lazy { [users_revoked_token.id] }
+            false  | :ok          | 1 | lazy { [current_users_token.id] }
+          end
+
+          with_them do
+            it_behaves_like 'response as expected', revoked: params[:revoked]
+          end
         end
 
-        with_them do
-          it_behaves_like 'response as expected', revoked: params[:revoked]
-        end
-      end
+        context 'filter with active parameter' do
+          let_it_be(:inactive_token) do
+            create(:personal_access_token, expires_at: Time.new(2022, 1, 1, 0, 0, 0), user: other_user)
+          end
 
-      context 'filter with active parameter' do
-        let_it_be(:users_inactive_token) { create(:personal_access_token, revoked: true, user: current_user) }
-        let_it_be(:inactive_token) { create(:personal_access_token, expires_at: Time.new(2022, 01, 01, 00, 00, 00)) }
-        let_it_be(:other_active_token) { create(:personal_access_token) }
+          where(:state, :status, :result_count, :result) do
+            'inactive' | :ok          | 1 | lazy { [users_revoked_token.id] }
+            'active'   | :ok          | 1 | lazy { [current_users_token.id] }
+            'all'      | :ok          | 2 | lazy { [users_revoked_token.id, current_users_token.id] }
+          end
 
-        where(:state, :status, :result_count, :result) do
-          'inactive' | :ok          | 1 | lazy { [users_inactive_token.id] }
-          'active'   | :ok          | 1 | lazy { [current_users_token.id] }
-          'all'      | :ok          | 2 | lazy { [users_inactive_token.id, current_users_token.id] }
-        end
-
-        with_them do
-          it_behaves_like 'response as expected', state: params[:state]
+          with_them do
+            it_behaves_like 'response as expected', state: params[:state]
+          end
         end
       end
 
@@ -454,10 +461,13 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       # Here it is only tested whether PATs to which the user has no access right are excluded from the filter function.
       context 'filter with created parameter' do
         let_it_be(:token1) do
-          create(:personal_access_token, created_at: DateTime.new(2022, 01, 02, 12, 30, 25), user: current_user)
+          create(:personal_access_token, created_at: DateTime.new(2022, 1, 2, 12, 30, 25), user: current_user)
         end
 
-        let_it_be(:token2) { create(:personal_access_token, created_at: DateTime.new(2022, 01, 02, 12, 30, 25)) }
+        let_it_be(:token2) do
+          create(:personal_access_token, created_at: DateTime.new(2022, 1, 2, 12, 30, 25), user: other_user)
+        end
+
         let_it_be(:status) { :ok }
 
         context 'created_before' do
@@ -479,11 +489,14 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       # Here it is only tested whether PATs to which the user has no access right are excluded from the filter function.
       context 'filter with last_used' do
         let_it_be(:token1) do
-          create(:personal_access_token, last_used_at: DateTime.new(2022, 01, 01, 12, 30, 25), user: current_user)
+          create(:personal_access_token, last_used_at: DateTime.new(2022, 1, 1, 12, 30, 25), user: current_user)
         end
 
-        let_it_be(:token2) { create(:personal_access_token, last_used_at: DateTime.new(2022, 01, 01, 12, 30, 25)) }
-        let_it_be(:never_used_token) { create(:personal_access_token) }
+        let_it_be(:token2) do
+          create(:personal_access_token, last_used_at: DateTime.new(2022, 1, 1, 12, 30, 25), user: other_user)
+        end
+
+        let_it_be(:never_used_token) { create(:personal_access_token, user: other_user) }
         let_it_be(:status) { :ok }
 
         context 'last_used_before' do
@@ -511,7 +524,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       # Here it is only tested whether PATs to which the user has no access right are excluded from the filter function.
       context 'filter with search parameter' do
         let_it_be(:token1) { create(:personal_access_token, name: 'test_1', user: current_user) }
-        let_it_be(:token2) { create(:personal_access_token, name: 'test_1') }
+        let_it_be(:token2) { create(:personal_access_token, name: 'test_1', user: other_user) }
 
         where(:pattern, :status, :result_count, :result) do
           'test'   | :ok | 1 | lazy { [token1.id] }
@@ -535,34 +548,32 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
   end
 
   describe 'GET /personal_access_tokens/:id' do
-    let_it_be(:current_user) { create(:user) }
     let_it_be(:user_token) { create(:personal_access_token, user: current_user) }
-    let_it_be(:token1) { create(:personal_access_token) }
+    let_it_be(:token1) { create(:personal_access_token, user: other_user) }
     let_it_be(:user_read_only_token) { create(:personal_access_token, scopes: ['read_repository'], user: current_user) }
     let_it_be(:user_token_path) { "/personal_access_tokens/#{user_token.id}" }
     let_it_be(:invalid_path) { "/personal_access_tokens/#{non_existing_record_id}" }
 
     context 'when current_user is an administrator', :enable_admin_mode do
-      let_it_be(:admin_user) { create(:admin) }
       let_it_be(:admin_token) { create(:personal_access_token, user: admin_user) }
       let_it_be(:admin_path) { "/personal_access_tokens/#{admin_token.id}" }
 
       it 'returns admins own PAT by id' do
-        get api(admin_path, admin_user)
+        get api(admin_path, personal_access_token: admin_token)
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['id']).to eq(admin_token.id)
       end
 
       it 'returns a different users PAT by id' do
-        get api(user_token_path, admin_user)
+        get api(user_token_path, personal_access_token: admin_token)
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['id']).to eq(user_token.id)
       end
 
       it 'fails to return PAT because no PAT exists with this id' do
-        get api(invalid_path, admin_user)
+        get api(invalid_path, personal_access_token: admin_token)
 
         expect(response).to have_gitlab_http_status(:not_found)
       end
@@ -570,6 +581,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
     context 'when current_user is not an administrator' do
       let_it_be(:other_users_path) { "/personal_access_tokens/#{token1.id}" }
+      let_it_be(:auth_token) { create(:personal_access_token, user: current_user) }
 
       it_behaves_like 'authorizing granular token permissions', :read_personal_access_token do
         let(:user) { current_user }
@@ -578,7 +590,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       it 'returns users own PAT by id' do
-        get api(user_token_path, current_user)
+        get api(user_token_path, personal_access_token: auth_token)
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['id']).to eq(user_token.id)
@@ -597,7 +609,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
       context 'when there is not an ip recently used' do
         it 'does not return an ip' do
-          get api(user_token_path, current_user)
+          get api(user_token_path, personal_access_token: auth_token)
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['last_used_ips']).to be_empty
@@ -613,7 +625,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
         let_it_be(:granular_token_path) { "/personal_access_tokens/#{granular_token.id}" }
 
         it 'returns granular_scopes' do
-          get api(granular_token_path, current_user)
+          get api(granular_token_path, personal_access_token: auth_token)
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['granular_scopes']).to contain_exactly(
@@ -622,7 +634,6 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
         end
 
         it 'avoids N+1 queries when the token has multiple project-scoped granular scopes' do
-          project = create(:project)
           token = create(:granular_pat, user: current_user, permissions: ['read_job'],
             boundary: ::Authz::Boundary.for(project))
           token_path = "/personal_access_tokens/#{token.id}"
@@ -631,7 +642,6 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
           control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(token_path, current_user) }
 
-          other_project = create(:project)
           other_scope = create(:granular_scope, boundary: ::Authz::Boundary.for(other_project),
             permissions: ['read_job'], organization: token.organization)
           create(:personal_access_token_granular_scope, personal_access_token: token,
@@ -642,13 +652,13 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       it 'fails to return other users PAT by id' do
-        get api(other_users_path, current_user)
+        get api(other_users_path, personal_access_token: auth_token)
 
         expect(response).to have_gitlab_http_status(:unauthorized)
       end
 
       it 'fails to return PAT because no PAT exists with this id' do
-        get api(invalid_path, current_user)
+        get api(invalid_path, personal_access_token: auth_token)
 
         expect(response).to have_gitlab_http_status(:unauthorized)
       end
@@ -662,7 +672,9 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
   end
 
   describe 'POST /personal_access_tokens/:id/rotate' do
-    let_it_be(:token) { create(:personal_access_token) }
+    let_it_be(:token) { create(:personal_access_token, user: current_user) }
+    let_it_be(:auth_token) { create(:personal_access_token, user: current_user) }
+    let_it_be(:other_user_token) { create(:personal_access_token, user: other_user) }
 
     let(:path) { "/personal_access_tokens/#{token.id}/rotate" }
 
@@ -677,11 +689,11 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
         .with(anything, anything, anything, hash_including(creation_source: PersonalAccessToken::CREATION_SOURCE_API))
         .and_call_original
 
-      post api(path, token.user)
+      post api(path, personal_access_token: auth_token)
     end
 
     it "rotates user's own token", :freeze_time do
-      post api(path, token.user)
+      post api(path, personal_access_token: auth_token)
 
       expect(response).to have_gitlab_http_status(:ok)
       expect(json_response['token']).not_to eq(token.token)
@@ -692,7 +704,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       it "rotates user's own token", :freeze_time do
         expiry_date = Date.today + 1.month
 
-        post(api(path, token.user), params: { expires_at: expiry_date })
+        post(api(path, personal_access_token: auth_token), params: { expires_at: expiry_date })
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['token']).not_to eq(token.token)
@@ -702,15 +714,34 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
     context 'when the token is granular' do
       it 'carries over granular_scopes to the new token and resolves its project_id' do
-        project = create(:project)
-        granular_token = create(:granular_pat, permissions: ['read_job'],
+        granular_token = create(:granular_pat, user: current_user, permissions: ['read_job'],
           boundary: ::Authz::Boundary.for(project))
 
-        post api("/personal_access_tokens/#{granular_token.id}/rotate", granular_token.user)
+        post api("/personal_access_tokens/#{granular_token.id}/rotate", personal_access_token: token)
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['granular_scopes']).to contain_exactly(
           a_hash_including('permissions' => ['read_job'], 'project_id' => project.id, 'group_id' => nil)
+        )
+      end
+    end
+
+    context "when an administrator rotates another user's impersonation token", :enable_admin_mode do
+      let(:impersonation_token) { create(:personal_access_token, :impersonation, user: other_user) }
+
+      it 'creates an impersonation token with the requested expiry', :freeze_time do
+        expiry_date = Date.today + 1.month
+
+        post api("/personal_access_tokens/#{impersonation_token.id}/rotate", admin_user, admin_mode: true),
+          params: { expires_at: expiry_date }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(impersonation_token.reload).to be_revoked
+        expect(PersonalAccessToken.find(json_response['id'])).to have_attributes(
+          impersonation: true,
+          user: other_user,
+          organization: impersonation_token.organization,
+          expires_at: expiry_date
         )
       end
     end
@@ -722,7 +753,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
       context 'when expiry is not defined' do
         it "rotates user's own token with no expiration", :freeze_time do
-          post(api(path, token.user))
+          post(api(path, personal_access_token: auth_token))
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['token']).not_to eq(token.token)
@@ -733,8 +764,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
     context 'without permission' do
       it 'returns an error message' do
-        another_user = create(:user)
-        post api(path, another_user)
+        post api(path, personal_access_token: other_user_token)
 
         expect(response).to have_gitlab_http_status(:unauthorized)
       end
@@ -750,7 +780,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       it 'returns the same error message' do
-        post api(path, token.user)
+        post api(path, personal_access_token: auth_token)
 
         expect(response).to have_gitlab_http_status(:bad_request)
         expect(json_response['message']).to eq("400 Bad request - #{error_message}")
@@ -762,8 +792,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
       context 'for non-admin user' do
         it 'returns unauthorized' do
-          user = create(:user)
-          post api(invalid_path, user)
+          post api(invalid_path, personal_access_token: other_user_token)
 
           expect(response).to have_gitlab_http_status(:unauthorized)
         end
@@ -771,8 +800,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
       context 'for admin user', :enable_admin_mode do
         it 'returns not found' do
-          admin = create(:admin)
-          post api(invalid_path, admin)
+          post api(invalid_path, admin_user)
 
           expect(response).to have_gitlab_http_status(:not_found)
         end
@@ -781,28 +809,27 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
   end
 
   describe 'DELETE /personal_access_tokens/:id' do
-    let_it_be(:current_user) { create(:user) }
-    let_it_be(:token1) { create(:personal_access_token) }
+    let_it_be(:token1) { create(:personal_access_token, user: other_user) }
 
     let(:path) { "/personal_access_tokens/#{token1.id}" }
 
     context 'when current_user is an administrator', :enable_admin_mode do
-      let_it_be(:admin_user) { create(:admin) }
       let_it_be(:admin_token) { create(:personal_access_token, user: admin_user) }
+      let_it_be(:admin_auth_token) { create(:personal_access_token, user: admin_user) }
       let_it_be(:admin_path) { "/personal_access_tokens/#{admin_token.id}" }
       let_it_be(:admin_read_only_token) do
         create(:personal_access_token, scopes: ['read_repository'], user: admin_user)
       end
 
       it 'revokes a different users token' do
-        delete api(path, admin_user)
+        delete api(path, personal_access_token: admin_token)
 
         expect(response).to have_gitlab_http_status(:no_content)
         expect(token1.reload.revoked?).to be true
       end
 
       it 'revokes their own token' do
-        delete api(admin_path, admin_user)
+        delete api(admin_path, personal_access_token: admin_auth_token)
 
         expect(response).to have_gitlab_http_status(:no_content)
       end
@@ -816,6 +843,7 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
 
     context 'when current_user is not an administrator' do
       let_it_be(:user_token) { create(:personal_access_token, user: current_user) }
+      let_it_be(:auth_token) { create(:personal_access_token, user: current_user) }
       let_it_be(:user_token_path) { "/personal_access_tokens/#{user_token.id}" }
       let_it_be(:token_impersonated) { create(:personal_access_token, impersonation: true, user: current_user) }
 
@@ -826,19 +854,19 @@ RSpec.describe API::PersonalAccessTokens, :aggregate_failures, feature_category:
       end
 
       it 'fails revokes a different users token' do
-        delete api(path, current_user)
+        delete api(path, personal_access_token: user_token)
 
         expect(response).to have_gitlab_http_status(:bad_request)
       end
 
       it 'revokes their own token' do
-        delete api(user_token_path, current_user)
+        delete api(user_token_path, personal_access_token: auth_token)
 
         expect(response).to have_gitlab_http_status(:no_content)
       end
 
       it 'cannot revoke impersonation token' do
-        delete api("/personal_access_tokens/#{token_impersonated.id}", current_user)
+        delete api("/personal_access_tokens/#{token_impersonated.id}", personal_access_token: user_token)
 
         expect(response).to have_gitlab_http_status(:bad_request)
       end

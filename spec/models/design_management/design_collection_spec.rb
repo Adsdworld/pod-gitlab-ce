@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe DesignManagement::DesignCollection do
+RSpec.describe DesignManagement::DesignCollection, feature_category: :design_management do
   include DesignManagementTestHelpers
   using RSpec::Parameterized::TableSyntax
 

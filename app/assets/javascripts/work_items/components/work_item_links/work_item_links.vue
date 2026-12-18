@@ -67,7 +67,6 @@ export default {
           id: this.issuableGid,
           pageSize: DEFAULT_PAGE_SIZE_CHILD_ITEMS,
           endCursor: '',
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -77,7 +76,9 @@ export default {
         return !this.issuableId;
       },
       error(e) {
-        this.error = e.message || this.$options.i18n.fetchError;
+        this.error =
+          e.message ||
+          s__('WorkItem|Something went wrong when fetching child items. Please refresh this page.');
       },
       result() {
         if (this.hasNextPage && this.children.length === 0) {
@@ -217,19 +218,6 @@ export default {
       }
     },
   },
-  i18n: {
-    title: s__('WorkItem|Child items'),
-    fetchError: s__(
-      'WorkItem|Something went wrong when fetching child items. Please refresh this page.',
-    ),
-    emptyStateMessage: s__(
-      'WorkItem|No child items are currently assigned. Use child items to break down this issue into smaller parts.',
-    ),
-    addChildButtonLabel: s__('WorkItem|Add'),
-    addChildOptionLabel: s__('WorkItem|Existing task'),
-    createChildOptionLabel: s__('WorkItem|New task'),
-    noChildItemsOpen: s__('WorkItem|No child items are currently open.'),
-  },
   FORM_TYPES,
   WORKITEM_LINKS_METADATA_LOCALSTORAGEKEY,
 };
@@ -239,7 +227,7 @@ export default {
   <crud-component
     ref="workItemsLinks"
     :anchor-id="widgetName"
-    :title="$options.i18n.title"
+    :title="s__('WorkItem|Child items')"
     icon="work-item-task"
     :count="childrenCountLabel"
     :is-loading="isLoading && !fetchNextPageInProgress"
@@ -252,7 +240,7 @@ export default {
         v-if="canUpdate && canAddTask"
         placement="bottom-end"
         size="small"
-        :toggle-text="$options.i18n.addChildButtonLabel"
+        :toggle-text="s__('WorkItem|Add')"
         data-testid="toggle-form"
       >
         <gl-disclosure-dropdown-item
@@ -260,7 +248,7 @@ export default {
           @action="showAddForm($options.FORM_TYPES.create)"
         >
           <template #list-item>
-            {{ $options.i18n.createChildOptionLabel }}
+            {{ s__('WorkItem|New task') }}
           </template>
         </gl-disclosure-dropdown-item>
         <gl-disclosure-dropdown-item
@@ -268,7 +256,7 @@ export default {
           @action="showAddForm($options.FORM_TYPES.add)"
         >
           <template #list-item>
-            {{ $options.i18n.addChildOptionLabel }}
+            {{ s__('WorkItem|Existing task') }}
           </template>
         </gl-disclosure-dropdown-item>
       </gl-disclosure-dropdown>
@@ -286,7 +274,11 @@ export default {
     </template>
 
     <template v-if="isChildrenEmpty && !error" #empty>
-      {{ $options.i18n.emptyStateMessage }}
+      {{
+        s__(
+          'WorkItem|No child items are currently assigned. Use child items to break down this issue into smaller parts.',
+        )
+      }}
     </template>
 
     <template #form>
@@ -342,7 +334,7 @@ export default {
         class="gl-text-subtle"
         data-testid="work-item-no-child-items-open"
       >
-        {{ $options.i18n.noChildItemsOpen }}
+        {{ s__('WorkItem|No child items are currently open.') }}
       </div>
     </template>
   </crud-component>

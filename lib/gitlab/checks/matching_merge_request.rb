@@ -48,9 +48,7 @@ module Gitlab
 
         increment_attempt_count
 
-        if !before && after
-          increment_stale_secondary_count
-        end
+        increment_stale_secondary_count if !before && after
       end
 
       def increment_attempt_count

@@ -17,9 +17,7 @@ class KeyRestrictionValidator < ActiveModel::EachValidator
   end
 
   def validate_each(record, attribute, value)
-    unless valid_restriction?(value)
-      record.errors.add(attribute, "must be #{supported_sizes_message}")
-    end
+    record.errors.add(attribute, "must be #{supported_sizes_message}") unless valid_restriction?(value)
   end
 
   private

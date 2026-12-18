@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['CiJobArtifact'] do
+RSpec.describe GitlabSchema.types['CiJobArtifact'], feature_category: :job_artifacts do
   it 'has the correct fields' do
     expected_fields = [:id, :download_path, :file_type, :name, :size, :expire_at, :expired]
 

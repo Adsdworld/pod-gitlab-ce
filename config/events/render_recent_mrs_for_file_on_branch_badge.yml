@@ -9,7 +9,7 @@ identifiers:
 additional_properties:
   value:
     description: Number of matching MRs shown in the badge
-product_group: source_code
+product_group: change_record
 product_categories:
 - source_code_management
 milestone: '18.0'

@@ -35,7 +35,18 @@ module Users
       assignees = noteable.respond_to?(:assignees) ? noteable.assignees.to_a : []
       reviewers = noteable.respond_to?(:reviewers) ? noteable.reviewers.to_a : []
 
-      [assignees, reviewers].flat_map { |users| sorted(users & participants) }
+      [assignees, reviewers].flat_map do |users|
+        sorted(users.select { |user| participants.include?(user) || ai_service_account_can_read_noteable?(user) })
+      end
+    end
+
+    # @param user [User]
+    # @return [Boolean]
+    # @note Participants leave out AI service accounts outside an agent session, because their
+    #   composite identity has no human user to check, so this checks the account's own access.
+    def ai_service_account_can_read_noteable?(user)
+      user.composite_ai_service_account? &&
+        Ability.allowed?(user, :"read_#{noteable.to_ability_name}", noteable, composite_identity_check: false)
     end
 
     def participants_in_noteable

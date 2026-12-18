@@ -37,6 +37,29 @@ RSpec.describe Backup::Manager, feature_category: :backup_restore do
     FileUtils.rm_rf(backup_path)
   end
 
+  describe '#find_task' do
+    it 'finds the default backup tasks by their registered IDs', :aggregate_failures do
+      {
+        'db' => Backup::Tasks::Database,
+        'repositories' => Backup::Tasks::Repositories,
+        'uploads' => Backup::Tasks::Uploads,
+        'builds' => Backup::Tasks::Builds,
+        'artifacts' => Backup::Tasks::Artifacts,
+        'pages' => Backup::Tasks::Pages,
+        'lfs' => Backup::Tasks::Lfs,
+        'terraform_state' => Backup::Tasks::TerraformState,
+        'registry' => Backup::Tasks::Registry,
+        'packages' => Backup::Tasks::Packages,
+        'ci_secure_files' => Backup::Tasks::CiSecureFiles,
+        'agent_plan_content' => Backup::Tasks::AgentPlanContent,
+        'ci_catalog_bundles' => Backup::Tasks::CiCatalogBundles,
+        'external_diffs' => Backup::Tasks::ExternalDiffs
+      }.each do |id, task_class|
+        expect(manager.find_task(id)).to be_a(task_class)
+      end
+    end
+  end
+
   describe '#run_create_task' do
     describe 'other task' do
       let(:terraform_state) do

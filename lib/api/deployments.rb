@@ -19,7 +19,12 @@ module API
     end
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'List all project deployments' do
-        detail 'Lists all deployments in a project.'
+        detail 'Lists all deployments in a project. Some filters, sort orders, and statuses work only in certain ' \
+          'combinations. Returns `400 Bad Request` when a request filters by `updated_after` or `updated_before` ' \
+          'without `order_by=updated_at`, filters by `finished_after` or `finished_before` without both ' \
+          '`order_by=finished_at` and `status=success`, sets `order_by=finished_at` without filtering by ' \
+          '`finished_after`, `finished_before`, or a `status` of `success`, `failed`, or `canceled`, or combines ' \
+          '`updated_after` or `updated_before` with `finished_after` or `finished_before`.'
         success Entities::Deployment
         failure [
           { code: 400, message: 'Bad request' },
@@ -87,7 +92,8 @@ module API
       end
 
       desc 'Retrieve a deployment' do
-        detail 'Retrieves a specified deployment.'
+        detail 'Retrieves a specified deployment. When multiple approval rules are configured, the response ' \
+          'includes the `approval_summary` property.'
         success Entities::DeploymentExtended
         failure [
           { code: 401, message: 'Unauthorized' },
@@ -111,7 +117,8 @@ module API
       end
 
       desc 'Create a deployment' do
-        detail 'Creates a deployment.'
+        detail 'Creates a deployment. The response includes the `approvals` and `pending_approval_count` ' \
+          'properties.'
         success Entities::DeploymentExtended
         failure [
           { code: 400, message: 'Bad request' },
@@ -153,15 +160,16 @@ module API
         authorize!(:create_environment, user_project)
 
         render_api_error!({ sha: ["The commit does not exist"] }, 400) unless user_project.commit(declared_params[:sha])
-        render_api_error!({ ref: ["The branch or tag does not exist"] }, 400) unless user_project.commit(declared_params[:ref])
+
+        unless user_project.commit(declared_params[:ref])
+          render_api_error!({ ref: ["The branch or tag does not exist"] }, 400)
+        end
 
         environment = user_project
           .environments
           .find_or_create_by_name(params[:environment])
 
-        unless environment.persisted?
-          render_validation_error!(environment)
-        end
+        render_validation_error!(environment) unless environment.persisted?
 
         authorize!(:create_deployment, environment)
 
@@ -178,7 +186,8 @@ module API
       end
 
       desc 'Update a deployment' do
-        detail 'Updates a specified deployment.'
+        detail 'Updates a specified deployment. The response includes the `approvals` and ' \
+          '`pending_approval_count` properties.'
         success Entities::DeploymentExtended
         failure [
           { code: 400, message: 'Bad request' },
@@ -202,9 +211,7 @@ module API
 
         authorize!(:update_deployment, deployment)
 
-        if deployment.deployable
-          forbidden!('Deployments created using GitLab CI can not be updated using the API')
-        end
+        forbidden!('Deployments created using GitLab CI can not be updated using the API') if deployment.deployable
 
         service = ::Deployments::UpdateService.new(deployment, declared_params)
 
@@ -236,21 +243,20 @@ module API
 
         deployment = user_project.deployments.find(params[:deployment_id])
 
-        authorize!(:destroy_deployment, deployment)
+        authorize!(:delete_deployment, deployment)
 
         destroy_conditionally!(deployment) do
           result = ::Ci::Deployments::DestroyService.new(user_project, current_user).execute(deployment)
 
-          if result[:status] == :error
-            render_api_error!(result[:message], result[:http_status] || 400)
-          end
+          render_api_error!(result[:message], result[:http_status] || 400) if result[:status] == :error
         end
       end
 
       helpers Helpers::MergeRequestsHelpers
 
       desc 'List all merge requests associated with a deployment' do
-        detail 'Lists all merge requests shipped with a specified deployment.'
+        detail 'Lists all merge requests shipped with a specified deployment. Not all deployments can be ' \
+          'associated with merge requests.'
         success Entities::MergeRequestBasic
         failure [
           { code: 401, message: 'Unauthorized' },

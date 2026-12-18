@@ -1,6 +1,6 @@
 ---
 stage: Application Security Testing
-group: Static Analysis
+group: Code Scanning
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Analyze
 description: Vulnerability analysis and evaluation.
@@ -30,10 +30,10 @@ You should conduct vulnerability analysis according to a risk assessment framewo
 already using a risk assessment framework, consider the following:
 
 - [SANS Institute Vulnerability Management Framework](https://www.sans.org/blog/the-vulnerability-assessment-framework/)
-- [OWASP Threat and Safeguard Matrix (TaSM)](https://owasp.org/www-project-threat-and-safeguard-matrix/)
+- [OWASP Threat and Safeguard Matrix (TaSM)](https://owasp.org/projects/threat-and-safeguard-matrix-tasm)
 
 If available, use the
-[Security Analyst Agent](../../duo_agent_platform/agents/foundational_agents/security_analyst_agent.md)
+[Security Analyst Agent](../security_analyst_agent.md)
 to accelerate your vulnerability analysis. The agent efficiently triages, assesses, and remediates
 security findings by providing insights, risk assessments, and remediation guidance.
 

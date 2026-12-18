@@ -20,9 +20,7 @@ module Gitlab
             @context = context
             @parent = parent
 
-            unless @context.key?(@key)
-              raise StandardError, 'Invalid entry key!'
-            end
+            raise StandardError, 'Invalid entry key!' unless @context.key?(@key)
           end
 
           def extensible?

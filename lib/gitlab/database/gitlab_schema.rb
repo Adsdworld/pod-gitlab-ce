@@ -43,6 +43,15 @@ module Gitlab
       }.freeze
 
       def self.table_schema(name)
+        memo = @table_schema_memo ||= Concurrent::Map.new
+        memo.compute_if_absent(name) { find_table_schema(name) }
+      end
+
+      def self.clear_memoization!
+        @table_schema_memo = nil
+      end
+
+      def self.find_table_schema(name)
         schema_name, table_name = name.split('.', 2) # Strip schema name like: `public.`
 
         # Most of names do not have schemas, ensure that this is table
@@ -73,10 +82,11 @@ module Gitlab
 
         nil
       end
+      private_class_method :find_table_schema
 
       def self.table_schema!(name)
         # rubocop:disable Gitlab/DocumentationLinks/HardcodedUrl
-        self.table_schema(name) || raise(
+        table_schema(name) || raise(
           UnknownSchemaError,
           "Could not find gitlab schema for table #{name}: Any new or deleted tables must be added to the database dictionary. " \
           "Use `bin/rake gitlab:db:dictionary:generate` to create a new dictionary file. " \
@@ -137,11 +147,11 @@ module Gitlab
       end
 
       def self.views_and_tables_to_schema
-        @views_and_tables_to_schema ||= self.tables_to_schema.merge(self.views_to_schema)
+        @views_and_tables_to_schema ||= tables_to_schema.merge(views_to_schema)
       end
 
       def self.deleted_views_and_tables_to_schema
-        @deleted_views_and_tables_to_schema ||= self.deleted_tables_to_schema.merge(self.deleted_views_to_schema)
+        @deleted_views_and_tables_to_schema ||= deleted_tables_to_schema.merge(deleted_views_to_schema)
       end
 
       def self.deleted_tables_to_schema
@@ -161,7 +171,7 @@ module Gitlab
       end
 
       def self.schema_names
-        @schema_names ||= self.views_and_tables_to_schema.values.to_set
+        @schema_names ||= views_and_tables_to_schema.values.to_set
       end
     end
   end

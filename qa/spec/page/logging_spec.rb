@@ -5,7 +5,7 @@ require 'capybara/dsl'
 RSpec.describe QA::Support::Page::Logging do
   let(:page) { double.as_null_object }
   let(:logger) { Gitlab::QA::TestLogger.logger(level: ::Logger::DEBUG, source: 'E2E Tests') }
-  let(:page_class) { class_double('QA::Page::TestPage') }
+  let(:page_class) { class_double(QA::Page::Base) }
 
   before do
     allow(QA::Runtime::Logger).to receive(:logger).and_return(logger)
@@ -97,6 +97,16 @@ RSpec.describe QA::Support::Page::Logging do
   it 'logs fill_element' do
     expect { subject.fill_element(:element, 'foo') }
       .to output(/filling :element with "foo"/).to_stdout_from_any_process
+  end
+
+  it 'masks the 2FA code in fill_element' do
+    expect { subject.fill_element('two-fa-code-field', '123456') }
+      .to output(/filling :two-fa-code-field with "\*\*\*\*\*"/).to_stdout_from_any_process
+  end
+
+  it 'masks the 2FA registration code in fill_element' do
+    expect { subject.fill_element('pin-code-field', '123456') }
+      .to output(/filling :pin-code-field with "\*\*\*\*\*"/).to_stdout_from_any_process
   end
 
   it 'logs has_element?' do

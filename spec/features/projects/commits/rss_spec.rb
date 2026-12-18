@@ -33,7 +33,7 @@ RSpec.describe 'Project Commits RSS', feature_category: :source_code_management 
 
     it 'shows the Commits feed link without a feed token' do
       expect(page).to have_link 'Commits feed'
-      expect(page).not_to have_link 'Commits feed', href: /feed_token/
+      expect(page).to have_no_link 'Commits feed', href: /feed_token/
     end
 
     it_behaves_like "an autodiscoverable RSS feed without a feed token"

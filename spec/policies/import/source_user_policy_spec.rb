@@ -14,13 +14,13 @@ RSpec.describe Import::SourceUserPolicy, feature_category: :importers do
       let(:import_source_user) { create(:import_source_user, namespace: user_namespace) }
 
       context 'when user owns the namespace' do
-        it { is_expected.to be_allowed(:admin_import_source_user) }
+        it { expect_allowed(:admin_import_source_user) }
       end
 
       context 'when user does not own the namespace' do
         let(:user) { create(:user) }
 
-        it { is_expected.to be_disallowed(:admin_import_source_user) }
+        it { expect_disallowed(:admin_import_source_user) }
       end
     end
 
@@ -32,7 +32,7 @@ RSpec.describe Import::SourceUserPolicy, feature_category: :importers do
           group.add_owner(user)
         end
 
-        it { is_expected.to be_allowed(:admin_import_source_user) }
+        it { expect_allowed(:admin_import_source_user) }
       end
 
       context 'when user is not an owner of the group' do
@@ -40,7 +40,7 @@ RSpec.describe Import::SourceUserPolicy, feature_category: :importers do
           group.add_maintainer(user)
         end
 
-        it { is_expected.to be_disallowed(:admin_import_source_user) }
+        it { expect_disallowed(:admin_import_source_user) }
       end
     end
   end
@@ -53,37 +53,37 @@ RSpec.describe Import::SourceUserPolicy, feature_category: :importers do
         group.add_owner(user)
       end
 
-      it { is_expected.to be_allowed(:read_import_source_user) }
+      it { expect_allowed(:read_import_source_user) }
 
       context 'when the import source user is neither completed or revoked' do
         let(:import_source_user) { build_stubbed(:import_source_user, :awaiting_approval, namespace: group) }
 
-        it { is_expected.to be_allowed(:read_import_source_user) }
+        it { expect_allowed(:read_import_source_user) }
       end
     end
 
     context 'when user is the user contributions were reassigned to' do
       let(:user) { import_source_user.reassign_to_user }
 
-      it { is_expected.to be_allowed(:read_import_source_user) }
+      it { expect_allowed(:read_import_source_user) }
 
       context 'when the import source user is revoked' do
         let(:import_source_user) { build_stubbed(:import_source_user, :revoked, namespace: group) }
 
-        it { is_expected.to be_allowed(:read_import_source_user) }
+        it { expect_allowed(:read_import_source_user) }
       end
 
       context 'when the import source user is neither completed or revoked' do
         let(:import_source_user) { build_stubbed(:import_source_user, :awaiting_approval, namespace: group) }
 
-        it { is_expected.to be_disallowed(:read_import_source_user) }
+        it { expect_disallowed(:read_import_source_user) }
       end
     end
 
     context 'when user is neither an owner nor the reassign to user' do
       let(:user) { build_stubbed(:user) }
 
-      it { is_expected.to be_disallowed(:read_import_source_user) }
+      it { expect_disallowed(:read_import_source_user) }
     end
   end
 
@@ -93,7 +93,7 @@ RSpec.describe Import::SourceUserPolicy, feature_category: :importers do
     context 'when user is the user contributions were reassigned to' do
       let(:user) { import_source_user.reassign_to_user }
 
-      it { is_expected.to be_allowed(:revoke_placeholder_reassignment) }
+      it { expect_allowed(:revoke_placeholder_reassignment) }
     end
 
     context 'when user is an owner of the namespace' do
@@ -101,7 +101,7 @@ RSpec.describe Import::SourceUserPolicy, feature_category: :importers do
         group.add_owner(user)
       end
 
-      it { is_expected.to be_disallowed(:revoke_placeholder_reassignment) }
+      it { expect_disallowed(:revoke_placeholder_reassignment) }
     end
   end
 end

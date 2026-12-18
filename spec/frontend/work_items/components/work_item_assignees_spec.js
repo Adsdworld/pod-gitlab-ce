@@ -299,7 +299,6 @@ describe('WorkItemAssignees component', () => {
             assigneeIds: [currentUser.id],
           },
         },
-        useWorkItemFeatures: true,
       });
 
       expect(findAssigneeList().props('users')).toHaveLength(1);
@@ -317,6 +316,42 @@ describe('WorkItemAssignees component', () => {
 
       expect(findAssigneeList().props('users')).toHaveLength(1);
       expect(findAssigneeList().props('users')[0].id).toBe(currentUser.id);
+    });
+  });
+
+  describe('when single assignee is allowed', () => {
+    it('correctly updates the selected user when changing assignee', async () => {
+      const [first, second] = cloneDeep(
+        projectMembersAutocompleteResponseWithCurrentUser.data.namespace.users,
+      );
+
+      createComponent({ workItemId: newWorkItemId('task'), assignees: [] });
+      showDropdown();
+      await waitForPromises();
+
+      findSidebarDropdownWidget().vm.$emit('update-value', first.id);
+      await nextTick();
+
+      expect(
+        findAssigneeList()
+          .props('users')
+          .map(({ id }) => id),
+      ).toEqual([first.id]);
+
+      findSidebarDropdownWidget().vm.$emit('update-value', second.id);
+      await nextTick();
+
+      expect(
+        findAssigneeList()
+          .props('users')
+          .map(({ id }) => id),
+      ).toEqual([second.id]);
+
+      const draftAssigneeIds = wrapper
+        .emitted('update-widget-draft')
+        .map(([{ assignees }]) => assignees.map(({ id }) => id));
+
+      expect(draftAssigneeIds).toEqual([[first.id], [second.id]]);
     });
   });
 

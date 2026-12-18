@@ -22,10 +22,23 @@ Each item links to the section with details.
 - [Condition names](#name-conditions-for-what-they-check) describe what the condition checks, and `can?(:read_project)` is [not used as a membership check](#do-not-use-canread_project-as-a-membership-check).
 - [Custom roles](#custom-roles) are checked when a cascade (one permission enabling another), name, or permission is removed or changed.
 - [Enforcement](#where-to-enforce) uses the policy in every entry point, including services and finders, unless an [exception](authorizations.md#exceptions) applies. Listing and fetching a resource check the same permission.
+- [Permission mismatches](#treat-permission-mismatches-as-blocking) between the user and token checks, between resources, or between entry points are blocking.
 - [Granular tokens](#granular-token-authorization) are declared or explicitly opted out for every new endpoint.
 - [GraphQL authorization](#graphql-authorization) is on the type where possible, rather than on individual fields.
 - [Specs](#testing) cover every policy change, with real memberships and settings instead of stubs.
-- [`Gitlab/Authz` cops](#automated-checks) are not disabled. Any unavoidable disable is approved by the Authorization team.
+- [`Gitlab/Authz` cops](#automated-checks) are not disabled, inline or in a to-do file. Fix the permission check instead.
+
+## Treat permission mismatches as blocking
+
+A permission is hard to change after it ships.
+Narrowing it breaks access that users and tokens rely on, and widening it grants access they did not have before.
+Treat these findings as blocking, even when the data seems low-risk:
+
+- A granular token check that names a different permission from the user check. See [Match the permission to the action](#match-the-permission-to-the-action).
+- A permission borrowed from a different resource. See [Reuse before adding](#reuse-before-adding).
+- Entry points for the same resource that check different permissions. See [Where to enforce](#where-to-enforce).
+
+When no existing permission fits the resource, propose the one that should exist instead of using the closest one.
 
 ## Role YAML files are the source of truth
 
@@ -102,6 +115,9 @@ See [Avoiding resource boundaries in permission names](conventions.md#avoiding-r
 
 Search for an existing permission before you add one, and do not reuse one permission for different meanings.
 See [Introducing new permissions](conventions.md#introducing-new-permissions).
+
+Reuse a permission only when the subject and action are the same.
+For example, do not check `read_pipeline` to read security scan results.
 
 ### Describe what the permission gates
 
@@ -478,6 +494,8 @@ See [Avoid cascading permissions through intermediate abilities](#avoid-cascadin
 - Keep the decision in the policy.
   Do not re-implement it in controllers, helpers, or views, because the copy can drift and bypass the policy.
 - Enforce in services and finders too, and use the same permission across REST, GraphQL, and controllers.
+  When a merge request adds or changes a permission check, find the other entry points that serve the same resource and compare them.
+  Granular token permissions must also match between REST `route_setting :authorization` and GraphQL `authorize_granular_token`.
   For guidance on where to check, see [Where should permissions be checked?](authorizations.md).
 - Use the same permission to list a resource and to fetch one by ID.
   If they differ, a resource can appear in a list but return "not found" when fetched, or the other way around.
@@ -532,19 +550,39 @@ For the structure, see the [testing guidelines](testing_guidelines.md).
   use `stub_permissions(read_code: false)` instead of building the setup that permission needs.
   This helper does not stub checks on other subjects, such as `@user.can?(:read_code, project)`.
   Never stub the permission under test.
+- Outside policy specs, when no real role produces the state under test, use
+  `stub_ability(user, project, read_code: false)` instead of stubbing `Ability.allowed?` by hand.
+  It stubs only the given user, subject, and permissions, runs the real policy for every other check,
+  and raises when the subject's policy does not define the permission.
+  It also covers `can?` in views, controllers, and services, which call `Ability.allowed?`.
 
 ## Automated checks
 
-Several rules on this page are enforced by RuboCop cops under `Gitlab/Authz/`: `RoleCheckInRule`, `AvoidHighestRoleUsage`, `DisallowAbilityAllowed`, `EnableInBasePolicy`, `ConditionScope`, `PermissionCheck`, and `UsePolicyHelpers`.
+Several rules on this page are enforced by RuboCop cops under `Gitlab/Authz/`.
+The cops are in `rubocop/cop/gitlab/authz/`.
 
-Do not disable these cops, either inline with `# rubocop:disable` or by adding an exclusion under `.rubocop_todo/gitlab/authz/`.
-If a disable cannot be avoided, a member of the Authorization team must approve it.
-Danger posts a comment asking the author to request an `~authorization` review when an MR adds one.
+Do not disable any `Gitlab/Authz/*` cop, either inline with `# rubocop:disable`
+or by adding an exclusion under `.rubocop_todo/gitlab/authz/`.
+Instead, check a granular permission for the code you are changing, and add one if none exists.
+
+- Exception: a permission check moved unchanged from another file can keep the disable it already had.
+- Exception: the MR that adds a new cop can add that cop's to-do file.
+- Exception: a REST endpoint can [defer granular token authorization](granular_access/rest_api_implementation_guide.md#deferring-granular-token-authorization)
+  by disabling `Gitlab/Authz/AvoidGranularTokenTodo` on its `todo: true` marker.
+  Check that the `-- reason` links to an open work item that tracks choosing the permission.
+
+When you review an MR that adds a disable or an exclusion:
+
+- Comment on each one and check its `-- reason`, even when another review is already requested.
+- Treat a reason that points to existing code as invalid.
+  For example, "matches the existing check", "mirrors the other service", or "the same permission is used elsewhere".
+  Each new use of a coarse permission adds to the work of replacing it.
+- Suggest the granular permission the code should check.
+  If none exists, suggest adding one for the code that the MR changes, and a follow-up issue to move the other call sites to it.
+
+Almost every disable has a fix.
+A member of the Authorization team must approve the rare one that does not.
+
+Danger also posts a comment asking the author to request an `~authorization` review
+when an MR adds a disable or an exclusion.
 It skips draft MRs.
-
-"The same permission is used elsewhere" is not a valid reason to disable a cop.
-Enforcement points should check granular permissions, and each new use of a coarse permission adds to the work of replacing it.
-Instead:
-
-1. Add a granular permission for the code you are changing, and check that permission.
-1. Open a follow-up issue to move the other call sites to granular permissions.

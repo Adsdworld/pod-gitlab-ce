@@ -42,7 +42,7 @@ module Awardable
 
     # Order votes by emoji, optional sort order param `descending` defaults to true
     def order_votes(emoji_names, direction, base_class_name = base_class.name, awardable_id_column = :id)
-      awardable_table = self.arel_table
+      awardable_table = arel_table
       awards_table = AwardEmoji.arel_table
 
       join_clause = awardable_table
@@ -64,7 +64,7 @@ module Awardable
 
       emoji_name = opts[:name]
       base_class_name = opts[:base_class_name] || base_class.name
-      awardable_id_column = opts[:awardable_id_column] || self.arel_table[:id]
+      awardable_id_column = opts[:awardable_id_column] || arel_table[:id]
 
       inner_query =
         award_emoji_table

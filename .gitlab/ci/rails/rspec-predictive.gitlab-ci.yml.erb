@@ -40,7 +40,7 @@ dont-interrupt-me:
       when: manual
       allow_failure: true
 
-.base-predictive:
+.base-predictive-needs-without-assets:
   needs:
   <% if repo_from_artifacts %>
     - pipeline: $PARENT_PIPELINE_ID
@@ -51,9 +51,13 @@ dont-interrupt-me:
     - pipeline: $PARENT_PIPELINE_ID
       job: retrieve-tests-metadata
     - pipeline: $PARENT_PIPELINE_ID
-      job: compile-test-assets
-    - pipeline: $PARENT_PIPELINE_ID
       job: rspec-predictive:pipeline-generate
+
+.base-predictive:
+  needs:
+    - !reference [.base-predictive-needs-without-assets, needs]
+    - pipeline: $PARENT_PIPELINE_ID
+      job: compile-test-assets
   rules:
     - when: always
   variables:
@@ -82,6 +86,7 @@ rspec migration predictive:
   extends:
     - .base-rspec-predictive
     - .rspec-base-migration
+  needs: !reference [.base-predictive-needs-without-assets, needs]
 <% if rspec_files_per_test_level.dig(:migration, :parallelization) > 1 %>
   parallel: <%= rspec_files_per_test_level.dig(:migration, :parallelization) %>
 <% end %>
@@ -92,6 +97,7 @@ rspec background_migration predictive:
   extends:
     - .base-rspec-predictive
     - .rspec-base-migration
+  needs: !reference [.base-predictive-needs-without-assets, needs]
 <% if rspec_files_per_test_level.dig(:background_migration, :parallelization) > 1 %>
   parallel: <%= rspec_files_per_test_level.dig(:background_migration, :parallelization) %>
 <% end %>
@@ -171,6 +177,7 @@ rspec-ee migration predictive:
   extends:
     - .base-rspec-ee-predictive
     - .rspec-base-migration
+  needs: !reference [.base-predictive-needs-without-assets, needs]
 <% if rspec_files_per_test_level.dig(:migration, :parallelization) > 1 %>
   parallel: <%= rspec_files_per_test_level.dig(:migration, :parallelization) %>
 <% end %>
@@ -181,6 +188,7 @@ rspec-ee background_migration predictive:
   extends:
     - .base-rspec-ee-predictive
     - .rspec-base-migration
+  needs: !reference [.base-predictive-needs-without-assets, needs]
 <% if rspec_files_per_test_level.dig(:background_migration, :parallelization) > 1 %>
   parallel: <%= rspec_files_per_test_level.dig(:background_migration, :parallelization) %>
 <% end %>
@@ -217,6 +225,29 @@ rspec-ee system predictive:
 <% end %>
 <% end %>
 
+<% %i[unit integration system].each do |test_level| -%>
+<% es9 = rspec_files_per_test_level[:"#{test_level}_es9"] -%>
+<% if es9[:files].size > 0 %>
+rspec-ee <%= test_level %> es9 predictive:
+<% if test_level == :system %>
+  tags:
+    - <%= medium_runner_tag %>
+<% end %>
+  extends:
+    - .rspec-ee-base-pg17-es9
+    - .base-predictive
+  variables:
+    RSPEC_TESTS_FILTER_FILE: "${GLCI_PREDICTIVE_RSPEC_MATCHING_TESTS_EE_PATH}"
+<% if test_level == :system %>
+  rules:
+    - !reference [.predictive-system-tests-default, rules]
+<% end %>
+<% if es9[:parallelization] > 1 %>
+  parallel: <%= es9[:parallelization] %>
+<% end %>
+<% end %>
+<% end -%>
+
 <% if rspec_files_per_test_level.values.any? { |config| config[:files].size > 0 } %>
 rspec-ee-predictive-artifact-collector:
   stage: post-test
@@ -226,7 +257,7 @@ rspec-ee-predictive-artifact-collector:
   needs:
 <% rspec_files_per_test_level.each do |test_level, config| -%>
 <% if config[:files].size > 0 -%>
-    - job: rspec-ee <%= test_level %> predictive
+    - job: rspec-ee <%= test_level.to_s.sub(/_es9\z/, ' es9') %> predictive
       optional: true
       artifacts: true
 <% end -%>

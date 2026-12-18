@@ -6,7 +6,7 @@ RSpec.describe 'Sourcegraph Content Security Policy', feature_category: :groups_
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :repository, namespace: user.namespace) }
 
-  shared_context 'disable feature' do
+  shared_context 'with feature disabled' do
     before do
       allow(Gitlab::CurrentSettings).to receive(:sourcegraph_enabled).and_return(false)
     end

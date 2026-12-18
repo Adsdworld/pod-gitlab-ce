@@ -5,7 +5,7 @@ require_relative '../../qa_helpers'
 module RuboCop
   module Cop
     module QA
-      # This cop checks for the usage of patterns in QA elements
+      # Checks for the usage of patterns in QA elements
       #
       # @example
       #

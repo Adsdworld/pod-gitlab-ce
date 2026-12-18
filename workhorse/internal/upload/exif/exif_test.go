@@ -1,15 +1,31 @@
 package exif
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"io"
+	"math/rand/v2"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/testhelper"
 )
+
+func TestMain(m *testing.M) {
+	if err := testhelper.BuildExecutables(); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+
+	os.Exit(m.Run())
+}
 
 func TestFileTypeFromSuffix(t *testing.T) {
 	tests := []struct {
@@ -265,4 +281,115 @@ func TestNewCleanerReadingAfterEOF(t *testing.T) {
 	size, err := cleaner.Read(buf)
 	require.Equal(t, 0, size, "The output was already consumed by previous reads")
 	require.Equal(t, io.EOF, err, "We return EOF")
+}
+
+func TestNewGoCleanerWithValidFile(t *testing.T) {
+	input, err := os.Open("testdata/sample_exif.jpg")
+	require.NoError(t, err)
+	defer input.Close()
+
+	cleaner, err := NewGoCleaner(context.Background(), input)
+	require.NoError(t, err)
+	defer cleaner.Close()
+
+	size, err := io.Copy(io.Discard, cleaner)
+	require.NoError(t, err)
+	require.Equal(t, int64(22422), size, "Different size of converted image")
+}
+
+func TestNewGoCleanerWithTIFF(t *testing.T) {
+	input, err := os.Open("testdata/sample_exif.tiff")
+	require.NoError(t, err)
+	defer input.Close()
+
+	cleaner, err := NewGoCleaner(context.Background(), input)
+	require.NoError(t, err)
+	defer cleaner.Close()
+
+	size, err := io.Copy(io.Discard, cleaner)
+	require.NoError(t, err)
+	require.Equal(t, int64(852734), size, "Different size of converted image")
+}
+
+func TestNewGoCleanerWithInvalidFile(t *testing.T) {
+	cleaner, err := NewGoCleaner(context.Background(), strings.NewReader("invalid image"))
+	require.NoError(t, err)
+	defer cleaner.Close()
+
+	_, err = io.Copy(io.Discard, cleaner)
+	require.ErrorIs(t, err, ErrRemovingExif)
+}
+
+func TestFileTypeFromSuffixWithSkipExiftool(t *testing.T) {
+	tests := []struct {
+		name     string
+		goStrip  string
+		filename string
+		expected FileType
+	}{
+		{name: "JPEG without the Go stripper", filename: "a.jpg", expected: TypeUnknown},
+		{name: "JPEG with the Go stripper", goStrip: "1", filename: "a.jpg", expected: TypeJPEG},
+		{name: "TIFF without the Go stripper", filename: "a.tiff", expected: TypeUnknown},
+		{name: "TIFF with the Go stripper", goStrip: "1", filename: "a.tiff", expected: TypeTIFF},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("SKIP_EXIFTOOL", "1")
+			t.Setenv("WORKHORSE_GO_EXIF_STRIP", tc.goStrip)
+
+			require.Equal(t, tc.expected, FileTypeFromSuffix(tc.filename))
+		})
+	}
+}
+
+func TestGoStripEnabled(t *testing.T) {
+	t.Setenv("WORKHORSE_GO_EXIF_STRIP", "")
+	require.False(t, GoStripEnabled())
+
+	t.Setenv("WORKHORSE_GO_EXIF_STRIP", "1")
+	require.True(t, GoStripEnabled())
+}
+
+// largeJPEG returns a JPEG whose stripped output is larger than a pipe buffer.
+func largeJPEG(t *testing.T) []byte {
+	t.Helper()
+
+	rng := rand.New(rand.NewPCG(1, 2))
+	img := image.NewGray(image.Rect(0, 0, 1024, 1024))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(rng.UintN(256))
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, jpeg.Encode(&buf, img, &jpeg.Options{Quality: 100}))
+	require.Greater(t, buf.Len(), 1<<20)
+	return buf.Bytes()
+}
+
+func TestCleanerCloseBeforeEOF(t *testing.T) {
+	cleaners := map[string]func(context.Context, io.ReadSeeker) (io.ReadCloser, error){
+		"exiftool":          NewCleaner,
+		"gitlab-exif-strip": NewGoCleaner,
+	}
+
+	for name, newCleaner := range cleaners {
+		t.Run(name, func(t *testing.T) {
+			cleaner, err := newCleaner(context.Background(), bytes.NewReader(largeJPEG(t)))
+			require.NoError(t, err)
+
+			_, err = io.ReadFull(cleaner, make([]byte, 1024))
+			require.NoError(t, err)
+
+			done := make(chan error, 1)
+			go func() { done <- cleaner.Close() }()
+
+			select {
+			case err := <-done:
+				require.NoError(t, err)
+			case <-time.After(10 * time.Second):
+				require.FailNow(t, "Close did not return after the output was abandoned")
+			}
+		})
+	}
 }

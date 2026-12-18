@@ -116,74 +116,98 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         });
       });
 
-      it('calls websocket API for all pods when namespace is not specified', async () => {
-        await mockResolvers.Query.k8sPods(null, { configuration, namespace: '' }, { client });
+      describe('when namespace is not specified', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sPods(null, { configuration, namespace: '' }, { client });
+        });
 
-        expect(mockInitConnectionFn).toHaveBeenCalledWith({
-          message: {
-            watchId: `k8sPods-all-namespaces`,
-            watchParams: {
-              namespace: '',
-              resource: 'pods',
-              version: 'v1',
+        it('calls websocket API for all pods', () => {
+          expect(mockInitConnectionFn).toHaveBeenCalledWith({
+            message: {
+              watchId: `k8sPods-all-namespaces`,
+              watchParams: {
+                namespace: '',
+                resource: 'pods',
+                version: 'v1',
+              },
             },
-          },
+          });
         });
       });
 
-      it("doesn't call watch API when using websocket", async () => {
-        await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+      describe('when using websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+        });
 
-        expect(CoreV1Api.prototype.listCoreV1NamespacedPod).toHaveBeenCalled();
-        expect(mockPodsListWatcherFn).not.toHaveBeenCalled();
+        it("doesn't call watch API", () => {
+          expect(CoreV1Api.prototype.listCoreV1NamespacedPod).toHaveBeenCalled();
+          expect(mockPodsListWatcherFn).not.toHaveBeenCalled();
+        });
       });
 
       describe('connection status', () => {
-        it('updates connection status to connecting when websocket connection is established', async () => {
-          await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+        describe('when websocket connection is established', () => {
+          beforeEach(async () => {
+            await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+          });
 
-          expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-            configuration,
-            namespace,
-            resourceType: k8sResourceType.k8sPods,
-            status: connectionStatus.connecting,
+          it('updates connection status to connecting', () => {
+            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+              configuration,
+              namespace,
+              resourceType: k8sResourceType.k8sPods,
+              status: connectionStatus.connecting,
+            });
           });
         });
-        it('updates connection status to connected when data event is received', async () => {
-          await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+        describe('when data event is received', () => {
+          beforeEach(async () => {
+            await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
 
-          triggerWebSocketEvent('data', []);
+            triggerWebSocketEvent('data', []);
+          });
 
-          expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-            configuration,
-            namespace,
-            resourceType: k8sResourceType.k8sPods,
-            status: connectionStatus.connected,
+          it('updates connection status to connected', () => {
+            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+              configuration,
+              namespace,
+              resourceType: k8sResourceType.k8sPods,
+              status: connectionStatus.connected,
+            });
           });
         });
-        it('updates connection status to disconnected when error event is received', async () => {
-          await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+        describe('when error event is received', () => {
+          beforeEach(async () => {
+            await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
 
-          triggerWebSocketEvent('error', []);
+            triggerWebSocketEvent('error', []);
+          });
 
-          expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-            configuration,
-            namespace,
-            resourceType: k8sResourceType.k8sPods,
-            status: connectionStatus.disconnected,
+          it('updates connection status to disconnected', () => {
+            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+              configuration,
+              namespace,
+              resourceType: k8sResourceType.k8sPods,
+              status: connectionStatus.disconnected,
+            });
           });
         });
       });
 
-      it('updates cache with the new data when received from websocket', async () => {
-        await mockResolvers.Query.k8sPods(null, { configuration, namespace: '' }, { client });
+      describe('when received from websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sPods(null, { configuration, namespace: '' }, { client });
 
-        triggerWebSocketEvent('data', []);
+          triggerWebSocketEvent('data', []);
+        });
 
-        expect(client.writeQuery).toHaveBeenCalledWith({
-          query: k8sPodsQuery,
-          variables: { configuration, namespace: '' },
-          data: { k8sPods: [] },
+        it('updates cache with the new data', () => {
+          expect(client.writeQuery).toHaveBeenCalledWith({
+            query: k8sPodsQuery,
+            variables: { configuration, namespace: '' },
+            data: { k8sPods: [] },
+          });
         });
       });
 
@@ -215,18 +239,22 @@ describe('~/frontend/environments/graphql/resolvers', () => {
       });
     });
 
-    it('does not watch pods from the cluster_client library when the pods data is not present', async () => {
-      jest.spyOn(CoreV1Api.prototype, 'listCoreV1NamespacedPod').mockImplementation(
-        jest.fn().mockImplementation(() => {
-          return Promise.resolve({
-            items: [],
-          });
-        }),
-      );
+    describe('when the pods data is not present', () => {
+      beforeEach(async () => {
+        jest.spyOn(CoreV1Api.prototype, 'listCoreV1NamespacedPod').mockImplementation(
+          jest.fn().mockImplementation(() => {
+            return Promise.resolve({
+              items: [],
+            });
+          }),
+        );
 
-      await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+        await mockResolvers.Query.k8sPods(null, { configuration, namespace }, { client });
+      });
 
-      expect(mockPodsListWatcherFn).not.toHaveBeenCalled();
+      it('does not watch pods from the cluster_client library', () => {
+        expect(mockPodsListWatcherFn).not.toHaveBeenCalled();
+      });
     });
 
     it('throws an error if the API call fails', async () => {
@@ -293,22 +321,30 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         });
       });
 
-      it("doesn't call watch API when using websocket", async () => {
-        await mockResolvers.Query.k8sServices(null, { configuration, namespace }, { client });
+      describe('when using websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sServices(null, { configuration, namespace }, { client });
+        });
 
-        expect(CoreV1Api.prototype.listCoreV1NamespacedService).toHaveBeenCalled();
-        expect(mockServicesListWatcherFn).not.toHaveBeenCalled();
+        it("doesn't call watch API", () => {
+          expect(CoreV1Api.prototype.listCoreV1NamespacedService).toHaveBeenCalled();
+          expect(mockServicesListWatcherFn).not.toHaveBeenCalled();
+        });
       });
 
-      it('updates cache with the new data when received from websocket', async () => {
-        await mockResolvers.Query.k8sServices(null, { configuration, namespace: '' }, { client });
+      describe('when received from websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sServices(null, { configuration, namespace: '' }, { client });
 
-        triggerWebSocketEvent('data', []);
+          triggerWebSocketEvent('data', []);
+        });
 
-        expect(client.writeQuery).toHaveBeenCalledWith({
-          query: k8sServicesQuery,
-          variables: { configuration, namespace: '' },
-          data: { k8sServices: [] },
+        it('updates cache with the new data', () => {
+          expect(client.writeQuery).toHaveBeenCalledWith({
+            query: k8sServicesQuery,
+            variables: { configuration, namespace: '' },
+            data: { k8sServices: [] },
+          });
         });
       });
 
@@ -340,18 +376,22 @@ describe('~/frontend/environments/graphql/resolvers', () => {
       });
     });
 
-    it('does not watch services from the cluster_client library when the services data is not present', async () => {
-      jest.spyOn(CoreV1Api.prototype, 'listCoreV1NamespacedService').mockImplementation(
-        jest.fn().mockImplementation(() => {
-          return Promise.resolve({
-            items: [],
-          });
-        }),
-      );
+    describe('when the services data is not present', () => {
+      beforeEach(async () => {
+        jest.spyOn(CoreV1Api.prototype, 'listCoreV1NamespacedService').mockImplementation(
+          jest.fn().mockImplementation(() => {
+            return Promise.resolve({
+              items: [],
+            });
+          }),
+        );
 
-      await mockResolvers.Query.k8sServices(null, { configuration, namespace }, { client });
+        await mockResolvers.Query.k8sServices(null, { configuration, namespace }, { client });
+      });
 
-      expect(mockServicesListWatcherFn).not.toHaveBeenCalled();
+      it('does not watch services from the cluster_client library', () => {
+        expect(mockServicesListWatcherFn).not.toHaveBeenCalled();
+      });
     });
 
     it('throws an error if the API call fails', async () => {
@@ -421,26 +461,34 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         });
       });
 
-      it("doesn't call watch API when using websocket", async () => {
-        await mockResolvers.Query.k8sDeployments(null, { configuration, namespace }, { client });
+      describe('when using websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sDeployments(null, { configuration, namespace }, { client });
+        });
 
-        expect(AppsV1Api.prototype.listAppsV1NamespacedDeployment).toHaveBeenCalled();
-        expect(mockDeploymentsListWatcherFn).not.toHaveBeenCalled();
+        it("doesn't call watch API", () => {
+          expect(AppsV1Api.prototype.listAppsV1NamespacedDeployment).toHaveBeenCalled();
+          expect(mockDeploymentsListWatcherFn).not.toHaveBeenCalled();
+        });
       });
 
-      it('updates cache with the new data when received from websocket', async () => {
-        await mockResolvers.Query.k8sDeployments(
-          null,
-          { configuration, namespace: '' },
-          { client },
-        );
+      describe('when received from websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sDeployments(
+            null,
+            { configuration, namespace: '' },
+            { client },
+          );
 
-        triggerWebSocketEvent('data', []);
+          triggerWebSocketEvent('data', []);
+        });
 
-        expect(client.writeQuery).toHaveBeenCalledWith({
-          query: k8sDeploymentsQuery,
-          variables: { configuration, namespace: '' },
-          data: { k8sDeployments: [] },
+        it('updates cache with the new data', () => {
+          expect(client.writeQuery).toHaveBeenCalledWith({
+            query: k8sDeploymentsQuery,
+            variables: { configuration, namespace: '' },
+            data: { k8sDeployments: [] },
+          });
         });
       });
 
@@ -476,18 +524,22 @@ describe('~/frontend/environments/graphql/resolvers', () => {
       });
     });
 
-    it('does not watch deployments from the cluster_client library when the deployments data is not present', async () => {
-      jest.spyOn(AppsV1Api.prototype, 'listAppsV1NamespacedDeployment').mockImplementation(
-        jest.fn().mockImplementation(() => {
-          return Promise.resolve({
-            items: [],
-          });
-        }),
-      );
+    describe('when the deployments data is not present', () => {
+      beforeEach(async () => {
+        jest.spyOn(AppsV1Api.prototype, 'listAppsV1NamespacedDeployment').mockImplementation(
+          jest.fn().mockImplementation(() => {
+            return Promise.resolve({
+              items: [],
+            });
+          }),
+        );
 
-      await mockResolvers.Query.k8sDeployments(null, { configuration, namespace }, { client });
+        await mockResolvers.Query.k8sDeployments(null, { configuration, namespace }, { client });
+      });
 
-      expect(mockDeploymentsListWatcherFn).not.toHaveBeenCalled();
+      it('does not watch deployments from the cluster_client library', () => {
+        expect(mockDeploymentsListWatcherFn).not.toHaveBeenCalled();
+      });
     });
 
     it('throws an error if the API call fails', async () => {
@@ -603,34 +655,42 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         });
       });
 
-      it("doesn't call watch API when using websocket", async () => {
-        await mockResolvers.Query.k8sEvents(
-          null,
-          { configuration, namespace, involvedObjectName },
-          { client },
-        );
+      describe('when using websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sEvents(
+            null,
+            { configuration, namespace, involvedObjectName },
+            { client },
+          );
+        });
 
-        expect(CoreV1Api.prototype.listCoreV1NamespacedEvent).toHaveBeenCalled();
-        expect(mockEventsListWatcherFn).not.toHaveBeenCalled();
+        it("doesn't call watch API", () => {
+          expect(CoreV1Api.prototype.listCoreV1NamespacedEvent).toHaveBeenCalled();
+          expect(mockEventsListWatcherFn).not.toHaveBeenCalled();
+        });
       });
 
-      it('updates cache with the new data when received from websocket', async () => {
-        await mockResolvers.Query.k8sEvents(
-          null,
-          {
-            configuration,
-            namespace,
-            involvedObjectName,
-          },
-          { client },
-        );
+      describe('when received from websocket', () => {
+        beforeEach(async () => {
+          await mockResolvers.Query.k8sEvents(
+            null,
+            {
+              configuration,
+              namespace,
+              involvedObjectName,
+            },
+            { client },
+          );
 
-        triggerWebSocketEvent('data', []);
+          triggerWebSocketEvent('data', []);
+        });
 
-        expect(client.writeQuery).toHaveBeenCalledWith({
-          query: k8sEventsQuery,
-          variables: { configuration, namespace, involvedObjectName },
-          data: { k8sEvents: [] },
+        it('updates cache with the new data', () => {
+          expect(client.writeQuery).toHaveBeenCalledWith({
+            query: k8sEventsQuery,
+            variables: { configuration, namespace, involvedObjectName },
+            data: { k8sEvents: [] },
+          });
         });
       });
     });

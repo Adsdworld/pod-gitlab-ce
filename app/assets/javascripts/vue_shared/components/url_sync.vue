@@ -69,7 +69,7 @@ export default normalizeRender({
       window.addEventListener('popstate', this.handlePopState);
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (!this.useRouter) {
       window.removeEventListener('popstate', this.handlePopState);
     }

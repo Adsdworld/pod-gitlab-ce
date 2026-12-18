@@ -10,6 +10,7 @@ RSpec.describe 'gitlab:clickhouse', click_house: :without_migrations, feature_ca
 
   before(:all) do
     Rake.application.rake_require 'tasks/gitlab/click_house/migration'
+    Rake.application.rake_require 'tasks/gitlab/click_house/schema'
   end
 
   it 'creates and drops the database' do
@@ -34,6 +35,59 @@ RSpec.describe 'gitlab:clickhouse', click_house: :without_migrations, feature_ca
     stub_env('VERSION', 0)
     expect { run_rake_task('gitlab:clickhouse:rollback:main') }.to change { active_schema_migrations_count }.to(0)
       .and output.to_stdout
+  end
+
+  describe 'schema dump after migration', :silence_stdout do
+    let(:migrations_dir) { expand_fixture_path('click_house/migrations/table_creation_with_down_method') }
+    let(:dump_task) { Rake::Task['gitlab:clickhouse:schema:dump:main'] }
+
+    before do
+      allow(ClickHouse::MigrationSupport::Migrator).to receive(:migrations_paths).with(:main)
+        .and_return(migrations_dir)
+      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(dump_task).to receive(:invoke)
+      allow(ClickHouse::SchemaMigrations).to receive(:touch_all)
+    end
+
+    after do
+      unload_click_house_migration_classes(migrations_dir)
+    end
+
+    context 'when ActiveRecord.dump_schema_after_migration is true' do
+      before do
+        allow(ActiveRecord).to receive(:dump_schema_after_migration).and_return(true)
+      end
+
+      it 'touches the schema migration files and dumps the schema', :aggregate_failures do
+        run_rake_task('gitlab:clickhouse:migrate:main')
+
+        expect(ClickHouse::SchemaMigrations).to have_received(:touch_all).with(anything, :main)
+        expect(dump_task).to have_received(:invoke)
+      end
+    end
+
+    context 'when ActiveRecord.dump_schema_after_migration is false' do
+      before do
+        allow(ActiveRecord).to receive(:dump_schema_after_migration).and_return(false)
+      end
+
+      it 'neither touches the schema migration files nor dumps the schema', :aggregate_failures do
+        run_rake_task('gitlab:clickhouse:migrate:main')
+
+        expect(ClickHouse::SchemaMigrations).not_to have_received(:touch_all)
+        expect(dump_task).not_to have_received(:invoke)
+      end
+
+      it 'skips them on rollback as well', :aggregate_failures do
+        run_rake_task('gitlab:clickhouse:migrate:main')
+
+        expect { run_rake_task('gitlab:clickhouse:rollback:main') }
+          .to change { active_schema_migrations_count }.by(-1)
+
+        expect(ClickHouse::SchemaMigrations).not_to have_received(:touch_all)
+        expect(dump_task).not_to have_received(:invoke)
+      end
+    end
   end
 
   context 'when clickhouse database is not configured' do
@@ -184,6 +238,82 @@ RSpec.describe 'gitlab:clickhouse', click_house: :without_migrations, feature_ca
         let(:target_version) { 'invalid' }
 
         it { expect { migration }.to raise_error RuntimeError, 'Invalid format of target version: `VERSION=invalid`' }
+      end
+    end
+
+    describe 'mark_migration_complete:main' do
+      let(:migrations_dirname) { 'migration_with_error' }
+
+      before do
+        allow(ClickHouse::MigrationSupport::Migrator).to receive(:migrations_paths).with(:main)
+          .and_return(migrations_dir)
+        allow(ClickHouse::MigrationSupport::Migrator).to receive(:migrations_paths)
+          .with(:main, include_post_deployment: true)
+          .and_return(migrations_dir)
+      end
+
+      after do
+        unload_click_house_migration_classes(expand_fixture_path(migrations_dir))
+      end
+
+      def mark_complete(version)
+        run_rake_task('gitlab:clickhouse:mark_migration_complete:main', version)
+      end
+
+      it 'records the version so that migrate skips the migration' do
+        expect { mark_complete('1') }.to change { active_schema_migrations_count }.from(0).to(1)
+          .and output(/Successfully marked '1' as complete on ClickHouse database main/).to_stdout
+
+        expect { run_rake_task('gitlab:clickhouse:migrate:main') }.not_to raise_error
+      end
+
+      context 'when the version is only in a later migrations path' do
+        let(:later_migrations_dir) { expand_fixture_path("#{migrations_base_dir}/drop_table") }
+
+        before do
+          allow(ClickHouse::MigrationSupport::Migrator).to receive(:migrations_paths)
+            .with(:main, include_post_deployment: true)
+            .and_return([migrations_dir, later_migrations_dir])
+        end
+
+        it 'records the version' do
+          expect { mark_complete('2') }.to change { active_schema_migrations_count }.from(0).to(1)
+            .and output(/Successfully marked '2' as complete on ClickHouse database main/).to_stdout
+        end
+      end
+
+      context 'when the version is already marked complete' do
+        before do
+          mark_complete('1')
+        end
+
+        # @note Counts without FINAL, because ReplacingMergeTree would collapse a duplicate row and hide it.
+        def schema_migration_rows
+          ClickHouse::Client.select('SELECT COUNT(*) AS count FROM schema_migrations', :main).first['count']
+        end
+
+        it 'does not record it again' do
+          expect { mark_complete('1') }.to not_change { schema_migration_rows }.from(1)
+            .and output(/Migration version '1' is already marked complete on ClickHouse database main/).to_stdout
+        end
+      end
+
+      context 'when no migration has the version' do
+        it 'exits without recording it' do
+          expect { mark_complete('2') }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+            .and not_change { active_schema_migrations_count }
+            .and output(/No ClickHouse migration with version '2' exists for the main database/).to_stdout
+        end
+      end
+
+      where(:version) { [nil, '', '0', '01', 'abc', '1; DROP TABLE schema_migrations'] }
+
+      with_them do
+        it 'exits without recording anything' do
+          expect { mark_complete(version) }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+            .and not_change { active_schema_migrations_count }
+            .and output(/Must give a version argument that is a non-zero integer/).to_stdout
+        end
       end
     end
 

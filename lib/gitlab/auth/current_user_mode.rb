@@ -12,6 +12,7 @@ module Gitlab
 
       NotRequestedError = Class.new(StandardError)
       NonSidekiqEnvironmentError = Class.new(StandardError)
+      NonConsoleEnvironmentError = Class.new(StandardError)
 
       # RequestStore entries
       CURRENT_REQUEST_BYPASS_SESSION_ADMIN_ID_RS_KEY = { res: :current_user_mode, data: :bypass_session_admin_id }.freeze
@@ -56,6 +57,18 @@ module Gitlab
 
         def bypass_session_admin_id
           Gitlab::SafeRequestStore[CURRENT_REQUEST_BYPASS_SESSION_ADMIN_ID_RS_KEY]
+        end
+
+        # @note Forces the cached #admin_mode? result for a user, skipping the admin and session checks.
+        #   Only for debugging in a Rails console, see Ability.debug_context.
+        # @param admin_id [Integer] the user ID
+        # @param value [Boolean] whether admin mode is active
+        # @return [Boolean] the cached value
+        def cache_admin_mode_state(admin_id, value)
+          raise NonConsoleEnvironmentError unless Gitlab::Runtime.console?
+
+          key = { res: :current_user_mode, user: admin_id, method: :admin_mode? }
+          Gitlab::SafeRequestStore[key] = value
         end
 
         def uncache_admin_mode_state(admin_id = nil)

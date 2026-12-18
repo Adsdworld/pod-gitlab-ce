@@ -956,6 +956,15 @@ The logs can answer questions such as:
 > [!note]
 > On GitLab.com, GitLab enables `feature_flag_state_logs` for 20% of requests.
 
+In RSpec, GitLab does not log feature flag states by default.
+If a spec expects `Feature.logged_states` or the `feature_flag_states` log field to contain flag states, add the `:log_feature_flag_states` metadata to the example or group:
+
+```ruby
+it 'logs the flag state', :request_store, :log_feature_flag_states do
+  # ...
+end
+```
+
 #### Search for feature flag states in Kibana
 
 When the state of a feature flag is logged, you can find it in Kibana with the `"json.feature_flag_states": "feature_flag_name:1"` or `"json.feature_flag_states": "feature_flag_name:0"` condition.
@@ -1204,6 +1213,16 @@ For ActiveJob jobs, `{WorkerName}` is the wrapped job class, for example
 `run_sidekiq_jobs_ActionMailer::MailDeliveryJob` or `drop_sidekiq_jobs_ActionMailer::MailDeliveryJob`.
 All emails sent with `deliver_later` run as `ActionMailer::MailDeliveryJob`,
 so these flags affect every email sent this way, across all mailers.
+To hold back only one mailer or one mailer method, use the mailer class name, or `{MailerClass}:{method}`,
+as the worker name in a `run_sidekiq_jobs_` flag. The emails are deferred and sent after the flag is removed.
+There is no `drop_sidekiq_jobs_` equivalent for a single mailer.
+This only holds back emails sent with `deliver_later`, which go through `ActionMailer::MailDeliveryJob`.
+Emails sent with `deliver_now` are delivered right away in the current process.
+Most of them run inside a worker, so pause that worker with its own `run_sidekiq_jobs_` flag instead, for example `run_sidekiq_jobs_EmailsOnPushWorker`.
+A few are sent directly during a web request, and no flag can hold those back.
+A misspelled mailer or method name pauses nothing, so check the Sidekiq logs after setting the flag.
+Deferred email jobs log the mailer and method in the `deferred_mailer` field, for example `Notify:new_note_email`.
+Deferred emails are rescheduled every 5 minutes for as long as the flag stays disabled.
 Deferring jobs can be useful during an incident where contentious behavior from
 worker instances is saturating infrastructure resources (such as database and database connection pool).
 The implementation can be found at [SkipJobs Sidekiq server middleware](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/sidekiq_middleware/skip_jobs.rb).
@@ -1228,6 +1247,22 @@ use a percentage of time rollout. For example:
 # back to running all jobs normally
 /chatops gitlab run feature delete run_sidekiq_jobs_SlowRunningWorker
 ```
+
+To pause one mailer, or one method of a mailer, during an incident:
+
+```shell
+# hold back every email sent by the Notify mailer
+/chatops gitlab run feature set run_sidekiq_jobs_Notify false
+
+# hold back only the new_note_email method of the Notify mailer
+/chatops gitlab run feature set run_sidekiq_jobs_Notify:new_note_email false
+
+# send the held back emails and resume the mailer
+/chatops gitlab run feature delete run_sidekiq_jobs_Notify
+/chatops gitlab run feature delete run_sidekiq_jobs_Notify:new_note_email
+```
+
+A `drop_sidekiq_jobs_ActionMailer::MailDeliveryJob` flag takes precedence and drops the email even when its mailer is paused.
 
 ### Dropping Sidekiq jobs
 

@@ -173,7 +173,9 @@ module Gitlab
         end
 
         def remove_encrypted_attributes!
-          return unless relation_class.respond_to?(:attr_encrypted_encrypted_attributes) && relation_class.attr_encrypted_encrypted_attributes.any?
+          unless relation_class.respond_to?(:attr_encrypted_encrypted_attributes) && relation_class.attr_encrypted_encrypted_attributes.any?
+            return
+          end
 
           relation_class.attr_encrypted_encrypted_attributes.each_key do |key|
             @relation_hash[key.to_s] = nil
@@ -193,13 +195,9 @@ module Gitlab
         end
 
         def imported_object
-          if existing_or_new_object.respond_to?(:importing)
-            existing_or_new_object.importing = true
-          end
+          existing_or_new_object.importing = true if existing_or_new_object.respond_to?(:importing)
 
-          if existing_or_new_object.respond_to?(:imported_from)
-            existing_or_new_object.imported_from = @import_source
-          end
+          existing_or_new_object.imported_from = @import_source if existing_or_new_object.respond_to?(:imported_from)
 
           if @original_users_map.is_a?(Hash) && @original_user.present?
             @original_users_map[existing_or_new_object] = @original_user
@@ -277,7 +275,10 @@ module Gitlab
               hash['group'] = @importable.group
             end
 
-            hash[importable_class_name] = @importable if relation_class.reflect_on_association(importable_class_name.to_sym)
+            if relation_class.reflect_on_association(importable_class_name.to_sym)
+              hash[importable_class_name] = @importable
+            end
+
             hash.delete(importable_column_name)
           end
 
@@ -408,10 +409,7 @@ module Gitlab
           author = @relation_hash.delete('author')
 
           unless @members_mapper.include?(old_author_id)
-            @relation_hash['note'] = "%{note}\n\n %{missing_author_note}" % {
-              note: @relation_hash['note'].presence || '*Blank note*',
-              missing_author_note: missing_author_note(@relation_hash['updated_at'], author['name'])
-            }
+            @relation_hash['note'] = format("%{note}\n\n %{missing_author_note}", note: @relation_hash['note'].presence || '*Blank note*', missing_author_note: missing_author_note(@relation_hash['updated_at'], author['name']))
           end
         end
 

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-# rubocop:disable Rails/SquishedSQLHeredocs -- This gem does not depend on Rails
+# rubocop:disable-next Rails/SquishedSQLHeredocs -- This gem does not depend on Rails
 RSpec.describe Gitlab::Schema::Validation::Sources::SequenceStructureSqlParser, feature_category: :database do
   let(:default_schema_name) { 'public' }
 
@@ -244,4 +244,3 @@ RSpec.describe Gitlab::Schema::Validation::Sources::SequenceStructureSqlParser, 
     end
   end
 end
-# rubocop:enable Rails/SquishedSQLHeredocs

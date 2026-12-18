@@ -13,16 +13,16 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
   let(:package_ids) { packages.map(&:id) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:response) { service.execute }
 
     shared_examples 'returning service response' do |status:, message:, reason: nil|
       it 'returns service response' do
-        subject
+        response
 
-        expect(subject).to be_a(ServiceResponse)
-        expect(subject.status).to eq(status)
-        expect(subject.message).to eq(message)
-        expect(subject.reason).to eq(reason) if reason
+        expect(response).to be_a(ServiceResponse)
+        expect(response.status).to eq(status)
+        expect(response.message).to eq(message)
+        expect(response.reason).to eq(reason) if reason
       end
     end
 
@@ -36,7 +36,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
           expect(::Packages::Maven::Metadata::SyncService).not_to receive(:new)
           expect(::Packages::Npm::CreateMetadataCacheService).not_to receive(:new)
 
-          expect { subject }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
+          expect { response }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
                                   .and change { Packages::PackageFile.pending_destruction.count }.from(0).to(3)
           packages.each { |pkg| expect(pkg.reload).to be_pending_destruction }
         end
@@ -50,7 +50,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
           it 'marks the packages as pending destruction' do
             expect(::Packages::Maven::Metadata::SyncService).to receive(:new).once.and_call_original
 
-            expect { subject }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
+            expect { response }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
                                     .and change { Packages::PackageFile.pending_destruction.count }.from(0).to(9)
             packages.each { |pkg| expect(pkg.reload).to be_pending_destruction }
           end
@@ -66,7 +66,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
             it 'marks the packages as pending destruction' do
               expect(::Packages::Maven::Metadata::SyncService).not_to receive(:new)
 
-              expect { subject }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
+              expect { response }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
                                       .and change { Packages::PackageFile.pending_destruction.count }.from(0).to(9)
               packages.each { |pkg| expect(pkg.reload).to be_pending_destruction }
             end
@@ -82,7 +82,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
           it 'creates npm metadata' do
             expect(::Packages::Npm::CreateMetadataCacheService).to receive(:new).once.and_call_original
 
-            expect { subject }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
+            expect { response }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
                                     .and change { Packages::PackageFile.pending_destruction.count }.from(0).to(3)
             packages.each { |package| expect(package.reload).to be_pending_destruction }
           end
@@ -97,7 +97,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
           it 'creates rubygems spec files', :aggregate_failures do
             expect(::Packages::Rubygems::CreateSpecFilesService).to receive(:new).with(project).once.and_call_original
 
-            expect { subject }
+            expect { response }
               .to change { ::Packages::Package.pending_destruction.count }.by(3)
               .and change { Packages::PackageFile.pending_destruction.count }.by(6)
               .and change { ::Packages::Rubygems::SpecFile.count }.by(3)
@@ -126,7 +126,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
             expect(::Packages::Rubygems::CreateSpecFilesService)
               .to receive(:new).with(other_project).once.and_call_original
 
-            subject
+            response
           end
         end
 
@@ -140,7 +140,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
           let_it_be(:package_file3) { create(:helm_package_file, package: packages[2], channel: 'dev') }
 
           it 'marks the packages as pending destruction', :aggregate_failures do
-            expect { subject }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
+            expect { response }.to change { ::Packages::Package.pending_destruction.count }.from(0).to(3)
                                     .and change { Packages::PackageFile.pending_destruction.count }.from(0).to(3)
             packages.each { |package| expect(package.reload).to be_pending_destruction }
           end
@@ -156,7 +156,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
               project, 'dev'
             ).once.and_call_original
 
-            subject
+            response
           end
 
           it_behaves_like 'returning service response', status: :success,
@@ -177,7 +177,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
             package_ids: package_ids
           )
 
-          expect { subject }.to not_change { ::Packages::Package.pending_destruction.count }
+          expect { response }.to not_change { ::Packages::Package.pending_destruction.count }
                                   .and not_change { ::Packages::PackageFile.pending_destruction.count }
         end
 
@@ -192,7 +192,7 @@ RSpec.describe Packages::MarkPackagesForDestructionService, :sidekiq_inline, fea
       it 'does not mark the packages as pending destruction' do
         expect(::Packages::Maven::Metadata::SyncService).not_to receive(:new)
 
-        expect { subject }.to not_change { ::Packages::Package.pending_destruction.count }
+        expect { response }.to not_change { ::Packages::Package.pending_destruction.count }
                                 .and not_change { ::Packages::PackageFile.pending_destruction.count }
       end
 

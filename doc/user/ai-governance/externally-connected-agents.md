@@ -2,8 +2,8 @@
 stage: Software Supply Chain Security
 group: AI Governance
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
-description: Record Claude Code, OpenCode, Cursor, and Codex sessions with the GitLab CLI so they appear on the AI Governance dashboard as Externally Connected Agents (ECAs).
-title: Connect Externally Connected Agents (ECAs) to the AI Governance dashboard
+description: Record Claude Code, OpenCode, Cursor, and Codex sessions with the GitLab CLI so they appear on the AI Governance dashboard as external agents.
+title: Connect external agents to the AI Governance dashboard
 ---
 
 {{< details >}}
@@ -27,7 +27,10 @@ title: Connect Externally Connected Agents (ECAs) to the AI Governance dashboard
 > For more information, see the history.
 
 When coding agents such as Claude Code, OpenCode, Cursor, and Codex run on a developer's computer,
-the AI Governance dashboard can show them as Externally Connected Agents (ECAs) through the GitLab CLI (`glab`).
+the AI Governance dashboard can show them as external agents through the GitLab CLI (`glab`).
+
+External agents can also run in CI/CD pipelines as
+[AI Catalog external agents](../duo_agent_platform/agents/external.md).
 
 The GitLab CLI (`glab`) reads each agent's local transcript and sends the session and its events
 to the GitLab project the agent worked in. The sessions then appear:
@@ -54,13 +57,13 @@ Sessions in folders without such a remote are not sent.
 ## Prerequisites
 
 - GitLab Premium or Ultimate with GitLab Duo Agent Platform for the top-level group.
-- [`glab`](../../editor_extensions/gitlab_cli/_index.md), signed in to your GitLab instance.
+- [`glab`](https://docs.gitlab.com/cli/), signed in to your GitLab instance.
   The version you need depends on the agent and the command name:
   - 1.122.0 or later for Claude Code, Cursor, and Codex.
   - 1.125.0 or later for OpenCode, with OpenCode 1.4 or later.
   - 1.129.0 or later for `glab minder` commands, which replaced `glab govern`.
 - At least the Developer role for the project.
-- **Allow external agents** turned on for the top-level group. It is on by default.
+- {{< ui text="DuoAgentPlatform|External agents" >}} turned on for the top-level group. It is on by default.
   The setting belongs to the AI Catalog
   [external agents](../duo_agent_platform/agents/external.md#turn-external-agents-on-or-off)
   that run in CI/CD pipelines, and it also controls session capture.
@@ -80,13 +83,14 @@ Sessions in folders without such a remote are not sent.
 {{< history >}}
 
 - The `ai_governance_enabled` requirement [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/261994) in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named `ai_governance_session_gate`. Disabled by default.
+- The **Connected agents** tab [changed](https://gitlab.com/gitlab-org/gitlab/-/work_items/635619) in GitLab 19.7 to require AI Governance [with a feature flag](../../administration/feature_flags/_index.md) named `ai_governance_session_gate`. Disabled by default.
 
 {{< /history >}}
 
 > [!flag]
 > The availability of this prerequisite is controlled by a feature flag.
 > For more information, see the history.
-> When the flag is disabled, GitLab checks only **Allow external agents** for the top-level group,
+> When the flag is disabled, GitLab checks only {{< ui text="DuoAgentPlatform|External agents" >}} for the top-level group,
 > and you do not need to turn on AI Governance to capture sessions.
 
 AI Governance is off by default. When the `ai_governance_session_gate` feature flag is enabled,
@@ -231,32 +235,51 @@ For each session, `glab` sends:
 - The prompts you type. Prompts over 8 KB are truncated. The first prompt also becomes the session's goal.
 - Each tool call with its arguments, such as commands, file paths, and edits.
   Arguments over 8 KB are replaced with a marker.
-- Each tool call's outcome, duration, and error message. Error messages are cut at 255 characters.
-- The model and token usage of each response.
+- Each tool call's outcome, duration, output, and error message.
+  The output includes command output and the contents of files the agent reads.
+  Error messages are cut at 255 characters.
+- The text, model, token usage, and finish reason of each response.
+  The agent's thinking is not sent.
 - When a session completes, a checksum of the transcript file.
 
-Tool output and the text of responses are not sent, except the first 255 characters of a failed
-tool call's output are sent as an error message.
+A tool output or response text over 16 KB keeps only its first and last 8 KB,
+or less if the event would otherwise exceed the GitLab limit of 32 KB for each event.
+`glab` also sends the full size of the output or text.
+GitLab 19.5 and earlier accept 10 KB for each event, so less of the content is kept.
+`glab` 1.136.0 and earlier don't send tool output or the text of responses.
+
+Before anything is sent, `glab` replaces common secret formats, such as tokens, API keys, and private keys,
+with a marker such as `[REDACTED:gitlab_token]`.
+This is best effort: other secrets in prompts, commands, or file contents are sent as they are.
+
 To identify the computer, `glab` sends a hashed machine ID.
+
+In GitLab 19.7 and later, to keep only the metadata of these events, such as tool names, outcomes, durations, sizes, and token counts,
+set `external_agent_audit_event_content_enabled` to `false` for the top-level group with the
+[groups API](../../api/groups.md#options-for-ai_settings_attributes).
+GitLab then removes prompts, tool arguments, tool output, error messages, and response text
+before it stores or streams the events.
+Events that GitLab stored or streamed before you changed the setting keep their content.
+For the fields of each event, see [activity events](ai-audit-events.md#activity-events-for-external-agents-connected-with-the-gitlab-cli).
 
 Different agents record different details:
 
 | Agent | Difference to Claude Code |
 |-------|---------------------------|
-| OpenCode | Prompts are not sent, and neither are the model and token usage of responses. The first prompt still becomes the session's goal. A tool call's outcome is sent only if the call had finished when `glab` first sent it. |
-| Codex | Every tool call's outcome is recorded as completed, with no error message, because Codex does not record whether it succeeded. |
-| Cursor | Only prompts and tool calls are sent, because Cursor records no results, token usage, or timestamps. Events are timed by the transcript's last modification. |
+| OpenCode | Prompts and responses are not sent. The first prompt still becomes the session's goal. A tool call's outcome and output are sent only if the call had finished when `glab` first sent it. |
+| Codex | Every tool call's outcome is recorded as completed, with no error message, because Codex does not record whether it succeeded. Responses have no finish reason. The text of a response is sent with its token count, which Codex records later, so it is not sent if `glab` reads the response before its token count. |
+| Cursor | Only prompts, tool calls, and the text of responses are sent, because Cursor records no tool results, token usage, models, or timestamps. Events are timed by the transcript's last modification. |
 
-## View ECA sessions
+## View external agent sessions
 
-Sessions from Externally Connected Agents (ECAs) appear on the AI Governance dashboard when the **Show** control
-is set to **All agents** (the default) or **Connected**:
+Sessions from external agents appear on the AI Governance dashboard when the
+{{< ui text="AiGovernance|Show" >}} control is set to {{< ui text="All" >}} (the default) or
+{{< ui text="AiGovernance|Connected agents" >}}:
 
-- The **Recent agent sessions** card names each session after its agent. For example, **Cursor (glab)**
-  or **Claude (glab)**.
-- The **Most used agents** card lists each connected agent with the number of machines and users
-  that ran it. For example, **2 machines · 2 users**.
-- The KPI tiles and the other cards count the sessions and tool calls alongside GitLab Duo Agent Platform
+- The {{< ui text="AiGovernance|Agent sessions to review" >}} card shows the agent of each session.
+  For example, **Cursor** or **Claude**.
+- The {{< ui text="AiGovernance|Agents by type" >}} card shows a slice for each connected agent type.
+- The summary tiles and the other cards count the sessions and tool calls alongside GitLab Duo Agent Platform
   sessions.
 
 The sessions and their events are also listed in the AI audit event report:
@@ -275,12 +298,14 @@ The sessions and their events are also listed in the AI audit event report:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267356) in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named `ai_governance_connected_agents_tab`. Disabled by default.
+- Feature flag [changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277077) to `ai_governance_connected_agents` in GitLab 19.7. Disabled by default. Feature flag `ai_governance_connected_agents_tab` removed.
 
 {{< /history >}}
 
 > [!flag]
 > The availability of this feature is controlled by a feature flag.
 > For more information, see the history.
+> This feature is available for testing, but not ready for production use.
 
 The **Connected agents** tab lists each agent connection. A connection is an agent that a user
 connected to a project with `glab` on one computer. For example, two users who connect Claude Code
@@ -337,9 +362,9 @@ Sessions already sent to GitLab stay on the dashboard.
 |---------|-------|------------|
 | `glab minder doctor` reports a failed check. | The setup on this computer is incomplete. | Follow the fix that the check prints. |
 | The last-run line of `glab minder doctor` says governance is not enabled for a project. | [AI Governance](#turn-on-ai-governance) is not turned on for the group or project, or the project is in a personal namespace on GitLab.com. GitLab reports this only when the `ai_governance_session_gate` feature flag is enabled. | Ask a group Owner or, on GitLab Self-Managed and GitLab Dedicated, an administrator to turn it on. Projects in a personal namespace on GitLab.com are not supported. |
-| `glab minder audit sync --all` prints a `403 Forbidden` warning, or `glab minder doctor` shows it as the last run's error. | Your role on the project is below Developer, the group does not have GitLab Duo Agent Platform, **Allow external agents** is turned off for the top-level group or the project is in a personal namespace on GitLab.com (both when the `ai_governance_session_gate` feature flag is disabled), or a group Owner revoked this computer's agent identity. For Claude Code and OpenCode in a fork checkout, the session went to the upstream project. | Check the role and the settings with a group Owner or, on GitLab Self-Managed and GitLab Dedicated, an administrator. In a fork checkout, run `glab repo set-default` and choose the project the sessions should go to. |
+| `glab minder audit sync --all` prints a `403 Forbidden` warning, or `glab minder doctor` shows it as the last run's error. | Your role on the project is below Developer, the group does not have GitLab Duo Agent Platform, {{< ui text="DuoAgentPlatform\|External agents" >}} is turned off for the top-level group or the project is in a personal namespace on GitLab.com (both when the `ai_governance_session_gate` feature flag is disabled), or a group Owner revoked this computer's agent identity. For Claude Code and OpenCode in a fork checkout, the session went to the upstream project. | Check the role and the settings with a group Owner or, on GitLab Self-Managed and GitLab Dedicated, an administrator. In a fork checkout, run `glab repo set-default` and choose the project the sessions should go to. |
 | A session appears, but has no events or tool calls. | **Store AI audit events** is turned off for the group or project. | Turn the setting on. You need the Owner or Security Manager role. Events from before the change are not recorded. |
-| A session was sent, but is not on the dashboard. | The dashboard reads data that is processed in the background, or the filters exclude the session. | Set **Show** to **All agents** or **Connected**, check the date range, then wait a few minutes and reload the page. |
+| A session was sent, but is not on the dashboard. | The dashboard reads data that is processed in the background, or the filters exclude the session. | Set {{< ui text="AiGovernance\|Show" >}} to {{< ui text="All" >}} or {{< ui text="AiGovernance\|Connected agents" >}}, check the date range, then wait a few minutes and reload the page. |
 | A session is never sent, for example after the agent created a project. | The folder the agent ran in, such as your home folder, has no remote that points to a GitLab instance that `glab` is signed in to. `glab` sends a session to the project of that folder, not to projects that the agent creates, forks, or clones. | Start the agent in a clone of the GitLab project that the session is for. |
 | A Cursor session is never sent. | `glab` could not confirm which folder the session ran in. This happens when the folder moved, when another folder's path differs only in punctuation (for example `code/cli-docs` and `code/cli/docs`), or when every file the session touched is outside the folder. It also happens when the folder has no `origin` remote. | Run `glab minder doctor` and read the "not synced" reason. Keep the folder where it was when the session ran, rename folders whose paths differ only in punctuation, and make sure the folder has an `origin` remote. |
 | `glab minder doctor` says an agent type is not supported by GitLab yet. | GitLab did not accept that agent type when `glab` first found the session. Such sessions are never sent. | Sessions that `glab` finds after GitLab accepts the agent type are sent. If the message persists, contact GitLab Support. |
@@ -348,4 +373,4 @@ Sessions already sent to GitLab stay on the dashboard.
 
 - [AI Governance Dashboard](governance-dashboard.md)
 - [Audit AI events](ai-audit-events.md)
-- [GitLab CLI](../../editor_extensions/gitlab_cli/_index.md)
+- [GitLab CLI](https://docs.gitlab.com/cli/)

@@ -59,7 +59,9 @@ class IssuablePolicy < BasePolicy
 
   rule { ~can_read_issuable }.policy do
     prevent :create_timelog
-    prevent :admin_incident_management_timeline_event
+    prevent :create_timeline_event
+    prevent :update_timeline_event
+    prevent :delete_timeline_event
   end
 
   rule { can_read_issuable }.policy do

@@ -36,7 +36,6 @@ describe('Pipeline editor home wrapper', () => {
         propsData: {
           ciConfigData: mockLintResponse,
           ciFileContent: mockCiYml,
-          isCiConfigDataLoading: false,
           isNewCiConfigFile: false,
         },
         provide: {
@@ -78,7 +77,7 @@ describe('Pipeline editor home wrapper', () => {
     localStorage.clear();
   });
 
-  describe('renders', () => {
+  describe('initial render', () => {
     beforeEach(() => {
       createComponent();
     });
@@ -120,20 +119,28 @@ describe('Pipeline editor home wrapper', () => {
         expect(findModal().exists()).toBe(true);
       });
 
-      it('pass down `shouldLoadNewBranch` to the branch switcher when primary is selected', async () => {
+      it('passes `shouldLoadNewBranch` as false to the branch switcher', () => {
         expect(findFileNav().props('shouldLoadNewBranch')).toBe(false);
-
-        await findModal().vm.$emit('primary');
-
-        expect(findFileNav().props('shouldLoadNewBranch')).toBe(true);
       });
 
-      it('closes the modal when secondary action is selected', async () => {
-        expect(findModal().exists()).toBe(true);
+      describe('when primary is selected', () => {
+        beforeEach(async () => {
+          await findModal().vm.$emit('primary');
+        });
 
-        await findModal().vm.$emit('secondary');
+        it('passes down `shouldLoadNewBranch` to the branch switcher', () => {
+          expect(findFileNav().props('shouldLoadNewBranch')).toBe(true);
+        });
+      });
 
-        expect(findModal().exists()).toBe(false);
+      describe('when secondary action is selected', () => {
+        beforeEach(async () => {
+          await findModal().vm.$emit('secondary');
+        });
+
+        it('closes the modal', () => {
+          expect(findModal().exists()).toBe(false);
+        });
       });
     });
   });
@@ -143,49 +150,63 @@ describe('Pipeline editor home wrapper', () => {
       createComponent();
     });
 
-    it.each`
+    describe.each`
       tab              | shouldShow
       ${MERGED_TAB}    | ${false}
       ${VISUALIZE_TAB} | ${false}
       ${VALIDATE_TAB}  | ${false}
       ${CREATE_TAB}    | ${true}
-    `(
-      'when the active tab is $tab the commit form is shown: $shouldShow',
-      async ({ tab, shouldShow }) => {
-        expect(findCommitSection().exists()).toBe(true);
-
+    `('when the active tab is $tab', ({ tab, shouldShow }) => {
+      beforeEach(async () => {
         await findPipelineEditorTabs().vm.$emit('set-current-tab', tab);
+      });
 
+      it(`${shouldShow ? 'shows' : 'hides'} the commit form`, () => {
         expect(findCommitSection().isVisible()).toBe(shouldShow);
-      },
-    );
+      });
+    });
 
-    it('shows the commit form again when coming back to the create tab', async () => {
-      expect(findCommitSection().isVisible()).toBe(true);
-
-      await findPipelineEditorTabs().vm.$emit('set-current-tab', MERGED_TAB);
-      expect(findCommitSection().isVisible()).toBe(false);
-
-      await findPipelineEditorTabs().vm.$emit('set-current-tab', CREATE_TAB);
+    it('shows the commit form on the create tab', () => {
       expect(findCommitSection().isVisible()).toBe(true);
     });
 
+    describe('when the merged tab is selected', () => {
+      beforeEach(async () => {
+        await findPipelineEditorTabs().vm.$emit('set-current-tab', MERGED_TAB);
+      });
+
+      it('hides the commit form', () => {
+        expect(findCommitSection().isVisible()).toBe(false);
+      });
+
+      describe('when coming back to the create tab', () => {
+        beforeEach(async () => {
+          await findPipelineEditorTabs().vm.$emit('set-current-tab', CREATE_TAB);
+        });
+
+        it('shows the commit form again', () => {
+          expect(findCommitSection().isVisible()).toBe(true);
+        });
+      });
+    });
+
     describe('rendering with tab params', () => {
-      it.each`
+      describe.each`
         tab              | shouldShow
         ${MERGED_TAB}    | ${false}
         ${VISUALIZE_TAB} | ${false}
         ${VALIDATE_TAB}  | ${false}
         ${CREATE_TAB}    | ${true}
-      `(
-        'when the tab query param is $tab the commit form is shown: $shouldShow',
-        async ({ tab, shouldShow }) => {
+      `('when the tab query param is $tab', ({ tab, shouldShow }) => {
+        beforeEach(async () => {
           setWindowLocation(`https://gitlab.test/ci/editor/?tab=${TABS_INDEX[tab]}`);
           await createComponent({ stubs: { PipelineEditorTabs } });
+        });
 
+        it(`${shouldShow ? 'shows' : 'hides'} the commit form`, () => {
           expect(findCommitSection().isVisible()).toBe(shouldShow);
-        },
-      );
+        });
+      });
     });
   });
 
@@ -232,24 +253,32 @@ describe('Pipeline editor home wrapper', () => {
       expect(findJobAssistantDrawer().props('isVisible')).toBe(false);
     });
 
-    it('covers helper drawer when opened last', async () => {
-      await clickHelpBtn();
-      await clickJobAssistantBtn();
+    describe('when opened last', () => {
+      beforeEach(async () => {
+        await clickHelpBtn();
+        await clickJobAssistantBtn();
+      });
 
-      const jobAssistantIndex = Number(findJobAssistantDrawer().props().zIndex);
-      const pipelineEditorDrawerIndex = Number(findPipelineEditorDrawer().props().zIndex);
+      it('covers helper drawer', () => {
+        const jobAssistantIndex = Number(findJobAssistantDrawer().props().zIndex);
+        const pipelineEditorDrawerIndex = Number(findPipelineEditorDrawer().props().zIndex);
 
-      expect(jobAssistantIndex).toBeGreaterThan(pipelineEditorDrawerIndex);
+        expect(jobAssistantIndex).toBeGreaterThan(pipelineEditorDrawerIndex);
+      });
     });
 
-    it('covered by helper drawer when opened first', async () => {
-      await clickJobAssistantBtn();
-      await clickHelpBtn();
+    describe('when opened first', () => {
+      beforeEach(async () => {
+        await clickJobAssistantBtn();
+        await clickHelpBtn();
+      });
 
-      const jobAssistantIndex = Number(findJobAssistantDrawer().props().zIndex);
-      const pipelineEditorDrawerIndex = Number(findPipelineEditorDrawer().props().zIndex);
+      it('is covered by helper drawer', () => {
+        const jobAssistantIndex = Number(findJobAssistantDrawer().props().zIndex);
+        const pipelineEditorDrawerIndex = Number(findPipelineEditorDrawer().props().zIndex);
 
-      expect(jobAssistantIndex).toBeLessThan(pipelineEditorDrawerIndex);
+        expect(jobAssistantIndex).toBeLessThan(pipelineEditorDrawerIndex);
+      });
     });
   });
 

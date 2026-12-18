@@ -8,7 +8,7 @@ title: Set up the GitLab Duo CLI
 
 {{< details >}}
 
-- Tier: Premium, Ultimate
+- Tier: [Free](../../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 
 {{< /details >}}
@@ -91,10 +91,10 @@ To authenticate:
 
 1. Run `duo` in your terminal. The first time you run the GitLab Duo CLI, a configuration screen
    appears.
-1. For **Instance URL**, press <kbd>Enter</kbd> to accept `https://gitlab.com`, or enter the URL of
+1. For {{< external-ui text="Instance URL" >}}, press <kbd>Enter</kbd> to accept `https://gitlab.com`, or enter the URL of
    your GitLab Self-Managed or GitLab Dedicated instance.
-1. For **Personal Access Token**, enter your personal access token and press <kbd>Enter</kbd>.
-   To create a token, select **Create a token**. The link opens the personal access token page for
+1. For {{< external-ui text="Personal Access Token" >}}, enter your personal access token and press <kbd>Enter</kbd>.
+   To create a token, select {{< external-ui text="Create a token" >}}. The link opens the personal access token page for
    your instance with the required scope preselected.
 
    The GitLab Duo CLI validates the token. If validation fails, press <kbd>Enter</kbd> to enter the

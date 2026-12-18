@@ -67,22 +67,34 @@ describe('GLForm', () => {
     });
 
     describe('autofocus', () => {
-      it('focus the textarea when autofocus is true', () => {
-        testContext.textarea.dataset.autofocus = 'true';
-        const focusSpy = jest.spyOn(testContext.textarea, 'focus');
+      describe('when autofocus is true', () => {
+        let focusSpy;
 
-        testContext.glForm = new GLForm(testContext.form, false);
+        beforeEach(() => {
+          testContext.textarea.dataset.autofocus = 'true';
+          focusSpy = jest.spyOn(testContext.textarea, 'focus');
 
-        expect(focusSpy).toHaveBeenCalled();
+          testContext.glForm = new GLForm(testContext.form, false);
+        });
+
+        it('focuses the textarea', () => {
+          expect(focusSpy).toHaveBeenCalled();
+        });
       });
 
-      it("doesn't focus the textarea when autofocus is false", () => {
-        testContext.textarea.dataset.autofocus = 'false';
-        const focusSpy = jest.spyOn(testContext.textarea, 'focus');
+      describe('when autofocus is false', () => {
+        let focusSpy;
 
-        testContext.glForm = new GLForm(testContext.form, false);
+        beforeEach(() => {
+          testContext.textarea.dataset.autofocus = 'false';
+          focusSpy = jest.spyOn(testContext.textarea, 'focus');
 
-        expect(focusSpy).not.toHaveBeenCalled();
+          testContext.glForm = new GLForm(testContext.form, false);
+        });
+
+        it("doesn't focus the textarea", () => {
+          expect(focusSpy).not.toHaveBeenCalled();
+        });
       });
     });
 

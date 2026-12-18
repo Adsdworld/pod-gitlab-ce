@@ -7,7 +7,9 @@ module Packages
       VERSION_CACHE_SHA_MAX_LENGTH = 255.bytes
 
       self.table_name = :packages_composer_packages
-      def self.inheritance_column = nil
+      def self.inheritance_column
+        nil
+      end
 
       validate :valid_composer_global_name
       validates :version, format: { with: Gitlab::Regex.semver_regex, message: Gitlab::Regex.semver_regex_message },

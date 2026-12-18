@@ -142,4 +142,7 @@ To find webhook logs in a DVCS-linked project:
 1. Next to the log that points to your Jira instance, select **Edit**.
 1. Scroll down to **Recent events**.
 
-If you can't find webhook logs in your project, check your DVCS setup for problems.
+If **Recent events** shows no successful deliveries, check the
+[delivery logging settings](../../../user/project/integrations/webhooks.md#turn-delivery-logs-on-or-off-for-a-webhook)
+of the webhook. By default, a webhook created in GitLab 19.7 and later records only failed deliveries.
+If you can't find webhook logs in your project and delivery logging is on, check your DVCS setup for problems.

@@ -23,7 +23,11 @@ RSpec.describe Ci::JobInput, feature_category: :pipeline_composition do
   end
 
   describe 'associations' do
-    it { is_expected.to belong_to(:job) }
+    it 'belongs to a job through composite keys' do
+      is_expected.to belong_to(:job).class_name('Ci::Build').inverse_of(:inputs)
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
     it { is_expected.to belong_to(:project) }
   end
 

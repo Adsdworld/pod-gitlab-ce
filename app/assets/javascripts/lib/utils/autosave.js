@@ -29,20 +29,22 @@ export const clearDraft = (autosaveKey) => {
   }
 };
 
-export const getDraft = (autosaveKey) => {
+export const getDraft = (autosaveKey, { throwOnError = false } = {}) => {
   try {
     return window.localStorage.getItem(normalizeKey(autosaveKey));
   } catch (e) {
+    if (throwOnError) throw e;
     // eslint-disable-next-line no-console
     console.error(e);
     return null;
   }
 };
 
-export const getLockVersion = (autosaveKey) => {
+export const getLockVersion = (autosaveKey, { throwOnError = false } = {}) => {
   try {
     return window.localStorage.getItem(lockVersionKey(autosaveKey));
   } catch (e) {
+    if (throwOnError) throw e;
     // eslint-disable-next-line no-console
     console.error(e);
     return null;

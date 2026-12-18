@@ -70,10 +70,10 @@ RSpec.describe Projects::ProjectMembersHelper, feature_category: :groups_and_pro
   describe '#project_member_header_subtext' do
     before do
       allow(helper).to receive(:can?).with(current_user, :invite_project_members, project).and_return(true)
-      allow(helper).to receive(:can?).with(current_user, :admin_project_member, project).and_return(can_admin_member)
+      allow(helper).to receive(:can?).with(current_user, :create_project_member, project).and_return(can_admin_member)
     end
 
-    context 'when user can admin project members' do
+    context 'when user can create project members' do
       let(:can_admin_member) { true }
 
       before do
@@ -85,7 +85,7 @@ RSpec.describe Projects::ProjectMembersHelper, feature_category: :groups_and_pro
       end
     end
 
-    context 'when user cannot admin project members' do
+    context 'when user cannot create project members' do
       let(:can_admin_member) { false }
 
       it 'contains expected text' do

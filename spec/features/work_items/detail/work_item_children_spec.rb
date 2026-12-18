@@ -3,8 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe 'Work item children', :js, feature_category: :team_planning do
-  include DragTo
-
   let_it_be(:group) { create(:group) }
   let_it_be_with_reload(:project) { create(:project, :public, namespace: group) }
   let_it_be_with_reload(:user) { create(:user) }
@@ -15,8 +13,6 @@ RSpec.describe 'Work item children', :js, feature_category: :team_planning do
   end
 
   context 'for signed in user' do
-    let(:child_item) { create(:work_item, :task, project: project) }
-
     before do
       sign_in(user)
 
@@ -25,12 +21,8 @@ RSpec.describe 'Work item children', :js, feature_category: :team_planning do
       wait_for_requests
     end
 
-    context 'with quarantine', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/2197' do
-      it_behaves_like 'work items hierarchy', 'work-item-tree', :task
-    end
-
-    # Toggling the add-child form, child metadata rendering and creating a child are
-    # covered by ee/spec/frontend/integration/work_items/details/children_spec.js
+    # Reorder stays in Capybara (epic_work_item_detail_spec.rb): drag-and-drop
+    # does not run in jsdom, so children_spec.js in the integration suite cannot cover it.
     context 'with existing task' do
       context 'with confidential issue' do
         let_it_be_with_reload(:issue) { create(:issue, :confidential, project: project) }

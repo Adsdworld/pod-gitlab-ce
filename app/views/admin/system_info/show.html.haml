@@ -21,8 +21,7 @@
     - c.with_body do
       - if @memory
         .gl-heading-1.gl-m-0 #{number_to_human_size(@memory.active_bytes)} / #{number_to_human_size(@memory.total_bytes)}
-        - progress = @memory.active_bytes / (@memory.total_bytes / 100)
-        = render Pajamas::ProgressComponent.new(value: progress, variant: 'primary')
+        = render Pajamas::ProgressComponent.new(value: @memory.active_bytes, max: @memory.total_bytes, variant: 'primary', aria_label: _('Memory usage'))
       - else
         = _('Unable to collect memory information')
 
@@ -42,11 +41,7 @@
           = sprite_icon('disk')
       - c.with_body do
         .gl-heading-1.gl-m-0 #{number_to_human_size(disk[:bytes_used])} / #{number_to_human_size(disk[:bytes_total])}
-        - if disk[:bytes_total] == 0
-          = render Pajamas::ProgressComponent.new(value: 0, variant: 'primary')
-        - else
-          - progress = disk[:bytes_used] / (disk[:bytes_total] / 100)
-          = render Pajamas::ProgressComponent.new(value: progress, variant: 'primary')
+        = render Pajamas::ProgressComponent.new(value: disk[:bytes_used], max: disk[:bytes_total], variant: 'primary', aria_label: _('Disk usage'))
         .gl-mt-3
           %code= disk[:disk_name]
           %code= disk[:mount_path]

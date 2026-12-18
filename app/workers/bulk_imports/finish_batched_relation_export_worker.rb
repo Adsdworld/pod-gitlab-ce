@@ -15,6 +15,7 @@ module BulkImports
       @export = Export.find_by_id(export_id)
 
       return unless export
+      return if export.offline_export&.canceled?
       return if export.finished? || export.failed?
       return fail_export! if export_timeout?
       return re_enqueue if export_in_progress?
@@ -47,6 +48,9 @@ module BulkImports
 
     def finish_export!
       expire_cache!
+
+      # Written before the transition because a retry returns early once the export is finished.
+      Import::Offline::Exports::WriteRelationMetadataService.new(export).execute
 
       export.finish!
     end

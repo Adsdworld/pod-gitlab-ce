@@ -12,17 +12,17 @@ RSpec.shared_examples 'updating the container expiration policy attributes' do |
   end
 
   it 'updates the container expiration policy' do
-    if from.empty?
+    if from.present?
+      expect { subject }
+        .to change { container_expiration_policy.reload.cadence }.from(from[:cadence]).to(to[:cadence])
+        .and change { container_expiration_policy.reload.keep_n }.from(from[:keep_n]).to(to[:keep_n])
+        .and change { container_expiration_policy.reload.older_than }.from(from[:older_than]).to(to[:older_than])
+    else
       subject
 
       expect(container_expiration_policy.reload.cadence).to eq(to[:cadence])
       expect(container_expiration_policy.keep_n).to eq(to[:keep_n])
       expect(container_expiration_policy.older_than).to eq(to[:older_than])
-    else
-      expect { subject }
-        .to change { container_expiration_policy.reload.cadence }.from(from[:cadence]).to(to[:cadence])
-        .and change { container_expiration_policy.reload.keep_n }.from(from[:keep_n]).to(to[:keep_n])
-        .and change { container_expiration_policy.reload.older_than }.from(from[:older_than]).to(to[:older_than])
     end
   end
 end

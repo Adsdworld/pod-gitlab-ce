@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe 'Jira referenced paths', feature_category: :integrations do
   using RSpec::Parameterized::TableSyntax
 
-  let(:user) { create(:user) }
+  let(:user) { create(:user, owner_of: group) }
 
   let(:group) { create(:group, name: 'group') }
   let(:sub_group) { create(:group, name: 'subgroup', parent: group) }
@@ -17,12 +17,10 @@ RSpec.describe 'Jira referenced paths', feature_category: :integrations do
   let(:redirect_path) { '/group/sub_group/sub_group_project' }
 
   before do
-    group.add_owner(user)
-
     login_as user
   end
 
-  def redirects_to_canonical_path(jira_path, redirect_path)
+  def expect_redirect_to_canonical_path(jira_path, redirect_path)
     get(jira_path)
 
     expect(response).to redirect_to(redirect_path)
@@ -30,11 +28,11 @@ RSpec.describe 'Jira referenced paths', feature_category: :integrations do
 
   shared_examples 'redirects to jira path' do
     it 'redirects to canonical path with legacy prefix' do
-      redirects_to_canonical_path "/-/jira#{jira_path}", redirect_path
+      expect_redirect_to_canonical_path "/-/jira#{jira_path}", redirect_path
     end
 
     it 'redirects to canonical path' do
-      redirects_to_canonical_path jira_path, redirect_path
+      expect_redirect_to_canonical_path jira_path, redirect_path
     end
   end
 
@@ -91,7 +89,7 @@ RSpec.describe 'Jira referenced paths', feature_category: :integrations do
 
     with_them do
       it 'redirects to canonical path' do
-        redirects_to_canonical_path jira_path, redirect_path
+        expect_redirect_to_canonical_path jira_path, redirect_path
       end
     end
   end

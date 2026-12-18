@@ -215,6 +215,7 @@ Possible item types for AI items.
 | `FLOW` | Flow. |
 | `FOUNDATIONAL_AGENT` | Foundational agent. |
 | `SKILL` | Skill. |
+| `SOFTWARE_FACTORY` | Software factory. |
 | `THIRD_PARTY_FLOW` | Third party flow. |
 
 ## `AiCatalogItemVerificationLevel`
@@ -275,6 +276,16 @@ Transport types for MCP servers.
 | Value | Description |
 | ----- | ----------- |
 | `HTTP` | HTTP transport. |
+
+## `AiCatalogProjectItemEnabledBy`
+
+Ways an AI Catalog item can be enabled in a project.
+
+| Value | Description |
+| ----- | ----------- |
+| `DIRECT` | Enabled directly in the project. |
+| `GROUP_INHERITANCE` | Enabled for all projects in the project's top-level group through group inheritance. Matches no items unless the `ai_catalog_group_inherited_consumers` feature flag is enabled. |
+| `NONE` | Not enabled in any of the other ways. |
 
 ## `AiCatalogTriggerConditionsMatch`
 
@@ -347,6 +358,7 @@ Type of domain setting to retrieve for AI features.
 | ----- | ----------- |
 | `ALLOWED` | Domains that are allowed. |
 | `DENIED` | Domains that are denied. |
+| `WEB_SEARCH_DENIED` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Domains that GitLab Duo web search does not search or read. |
 
 ## `AiExternalAgentType`
 
@@ -390,7 +402,6 @@ AI features that can be configured through the Duo self-hosted feature settings.
 | `DUO_CHAT_TROUBLESHOOT_JOB` | Duo chat troubleshoot job feature setting. |
 | `DUO_CHAT_WRITE_TESTS` | Duo chat write test feature setting. |
 | `DUO_DEVELOPER` | Duo developer feature setting. |
-| `FEATURE_DISCOVERY_SEARCH` | Feature discovery search feature setting. |
 | `GENERATE_COMMIT_MESSAGE` | Generate commit message feature setting. |
 | `GLAB_ASK_GIT_COMMAND` | Glab ask git command feature setting. |
 | `RECOMMEND_REVIEWERS_ASSIGN` | Recommend reviewers assign feature setting. |
@@ -399,13 +410,14 @@ AI features that can be configured through the Duo self-hosted feature settings.
 | `REVIEW_MERGE_REQUEST` | Review merge request feature setting. |
 | `REVIEW_MERGE_REQUEST_DAP` | Review merge request dap feature setting. |
 | `REVIEW_MERGE_REQUEST_DAP_STANDARD` | Review merge request dap standard feature setting. |
-| `RISK_CLASSIFICATION` | Risk classification feature setting. |
+| `RISK_ASSESSMENT` | Risk assessment feature setting. |
 | `SAST_VULNERABILITY_FP_DETECTION` | Sast vulnerability fp detection feature setting. |
 | `SAST_VULNERABILITY_RESOLUTION` | Sast vulnerability resolution feature setting. |
 | `SECRET_VULNERABILITY_FP_DETECTION` | Secret vulnerability fp detection feature setting. |
 | `SECURITY_REVIEW` | Security review feature setting. |
 | `SUMMARIZE_NEW_MERGE_REQUEST` | Summarize new merge request feature setting. |
 | `SUMMARIZE_REVIEW` | Summarize review feature setting. |
+| `VULNERABILITY_CONTEXT_FLOW` | Vulnerability context flow feature setting. |
 
 ## `AiFlowTriggerErrorReason`
 
@@ -528,6 +540,49 @@ Source that recorded an AI governance session.
 | `GITLAB_DUO` | Session run on the GitLab Duo Agent Platform. |
 | `MCP` | Session inferred from tool calls made through the GitLab MCP server. |
 
+## `AiGovernanceSessionTriggerEventType`
+
+Event types that can start an AI governance session.
+
+| Value | Description |
+| ----- | ----------- |
+| `ASSIGN` | Session triggered by the `assign` event. |
+| `ASSIGN_REVIEWER` | Session triggered by the `assign_reviewer` event. |
+| `COMMIT_TO_DEFAULT_BRANCH` | Session triggered by the `commit_to_default_branch` event. |
+| `ISSUE_HOOKS` | Session triggered by the `issue_hooks` event. |
+| `MENTION` | Session triggered by the `mention` event. |
+| `MERGE_REQUEST` | Session triggered by the `merge_request` event. |
+| `MERGE_REQUEST_CODE_CONFLICT` | Session triggered by the `merge_request_code_conflict` event. |
+| `MERGE_REQUEST_HOOKS` | Session triggered by the `merge_request_hooks` event. |
+| `MERGE_REQUEST_READY` | Session triggered by the `merge_request_ready` event. |
+| `NONE` | Session with no recorded trigger event. |
+| `NOTE_HOOKS` | Session triggered by the `note_hooks` event. |
+| `PIPELINE_HOOKS` | Session triggered by the `pipeline_hooks` event. |
+| `SCHEDULED` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Session triggered by the `scheduled` event. |
+| `SECURITY_POLICY` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Session triggered by the `security_policy` event. |
+| `WIKI_PAGE_HOOKS` | Session triggered by the `wiki_page_hooks` event. |
+| `WORK_ITEM` | Session triggered by the `work_item` event. |
+
+## `AiGovernanceSessionUsageStatus`
+
+Whether usage is available for an AI governance session.
+
+| Value | Description |
+| ----- | ----------- |
+| `AVAILABLE` | Usage is recorded for the session. |
+| `PENDING` | No usage recorded yet. Billing has not finished a sync late enough to include the session. |
+| `UNAVAILABLE` | No usage is recorded for the session. `unavailableReason` says why. |
+
+## `AiGovernanceSessionUsageUnavailableReason`
+
+Why usage is unavailable for an AI governance session.
+
+| Value | Description |
+| ----- | ----------- |
+| `ANALYTICS_OFF` | ClickHouse is not enabled for analytics, so usage cannot be read. |
+| `NOT_BILLED` | Billing recorded no billed credits for the session, for example because its usage was promotional or beta. |
+| `NO_RECENT_SYNC` | No credits sync has finished in the last 90 days for the top-level group, or for the instance on self-managed. The sync only visits groups billed in that time. |
+
 ## `AiGovernanceToolRisk`
 
 Risk level of a tool, taken from its action type in the tool registry.
@@ -557,6 +612,25 @@ Types of messages returned from AI features.
 | ----- | ----------- |
 | `TOOL` | Tool selection message. |
 
+## `AiModelBoundaryBlockReason`
+
+Why a model is blocked by a model boundary.
+
+| Value | Description |
+| ----- | ----------- |
+| `COST` | Model costs too much. |
+| `NO_ZDR` | Model does not support zero data retention. |
+| `OTHER` | Another reason. |
+
+## `AiModelBoundaryModelStatus`
+
+Whether a model boundary allows a model.
+
+| Value | Description |
+| ----- | ----------- |
+| `ALLOWED` | No rule of the boundary blocks the model. |
+| `BLOCKED` | Rule of the boundary blocks the model. |
+
 ## `AiModelSelectionFeatures`
 
 AI features that can be configured through the Model Selection feature settings.
@@ -585,13 +659,14 @@ AI features that can be configured through the Model Selection feature settings.
 | `REVIEW_MERGE_REQUEST` | Review merge request feature setting. |
 | `REVIEW_MERGE_REQUEST_DAP` | Review merge request dap feature setting. |
 | `REVIEW_MERGE_REQUEST_DAP_STANDARD` | Review merge request dap standard feature setting. |
-| `RISK_CLASSIFICATION` | Risk classification feature setting. |
+| `RISK_ASSESSMENT` | Risk assessment feature setting. |
 | `SAST_VULNERABILITY_FP_DETECTION` | Sast vulnerability fp detection feature setting. |
 | `SAST_VULNERABILITY_RESOLUTION` | Sast vulnerability resolution feature setting. |
 | `SECRET_VULNERABILITY_FP_DETECTION` | Secret vulnerability fp detection feature setting. |
 | `SECURITY_REVIEW` | Security review feature setting. |
 | `SUMMARIZE_NEW_MERGE_REQUEST` | Summarize new merge request feature setting. |
 | `SUMMARIZE_REVIEW` | Summarize review feature setting. |
+| `VULNERABILITY_CONTEXT_FLOW` | Vulnerability context flow feature setting. |
 
 ## `AiSelfHostedModelProvider`
 
@@ -620,6 +695,7 @@ Access type of an AI tool rule.
 | Value | Description |
 | ----- | ----------- |
 | `BACKGROUND_ACCESS` | Background-flow surface access. |
+| `EXTERNAL_SURFACE_ACCESS` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>External surfaces for GitLab Duo access, such as GitLab Duo in Slack. |
 | `LOCAL_ACCESS` | Local or IDE surface access. |
 | `WEB_ACCESS` | Web surface access. |
 
@@ -700,7 +776,7 @@ Type of AI usage event.
 | `REQUEST_DUO_VULNERABILITY_RESOLUTION` | An AI vulnerability resolution was requested with GitLab Duo. |
 | `REQUEST_REVIEW_DUO_CODE_REVIEW_ON_MR_BY_AUTHOR` | MR author requested Duo Code Review. |
 | `REQUEST_REVIEW_DUO_CODE_REVIEW_ON_MR_BY_NON_AUTHOR` | Non-author requested Duo Code Review on MR. |
-| `RESOLVE_FEATURE_DISCOVERY_SEARCH` | Feature discovery search was resolved. |
+| `RESOLVE_FEATURE_DISCOVERY_SEARCH` | Feature discovery search was resolved. Old data only. |
 | `RESTORE_AI_CATALOG_ITEM` | AI Catalog item version was restored as new latest version. |
 | `START_MCP_TOOL_CALL` | MCP tool call was started. |
 | `SUMMARIZE_NEW_MERGE_REQUEST` | Merge request summary was generated. |
@@ -995,6 +1071,7 @@ Enum for types of analyzers.
 | ----- | ----------- |
 | `FAILED` | Last analyzer execution failed. |
 | `NOT_CONFIGURED` | Analyzer is not configured. |
+| `NOT_RUN` | Analyzer was scheduled to run, but the run was refused. |
 | `STALE` | Analyzer is configured, but has not run in any recent pipelines. |
 | `SUCCESS` | Last analyzer execution finished successfully. |
 
@@ -1107,39 +1184,51 @@ The kind of an approval rule.
 | `REGULAR` | A `regular` approval rule. |
 | `REPORT_APPROVER` | A `report_approver` approval rule. |
 
-## `ArtifactRegistryHealthStatus`
+## `ArtifactCentralDebianSigningKeyAlgorithm`
 
-Stored health verdict for a remote Artifact Registry repository upstream.
+Algorithm of an Artifact Registry Debian signing key.
+
+| Value | Description |
+| ----- | ----------- |
+| `RSA3072` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>RSA with a 3072-bit key. |
+| `RSA4096` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>RSA with a 4096-bit key. |
+
+## `ArtifactCentralHealthStatus`
+
+Stored health verdict for a remote Artifact Central repository upstream.
 
 | Value | Description |
 | ----- | ----------- |
 | `HEALTHY` | Most recent probe reached the upstream. |
-| `UNHEALTHY` | Consecutive probe failures reached the threshold Artifact Registry sets. |
-| `UNKNOWN` | No health probe has recorded a result yet, or Artifact Registry reported a status this schema does not recognize. |
+| `UNHEALTHY` | Consecutive probe failures reached the threshold Artifact Central sets. |
+| `UNKNOWN` | No health probe has recorded a result yet, or Artifact Central reported a status this schema does not recognize. |
 
-## `ArtifactRegistryManifestSort`
+## `ArtifactCentralManifestSort`
 
-Values for sorting Artifact Registry container manifests.
+Values for sorting Artifact Central container manifests.
 
 | Value | Description |
 | ----- | ----------- |
 | `CREATED_AT_ASC` | Publication date by ascending order. |
 | `CREATED_AT_DESC` | Publication date by descending order. |
 
-## `ArtifactRegistryRepositoryFormat`
+## `ArtifactCentralRepositoryFormat`
 
-Package format an Artifact Registry repository holds.
+Package format an Artifact Central repository holds.
 
 | Value | Description |
 | ----- | ----------- |
+| `DEBIAN` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Debian packages. Requires the `artifact_registry_go_debian_rpm` feature flag to create a repository, test an upstream connection, remove an upstream association, read its packages and versions, or delete its artifacts and versions. |
 | `DOCKER` | Docker images. |
+| `GO` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Go modules. Requires the `artifact_registry_go_debian_rpm` feature flag to create a repository, test an upstream connection, remove an upstream association, read its packages and versions, or delete its artifacts and versions. |
 | `MAVEN` | Maven packages. |
 | `NPM` | npm packages. |
 | `OCI` | OCI artifacts. |
+| `RPM` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>RPM packages. Requires the `artifact_registry_go_debian_rpm` feature flag to create a repository, test an upstream connection, remove an upstream association, read its packages and versions, or delete its artifacts and versions. |
 
-## `ArtifactRegistryRepositoryKind`
+## `ArtifactCentralRepositoryKind`
 
-How an Artifact Registry repository sources its artifacts.
+How an Artifact Central repository sources its artifacts.
 
 | Value | Description |
 | ----- | ----------- |
@@ -1147,9 +1236,9 @@ How an Artifact Registry repository sources its artifacts.
 | `REMOTE` | Proxies and caches an upstream registry. |
 | `VIRTUAL` | Serves other repositories through a single endpoint. |
 
-## `ArtifactRegistryRepositorySort`
+## `ArtifactCentralRepositorySort`
 
-Values for sorting Artifact Registry repositories.
+Values for sorting Artifact Central repositories.
 
 | Value | Description |
 | ----- | ----------- |
@@ -1162,19 +1251,19 @@ Values for sorting Artifact Registry repositories.
 | `SIZE_BYTES_ASC` | Size in bytes by ascending order. |
 | `SIZE_BYTES_DESC` | Size in bytes by descending order. |
 
-## `ArtifactRegistryRepositoryVisibility`
+## `ArtifactCentralRepositoryVisibility`
 
-Who can read an Artifact Registry repository.
+Who can read an Artifact Central repository.
 
 | Value | Description |
 | ----- | ----------- |
 | `INTERNAL` | Readable by any authenticated user. |
-| `PRIVATE` | Readable only by users holding an Artifact Registry role. |
+| `PRIVATE` | Readable only by users holding an Artifact Central role. |
 | `PUBLIC` | Readable by anyone. |
 
-## `ArtifactRegistryRole`
+## `ArtifactCentralRole`
 
-Artifact Registry role that can be assigned to a user.
+Artifact Central role that can be assigned to a user.
 
 | Value | Description |
 | ----- | ----------- |
@@ -1183,18 +1272,48 @@ Artifact Registry role that can be assigned to a user.
 | `ARTIFACT_MANAGER` | Manage artifacts and repository configuration. |
 | `ARTIFACT_VIEWER` | Consume artifacts and browse the registry. |
 
-## `ArtifactRegistryUpstreamRepositoryKind`
+## `ArtifactCentralRpmSigningKeyAlgorithm`
 
-How an upstream of a virtual Artifact Registry repository sources its artifacts. An upstream is never virtual.
+Algorithm of an Artifact Registry RPM signing key.
+
+| Value | Description |
+| ----- | ----------- |
+| `RSA3072` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>RSA with a 3072-bit key. |
+| `RSA4096` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>RSA with a 4096-bit key. |
+
+## `ArtifactCentralTrialNotEligibleReason`
+
+Reason an organization cannot start an Artifact Central trial.
+
+| Value | Description |
+| ----- | ----------- |
+| `MULTIPLE_TOP_LEVEL_GROUPS` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Organization has more than one top-level group, so the group to bill is unknown. |
+| `NOT_OFFERED` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>CustomersDot does not offer a trial, for example because the subscription already used one. |
+| `NO_TOP_LEVEL_GROUP` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Organization has no top-level group to bill the trial to. |
+
+## `ArtifactCentralTrialState`
+
+State of the Artifact Central trial of an organization.
+
+| Value | Description |
+| ----- | ----------- |
+| `ACTIVE` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Trial is active. |
+| `ELIGIBLE` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Organization can start a trial. |
+| `ENDED` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Trial expired or used all its credits. |
+| `NOT_ELIGIBLE` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Organization cannot start a trial. |
+
+## `ArtifactCentralUpstreamRepositoryKind`
+
+How an upstream of a virtual Artifact Central repository sources its artifacts. An upstream is never virtual.
 
 | Value | Description |
 | ----- | ----------- |
 | `HOSTED` | Stores artifacts published to GitLab. |
 | `REMOTE` | Proxies and caches an upstream registry. |
 
-## `ArtifactRegistryVersionSort`
+## `ArtifactCentralVersionSort`
 
-Values for sorting Artifact Registry package versions.
+Values for sorting Artifact Central package versions.
 
 | Value | Description |
 | ----- | ----------- |
@@ -1518,6 +1637,17 @@ High-level lifecycle status of a continuous deployment release (version set).
 | `ROLLED_BACK` | Release was redeployed to an environment after a newer release had already run there. |
 | `SUPERSEDED` | Release has been replaced, in at least one environment, by a newer release. |
 
+## `CiCatalogBundledResourceSort`
+
+Values for sorting bundled catalog resources.
+
+| Value | Description |
+| ----- | ----------- |
+| `LATEST_RELEASED_AT_ASC` | Latest release date by ascending order. |
+| `LATEST_RELEASED_AT_DESC` | Latest release date by descending order. |
+| `NAME_ASC` | Name by ascending order. |
+| `NAME_DESC` | Name by descending order. |
+
 ## `CiCatalogResourceProjectUsageSort`
 
 Values for sorting projects that use components from a catalog resource.
@@ -1670,6 +1800,7 @@ Values for sorting CI/CD job analytics.
 | `FAILED_OUTDATED_DEPLOYMENT_JOB` | A job that failed due to failed outdated deployment job. |
 | `FORWARD_DEPLOYMENT_FAILURE` | A job that failed due to forward deployment failure. |
 | `ID_TOKEN_BURNED_PROJECT_PATH` | A job that failed due to id token burned project path. |
+| `ID_TOKEN_TARGET_AUDIENCE_NOT_ALLOWED` | A job that failed due to id token target audience not allowed. |
 | `INSUFFICIENT_BRIDGE_PERMISSIONS` | A job that failed due to insufficient bridge permissions. |
 | `INSUFFICIENT_UPSTREAM_PERMISSIONS` | A job that failed due to insufficient upstream permissions. |
 | `INVALID_BRIDGE_TRIGGER` | A job that failed due to invalid bridge trigger. |
@@ -1928,6 +2059,16 @@ Values for sorting runners.
 | `NOT_AVAILABLE` | Upgrade is not available for the runner. |
 | `RECOMMENDED` | Upgrade is available and recommended for the runner. |
 
+## `CiVariablePotentialSecretReasonKind`
+
+Kind of reason a CI/CD variable looks like a secret.
+
+| Value | Description |
+| ----- | ----------- |
+| `HIDDEN` | Variable is hidden. |
+| `MASKED` | Variable is masked but not hidden. |
+| `SECRET_DETECTION_RULE` | Variable matches a Secret Detection rule. |
+
 ## `CiVariableSort`
 
 Values for sorting variables.
@@ -1943,6 +2084,89 @@ Values for sorting variables.
 | ----- | ----------- |
 | `ENV_VAR` | Env var type. |
 | `FILE` | File type. |
+
+## `CiVariablesSecretsMigrationDuoSessionErrorReason`
+
+Reason a GitLab Duo session of a migration of CI/CD variables to secrets did not start.
+
+| Value | Description |
+| ----- | ----------- |
+| `ACCESS_LOST` | User cannot manage CI/CD variables or create secrets. |
+| `CONFIG_TIMEOUT` | CI/CD configuration took too long to load. |
+| `ENTITLEMENT_BLOCKED` | GitLab Secrets Manager subscription does not allow creating secrets. |
+| `FLOW_NOT_ENABLED` | GitLab Duo Developer flow is not enabled for the project, or the user cannot run it. |
+| `MULTIPLE_ENVIRONMENT_SCOPES` | Jobs that use the migrated variables need a secret for each environment scope. |
+| `NO_JOB_REFERENCES` | No jobs use the migrated variables. |
+| `NO_SECRETS_CREATED` | Migration created no secrets. |
+| `PROJECT_INACTIVE` | Project is archived or pending deletion. |
+| `SECRETS_MANAGER_INACTIVE` | Secrets manager of the project is not active. |
+| `START_FAILED` | Session did not start for another reason. |
+| `TOO_MANY_JOBS` | Too many jobs use the migrated variables for one session. |
+| `UNSUPPORTED_JOB_NAMES` | Jobs that use the migrated variables have names that GitLab Duo cannot use. |
+
+## `CiVariablesSecretsMigrationFailureReason`
+
+Reason a secret could not be created from a CI/CD variable.
+
+| Value | Description |
+| ----- | ----------- |
+| `ACCESS_LOST` | User who runs the migration can no longer manage CI/CD variables or create secrets. |
+| `CREATE_FAILED` | Secrets manager rejected the secret. A partly created secret may exist. |
+| `ENTITLEMENT_BLOCKED` | GitLab Secrets Manager subscription no longer allows creating secrets. |
+| `INTERRUPTED` | Migration stopped before the secret was created. If the secret was being created, a partly created secret may exist. |
+| `OPENBAO_UNAVAILABLE` | Secrets manager could not be reached or did not respond in time. A partly created secret may exist. |
+| `PROJECT_INACTIVE` | Project was archived or marked for deletion. |
+| `SECRETS_MANAGER_INACTIVE` | Secrets manager of the project was disabled. |
+| `SECRET_EXISTS` | Secret with the same name already exists. |
+| `SECRET_OPERATION_IN_PROGRESS` | Another secret operation on the project was in progress. |
+| `VARIABLE_CHANGED` | Variable was deleted, or changed so that it can no longer be migrated as selected. |
+
+## `CiVariablesSecretsMigrationItemState`
+
+State of one CI/CD variable in a migration to secrets.
+
+| Value | Description |
+| ----- | ----------- |
+| `CREATED` | Secret was created. |
+| `CREATING` | Secret is being created. |
+| `FAILED` | Secret could not be created. |
+| `WAITING` | Secret is not created yet. |
+
+## `CiVariablesSecretsMigrationRunState`
+
+State of a migration of CI/CD variables to secrets.
+
+| Value | Description |
+| ----- | ----------- |
+| `FINISHED` | Every selected variable was processed. |
+| `INTERRUPTED` | Background jobs of the migration made no progress for 15 minutes. A delayed job can still resume it, and starting a migration replaces it. |
+| `RUNNING` | Secrets are being created. |
+
+## `CiVariablesSecretsMigrationScanStatus`
+
+Status of the Secret Detection scan of CI/CD variables.
+
+| Value | Description |
+| ----- | ----------- |
+| `FAILED` | Latest scan failed. Rule matches, if any, come from the last scan that finished. |
+| `FINISHED` | Scan finished. |
+| `SCANNING` | Results are not ready yet. |
+
+## `CiVariablesSecretsMigrationStartErrorReason`
+
+Reason a migration of CI/CD variables to secrets did not start.
+
+| Value | Description |
+| ----- | ----------- |
+| `ACCESS_LOST` | User cannot manage CI/CD variables or create secrets. |
+| `ENTITLEMENT_BLOCKED` | GitLab Secrets Manager subscription does not allow creating secrets. |
+| `INVALID_ITEMS` | Item to retry is gone, or its secret did not fail. |
+| `INVALID_SECRET_NAMES` | Secret name is not valid, is given twice, or is already the name of a secret. |
+| `INVALID_VARIABLES` | Selected variable is gone, changed, selected twice, or can no longer be migrated with the chosen branch. |
+| `PROJECT_INACTIVE` | Project is archived or pending deletion. |
+| `RUN_IN_PROGRESS` | Another migration of the project is running. |
+| `SECRETS_LIMIT_EXCEEDED` | Selection does not fit in the number of secrets the project can still add. |
+| `SECRETS_MANAGER_INACTIVE` | Secrets manager of the project is not active. |
 
 ## `CodeFlowNodeType`
 
@@ -2088,43 +2312,6 @@ Status of the compliance standards adherence.
 | ----- | ----------- |
 | `FAIL` | Fail. |
 | `SUCCESS` | Success. |
-
-## `ComplianceViolationReason`
-
-Reason for the compliance violation.
-
-| Value | Description |
-| ----- | ----------- |
-| `APPROVED_BY_COMMITTER` | Approved by committer. |
-| `APPROVED_BY_INSUFFICIENT_USERS` | Approved by insufficient users. |
-| `APPROVED_BY_MERGE_REQUEST_AUTHOR` | Approved by merge request author. |
-
-## `ComplianceViolationSeverity`
-
-Severity of the compliance violation.
-
-| Value | Description |
-| ----- | ----------- |
-| `CRITICAL` | Critical severity. |
-| `HIGH` | High severity. |
-| `INFO` | Info severity. |
-| `LOW` | Low severity. |
-| `MEDIUM` | Medium severity. |
-
-## `ComplianceViolationSort`
-
-Compliance violation sort values.
-
-| Value | Description |
-| ----- | ----------- |
-| `MERGED_AT_ASC` | Date merged in ascending order, further sorted by ID in ascending order. |
-| `MERGED_AT_DESC` | Date merged in descending order, further sorted by ID in descending order. |
-| `MERGE_REQUEST_TITLE_ASC` | Merge request title in ascending order, further sorted by ID in ascending order. |
-| `MERGE_REQUEST_TITLE_DESC` | Merge request title in descending order, further sorted by ID in descending order. |
-| `SEVERITY_LEVEL_ASC` | Severity in ascending order, further sorted by ID in ascending order. |
-| `SEVERITY_LEVEL_DESC` | Severity in descending order, further sorted by ID in descending order. |
-| `VIOLATION_REASON_ASC` | Violation reason in ascending order, further sorted by ID in ascending order. |
-| `VIOLATION_REASON_DESC` | Violation reason in descending order, further sorted by ID in descending order. |
 
 ## `ComplianceViolationStatus`
 
@@ -2483,15 +2670,35 @@ Weight of the data visualization palette.
 | `WEIGHT_900` | 900 weight. |
 | `WEIGHT_950` | 950 weight. |
 
+## `DependencyFirewallEnforcementState`
+
+What the dependency firewall does for a top-level group.
+
+| Value | Description |
+| ----- | ----------- |
+| `ENFORCING` | Dependency firewall enforces its rules. |
+| `MONITORING` | Dependency firewall does not enforce its rules. |
+
+## `DependencyFirewallMonitoringReason`
+
+Why the dependency firewall of a top-level group is monitoring instead of enforcing.
+
+| Value | Description |
+| ----- | ----------- |
+| `CREDITS_EXHAUSTED` | Credits were used up. |
+| `TOGGLE_OFF` | Setting was turned off. |
+| `TRIAL_ENDED` | Trial ended. |
+
 ## `DependencyFirewallRuleType`
 
 Type of a dependency firewall policy rule.
 
 | Value | Description |
 | ----- | ----------- |
+| `AGE` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Rule matching on how recently a package version was released. |
 | `LICENSE` | Rule matching on package licenses. |
 | `MALICIOUS` | Rule matching on packages flagged as malicious. |
-| `PACKAGE_VERSION` | Rule matching on an exact package name and version. |
+| `PACKAGE_VERSION` | Rule matching on a package name and a version: exact, wildcard, or range. |
 | `RISK_SEVERITY` | Rule matching on vulnerability counts per severity level. |
 
 ## `DependencyProxyManifestStatus`
@@ -2657,9 +2864,9 @@ GitLab Duo availability states for an admin-locked namespace override.
 | `DEFAULT_ON` | Duo is on by default but group Owners can turn it off. |
 | `NEVER_ON` | Duo is off and group Owners cannot turn it on. |
 
-## `DuoCodeReviewDepth`
+## `DuoCodeReviewLevel`
 
-Depth of a GitLab Duo Code Review.
+Level of a review by GitLab Duo Code Review Flow.
 
 | Value | Description |
 | ----- | ----------- |
@@ -2675,6 +2882,29 @@ List of GitLab Duo licensed features.
 | `AGENTIC_CHAT` | Agentic Chat feature. |
 | `AI_CATALOG` | AI Catalog feature. |
 | `AI_FEATURES` | AI features. |
+
+## `DuoMessageKind`
+
+Kind of a message in a GitLab Duo Agent Platform session chat log.
+
+| Value | Description |
+| ----- | ----------- |
+| `PROMPT` | Prompt the user sent, including the goal a flow was started with. |
+| `RESPONSE` | Response from the agent, including requests for approval and clarification questions. |
+| `STEP` | Intermediate step: a delegation to a subagent or a system message. |
+| `TOOL` | Tool call. |
+| `UNKNOWN` | Message type the classifier does not recognize yet. |
+
+## `DuoWorkflowAgentSessionAction`
+
+System note about what happened during a GitLab Duo Agent Platform session.
+
+| Value | Description |
+| ----- | ----------- |
+| `COMPLETED` | Session completed. |
+| `FAILED` | Session failed. |
+| `STARTED` | Session started. |
+| `STOPPED` | Session stopped. |
 
 ## `DuoWorkflowDropReason`
 
@@ -2721,6 +2951,7 @@ Type of link between a GitLab Duo Agent Platform session and a note.
 | Value | Description |
 | ----- | ----------- |
 | `CREATED` | Link of type `created` between a session and a note. |
+| `SESSION_EVENT` | Link of type `session_event` between a session and a note. |
 | `TRIGGERED` | Link of type `triggered` between a session and a note. |
 
 ## `DuoWorkflowPipelineLinkType`
@@ -2737,6 +2968,7 @@ Where a Duo Workflow session was initiated from.
 
 | Value | Description |
 | ----- | ----------- |
+| `CI_VARIABLES_MIGRATION` | Session initiated from migrating CI/CD variables to GitLab Secrets Manager. |
 | `CONVERT_PLATFORM_CI_PIPELINE` | Session initiated from converting a CI pipeline to GitLab CI. |
 | `DUO_CLI_ACP` | Session initiated from GitLab Duo CLI over ACP. |
 | `DUO_CLI_INTERACTIVE` | Session initiated from GitLab Duo CLI in interactive mode. |
@@ -2752,9 +2984,11 @@ Where a Duo Workflow session was initiated from.
 | `MOBILE_CHAT` | Session initiated from GitLab Duo Chat in the GitLab Mobile app. |
 | `SLACK` | Session initiated from Slack. |
 | `VULNERABILITY_LEAKED_TOKEN_ROTATION` | Session initiated from rotating a leaked token found by a vulnerability. |
+| `VULNERABILITY_MANAGEMENT` | Session initiated from a vulnerability management flow. |
 | `WEB_CHAT` | Session initiated from GitLab Duo Chat in the web UI. |
 | `WORK_ITEM_PLAN_TO_MERGE_REQUEST` | Session initiated from creating a merge request from an existing workplan for a work item. |
 | `WORK_ITEM_TO_MERGE_REQUEST` | Session initiated from creating a merge request from a work item. |
+| `WORK_ITEM_UPDATE_IMPLEMENTATION` | Session initiated from updating the implementation of a work item. |
 | `WORK_ITEM_WORKPLAN` | Session initiated from generating a workplan for a work item. |
 
 ## `DuoWorkflowStatus`
@@ -3105,7 +3339,7 @@ Geo registry class.
 | `SNIPPET_REPOSITORY_REGISTRY` | Geo::SnippetRepositoryRegistry registry class. |
 | `SUPPLY_CHAIN_ATTESTATION_REGISTRY` | Geo::SupplyChainAttestationRegistry registry class. |
 | `TERRAFORM_STATE_VERSION_REGISTRY` | Geo::TerraformStateVersionRegistry registry class. |
-| `UPLOAD_REGISTRY` | Geo::UploadRegistry registry class. |
+| `UPLOAD_REGISTRY` | Deprecated in GitLab 19.7. Use the registry class for each upload type, such as `PROJECT_UPLOAD_REGISTRY`. |
 | `USER_PERMISSION_EXPORT_UPLOAD_UPLOAD_REGISTRY` | Geo::UserPermissionExportUploadUploadRegistry registry class. |
 | `USER_UPLOAD_REGISTRY` | Geo::UserUploadRegistry registry class. |
 | `VULNERABILITY_ARCHIVE_EXPORT_UPLOAD_REGISTRY` | Geo::VulnerabilityArchiveExportUploadRegistry registry class. |
@@ -3126,13 +3360,26 @@ Values for sorting Geo registries.
 | `VERIFIED_AT_ASC` | Latest verification date by ascending order. |
 | `VERIFIED_AT_DESC` | Latest verification date by descending order. |
 
+## `GitlabSubscriptionSpendProfileMemberErrorReason`
+
+Reason a user could not be added to a spend profile.
+
+| Value | Description |
+| ----- | ----------- |
+| `INVALID_ENTITY_ID` | User ID is not valid. |
+| `IN_OTHER_SPEND_PROFILE` | User is in another spend profile. Pass `moveFromOtherProfiles: true` to move them. |
+| `OTHER` | Other reason. See `message` for details. |
+
 ## `GitlabSubscriptionUsageBlockedCapType`
 
 Type of budget cap that caused a user to be blocked.
 
 | Value | Description |
 | ----- | ----------- |
+| `DAILY_FLAT_USER_CAP` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Blocked by the flat per-user daily cap. |
+| `DAILY_USER_OVERRIDE_CAP` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Blocked by a per-user daily override cap. |
 | `FLAT_USER_CAP` | Blocked by the flat per-user cap. |
+| `SPEND_PROFILE_SHARED_CAP` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Blocked by the shared cap of the user's spend profile. |
 | `USER_OVERRIDE_CAP` | Blocked by a per-user override cap. |
 
 ## `GitlabSubscriptionUsageUserSort`
@@ -3219,6 +3466,7 @@ Trigger that started a policy evaluation.
 
 | Value | Description |
 | ----- | ----------- |
+| `AI_AGENT_BEFORE_TOOL_CALL` | Evaluation was triggered by the `ai_agent.before_tool_call` operation. |
 | `DEPLOYMENT_PROMOTED` | Evaluation was triggered by the `deployment_promoted` operation. |
 | `DEPLOYMENT_REQUESTED` | Evaluation was triggered by the `deployment_requested` operation. |
 | `ENVIRONMENT_ADVANCED` | Evaluation was triggered by the `environment_advanced` operation. |
@@ -3236,6 +3484,41 @@ Verdict a policy evaluation produced.
 | `ALLOW` | Evaluation produced a `allow` verdict. |
 | `DENY` | Evaluation produced a `deny` verdict. |
 | `REQUIRE_APPROVAL` | Evaluation produced a `require_approval` verdict. |
+
+## `GovernPolicyImpactUnavailableReason`
+
+Reason the impact of a saved policy cannot be analyzed.
+
+| Value | Description |
+| ----- | ----------- |
+| `EMPTY_SCOPE` | Scope declares an inclusion that names nothing. |
+| `MIXED_RULE_TYPES` | Rules mix several kinds. |
+| `MULTI_DIMENSION_SCOPE` | Scope combines several inclusion dimensions without matching any of them. |
+| `REGO_SCOPE` | Scope is written in Rego. |
+| `SECURITY_ATTRIBUTE_SCOPE` | Scope uses security attributes. |
+| `UNSUPPORTED_RULE_TYPE` | Rules are not setting validation rules. Other rule kinds need the policy engine. |
+| `VIOLATION_DETAILS_UNAVAILABLE` | Policy was saved without violation details for its rules. |
+
+## `GovernPolicyLifecycleStateFilter`
+
+Lifecycle states to list Policy Store policies by.
+
+| Value | Description |
+| ----- | ----------- |
+| `ACTIVE` | Only `active` policies. |
+| `ALL` | Policies in every lifecycle state. |
+| `DISABLED` | Only `disabled` policies. |
+
+## `GovernSettingPreviewState`
+
+How policies in the policy store govern a project setting.
+
+| Value | Description |
+| ----- | ----------- |
+| `LOCKED` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Enforced policy blocks a settings change that leaves the setting noncompliant. |
+| `MONITORED` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Enforced policy checks the setting but does not block a settings change. |
+| `UNDECIDED` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Policy could not be evaluated. |
+| `WARN` | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Policy in warn mode flags a noncompliant value. |
 
 ## `GroupMemberRelation`
 
@@ -3870,6 +4153,7 @@ Licensed features that can be checked for availability on a namespace or project
 | `UNPROTECTION_RESTRICTIONS` | Unprotection restrictions feature. |
 | `VULNERABILITY_FINDING_SIGNATURES` | Vulnerability finding signatures feature. |
 | `WIP_LIMITS` | Wip limits feature. |
+| `WORKFORCE_HIERARCHIES` | Workforce hierarchies feature. |
 | `WORK_ITEM_STATUS` | Work item status feature. |
 | `ZENTAO_ISSUES_INTEGRATION` | Zentao issues integration feature. |
 
@@ -3998,6 +4282,7 @@ Member role permission.
 | `CREATE_SECURITY_SCAN_PROFILES` | Create security scan profiles. |
 | `DELETE_SECURITY_SCAN_PROFILES` | Delete security scan profiles. |
 | `DESTROY_PACKAGE` | Delete packages and package files in the package registry. |
+| `DISMISS_VULNERABILITY` | Dismiss vulnerabilities, with an optional comment and dismissal reason. Also requires the `read_vulnerability` permission. |
 | `MANAGE_DEPLOY_TOKENS` | Manage deploy tokens at the group or project level. |
 | `MANAGE_GROUP_ACCESS_TOKENS` | Create, read, update, and delete group access tokens. When creating a token, users with this custom permission must select a role for that token that has the same or fewer permissions as the default role used as the base for the custom role. |
 | `MANAGE_MERGE_REQUEST_SETTINGS` | Configure merge request settings at the group or project level. Group actions include managing merge checks and approval settings. Project actions include viewing branch rules, creating and deleting rules for all branches or all protected branches, and managing MR configurations, approval rules and settings, external status checks, squash options, and branch targets. In order to enable Suggested reviewers, the "Manage project access tokens" custom permission needs to be enabled. |
@@ -4014,8 +4299,10 @@ Member role permission.
 | `READ_AGENT_ARTIFACTS` | Read GitLab Duo Agent Platform artifacts, including audit events and session metadata, that are exposed through the agent artifacts dashboard. |
 | `READ_CODE` | Allows read-only access to the source code in the user interface. Does not allow users to edit or download repository archives, clone or pull repositories, view source code in an IDE, or view merge requests for private projects. You can download individual files because read-only access inherently grants the ability to make a local copy of the file. |
 | `READ_COMPLIANCE_DASHBOARD` | Read compliance capabilities including adherence, violations, and frameworks for groups and projects. |
+| `READ_CONTAINER_REGISTRY_PROTECTION_RULE` | Allows read-only access to container registry repository and tag protection rules, including immutable tag rules. |
 | `READ_CRM_CONTACT` | Read CRM contact. |
 | `READ_DEPENDENCY` | Allows read-only access to the dependencies and licenses. |
+| `READ_PACKAGE_PROTECTION_RULE` | Allows read-only access to package protection rules in the package registry. |
 | `READ_RUNNERS` | Allows read-only access to group or project runners, including the runner fleet dashboard. |
 | `READ_SECURITY_ATTRIBUTE` | Allows read-only access to the security categories and attributes. |
 | `READ_SECURITY_SCAN_PROFILES` | Read security scan profiles. |
@@ -4025,6 +4312,8 @@ Member role permission.
 | `REMOVE_PROJECT` | Allows deletion of projects. |
 | `UPDATE_SECURITY_SCAN_PROFILES` | Update security scan profiles. |
 | `UPDATE_SEC_AI_WORKFLOW_SETTINGS` | Update security AI workflow settings such as SAST Vulnerability Resolution. Also requires the `read_vulnerability` permission. |
+| `UPDATE_VULNERABILITY_SEVERITY` | Change the severity of vulnerabilities, with a required comment. Also requires the `read_vulnerability` permission. |
+| `UPDATE_VULNERABILITY_STATUS` | Confirm, resolve, or revert vulnerabilities to Needs triage. Does not include dismissing vulnerabilities. Also requires the `read_vulnerability` permission. |
 
 ## `MemberRoleStandardPermission`
 
@@ -4053,6 +4342,7 @@ Member role standard permission.
 | `CREATE_SECURITY_SCAN_PROFILES` | Create security scan profiles. |
 | `DELETE_SECURITY_SCAN_PROFILES` | Delete security scan profiles. |
 | `DESTROY_PACKAGE` | Delete packages and package files in the package registry. |
+| `DISMISS_VULNERABILITY` | Dismiss vulnerabilities, with an optional comment and dismissal reason. Also requires the `read_vulnerability` permission. |
 | `MANAGE_DEPLOY_TOKENS` | Manage deploy tokens at the group or project level. |
 | `MANAGE_GROUP_ACCESS_TOKENS` | Create, read, update, and delete group access tokens. When creating a token, users with this custom permission must select a role for that token that has the same or fewer permissions as the default role used as the base for the custom role. |
 | `MANAGE_MERGE_REQUEST_SETTINGS` | Configure merge request settings at the group or project level. Group actions include managing merge checks and approval settings. Project actions include viewing branch rules, creating and deleting rules for all branches or all protected branches, and managing MR configurations, approval rules and settings, external status checks, squash options, and branch targets. In order to enable Suggested reviewers, the "Manage project access tokens" custom permission needs to be enabled. |
@@ -4063,8 +4353,10 @@ Member role standard permission.
 | `READ_AGENT_ARTIFACTS` | Read GitLab Duo Agent Platform artifacts, including audit events and session metadata, that are exposed through the agent artifacts dashboard. |
 | `READ_CODE` | Allows read-only access to the source code in the user interface. Does not allow users to edit or download repository archives, clone or pull repositories, view source code in an IDE, or view merge requests for private projects. You can download individual files because read-only access inherently grants the ability to make a local copy of the file. |
 | `READ_COMPLIANCE_DASHBOARD` | Read compliance capabilities including adherence, violations, and frameworks for groups and projects. |
+| `READ_CONTAINER_REGISTRY_PROTECTION_RULE` | Allows read-only access to container registry repository and tag protection rules, including immutable tag rules. |
 | `READ_CRM_CONTACT` | Read CRM contact. |
 | `READ_DEPENDENCY` | Allows read-only access to the dependencies and licenses. |
+| `READ_PACKAGE_PROTECTION_RULE` | Allows read-only access to package protection rules in the package registry. |
 | `READ_RUNNERS` | Allows read-only access to group or project runners, including the runner fleet dashboard. |
 | `READ_SECURITY_ATTRIBUTE` | Allows read-only access to the security categories and attributes. |
 | `READ_SECURITY_SCAN_PROFILES` | Read security scan profiles. |
@@ -4074,6 +4366,8 @@ Member role standard permission.
 | `REMOVE_PROJECT` | Allows deletion of projects. |
 | `UPDATE_SECURITY_SCAN_PROFILES` | Update security scan profiles. |
 | `UPDATE_SEC_AI_WORKFLOW_SETTINGS` | Update security AI workflow settings such as SAST Vulnerability Resolution. Also requires the `read_vulnerability` permission. |
+| `UPDATE_VULNERABILITY_SEVERITY` | Change the severity of vulnerabilities, with a required comment. Also requires the `read_vulnerability` permission. |
+| `UPDATE_VULNERABILITY_STATUS` | Confirm, resolve, or revert vulnerabilities to Needs triage. Does not include dismissing vulnerabilities. Also requires the `read_vulnerability` permission. |
 
 ## `MemberRolesAccessLevel`
 
@@ -4161,41 +4455,38 @@ State of a review of a GitLab merge request.
 | `UNAPPROVED` | Merge request reviewer removed their approval of the changes. |
 | `UNREVIEWED` | Awaiting review from merge request reviewer. |
 
+## `MergeRequestRiskAreaResultStatus`
+
+Merge request risk assessment outcome for an area.
+
+| Value | Description |
+| ----- | ----------- |
+| `ASSESSED` | Area was assessed. |
+| `SKIPPED` | Area was skipped because the area definition is not valid. |
+
 ## `MergeRequestRiskAssessmentStatus`
 
 Status of a merge request risk assessment.
 
 | Value | Description |
 | ----- | ----------- |
-| `COMPLETE` | Assessment has completed. |
+| `COMPLETED` | Assessment has completed. |
 | `FAILED` | Assessment could not be completed. |
-| `PENDING` | Waiting to be assessed. |
-| `QUEUED` | Queued for (re)assessment. |
-| `SCORING` | Assessment result received, waiting for its score. |
+| `RUNNING` | Assessment is running. |
 
-## `MergeRequestRiskConfidenceTier`
+## `MergeRequestRiskCriteriaLayer`
 
-Confidence tier derived from a merge request risk confidence score.
+Layer that defines merge request risk assessment criteria.
 
 | Value | Description |
 | ----- | ----------- |
-| `HIGH` | High confidence. |
-| `LOW` | Low confidence. |
-| `MEDIUM` | Medium confidence. |
-| `VERY_HIGH` | Very high confidence. |
+| `GROUP` | Group criteria. |
+| `INSTANCE` | Instance criteria. |
+| `PROJECT` | Project criteria. |
 
-## `MergeRequestRiskContributionKind`
+## `MergeRequestRiskLevel`
 
-What made a contribution to a merge request risk score.
-
-| Value | Description |
-| ----- | ----------- |
-| `DOMAIN` | Risk domain the classification flagged as touched. |
-| `SIGNAL` | Signal measured from the merge request. |
-
-## `MergeRequestRiskTier`
-
-Risk tier derived from a merge request risk score.
+Risk level of a merge request or of an area it touches.
 
 | Value | Description |
 | ----- | ----------- |
@@ -4753,6 +5044,16 @@ Source of the package metadata advisory.
 | ----- | ----------- |
 | `GLAD` | Advisory from glad. |
 | `TRIVY_DB` | Advisory from trivy-db. |
+
+## `PackageMetadataAdvisorySyncState`
+
+Advisory sync state of the instance for a package type.
+
+| Value | Description |
+| ----- | ----------- |
+| `DISABLED` | Administrator did not enable the package type. |
+| `READY` | Package type is enabled, and the instance has synced advisory data for it. |
+| `SYNCING` | Package type is enabled, but the instance has no synced advisory data for it yet, or a full sync is in progress. |
 
 ## `PackageSort`
 
@@ -6121,6 +6422,7 @@ Name of the feature that the callout is for.
 | `CI_MINUTES_LIMIT_ALERT_WARNING_STAGE` | Callout feature name for ci_minutes_limit_alert_warning_stage. |
 | `CLUSTER_SECURITY_WARNING` | Callout feature name for cluster_security_warning. |
 | `DUO_AMAZON_Q_ALERT` | Callout feature name for duo_amazon_q_alert. |
+| `DUO_CODE_REVIEW_STANDARD_PROMO` | Callout feature name for duo_code_review_standard_promo. |
 | `DUO_PANEL_AUTO_EXPANDED` | Callout feature name for duo_panel_auto_expanded. |
 | `DUO_PANEL_EMPTY_STATE_AUTO_EXPANDED` | Callout feature name for duo_panel_empty_state_auto_expanded. |
 | `EMAIL_OTP_ENROLLMENT_CALLOUT` | Callout feature name for email_otp_enrollment_callout. |
@@ -6142,6 +6444,7 @@ Name of the feature that the callout is for.
 | `NAMESPACE_STORAGE_PRE_ENFORCEMENT_BANNER` | Callout feature name for namespace_storage_pre_enforcement_banner. |
 | `NEW_USER_SIGNUPS_CAP_REACHED` | Callout feature name for new_user_signups_cap_reached. |
 | `OPENSSL_CALLOUT` | Callout feature name for openssl_callout. |
+| `ORGANIZATION_ROLLOUT_CALLOUT` | Callout feature name for organization_rollout_callout. |
 | `PERIOD_IN_TERRAFORM_STATE_NAME_ALERT` | Callout feature name for period_in_terraform_state_name_alert. |
 | `PERSONAL_ACCESS_TOKEN_EXPIRY` | Callout feature name for personal_access_token_expiry. |
 | `PERSONAL_PROJECT_LIMITATIONS_BANNER` | Callout feature name for personal_project_limitations_banner. |
@@ -6151,6 +6454,7 @@ Name of the feature that the callout is for.
 | `PREVIEW_USER_OVER_LIMIT_FREE_PLAN_ALERT` | Callout feature name for preview_user_over_limit_free_plan_alert. |
 | `PROFILE_PERSONAL_ACCESS_TOKEN_EXPIRY` | Callout feature name for profile_personal_access_token_expiry. |
 | `PROJECT_REPOSITORY_LIMIT_ALERT_WARNING_THRESHOLD` | Callout feature name for project_repository_limit_alert_warning_threshold. |
+| `REBASED_2026_PROMO` | Callout feature name for rebased_2026_promo. |
 | `REGISTRATION_ENABLED_CALLOUT` | Callout feature name for registration_enabled_callout. |
 | `SECRETS_MANAGER_NAV_BADGE` | Callout feature name for secrets_manager_nav_badge. |
 | `SECURITY_CONFIGURATION_DEVOPS_ALERT` | Callout feature name for security_configuration_devops_alert. |
@@ -6179,13 +6483,15 @@ Name of the feature that the callout is for.
 | `VERIFICATION_REMINDER` | Callout feature name for verification_reminder. |
 | `VIRTUAL_REGISTRY_PERMISSION_CHANGE_ALERT` | Callout feature name for virtual_registry_permission_change_alert. |
 | `VULNERABILITY_ARCHIVAL` | Callout feature name for vulnerability_archival. |
+| `VULNERABILITY_MANAGEMENT_BUNDLE_TRIAL_BANNER` | Callout feature name for vulnerability_management_bundle_trial_banner. |
 | `VULNERABILITY_REPORT_LIMITED_EXPERIENCE` | Callout feature name for vulnerability_report_limited_experience. |
+| `WEB_HOOK_DELIVERY_LOGGING_CALLOUT` | Callout feature name for web_hook_delivery_logging_callout. |
 | `WEB_IDE_ALERT_DISMISSED` | Callout feature name for web_ide_alert_dismissed. |
 | `WEB_IDE_CI_ENVIRONMENTS_GUIDANCE` | Callout feature name for web_ide_ci_environments_guidance. |
 | `WORK_ITEM_BOARD_VIEW_POPOVER` | Callout feature name for work_item_board_view_popover. |
 | `WORK_ITEM_DECISION_LOG_POPOVER` | Callout feature name for work_item_decision_log_popover. |
 | `WORK_ITEM_EPIC_FEEDBACK` | Callout feature name for work_item_epic_feedback. |
-| `WORK_ITEM_TICKET_MIGRATION` | Callout feature name for work_item_ticket_migration. |
+| `WORK_ITEM_TEST_CASE_MIGRATION` | Callout feature name for work_item_test_case_migration. |
 
 ## `UserEventFilter`
 
@@ -6221,7 +6527,8 @@ Name of the feature that the callout is for.
 | `ALL_SEATS_USED_ALERT` | Callout feature name for all_seats_used_alert. |
 | `APPROACHING_SEAT_COUNT_THRESHOLD` | Callout feature name for approaching_seat_count_threshold. |
 | `BILLING_RETRIAL_CARD` | Callout feature name for billing_retrial_card. |
-| `BLSA_WHATS_NEW_SPOTLIGHT` | Callout feature name for blsa_whats_new_spotlight. |
+| `BLSA_FABLE_SELECTION_SPOTLIGHT` | Callout feature name for blsa_fable_selection_spotlight. |
+| `BLSA_MYTHOS_ACCESS_SPOTLIGHT` | Callout feature name for blsa_mythos_access_spotlight. |
 | `CI_MINUTES_LIMIT_ALERT_DANGER_STAGE` | Callout feature name for ci_minutes_limit_alert_danger_stage. |
 | `CI_MINUTES_LIMIT_ALERT_EXCEEDED_STAGE` | Callout feature name for ci_minutes_limit_alert_exceeded_stage. |
 | `CI_MINUTES_LIMIT_ALERT_WARNING_STAGE` | Callout feature name for ci_minutes_limit_alert_warning_stage. |
@@ -6249,6 +6556,7 @@ Name of the feature that the callout is for.
 | `PROJECT_REPOSITORY_LIMIT_ALERT_WARNING_THRESHOLD` | Callout feature name for project_repository_limit_alert_warning_threshold. |
 | `REACHED_SEAT_COUNT_THRESHOLD` | Callout feature name for reached_seat_count_threshold. |
 | `SCAN_COVERAGE_RECOMMENDATION_BANNER` | Callout feature name for scan_coverage_recommendation_banner. |
+| `TRIAL_FIRST_STEPS_CHECKLIST` | Callout feature name for trial_first_steps_checklist. |
 | `USAGE_QUOTA_TRIAL_ALERT` | Callout feature name for usage_quota_trial_alert. |
 | `USER_REACHED_LIMIT_FREE_PLAN_ALERT` | Callout feature name for user_reached_limit_free_plan_alert. |
 | `WEB_HOOK_DISABLED` | Callout feature name for web_hook_disabled. |
@@ -6522,6 +6830,14 @@ Status of a secret token found in a vulnerability.
 | `INACTIVE` | Token is inactive and cannot be exploited. |
 | `UNKNOWN` | Token status is unknown. |
 
+## `VulnerabilityFunnelFeatureName`
+
+Feature that adds to a vulnerability resolution funnel without a step of its own.
+
+| Value | Description |
+| ----- | ----------- |
+| `DEPENDENCY_BUMP_BREAKING_CHANGES` | GitLab Duo fixes breaking changes in auto-remediation merge requests. |
+
 ## `VulnerabilityFunnelStepKey`
 
 Step in the vulnerability resolution funnel.
@@ -6646,6 +6962,15 @@ The type of the security scan that found the vulnerability.
 | `SARIF` | Sarif report. |
 | `SAST` | SAST report. |
 | `SECRET_DETECTION` | Secret detection report. |
+
+## `VulnerabilityResolutionSource`
+
+Source that resolved a vulnerability.
+
+| Value | Description |
+| ----- | ----------- |
+| `AI` | Resolved by a merge request created by AI. |
+| `HUMAN` | Resolved without a merged merge request created by AI. |
 
 ## `VulnerabilitySecurityBoundaryFilter`
 
@@ -6794,6 +7119,36 @@ Weight ID wildcard values.
 | `ANY` | Weight is assigned. |
 | `NONE` | No weight is assigned. |
 
+## `WikiPageFilter`
+
+Values for filtering wiki pages.
+
+| Value | Description |
+| ----- | ----------- |
+| `ALL` | All wiki pages, including templates and uploads. |
+| `PAGES` | Wiki pages outside the `templates/` and `uploads/` directories. |
+| `TEMPLATES` | Wiki pages in the `templates/` directory. |
+
+## `WikiPageFormat`
+
+Markup format used for a wiki page.
+
+| Value | Description |
+| ----- | ----------- |
+| `ASCIIDOC` | AsciiDoc markup format. |
+| `MARKDOWN` | Markdown markup format. |
+| `ORG` | Org markup format. |
+| `RDOC` | RDoc markup format. |
+
+## `WikiPageSort`
+
+Values for sorting wiki pages.
+
+| Value | Description |
+| ----- | ----------- |
+| `PATH_ASC` | Path by ascending order. |
+| `PATH_DESC` | Path by descending order. |
+
 ## `WorkItemAgentPlanGenerationStatus`
 
 Status of the asynchronous workplan generation flow for a work item.
@@ -6814,10 +7169,26 @@ Status of the readiness score evaluation for a work item.
 | Value | Description |
 | ----- | ----------- |
 | `CANCELED` | Indicates the flow was canceled before a score was saved. |
-| `EVALUATED` | Indicates a readiness score is available. |
-| `EVALUATING` | Indicates the workplan flow is running and a new score is expected. |
+| `EVALUATED` | Indicates a readiness score is available. While the workplan flow is running and has not written its plan yet, the previous score is still reported as `EVALUATED`. |
+| `EVALUATING` | Indicates the workplan flow is running, has already written its plan, and a new score is expected. |
 | `FAILED` | Indicates the flow failed after the plan was written, before a score was saved. |
-| `NOT_EVALUATED` | Indicates there is no score and the flow is not running. |
+| `NOT_EVALUATED` | Indicates there is no score and the flow is not running, or it is running but has not written its plan yet. |
+
+## `WorkItemAiSessionBuildState`
+
+Build state of a work item, derived from its Developer flow sessions and their merge requests.
+
+| Value | Description |
+| ----- | ----------- |
+| `AWAITING_INPUT` | Indicates a session is waiting for user input. |
+| `CANCELED` | Indicates the latest session was stopped, or every merge request the sessions created was closed. |
+| `DEVELOPING` | Indicates a session is implementing the work item. |
+| `FAILED` | Indicates the latest session failed. |
+| `IN_REVIEW` | Indicates every open merge request the sessions created has reviewers. |
+| `MERGED` | Indicates every merge request the sessions created that was not closed is merged. |
+| `NEEDS_ATTENTION` | Indicates the sessions finished without creating a merge request. |
+| `READY_FOR_REVIEW` | Indicates an open merge request the sessions created has no reviewers. |
+| `UPDATING` | Indicates an update implementation session is running, or a session is updating an open merge request it started from. |
 
 ## `WorkItemAvailabilityAction`
 
@@ -7051,7 +7422,7 @@ Values for sorting saved views.
 | `CREATED_ASC` | Created at ascending order. |
 | `CREATED_DESC` | Created at descending order. |
 | `ID` | Ordered by id. |
-| `NAME_ASC` | Alphabetically by name in ascending order. |
+| `NAME_ASC` | By name in ascending order, using natural sort for numbers. |
 | `RELATIVE_POSITION` | Relative position by ascending order. If user is logged out, or explicitly subscribed is not passed, falls back to id sort. |
 | `UPDATED_ASC` | Updated at ascending order. |
 | `UPDATED_DESC` | Updated at descending order. |
@@ -7072,6 +7443,43 @@ The environment of a workflow.
 | `EXTERNAL` | External environment. |
 | `IDE` | Deprecated in GitLab 18.6. Renamed. Use `CHAT` instead. |
 | `WEB` | Deprecated in GitLab 18.6. Renamed. Use `AMBIENT` instead. |
+
+## `WorkforceLastSyncStatus`
+
+Result of the latest workforce hierarchy sync.
+
+| Value | Description |
+| ----- | ----------- |
+| `FAILED` | Latest sync failed. |
+| `NEVER_RUN` | No sync has finished yet. |
+| `SUCCESS` | Latest sync succeeded. |
+
+## `WorkforceSyncDefectReason`
+
+Reason a record could not be processed cleanly by a workforce hierarchy sync.
+
+| Value | Description |
+| ----- | ----------- |
+| `DUPLICATE_EMAIL` | Email is used by more than one person. |
+| `DUPLICATE_IDENTIFIER` | Identifier is used by more than one record. |
+| `MANAGER_NOT_FOUND` | Manager of the workforce unit is not in the report. |
+| `MISSING_IDENTIFIER` | Record has no identifier. |
+| `MISSING_NAME` | Record has no name. |
+| `MISSING_UNIT` | Person has no workforce unit. |
+| `PARENT_CYCLE` | Workforce unit is its own ancestor. |
+| `PARENT_NOT_FOUND` | Parent workforce unit is not in the report. |
+| `UNIT_NOT_FOUND` | Workforce unit of the person is not in the report. |
+| `VALUE_TOO_LONG` | Value is longer than the limit. |
+
+## `WorkforceSyncDefectSubjectKind`
+
+Kind of record a workforce hierarchy sync defect is about.
+
+| Value | Description |
+| ----- | ----------- |
+| `MEMBERSHIP` | Membership of a person in a workforce unit. |
+| `PERSON` | Person. |
+| `WORKFORCE_UNIT` | Workforce unit. |
 
 ## `WorkspaceVariableInputType`
 

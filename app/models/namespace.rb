@@ -126,7 +126,7 @@ class Namespace < ApplicationRecord
   has_many :work_items_dates_source, inverse_of: :namespace, class_name: 'WorkItems::DatesSource'
   has_many :issues, inverse_of: :namespace
 
-  has_many :timelog_categories, class_name: 'TimeTracking::TimelogCategory'
+  has_many :timelog_categories, class_name: 'TimeTracking::TimelogCategory', inverse_of: :namespace
   has_many :achievements, class_name: 'Achievements::Achievement'
   has_many :namespace_commit_emails, class_name: 'Users::NamespaceCommitEmail'
   has_many :namespace_consents, class_name: 'Namespaces::Consent', inverse_of: :namespace
@@ -282,6 +282,7 @@ class Namespace < ApplicationRecord
 
   scope :archived, -> { self_or_ancestors_archived }
   scope :self_or_ancestors_archived, -> { where(self_or_ancestors_archived_setting_subquery.exists) }
+  scope :self_archived, -> { joins(:namespace_settings).where(namespace_settings: { archived: true }) }
 
   scope :non_archived, -> { self_and_ancestors_non_archived }
   scope :self_and_ancestors_non_archived, -> { where.not(self_or_ancestors_archived_setting_subquery.exists) }
@@ -493,7 +494,8 @@ class Namespace < ApplicationRecord
       return namespace_settings_with_ancestors_inherited_settings.archived
     end
 
-    return namespace_settings&.archived.present? if parent_id.nil? # It's a top level, no need to check ancestors. Fixes N+1
+    # It's a top level, no need to check ancestors. Fixes N+1
+    return namespace_settings&.archived.present? if parent_id.nil?
 
     self_and_ancestors(skope: Namespace).archived.exists?
   end
@@ -878,7 +880,9 @@ class Namespace < ApplicationRecord
 
   def enabled_git_access_protocol
     # If the instance-level setting is enabled, we defer to that
-    return ::Gitlab::CurrentSettings.enabled_git_access_protocol unless ::Gitlab::CurrentSettings.enabled_git_access_protocol.blank?
+    unless ::Gitlab::CurrentSettings.enabled_git_access_protocol.blank?
+      return ::Gitlab::CurrentSettings.enabled_git_access_protocol
+    end
 
     # Otherwise we use the stored setting on the group
     namespace_settings&.enabled_git_access_protocol
@@ -1039,10 +1043,6 @@ class Namespace < ApplicationRecord
     saved_change_to_parent_id?
   end
 
-  def saved_change_to_path_or_parent?
-    saved_change_to_path? || saved_change_to_parent_id?
-  end
-
   def refresh_access_of_projects_invited_groups
     return if Authz::ProjectAuthorizations::RefreshEvent.replaces_sidekiq?(:projects)
 
@@ -1073,16 +1073,12 @@ class Namespace < ApplicationRecord
   end
 
   def nesting_level_allowed
-    if ancestors.count > Group::NUMBER_OF_ANCESTORS_ALLOWED
-      errors.add(:parent_id, _('has too deep level of nesting'))
-    end
+    errors.add(:parent_id, _('has too deep level of nesting')) if ancestors.count > Group::NUMBER_OF_ANCESTORS_ALLOWED
   end
 
   def validate_parent_type
     unless has_parent?
-      if project_namespace?
-        errors.add(:parent_id, _('must be set for a project namespace'))
-      end
+      errors.add(:parent_id, _('must be set for a project namespace')) if project_namespace?
 
       return
     end
@@ -1099,9 +1095,7 @@ class Namespace < ApplicationRecord
   end
 
   def sync_share_with_group_lock_with_parent
-    if parent&.share_with_group_lock?
-      self.share_with_group_lock = true
-    end
+    self.share_with_group_lock = true if parent&.share_with_group_lock?
   end
 
   def force_share_with_group_lock_on_descendants

@@ -187,6 +187,34 @@ RSpec.describe Mcp::Tools::Concerns::ResourceFinder, feature_category: :mcp_serv
     end
   end
 
+  describe 'reusing lookups governance recorded' do
+    let_it_be(:other_project) { create(:project, :public) }
+
+    before do
+      service.governed_lookups.record(::Project, public_project.full_path, other_project)
+      service.governed_lookups.record(::Project, private_project.full_path, nil)
+      service.governed_lookups.record(::Group, public_group.full_path, private_group)
+    end
+
+    it 'returns the recorded project instead of looking it up again' do
+      expect(service.test_find_project_without_bang(public_project.full_path)).to eq(other_project)
+    end
+
+    it 'treats a recorded miss as not found, even when the project exists' do
+      expect { service.test_find_project(private_project.full_path) }.to raise_error(not_found_error)
+    end
+
+    it 'returns the recorded group instead of looking it up again' do
+      private_group.add_guest(user)
+
+      expect(service.test_find_group(public_group.full_path)).to eq(private_group)
+    end
+
+    it 'looks up an identifier governance did not record' do
+      expect(service.test_find_project_without_bang(public_project.id.to_s)).to eq(public_project)
+    end
+  end
+
   describe '#find_group!' do
     subject(:find_group) { service.test_find_group(group_full_path) }
 

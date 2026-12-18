@@ -2,7 +2,8 @@
 
 require 'spec_helper'
 
-RSpec.describe Mutations::Organizations::OrganizationUsers::Update, feature_category: :organization do
+RSpec.describe Mutations::Organizations::OrganizationUsers::Update, :clean_gitlab_redis_rate_limiting,
+  feature_category: :organization do
   include GraphqlHelpers
 
   let_it_be(:current_user) { create(:admin) }
@@ -49,6 +50,30 @@ RSpec.describe Mutations::Organizations::OrganizationUsers::Update, feature_cate
     end
   end
 
+  context 'when rate limiting the mutation' do
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_user_update, graphql: true do
+      def request
+        post_graphql_mutation(mutation, current_user: current_user)
+      end
+
+      def request_with_second_scope
+        post_graphql_mutation(mutation, current_user: create(:admin))
+      end
+    end
+
+    context 'when the organization_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(organization_rate_limit: false)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :organization_user_update, graphql: true do
+        def request
+          post_graphql_mutation(mutation, current_user: current_user)
+        end
+      end
+    end
+  end
+
   context 'when the user has permission' do
     let(:attribute_hash) do
       {
@@ -84,6 +109,40 @@ RSpec.describe Mutations::Organizations::OrganizationUsers::Update, feature_cate
       let_it_be(:organization_owner_2) { create(:organization_owner, organization: organization) }
 
       it_behaves_like 'updates the organization user'
+    end
+
+    context 'when an organization owner changes the access level' do
+      let(:current_user) { organization_owner.user }
+      let(:mutation) do
+        graphql_mutation(:organization_user_update, params, <<~FIELDS)
+          errors
+          organizationUser { badges { text } }
+        FIELDS
+      end
+
+      def badge_texts
+        graphql_data_at(:organization_user_update, :organization_user, :badges).pluck('text')
+      end
+
+      it 'returns the organization admin badge after promoting a user', :aggregate_failures do
+        update_organization_user
+
+        expect(mutation_response['errors']).to be_empty
+        expect(badge_texts).to include(s_('AdminUsers|Organization admin'))
+      end
+
+      context 'when demoting an owner' do
+        let_it_be(:organization_user) { create(:organization_owner, organization: organization) }
+
+        let(:access_level) { 'DEFAULT' }
+
+        it 'does not return the organization admin badge', :aggregate_failures do
+          update_organization_user
+
+          expect(mutation_response['errors']).to be_empty
+          expect(badge_texts).not_to include(s_('AdminUsers|Organization admin'))
+        end
+      end
     end
   end
 end

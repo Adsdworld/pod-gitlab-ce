@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Pipeline analytics
 ---
@@ -19,6 +19,10 @@ title: Pipeline analytics
 - Configurable `granularity` and `quantile` parameters [introduced](https://gitlab.com/gitlab-org/glql/-/issues/130) in GitLab 19.3.
 - `durationMin`, `durationMax`, `durationMean`, and `durationSum` metrics [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/507) in GitLab 19.5.
 - `!=` and `not in` operators on the `ref`, `source`, and `status` filters [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/537) in GitLab 19.5.
+- `source` and `status` parameters on `totalCount` [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/587) in GitLab 19.7.
+- `source` filter [changed](https://gitlab.com/gitlab-org/glql/-/merge_requests/587) to accept only known pipeline sources in GitLab 19.7.
+- `organization` scope [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/585) in GitLab 19.7.
+- `workforceUnit` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/592) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `workforce_unit_filter`. Disabled by default.
 
 {{< /history >}}
 
@@ -33,9 +37,9 @@ To query individual pipeline records, use [Pipelines](pipelines.md).
 | --------- | -------------------------------------------------------------------- |
 | `project` | Query pipelines in a specific project.                               |
 | `group`   | Query pipelines across all projects in a group, including subgroups. |
+| `organization` | Query pipelines across an [organization](_index.md#organization). |
 
-To aggregate pipelines across multiple groups or projects, use a list with the `in` operator.
-For more information, see [multiple groups and projects](_index.md#multiple-groups-and-projects).
+To aggregate pipelines across [multiple groups and projects](_index.md#multiple-groups-and-projects), use a list with the `in` operator.
 
 ## Query filters
 
@@ -48,8 +52,9 @@ Use these fields in the `query` parameter to filter your results.
 | [Source](#source)                   | `source`   | `=`, `!=`, `in`, `not in` |
 | [Started at](#started-at)           | `started`  | `=`, `>`, `<`, `>=`, `<=` |
 | [Status](#status)                   | `status`   | `=`, `!=`, `in`, `not in` |
+| [Workforce unit](#workforce-unit)      | `workforceUnit` | `=`, `in`                 |
 
-### Finished at {#finished-at}
+### Finished at
 
 **Description**: Filter pipelines by their finish date.
 
@@ -59,11 +64,11 @@ Use these fields in the `query` parameter to filter your results.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months) or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, the time range is considered from 00:00 to 23:59 in the user's time zone.
 
-### Ref {#ref}
+### Ref
 
 **Description**: Filter pipelines by the Git ref (branch or tag name) they ran on.
 
@@ -72,27 +77,29 @@ Use these fields in the `query` parameter to filter your results.
 - `String`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - `!=` and `not in` return only pipelines that have a ref. Pipelines without one are left out,
   so `ref != "main"` is not the same as every pipeline except those on `main`.
 
-### Source {#source}
+### Source
 
 **Description**: Filter pipelines by their trigger event.
 
 **Allowed value types**:
 
-- `String`
+- `Enum`, one of `push`, `web`, `trigger`, `schedule`, `api`, `external`, `pipeline`, `chat`, `webide`,
+  `merge_request_event`, `external_pull_request_event`, `parent_pipeline`, `ondemand_dast_scan`,
+  `ondemand_dast_validation`, `security_orchestration_policy`, `container_registry_push`, `duo_workflow`,
+  `pipeline_execution_policy_schedule`, or `dependency_management_security_update`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - `!=` and `not in` return only pipelines that have a source. Pipelines without one are left out.
-- Excluding a source that GitLab does not recognize excludes nothing.
-  Validation of source values is proposed in [issue 629846](https://gitlab.com/gitlab-org/gitlab/-/issues/629846).
+- A value that is not a known source fails with an error.
 
-### Started at {#started-at}
+### Started at
 
 **Description**: Filter pipelines by their start date.
 
@@ -102,11 +109,11 @@ Use these fields in the `query` parameter to filter your results.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months) or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, the time range is considered from 00:00 to 23:59 in the user's time zone.
 
-### Status {#status}
+### Status
 
 **Description**: Filter pipelines by their CI/CD status.
 
@@ -116,6 +123,37 @@ Use these fields in the `query` parameter to filter your results.
   `preparing`, `running`, `scheduled`, `skipped`, `success`, `waiting_for_callback`,
   or `waiting_for_resource`
 - `List` (use `in` or `not in` operator for multiple values)
+
+### Workforce unit
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+> [!flag]
+> The availability of the `workforceUnit` filter is controlled by a feature flag.
+> For more information, see the history.
+> This filter is available for testing, but not ready for production use.
+
+**Description**: Filter results to the members of workforce units and their descendant units.
+
+**Allowed value types**:
+
+- `String` (a workforce unit global ID, for example `"gid://gitlab/Workforce::Unit/1"`)
+- `List` (use the `in` operator for multiple workforce unit global IDs)
+
+**Additional details**:
+
+- Workforce units are imported by the [Workday integration](../../../api/group_integrations.md#workday).
+  To find the global ID of a unit, use the GraphQL [`workforceHierarchies`](../../../api/graphql/reference/queries.md#workforcehierarchies) query.
+- Scope the query to a group, an organization, or a list of groups and projects with `in`.
+  A query scoped to a single project with `project =` returns an error.
+- A query can use `workforceUnit` only once.
+- The selected units and their descendant units can include at most 1,000 users.
+  A larger selection returns an error.
 
 ## Dimensions
 
@@ -143,7 +181,7 @@ A pipeline is considered finished when it has completed processing and reached a
 | Failure rate      | `failureRate`      | Ratio of failed pipelines to finished pipelines.      |
 | Skipped rate      | `skippedRate`      | Ratio of skipped pipelines to finished pipelines.     |
 | Success rate      | `successRate`      | Ratio of successful pipelines to finished pipelines.  |
-| Total count       | `totalCount`       | Total number of pipelines, including in-progress ones. |
+| Total count       | `totalCount`       | Total number of pipelines, including in-progress ones. Accepts optional `source` and `status` parameters that count only pipelines with the given sources and statuses. For example, `totalCount(source="duo_workflow") as "Agent"`. |
 
 ## Sort fields
 
@@ -244,6 +282,21 @@ information, see [analytics mode sorting](../_index.md#sorting).
   mode: analytics
   query: type = Pipeline and group = "gitlab-org" and finished >= -14d and ref in ("master", "main") and status in ("success", "failed")
   dimensions: project as "Project", status as "Status"
+  metrics: totalCount as "Total", successRate as "Success rate"
+  sort: totalCount desc
+  limit: 20
+  ```
+  ````
+
+- Pipeline success rate by project across an organization:
+
+  ````yaml
+  ```glql
+  title: "Pipeline success rate by project across an organization (last 30 days)"
+  display: table
+  mode: analytics
+  query: type = Pipeline and organization = "gid://gitlab/Organizations::Organization/1" and finished >= -30d
+  dimensions: project as "Project"
   metrics: totalCount as "Total", successRate as "Success rate"
   sort: totalCount desc
   limit: 20

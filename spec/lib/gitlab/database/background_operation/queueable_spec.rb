@@ -16,7 +16,11 @@ RSpec.describe Gitlab::Database::BackgroundOperation::Queueable, feature_categor
   shared_examples 'rejects cell-local enqueue' do
     it 'raises EnqueueNotAllowedError and does not create a worker' do
       expect { enqueue_background_operation }
-        .to raise_error(Gitlab::Database::BackgroundOperation::Queueable::EnqueueNotAllowedError)
+        .to raise_error(
+          Gitlab::Database::BackgroundOperation::Queueable::EnqueueNotAllowedError,
+          "#{worker_klass.name} can only be enqueued from Database::BackgroundOperation::CronEnqueueWorker " \
+            "or Database::DbKeyBaseReencryptionPlannerWorker"
+        )
         .and not_change { worker_klass.count }
     end
   end
@@ -116,6 +120,20 @@ RSpec.describe Gitlab::Database::BackgroundOperation::Queueable, feature_categor
           end
 
           it_behaves_like 'rejects cell-local enqueue'
+        end
+
+        context 'when enqueued_by is the db_key_base re-encryption planner' do
+          subject(:enqueue_background_operation) do
+            worker_klass.enqueue(
+              job_class_name,
+              table_name,
+              column_name,
+              job_arguments: job_arguments,
+              enqueued_by: 'Database::DbKeyBaseReencryptionPlannerWorker'
+            )
+          end
+
+          it_behaves_like 'enqueues worker'
         end
       end
 

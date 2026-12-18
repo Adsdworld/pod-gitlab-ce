@@ -12,17 +12,17 @@ RSpec.describe UpdateContainerRegistryInfoService, feature_category: :container_
       stub_container_registry_config(enabled: true, api_url: api_url)
     end
 
-    subject { described_class.new.execute }
+    subject(:result) { described_class.new.execute }
 
     shared_examples 'invalid config' do
       it 'does not update the application settings' do
         expect(application_settings).not_to receive(:update!)
 
-        subject
+        result
       end
 
       it 'does not raise an error' do
-        expect { subject }.not_to raise_error
+        expect { result }.not_to raise_error
       end
     end
 
@@ -41,11 +41,11 @@ RSpec.describe UpdateContainerRegistryInfoService, feature_category: :container_
         expect(ContainerRegistry::Client)
           .to receive(:new).with(api_url, token: token).and_return(client)
 
-        subject
+        result
       end
 
       it 'updates application settings accordingly' do
-        subject
+        result
 
         expect(application_settings).to have_attributes(
           container_registry_vendor: 'other',
@@ -59,7 +59,7 @@ RSpec.describe UpdateContainerRegistryInfoService, feature_category: :container_
         let(:registry_info) { {} }
 
         it 'sets the application settings to their defaults' do
-          subject
+          result
 
           expect(application_settings).to have_attributes(
             container_registry_vendor: '',
@@ -100,7 +100,7 @@ RSpec.describe UpdateContainerRegistryInfoService, feature_category: :container_
         end
 
         it 'calls the Gitlab API for statistics' do
-          subject
+          result
 
           expect(application_settings).to have_attributes(
             container_registry_vendor: 'gitlab',
@@ -115,7 +115,7 @@ RSpec.describe UpdateContainerRegistryInfoService, feature_category: :container_
         let(:api_return_value) { {} }
 
         it 'sets the application settings to defaults' do
-          subject
+          result
 
           expect(application_settings).to have_attributes(
             container_registry_vendor: 'gitlab',

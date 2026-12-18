@@ -22,7 +22,7 @@ title: Google Cloud Workload Identity Federation and IAM policies
 To use Google Cloud integrations like the
 [Google Artifact Management integration](../user/project/integrations/google_artifact_management.md),
 you must create and configure a
-[workload identity pool and provider](https://cloud.google.com/iam/docs/workload-identity-federation).
+[workload identity pool and provider](https://docs.cloud.google.com/iam/docs/workload-identity-federation).
 The Google Cloud integration uses Workload Identity Federation to
 grant GitLab workloads access to Google Cloud resources through OpenID Connect
 (OIDC) by using JSON Web Token (JWT) tokens.
@@ -30,10 +30,10 @@ grant GitLab workloads access to Google Cloud resources through OpenID Connect
 ## Workload Identity Federation
 
 Workload Identity Federation lets you use Identity and Access Management (IAM) to grant
-external identities [IAM roles](https://cloud.google.com/iam/docs/overview#roles).
+external identities [IAM roles](https://docs.cloud.google.com/iam/docs/overview#roles).
 
 Traditionally, applications running outside Google Cloud used
-[service account keys](https://cloud.google.com/iam/docs/service-account-creds#key-types)
+[service account keys](https://docs.cloud.google.com/iam/docs/service-account-creds#key-types)
 to access Google Cloud resources. However, service account keys are powerful
 credentials, and can present a security risk if they are not managed
 correctly.
@@ -63,7 +63,7 @@ between Google Cloud and your Identity provider (IdP). GitLab is the
 IdP for your workload identity pool for the GitLab on Google Cloud integration.
 
 For more information on identity federation for external workloads, see
-[Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation).
+[Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation).
 
 The default GitLab on Google Cloud integration assumes you want to set up your authentication from
 GitLab to Google Cloud at the GitLab organization level. If you want to control
@@ -104,16 +104,16 @@ To use the GitLab UI to set up the Workload Identity Federation:
 
 Prerequisites:
 
-- The Google Cloud CLI must be [installed and authenticated](https://cloud.google.com/sdk/docs/install)
+- The Google Cloud CLI must be [installed and authenticated](https://docs.cloud.google.com/sdk/docs/install-sdk)
   with Google Cloud.
-- You must have the [permissions](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#required-roles)
+- You must have the [permissions](https://docs.cloud.google.com/iam/docs/manage-workload-identity-pools-providers#required-roles)
   to manage Workload Identity Federation in Google Cloud.
 
 1. Create a workload identity pool with the following command. Replace these
    values:
 
    - `<your_google_cloud_project_id>` with your
-     [Google Cloud project ID](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects).
+     [Google Cloud project ID](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers).
      To improve security, use a dedicated project for identity management,
      separate from resources and CI/CD projects.
    - `<your_identity_pool_id>` with the ID to use for the pool, which must
@@ -137,7 +137,7 @@ Prerequisites:
      collisions, use a unique ID in the identity pool. For example,
      `gitlab`.
    - `<your_google_cloud_project_id>` with your
-     [Google Cloud project ID](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects).
+     [Google Cloud project ID](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers).
    - `<your_identity_pool_id>` with the ID of the workload identity pool you
      created in the previous step.
    - `<your_issuer_uri>` with your identity provider issuer URI, which can be
@@ -176,8 +176,8 @@ Prerequisites:
    For more information, see the [supported OIDC custom claims](#oidc-custom-claims) that you can use
    to [control access to Google Cloud](https://cloud.google.com/docs/gitlab#control-access-google).
 
-To restrict [identity token access](https://cloud.google.com/iam/docs/workload-identity-federation#mapping) to a specific GitLab project or group, use an attribute condition. Use the attribute `assertion.project_id` for a project and the attribute `assertion.namespace_id` for a group.
-For more information, see the Google Cloud documentation about how to [define an attribute condition](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#gitlab-saas_2). After you define the attribute condition, you can [update the workload identity provider](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#update_attribute_condition_on_a_workload_identity_provider).
+To restrict [identity token access](https://docs.cloud.google.com/iam/docs/workload-identity-federation#mapping) to a specific GitLab project or group, use an attribute condition. Use the attribute `assertion.project_id` for a project and the attribute `assertion.namespace_id` for a group.
+For more information, see the Google Cloud documentation about how to [define an attribute condition](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#gitlab-saas_2). After you define the attribute condition, you can [update the workload identity provider](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#update_attribute_condition_on_a_workload_identity_provider).
 
 After you create the workload identity pool and provider, to complete the setup in GitLab:
 
@@ -186,10 +186,10 @@ After you create the workload identity pool and provider, to complete the setup 
 1. Locate the Google Cloud IAM integration and select **Configure**.
 1. Select **Manual setup**
 1. Complete the fields.
-   - **[Project ID](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects)**
+   - **[Project ID](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers)**
      for the Google Cloud project in which you created the workload identity
      pool and provider. Example: `my-sample-project-191923`.
-   - **[Project number](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects)**
+   - **[Project number](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers)**
      for the same Google Cloud project. Example: `314053285323`.
    - **Pool ID** of the workload identity pool you created for this integration.
    - **Provider ID** of the workload identity provider you created for this integration.
@@ -285,7 +285,7 @@ artifacts to the Google Artifact Registry from the GitLab project `gitlab-org/my
    Replace the following:
 
    - `<PROJECT_NUMBER>` with your Google Cloud project number. To find
-     your project number, see [Identifying projects](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects).
+     your project number, see [Identifying projects](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers).
    - `<POOL_ID>` with your workload identity pool ID.
 
 1. In the **Select a role** dropdown list, select **Google Artifact Registry Writer role**

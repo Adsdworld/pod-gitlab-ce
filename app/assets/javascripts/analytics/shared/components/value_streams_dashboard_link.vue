@@ -1,6 +1,5 @@
 <script>
 import { GlIcon, GlLink } from '@gitlab/ui';
-import { __ } from '~/locale';
 
 export default {
   name: 'ValueStreamsDashboardLink',
@@ -11,19 +10,15 @@ export default {
       required: true,
     },
   },
-  i18n: {
-    title: __('Related'),
-    linkText: __('Value Streams Dashboard (DORA)'),
-  },
 };
 </script>
 <template>
   <div class="gl-flex gl-flex-col" data-testid="vsd-link">
     <div class="gl-mb-2 gl-flex">
-      <span>{{ $options.i18n.title }}</span>
+      <span>{{ __('Related') }}</span>
     </div>
     <div class="gl-flex gl-items-baseline">
-      <gl-link :href="requestPath">{{ $options.i18n.linkText }}</gl-link
+      <gl-link :href="requestPath">{{ __('Value stream dashboard (DORA)') }}</gl-link
       >&nbsp;<gl-icon name="dashboard" />
     </div>
   </div>

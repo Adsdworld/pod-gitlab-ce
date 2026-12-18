@@ -6,13 +6,6 @@ module Mcp
       module SaveWorkItemCommon
         private
 
-        def ensure_single_parent_identifier!
-          given = [:url, :project_id, :group_id].select { |key| params[key].present? }
-          return if given.length <= 1
-
-          raise ArgumentError, "Provide exactly one of url, project_id, or group_id (got #{given.join(', ')})"
-        end
-
         def normalize_gid(value, model)
           value.to_s.start_with?('gid://') ? value.to_s : "gid://gitlab/#{model}/#{value}"
         end
@@ -47,6 +40,7 @@ module Mcp
         end
 
         def milestone_widget
+          return { milestoneId: nil } if params[:clear_milestone]
           return unless params.key?(:milestone_id) || params.key?(:milestone)
 
           { milestoneId: resolve_milestone_gid }
@@ -144,7 +138,11 @@ module Mcp
           return processed if processed[:isError]
 
           work_item = processed[:structuredContent]['workItem']
-          return ::Mcp::Tools::Base::Response.error('Operation returned no data') unless work_item
+          unless work_item
+            return mutation_response_without_details(
+              'Operation returned no data', retry_warning: result['data'].key?('workItemCreate')
+            )
+          end
 
           formatted = format_work_item(work_item)
           formatted_content = [{ type: 'text', text: Gitlab::Json.dump(formatted) }]

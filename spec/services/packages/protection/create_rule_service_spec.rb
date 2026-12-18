@@ -69,7 +69,7 @@ RSpec.describe Packages::Protection::CreateRuleService, '#execute', feature_cate
       end
 
       it_behaves_like 'an erroneous service response with side effect',
-        message: "'unknown_package_type' is not a valid package_type"
+        message: /\A'unknown_package_type' is not a valid package_type\b/
     end
 
     context 'when minimum_access_level_for_delete and minimum_access_level_for_push are blank' do

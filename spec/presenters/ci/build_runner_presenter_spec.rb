@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Ci::BuildRunnerPresenter, feature_category: :continuous_integration do
+  using RSpec::Parameterized::TableSyntax
+
   include Ci::PipelineVariableHelpers
 
   let(:presenter) { described_class.new(build) }
@@ -266,6 +268,77 @@ RSpec.describe Ci::BuildRunnerPresenter, feature_category: :continuous_integrati
 
     it 'defaults to git depth setting for the project' do
       expect(git_depth).to eq(build.project.ci_default_git_depth)
+    end
+  end
+
+  describe '#git_depth_source' do
+    let_it_be_with_refind(:build) { create(:ci_build) }
+
+    subject(:git_depth_source) { presenter.git_depth_source }
+
+    it { is_expected.to eq('project_setting') }
+
+    context 'when GIT_DEPTH variable is specified' do
+      before do
+        create_or_replace_pipeline_variables(build.pipeline, { key: 'GIT_DEPTH', value: 1 })
+      end
+
+      it { is_expected.to eq('variable') }
+    end
+
+    context 'when GIT_DEPTH variable is empty' do
+      before do
+        create_or_replace_pipeline_variables(build.pipeline, { key: 'GIT_DEPTH', value: '' })
+      end
+
+      it 'matches the depth sent to the runner' do
+        expect(git_depth_source).to eq('variable')
+        expect(presenter.git_depth).to eq(0)
+      end
+    end
+  end
+
+  describe '#git_strategy' do
+    let_it_be_with_refind(:build) { create(:ci_build) }
+
+    subject(:git_strategy) { presenter.git_strategy }
+
+    where(:variable_value, :allow_git_fetch, :expected) do
+      nil     | true  | 'fetch'
+      nil     | false | 'clone'
+      'none'  | true  | 'none'
+      'empty' | true  | 'empty'
+      'clone' | true  | 'clone'
+      'fetch' | false | 'fetch'
+      'bogus' | true  | 'fetch'
+    end
+
+    with_them do
+      before do
+        build.project.update!(build_allow_git_fetch: allow_git_fetch)
+
+        if variable_value
+          create_or_replace_pipeline_variables(build.pipeline, { key: 'GIT_STRATEGY', value: variable_value })
+        end
+      end
+
+      it { is_expected.to eq(expected) }
+    end
+
+    context 'when GIT_STRATEGY references another variable' do
+      before do
+        build.project.update!(build_allow_git_fetch: false)
+
+        create_or_replace_pipeline_variables(
+          build.pipeline,
+          [{ key: 'GIT_STRATEGY', value: '$MY_STRATEGY' }, { key: 'MY_STRATEGY', value: 'none' }]
+        )
+      end
+
+      it 'returns the expanded value the runner receives' do
+        expect(git_strategy).to eq('none')
+        expect(presenter.runner_variables).to include(a_hash_including(key: 'GIT_STRATEGY', value: 'none'))
+      end
     end
   end
 

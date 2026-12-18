@@ -2,10 +2,10 @@
 
 desc "GitLab | LFS | Migrate LFS objects to remote storage"
 namespace :gitlab do
-  require 'logger'
-
   namespace :lfs do
     task migrate: :environment do
+      require 'logger'
+
       logger = Logger.new($stdout)
       logger.info('Starting transfer of LFS files to object storage')
 
@@ -20,6 +20,8 @@ namespace :gitlab do
     end
 
     task migrate_to_local: :environment do
+      require 'logger'
+
       logger = Logger.new($stdout)
       logger.info('Starting transfer of LFS files to local storage')
 

@@ -4,6 +4,14 @@ database: main
 replication_targets:
   - name: clickhouse_main
     target: siphon_work_item_parent_links
+    consistency_checks:
+      - identifier: work_item_parent_links
+        columns:
+          - id
+          - namespace_id
+          - updated_at
+          - work_item_id
+          - work_item_parent_id
     dedup_by:
       - id
     reconcile:

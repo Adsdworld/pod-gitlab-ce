@@ -33,9 +33,9 @@ class AbstractPathValidator < ActiveModel::EachValidator
       path_to_validate_against_reserved_names = value
     end
 
-    unless self.class.valid_path?(path_to_validate_against_reserved_names)
-      record.errors.add(attribute, "#{value} is a reserved name")
-    end
+    return if self.class.valid_path?(path_to_validate_against_reserved_names)
+
+    record.errors.add(attribute, "#{value} is a reserved name")
   end
 
   def build_full_path_to_validate_against_reserved_names?

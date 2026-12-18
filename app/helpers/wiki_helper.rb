@@ -17,17 +17,6 @@ module WikiHelper
     add_to_breadcrumbs(_('Wiki'), wiki_path(page.wiki))
   end
 
-  def wiki_sidebar_toggle_button
-    render Pajamas::ButtonComponent.new(
-      category: :secondary,
-      icon: 'sidebar',
-      button_options: {
-        title: _('Toggle sidebar'),
-        class: 'js-sidebar-wiki-toggle-open wiki-sidebar-toggle toggle-action-open gl-mr-2 has-tooltip',
-        "aria-label": _('Toggle sidebar')
-      })
-  end
-
   # Produces a pure text breadcrumb for a given page.
   #
   # page_slug - The slug of a WikiPage object.
@@ -187,6 +176,7 @@ module WikiHelper
     {
       last_commit_sha: page.last_commit_sha,
       persisted: page.persisted?,
+      collaborative_editing_eligible: page.collaborative_editing_eligible?,
       title: page.title,
       content: page.content || '',
       front_matter: page.front_matter || {},
@@ -194,7 +184,7 @@ module WikiHelper
       uploads_path: uploads_path,
       slug: page.slug,
       path: wiki_page_path(page.wiki, page),
-      wiki_path: wiki_path(page.wiki),
+      wiki_path: wiki_path(page.wiki, action: :index),
       help_path: help_page_path('user/project/wiki/_index.md'),
       markdown_help_path: help_page_path('user/markdown.md'),
       markdown_preview_path: wiki_page_path(page.wiki, page, action: :preview_markdown),

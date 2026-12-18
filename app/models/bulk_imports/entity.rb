@@ -110,6 +110,10 @@ class BulkImports::Entity < ApplicationRecord
       entity.update_has_failures
     end
 
+    after_transition any => [:finished, :failed, :timeout, :canceled] do |entity, _|
+      entity.project&.remove_import_data if entity.project?
+    end
+
     after_transition any => [:canceled] do |entity, _|
       entity.run_after_commit do
         entity.propagate_cancel
@@ -169,7 +173,7 @@ class BulkImports::Entity < ApplicationRecord
   strong_memoize_attr :pipelines
 
   def pipeline_exists?(name)
-    pipelines.any? { _1[:pipeline].to_s == name.to_s }
+    pipelines.any? { |pipeline| pipeline[:pipeline].to_s == name.to_s }
   end
 
   def entity_type
@@ -427,12 +431,12 @@ class BulkImports::Entity < ApplicationRecord
       )
     end
 
-    if project.present? && group_entity?
-      errors.add(
-        :project,
-        s_('BulkImport|must belong to a group.')
-      )
-    end
+    return unless project.present? && group_entity?
+
+    errors.add(
+      :project,
+      s_('BulkImport|must belong to a group.')
+    )
   end
 
   def validate_destination_namespace_ascendency
@@ -442,12 +446,12 @@ class BulkImports::Entity < ApplicationRecord
 
     return unless source
 
-    if source.self_and_descendants.any? { |namespace| namespace.full_path == destination_namespace }
-      errors.add(
-        :base,
-        s_('BulkImport|Import failed. The destination cannot be a subgroup of the source group. Change the destination and try again.')
-      )
-    end
+    return if source.self_and_descendants.none? { |namespace| namespace.full_path == destination_namespace }
+
+    errors.add(
+      :base,
+      s_('BulkImport|Import failed. The destination cannot be a subgroup of the source group. Change the destination and try again.')
+    )
   end
 
   def validate_source_full_path_format
@@ -458,8 +462,8 @@ class BulkImports::Entity < ApplicationRecord
     errors.add(
       :source_full_path,
       s_('BulkImport|must have a relative path with no HTTP ' \
-         'protocol characters or leading or trailing forward slashes. Path segments must not start or ' \
-         'end with a special character or contain consecutive special characters.')
+        'protocol characters or leading or trailing forward slashes. Path segments must not start or ' \
+        'end with a special character or contain consecutive special characters.')
     )
   end
 

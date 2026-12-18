@@ -31,14 +31,21 @@ module Packages
           )
       end
 
-      # Equivalent versions can be stored as separate packages, so the package with the
-      # requested version comes first, then the newest. Build metadata does not change a
-      # NuGet version, so `2.0.0-alpha+build` has the requested version `2.0.0-alpha`.
+      # Equivalent versions can be stored as separate packages, so the requested version comes first,
+      # then, if it has build metadata, that version without it, then the newest. A stored
+      # `2.0.0-alpha+build` has the version `2.0.0-alpha`, since build metadata does not change a NuGet version.
       scope :order_exact_version_first, ->(version) do
         version = version.downcase
-        exact = arel_table[:version].lower.eq(version)
-          .or(arel_table[:version].matches("#{sanitize_sql_like(version)}+%"))
-        exact_version = Arel::Nodes::Case.new.when(exact).then(0).else(1)
+        with_or_without_build_metadata = ->(value) do
+          arel_table[:version].lower.eq(value).or(arel_table[:version].matches("#{sanitize_sql_like(value)}+%"))
+        end
+        first_rank = Arel::Nodes::Case.new.when(with_or_without_build_metadata.call(version)).then(0)
+        exact_version =
+          if version.include?('+')
+            first_rank.when(with_or_without_build_metadata.call(version.partition('+').first)).then(1).else(2)
+          else
+            first_rank.else(1)
+          end
 
         reorder(exact_version, created_at: :desc)
       end
@@ -54,14 +61,23 @@ module Packages
         INSTALLABLE_STATUSES
       end
 
-      def normalized_nuget_version
-        nuget_metadatum&.normalized_version
-      end
-
+      # @note The download endpoint looks up the same name, through {#same_version_as?}.
+      # @param pushed_version [String]
+      # @param symbol [Boolean]
+      # @return [String]
       def nuget_file_name(pushed_version, symbol: false)
-        file_version = Packages::Nuget::Metadatum.release_version?(pushed_version) ? version : pushed_version
+        file_version = same_version_as?(pushed_version) ? version : pushed_version
 
         "#{name.downcase}.#{file_version.downcase}.#{symbol ? 'snupkg' : 'nupkg'}"
+      end
+
+      # @note Compares lookup versions, not the stored normalized version, which can match a
+      #   different prerelease label: `1.0-beta` is stored as `1.0-beta.0`.
+      # @param other_version [String]
+      # @return [Boolean]
+      def same_version_as?(other_version)
+        Packages::Nuget::Metadatum.normalized_lookup_version(other_version) ==
+          Packages::Nuget::Metadatum.normalized_lookup_version(version)
       end
     end
   end

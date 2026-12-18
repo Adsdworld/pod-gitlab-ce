@@ -8,8 +8,8 @@ module API
         # tell "this work item does not exist" apart from "it exists but you can't see/admin it".
         CHILD_NOT_FOUND_MESSAGE = 'No matching work item found. Make sure that you are adding a valid work item ID.'
 
-        # An unreadable child must look exactly like a missing one, otherwise the
-        # service's "already assigned" 409 reveals the hidden work item.
+        # @note An unreadable child must look exactly like a missing one, otherwise the service's
+        #   "already assigned" 409 reveals the hidden work item.
         def find_readable_child_work_item!(child_id)
           child_work_item = ::WorkItem.find_by_id(child_id)
 
@@ -26,8 +26,8 @@ module API
           render_api_error!(CHILD_NOT_FOUND_MESSAGE, 404)
         end
 
-        # Used for a sibling that is only read (e.g. the reorder anchor), not linked/admin'd,
-        # so unlike find_sibling_work_item! this also enforces the current user can see it.
+        # @note For a sibling that is only read (e.g. the reorder anchor), not linked or administered, so unlike
+        #   {#find_sibling_work_item!} this also requires the current user to see it.
         def find_readable_sibling_work_item!(parent_work_item, child_id)
           sibling_work_item = find_sibling_work_item!(parent_work_item, child_id)
 

@@ -69,6 +69,10 @@ module Gitlab
         if !session
           @cache.delete(key)
         elsif session_changed?(env, sid, session) || !self.class.write_throttled?(session, options[:redis_expiry])
+          # The session was destroyed (sign-out, revocation) after this request loaded it:
+          # writing it back would restore it. Rack logs a warning and sets no cookie.
+          return false if destroyed_since_loaded?(env, sid)
+
           session[LAST_WRITE_AT_KEY] = Time.now.to_i
           @cache.write(key, session, expires_in: options[:redis_expiry])
           env.set_header(COMMITTED_LAST_WRITE_AT_KEY, session[LAST_WRITE_AT_KEY])

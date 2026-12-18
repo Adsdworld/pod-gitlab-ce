@@ -8,15 +8,22 @@ module EnumeratorNextPatch
   # optional receiver-class prefix); Ruby 3.3 uses `:in `<method>'`. Accept both.
   GITLAB_BACKTRACE_REGEX = %r{^(.*):[0-9]+:in ['`](?:[\w:]+#)?gitlab_patch_backtrace_marker'$}
 
+  # An Enumerator raises StopIteration when the end is reached and Kernel#loop
+  # rescues it, so it is normal and needs no backtrace fix-up. Rescuing it here
+  # to re-raise would force Ruby to materialise the lazily stored backtrace into
+  # one string per stack frame (hundreds of allocations at the end of every
+  # Gitaly stream), so match everything except StopIteration and let it through
+  # untouched. Equivalent to `rescue Exception` for every other error.
+  module NonStopIteration
+    def self.===(err)
+      !StopIteration.===(err)
+    end
+  end
+
   %w[next next_values peek peek_values].each do |name|
     define_method(name) do |*args|
       gitlab_patch_backtrace_marker { super(*args) }
-    # A Enumerator raises StopIteration when the end is reached and
-    # Kernel#loop rescues this. Ignore these exceptions since they are
-    # normal, and we want to avoid memory allocations when they occur.
-    rescue StopIteration
-      raise
-    rescue Exception => err # rubocop: disable Lint/RescueException
+    rescue NonStopIteration => err
       err.set_backtrace(err.backtrace + caller) unless
         has_gitlab_patch_backtrace_marker?(err.backtrace) && backtrace_matches_caller?(err.backtrace)
 

@@ -17,16 +17,24 @@ describe('Design note pin component', () => {
     });
   }
 
-  it('applies `on-image` class when isOnImage is true', () => {
-    createComponent({ isOnImage: true });
+  describe('when isOnImage is true', () => {
+    beforeEach(() => {
+      createComponent({ isOnImage: true });
+    });
 
-    expect(wrapper.find('.on-image').exists()).toBe(true);
+    it('applies `on-image` class', () => {
+      expect(wrapper.find('.on-image').exists()).toBe(true);
+    });
   });
 
-  it('applies `draft` class when isDraft is true', () => {
-    createComponent({ isDraft: true });
+  describe('when isDraft is true', () => {
+    beforeEach(() => {
+      createComponent({ isDraft: true });
+    });
 
-    expect(wrapper.find('.draft').exists()).toBe(true);
+    it('applies `draft` class', () => {
+      expect(wrapper.find('.draft').exists()).toBe(true);
+    });
   });
 
   it('becomes non clickable', () => {
@@ -60,7 +68,7 @@ describe('Design note pin component', () => {
       expect(wrapper.find('.medium').exists()).toBe(false);
     });
 
-    it('throws when passed any other value except `sm` or `md`', () => {
+    it('throws for any other value except `sm` or `md`', () => {
       expect(() => {
         assertProps(DesignNotePin, { size: 'lg' });
       }).toThrow('Invalid prop: custom validator check failed');
@@ -81,22 +89,30 @@ describe('Design note pin component', () => {
     });
 
     describe('when no value is passed', () => {
-      it('shows new note label as aria-label when label is absent', () => {
-        createComponent({ label: null });
+      describe('when label is absent', () => {
+        beforeEach(() => {
+          createComponent({ label: null });
+        });
 
-        const button = wrapper.find('button');
+        it('shows new note label as aria-label', () => {
+          const button = wrapper.find('button');
 
-        expect(button.attributes('aria-label')).toBe('Comment form position');
+          expect(button.attributes('aria-label')).toBe('Comment form position');
+        });
       });
 
-      it('shows label position as aria-label when label is present', () => {
+      describe('when label is present', () => {
         const label = 1;
 
-        createComponent({ label, isNewNote: false });
+        beforeEach(() => {
+          createComponent({ label });
+        });
 
-        const button = wrapper.find('button');
+        it('shows label position as aria-label', () => {
+          const button = wrapper.find('button');
 
-        expect(button.attributes('aria-label')).toBe(`Comment '${label}' position`);
+          expect(button.attributes('aria-label')).toBe(`Comment '${label}' position`);
+        });
       });
     });
   });

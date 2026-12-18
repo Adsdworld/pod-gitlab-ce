@@ -24,7 +24,7 @@ RSpec.configure do |config|
 
   config.before(:suite) do
     Gitlab::Redis::ALL_CLASSES.each do |instance_class|
-      instance_class.with(&:flushdb)
+      RedisHelpers.flush_for_suite(instance_class)
     end
   end
 

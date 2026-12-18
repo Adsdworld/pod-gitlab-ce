@@ -75,7 +75,7 @@ describe('parseChronicDuration', () => {
     'minute 30s': 90,
   };
 
-  describe("when string can't be parsed", () => {
+  describe("with a string that can't be parsed", () => {
     it('returns null', () => {
       expect(parseChronicDuration('gobblygoo')).toBeNull();
     });
@@ -84,14 +84,14 @@ describe('parseChronicDuration', () => {
       expect(parseChronicDuration('0')).toBeNull();
     });
 
-    describe('when .raiseExceptions set to true', () => {
+    describe('with .raiseExceptions set to true', () => {
       it('raises with DurationParseError', () => {
         expect(() => parseChronicDuration('23 gobblygoos', { raiseExceptions: true })).toThrow(
           DurationParseError,
         );
       });
 
-      it('does not raise when string is empty', () => {
+      it('does not raise for an empty string', () => {
         expect(parseChronicDuration('', { raiseExceptions: true })).toBeNull();
       });
     });
@@ -260,11 +260,11 @@ describe('outputChronicDuration', () => {
     });
   });
 
-  it('returns weeks when needed', () => {
+  it('returns weeks with the .weeks option', () => {
     expect(outputChronicDuration(45 * 24 * 60 * 60, { weeks: true })).toMatch(/.*wk.*/);
   });
 
-  it('returns hours and minutes only when .limitToHours option specified', () => {
+  it('returns hours and minutes only with the .limitToHours option', () => {
     expect(outputChronicDuration(395 * 24 * 60 * 60 + 15 * 60, { limitToHours: true })).toBe(
       '9480 hrs 15 mins',
     );
@@ -294,7 +294,7 @@ describe('outputChronicDuration', () => {
       ).toBe('1 wk');
     });
 
-    it('uses provided params alongside with .weeks when converting to months', () => {
+    it('uses provided params alongside .weeks for converting to months', () => {
       expect(outputChronicDuration(30 * 24 * 60 * 60, { daysPerMonth: 30, hoursPerDay: 24 })).toBe(
         '1 mo',
       );
@@ -331,7 +331,7 @@ describe('outputChronicDuration', () => {
     expect(outputChronicDuration(5 * 3600, { hoursOnly: true })).toBe('5h');
   });
 
-  describe('when the format is not specified', () => {
+  describe('without a format option', () => {
     it('uses the default format', () => {
       expect(outputChronicDuration(2 * 3600 + 20 * 60)).toBe('2 hrs 20 mins');
     });
@@ -340,7 +340,7 @@ describe('outputChronicDuration', () => {
   Object.entries(EXEMPLARS).forEach(([seconds, formatSpec]) => {
     const secondsF = parseFloat(seconds);
     Object.keys(formatSpec).forEach((format) => {
-      it(`outputs a duration for ${seconds} that parses back to the same thing when using the ${format} format`, () => {
+      it(`outputs a duration for ${seconds} that parses back to the same thing using the ${format} format`, () => {
         expect(parseChronicDuration(outputChronicDuration(secondsF, { format }))).toBe(secondsF);
       });
     });

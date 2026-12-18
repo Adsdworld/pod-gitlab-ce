@@ -3,7 +3,7 @@
 module Organizations
   class CreateService < ::Organizations::BaseService
     def execute(skip_authorization: false)
-      return error_no_permissions unless skip_authorization || can?(current_user, :create_organization)
+      return error_no_permissions unless skip_authorization || Ability.allowed?(current_user, :create_organization)
 
       add_organization_owner_attributes unless skip_authorization
       organization = Organization.new(params)

@@ -63,8 +63,15 @@ module Projects
             sentry_project_id: settings.dig(:project, :sentry_project_id)
           }
         }
-        params[:error_tracking_setting_attributes][:token] = settings[:token] unless ::ErrorTracking::SentryClient::Token.masked_token?(settings[:token]) # Don't update token if we receive masked value
-        params[:error_tracking_setting_attributes][:integrated] = settings[:integrated] unless settings[:integrated].nil?
+
+        # Don't update token if we receive masked value
+        unless ::ErrorTracking::SentryClient::Token.masked_token?(settings[:token])
+          params[:error_tracking_setting_attributes][:token] = settings[:token]
+        end
+
+        unless settings[:integrated].nil?
+          params[:error_tracking_setting_attributes][:integrated] = settings[:integrated]
+        end
 
         params
       end

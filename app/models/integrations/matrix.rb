@@ -119,7 +119,7 @@ module Integrations
     end
 
     def custom_data(data)
-      super(data).merge(markdown: true)
+      super.merge(markdown: true)
     end
   end
 end

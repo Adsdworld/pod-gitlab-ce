@@ -20,4 +20,9 @@ module CheckRateLimit
       render plain: message, status: :too_many_requests
     end
   end
+
+  # @see API::Helpers::RateLimiter#check_rate_limit_by_user_or_ip!
+  def check_rate_limit_by_user_or_ip!(key, **options, &block)
+    check_rate_limit!(key, scope: current_user ? { user: current_user } : { ip: request.ip }, **options, &block)
+  end
 end

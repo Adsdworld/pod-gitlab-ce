@@ -6,7 +6,7 @@ RSpec.describe 'Mcp::Tools::Base::AggregatedService descendants', feature_catego
   let(:dispatch_arguments) do
     {
       'search' => { scope: 'merge_requests', search: 'fix', project_id: '1' },
-      'manage_pipeline' => { id: '1', pipeline_id: 1 },
+      'manage_pipeline' => { id: '1', pipeline_id: 1, name: 'Renamed pipeline' },
       'save_merge_request' => { project_id: '1', merge_request_iid: 1 },
       'save_project' => { name: 'Test project' },
       'semantic_search' => { scope: 'code', q: 'auth', project_id: '1' },

@@ -19,9 +19,7 @@ module Gitlab
 
       def extra_payload(exception, extra)
         inline_extra = exception.try(:sentry_extra_data)
-        if inline_extra.present? && inline_extra.is_a?(Hash)
-          extra = extra.merge(inline_extra)
-        end
+        extra = extra.merge(inline_extra) if inline_extra.present? && inline_extra.is_a?(Hash)
 
         formatted = Feature.logged_states_for_log
         extra = extra.merge(feature_flag_states: formatted) unless formatted.empty?

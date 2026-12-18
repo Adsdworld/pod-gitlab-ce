@@ -38,7 +38,7 @@ describe('Integration Form Section', () => {
     });
 
     wrapper = mountFn(IntegrationFormSection, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         ...defaultProps,
         ...props,

@@ -1,15 +1,17 @@
-import { buffer, renderTagOpen, renderTagClose, renderContent } from '../serialization_helpers';
+import {
+  buffer,
+  renderTagOpen,
+  renderTagClose,
+  renderContent,
+  writeHTMLContent,
+} from '../serialization_helpers';
 
 export function renderHTMLNode(tagName, forceRenderContentInline = false) {
   return (state, node) => {
     renderTagOpen(state, tagName, node.attrs);
 
     const buffered = buffer(state, () => renderContent(state, node, forceRenderContentInline));
-    if (buffered.includes('\\') && !buffered.includes('\n')) {
-      state.out += `\n\n${buffered}\n`;
-    } else {
-      state.out += buffered;
-    }
+    writeHTMLContent(state, node, buffered);
 
     renderTagClose(state, tagName, false);
 

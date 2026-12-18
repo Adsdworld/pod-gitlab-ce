@@ -46,39 +46,54 @@ describe('Image Viewer', () => {
       expect(wrapper.find('img').element.src).toBe('/url/hello%231.jpg');
     });
 
-    it('outputs path without transformations when outputting a Blob', () => {
-      const file = new File([], DUMMY_IMAGE_BLOB_PATH);
-      const path = window.URL.createObjectURL(file);
-      wrapper = shallowMount(ImageViewer, {
-        propsData: { path },
+    describe('when outputting a Blob', () => {
+      let path;
+
+      beforeEach(() => {
+        const file = new File([], DUMMY_IMAGE_BLOB_PATH);
+        path = window.URL.createObjectURL(file);
+        wrapper = shallowMount(ImageViewer, {
+          propsData: { path },
+        });
       });
-      expect(wrapper.find('img').element.src).toBe(path);
+
+      it('outputs path without transformations', () => {
+        expect(wrapper.find('img').element.src).toBe(path);
+      });
     });
 
-    it('outputs path without transformations when a prop is set', () => {
-      wrapper = shallowMount(ImageViewer, {
-        propsData: { path: '/url/hello%20.jpg', encodePath: false },
+    describe('when encodePath is false', () => {
+      beforeEach(() => {
+        wrapper = shallowMount(ImageViewer, {
+          propsData: { path: '/url/hello%20.jpg', encodePath: false },
+        });
       });
 
-      expect(wrapper.find('img').element.src).toBe('/url/hello%20.jpg');
+      it('outputs path without transformations', () => {
+        expect(wrapper.find('img').element.src).toBe('/url/hello%20.jpg');
+      });
     });
   });
 
   describe('img-loaded event', () => {
-    it('emits img-loaded with the image dimensions when the image loads', async () => {
-      jest.spyOn(global, 'requestIdleCallback').mockImplementation((cb) => cb());
-      wrapper = shallowMount(ImageViewer, { propsData: { path: GREEN_BOX_IMAGE_URL } });
+    describe('when the image loads', () => {
+      beforeEach(async () => {
+        jest.spyOn(global, 'requestIdleCallback').mockImplementation((cb) => cb());
+        wrapper = shallowMount(ImageViewer, { propsData: { path: GREEN_BOX_IMAGE_URL } });
 
-      const img = wrapper.find('img');
-      Object.defineProperty(img.element, 'naturalWidth', { value: 300 });
-      Object.defineProperty(img.element, 'naturalHeight', { value: 200 });
+        const img = wrapper.find('img');
+        Object.defineProperty(img.element, 'naturalWidth', { value: 300 });
+        Object.defineProperty(img.element, 'naturalHeight', { value: 200 });
 
-      await img.trigger('load');
-      await nextTick();
+        await img.trigger('load');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('img-loaded').at(-1)).toEqual([
-        { width: 300, height: 200, renderedWidth: 0, renderedHeight: 0 },
-      ]);
+      it('emits img-loaded with the image dimensions', () => {
+        expect(wrapper.emitted('img-loaded').at(-1)).toEqual([
+          { width: 300, height: 200, renderedWidth: 0, renderedHeight: 0 },
+        ]);
+      });
     });
   });
 });

@@ -3,9 +3,12 @@ import { GlFilteredSearch } from '@gitlab/ui';
 import { map } from 'lodash-es';
 import { s__ } from '~/locale';
 import Tracking from '~/tracking';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { OPERATORS_IS } from '~/vue_shared/components/filtered_search_bar/constants';
 import { FILTER_USERNAME_IDENTIFIER, TRACKING_CATEGORIES } from '../../constants';
+import { NON_BLANK_PIPELINE_NAME } from '../../pipeline_details/constants';
 import PipelineBranchNameToken from '../tokens/pipeline_branch_name_token.vue';
+import PipelineNameToken from '../tokens/pipeline_name_token.vue';
 import PipelineSourceToken from '../tokens/pipeline_source_token.vue';
 import PipelineStatusToken from '../tokens/pipeline_status_token.vue';
 import PipelineTagNameToken from '../tokens/pipeline_tag_name_token.vue';
@@ -14,6 +17,7 @@ import PipelineTriggerAuthorToken from '../tokens/pipeline_trigger_author_token.
 export default {
   name: 'PipelinesFilteredSearch',
   userType: FILTER_USERNAME_IDENTIFIER,
+  nameType: 'name',
   branchType: 'ref',
   tagType: 'tag',
   statusType: 'status',
@@ -22,7 +26,7 @@ export default {
   components: {
     GlFilteredSearch,
   },
-  mixins: [Tracking.mixin()],
+  mixins: [Tracking.mixin(), glFeatureFlagsMixin()],
   inject: ['defaultBranchName', 'projectId'],
   props: {
     params: {
@@ -42,6 +46,14 @@ export default {
     },
     tokens() {
       return [
+        {
+          type: this.$options.nameType,
+          icon: 'pipeline',
+          title: s__('Pipeline|Pipeline name'),
+          unique: true,
+          token: PipelineNameToken,
+          operators: OPERATORS_IS,
+        },
         {
           type: this.$options.userType,
           icon: 'user',
@@ -88,13 +100,15 @@ export default {
           token: PipelineSourceToken,
           operators: OPERATORS_IS,
         },
-      ];
+      ].filter(({ type }) => type !== this.$options.nameType || this.glFeatures.pipelineNameFilter);
     },
     parsedParams() {
       return map(this.params, (val, key) => ({
         type: key,
         value: { data: val, operator: '=' },
-      }));
+      })).filter(
+        ({ type }) => type !== this.$options.nameType || this.glFeatures.pipelineNameFilter,
+      );
     },
     value: {
       get() {
@@ -107,8 +121,14 @@ export default {
   },
   methods: {
     onSubmit(filters) {
+      const submittedFilters = filters.filter(
+        (filter) =>
+          filter.type !== this.$options.nameType ||
+          (this.glFeatures.pipelineNameFilter && NON_BLANK_PIPELINE_NAME.test(filter.value.data)),
+      );
+      this.value = submittedFilters;
       this.track('click_filtered_search', { label: TRACKING_CATEGORIES.search });
-      this.$emit('filter-pipelines', filters);
+      this.$emit('filter-pipelines', submittedFilters);
     },
   },
 };

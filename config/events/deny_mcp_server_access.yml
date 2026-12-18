@@ -6,7 +6,7 @@ identifiers:
 - user
 product_group: agent_execution
 product_categories:
-- mcp_server
+- agent_tools
 additional_properties:
   denial_reason:
     description: Why access was denied, for example instance_setting_disabled or no_enabled_namespace

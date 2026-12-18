@@ -6,14 +6,15 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
   include FeatureFlagHelpers
 
   let_it_be_with_refind(:project) { create(:project) }
+  let_it_be(:project_b) { create(:project, namespace: project.namespace) }
+  let_it_be(:client) { create(:operations_feature_flags_client, project: project) }
 
   let(:project_id) { project.id }
-  let(:params) {}
-  let(:headers) {}
+  let(:params) { nil }
+  let(:headers) { nil }
 
   shared_examples 'authenticated request' do
     context 'when using instance id' do
-      let(:client) { create(:operations_feature_flags_client, project: project) }
       let(:params) { { instance_id: client.token } }
 
       it 'responds with OK' do
@@ -56,7 +57,6 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
     end
 
     context 'when using header' do
-      let(:client) { create(:operations_feature_flags_client, project: project) }
       let(:headers) { { "UNLEASH-INSTANCEID" => client.token } }
 
       it 'responds with OK' do
@@ -99,7 +99,6 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
   %w[/feature_flags/unleash/:project_id/features /feature_flags/unleash/:project_id/client/features].each do |features_endpoint|
     describe "GET #{features_endpoint}", :use_clean_rails_redis_caching do
       let(:features_url) { features_endpoint.sub(':project_id', project_id.to_s) }
-      let(:client) { create(:operations_feature_flags_client, project: project) }
 
       subject { get api(features_url), params: params, headers: headers }
 
@@ -108,7 +107,7 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
       context 'when a client fetches feature flags several times' do
         let(:headers) { { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'production' } }
 
-        before do
+        before_all do
           create_list(:operations_feature_flag, 3, project: project)
         end
 
@@ -134,35 +133,18 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
       end
 
       context 'with version 2 feature flags' do
-        it 'does not return a flag without any strategies' do
+        let_it_be(:feature_flag) do
           create(:operations_feature_flag, project: project, name: 'feature1', active: true, version: 2)
+        end
 
+        it 'does not return a flag without any strategies' do
           get api(features_url), headers: { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'production' }
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['features']).to be_empty
         end
 
-        it 'returns a flag with a default strategy' do
-          feature_flag = create(:operations_feature_flag, project: project, name: 'feature1', active: true, version: 2)
-          strategy = create(:operations_strategy, feature_flag: feature_flag, name: 'default', parameters: {})
-          create(:operations_scope, strategy: strategy, environment_scope: 'production')
-
-          get api(features_url), headers: { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'production' }
-
-          expect(response).to have_gitlab_http_status(:ok)
-          expect(json_response['features']).to eq([{
-            'name' => 'feature1',
-            'enabled' => true,
-            'strategies' => [{
-              'name' => 'default',
-              'parameters' => {}
-            }]
-          }])
-        end
-
         it 'returns a flag with a userWithId strategy' do
-          feature_flag = create(:operations_feature_flag, project: project, name: 'feature1', active: true, version: 2)
           strategy = create(:operations_strategy,
             feature_flag: feature_flag, name: 'userWithId', parameters: { userIds: 'user123,user456' })
           create(:operations_scope, strategy: strategy, environment_scope: 'production')
@@ -181,7 +163,6 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
         end
 
         it 'returns a flag with multiple strategies' do
-          feature_flag = create(:operations_feature_flag, project: project, name: 'feature1', active: true, version: 2)
           strategy_a = create(:operations_strategy,
             feature_flag: feature_flag, name: 'userWithId', parameters: { userIds: 'user_a,user_b' })
           strategy_b = create(:operations_strategy,
@@ -211,32 +192,7 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
           }])
         end
 
-        it 'returns only flags matching the environment scope' do
-          feature_flag_a = create(:operations_feature_flag,
-            project: project, name: 'feature1', active: true, version: 2)
-          strategy_a = create(:operations_strategy, feature_flag: feature_flag_a)
-          create(:operations_scope, strategy: strategy_a, environment_scope: 'production')
-          feature_flag_b = create(:operations_feature_flag,
-            project: project, name: 'feature2', active: true, version: 2)
-          strategy_b = create(:operations_strategy, feature_flag: feature_flag_b)
-          create(:operations_scope, strategy: strategy_b, environment_scope: 'staging')
-
-          get api(features_url), headers: { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'staging' }
-
-          expect(response).to have_gitlab_http_status(:ok)
-          expect(json_response['features'].map { |f| f['name'] }.sort).to eq(['feature2'])
-          expect(json_response['features']).to eq([{
-            'name' => 'feature2',
-            'enabled' => true,
-            'strategies' => [{
-              'name' => 'default',
-              'parameters' => {}
-            }]
-          }])
-        end
-
         it 'returns only strategies matching the environment scope' do
-          feature_flag = create(:operations_feature_flag, project: project, name: 'feature1', active: true, version: 2)
           strategy_a = create(:operations_strategy,
             feature_flag: feature_flag, name: 'userWithId', parameters: { userIds: 'user2,user8,user4' })
           create(:operations_scope, strategy: strategy_a, environment_scope: 'production')
@@ -257,7 +213,6 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
         end
 
         it 'returns only flags for the given project' do
-          project_b = create(:project)
           feature_flag_a = create(:operations_feature_flag,
             project: project, name: 'feature_a', active: true, version: 2)
           strategy_a = create(:operations_strategy, feature_flag: feature_flag_a)
@@ -281,7 +236,6 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
         end
 
         it 'returns all strategies with a matching scope' do
-          feature_flag = create(:operations_feature_flag, project: project, name: 'feature1', active: true, version: 2)
           strategy_a = create(:operations_strategy,
             feature_flag: feature_flag, name: 'userWithId', parameters: { userIds: 'user2,user8,user4' })
           create(:operations_scope, strategy: strategy_a, environment_scope: '*')
@@ -305,25 +259,6 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
           }, {
             'name' => 'userWithId',
             'parameters' => { 'userIds' => 'user2,user8,user4' }
-          }])
-        end
-
-        it 'returns a strategy with more than one matching scope' do
-          feature_flag = create(:operations_feature_flag, project: project, name: 'feature1', active: true, version: 2)
-          strategy = create(:operations_strategy, feature_flag: feature_flag, name: 'default', parameters: {})
-          create(:operations_scope, strategy: strategy, environment_scope: 'production')
-          create(:operations_scope, strategy: strategy, environment_scope: '*')
-
-          get api(features_url), headers: { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'production' }
-
-          expect(response).to have_gitlab_http_status(:ok)
-          expect(json_response['features']).to eq([{
-            'name' => 'feature1',
-            'enabled' => true,
-            'strategies' => [{
-              'name' => 'default',
-              'parameters' => {}
-            }]
           }])
         end
 
@@ -366,6 +301,66 @@ RSpec.describe API::Unleash, feature_category: :feature_flags do
               'parameters' => { 'userIds' => 'user1,user2' }
             }]
           }])
+        end
+
+        context 'with a default strategy scoped to production' do
+          let_it_be(:default_strategy) do
+            create(:operations_strategy, feature_flag: feature_flag, name: 'default', parameters: {})
+          end
+
+          before_all do
+            create(:operations_scope, strategy: default_strategy, environment_scope: 'production')
+          end
+
+          it 'returns a flag with a default strategy' do
+            get api(features_url), headers: { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'production' }
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['features']).to eq([{
+              'name' => 'feature1',
+              'enabled' => true,
+              'strategies' => [{
+                'name' => 'default',
+                'parameters' => {}
+              }]
+            }])
+          end
+
+          it 'returns only flags matching the environment scope' do
+            feature_flag_b = create(:operations_feature_flag,
+              project: project, name: 'feature2', active: true, version: 2)
+            strategy_b = create(:operations_strategy, feature_flag: feature_flag_b)
+            create(:operations_scope, strategy: strategy_b, environment_scope: 'staging')
+
+            get api(features_url), headers: { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'staging' }
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['features'].map { |f| f['name'] }.sort).to eq(['feature2'])
+            expect(json_response['features']).to eq([{
+              'name' => 'feature2',
+              'enabled' => true,
+              'strategies' => [{
+                'name' => 'default',
+                'parameters' => {}
+              }]
+            }])
+          end
+
+          it 'returns a strategy with more than one matching scope' do
+            create(:operations_scope, strategy: default_strategy, environment_scope: '*')
+
+            get api(features_url), headers: { 'UNLEASH-INSTANCEID' => client.token, 'UNLEASH-APPNAME' => 'production' }
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['features']).to eq([{
+              'name' => 'feature1',
+              'enabled' => true,
+              'strategies' => [{
+                'name' => 'default',
+                'parameters' => {}
+              }]
+            }])
+          end
         end
       end
     end

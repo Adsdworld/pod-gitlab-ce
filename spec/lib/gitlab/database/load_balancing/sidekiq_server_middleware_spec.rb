@@ -114,6 +114,42 @@ RSpec.describe Gitlab::Database::LoadBalancing::SidekiqServerMiddleware, :clean_
         it_behaves_like 'replica is up to date', 'replica'
       end
 
+      context 'when the job and deduplication wal locations are both set' do
+        let(:job) do
+          {
+            'job_id' => 'a180b47c-3fd6-41b8-81e9-34da61c3400e',
+            'wal_locations' => job_locations,
+            'dedup_wal_locations' => dedup_locations
+          }
+        end
+
+        where(:job_locations, :dedup_locations, :checked_locations) do
+          [
+            [{ 'main' => '0/FFFF' }, { 'main' => '0/12345' }, { 'main' => '0/12345' }],
+            [{ 'main' => '0/12345' }, { 'main' => '0/FFFF' }, { 'main' => '0/12345' }],
+            [{ 'main' => '1/0' }, { 'main' => '0/FFFFFFFF' }, { 'main' => '1/0' }],
+            [{ 'main' => '1A/0' }, { 'main' => '9/0' }, { 'main' => '1A/0' }],
+            [{ 'main' => 'invalid' }, { 'main' => '0/12345' }, { 'main' => '0/12345' }],
+            [{ 'main' => '0/12345' }, { 'main' => 'invalid' }, { 'main' => '0/12345' }],
+            [{ 'main' => '0/FFFF', 'ci' => 'AB/1' }, { 'main' => '0/12345' }, { 'main' => '0/12345', 'ci' => 'AB/1' }],
+            [{ 'main' => '0/FFFF' }, { 'main' => '0/12345', 'ci' => 'AB/1' }, { 'main' => '0/12345', 'ci' => 'AB/1' }],
+            [
+              { 'main' => '0/12345', 'ci' => 'AB/2' },
+              { 'main' => '0/FFFF', 'ci' => 'AB/10' },
+              { 'main' => '0/12345', 'ci' => 'AB/10' }
+            ]
+          ]
+        end
+
+        with_them do
+          it 'checks the later location for each database' do
+            expect(middleware).to receive(:databases_in_sync?).with(checked_locations).and_return(true)
+
+            run_middleware
+          end
+        end
+      end
+
       context 'when database location is not set' do
         let(:job) { { 'job_id' => 'a180b47c-3fd6-41b8-81e9-34da61c3400e' } }
 

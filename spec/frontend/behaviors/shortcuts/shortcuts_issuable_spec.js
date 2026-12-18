@@ -8,7 +8,7 @@ import {
   ISSUE_MR_CHANGE_ASSIGNEE,
   ISSUE_MR_CHANGE_MILESTONE,
   MR_COPY_SOURCE_BRANCH_NAME,
-  WORK_ITEM_TOGGLE_SIDEBAR,
+  TOGGLE_DETAIL_LAYOUT_SIDEBAR,
 } from '~/behaviors/shortcuts/keybindings';
 import Sidebar from '~/right_sidebar';
 
@@ -63,12 +63,49 @@ describe('ShortcutsIssuable', () => {
     expect(clickSpy).toHaveBeenCalled();
   });
 
+  it('does not throw on edit issue shortcut without an edit button', () => {
+    init();
+    expect(() => Mousetrap.trigger(ISSUABLE_EDIT_DESCRIPTION.defaultKeys[0])).not.toThrow();
+  });
+
   it('clicks the sidebar toggle button on toggle sidebar shortcut', () => {
     setHTMLFixture('<button class="js-sidebar-toggle"></button>');
     const clickSpy = jest.spyOn(document.querySelector('.js-sidebar-toggle'), 'click');
     init();
-    Mousetrap.trigger(WORK_ITEM_TOGGLE_SIDEBAR.defaultKeys[0]);
+    Mousetrap.trigger(TOGGLE_DETAIL_LAYOUT_SIDEBAR.defaultKeys[0]);
     expect(clickSpy).toHaveBeenCalled();
+  });
+
+  describe('when the page has a DetailLayout sidebar toggle', () => {
+    let sidebarToggleSpy;
+    let layoutToggleSpy;
+
+    beforeEach(() => {
+      Element.prototype.checkVisibility = () => true;
+      setHTMLFixture(`
+      <button class="js-sidebar-toggle"></button>
+      <div class="js-paneled-view">
+        <button class="js-detail-layout-sidebar-toggle"></button>
+        <div class="js-static-panel-inner"></div>
+      </div>`);
+      sidebarToggleSpy = jest.spyOn(document.querySelector('.js-sidebar-toggle'), 'click');
+      layoutToggleSpy = jest.spyOn(
+        document.querySelector('.js-detail-layout-sidebar-toggle'),
+        'click',
+      );
+      init();
+
+      Mousetrap.trigger(TOGGLE_DETAIL_LAYOUT_SIDEBAR.defaultKeys[0]);
+    });
+
+    afterEach(() => {
+      delete Element.prototype.checkVisibility;
+    });
+
+    it('clicks the DetailLayout sidebar toggle instead of the sidebar toggle', () => {
+      expect(layoutToggleSpy).toHaveBeenCalled();
+      expect(sidebarToggleSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('copy', () => {

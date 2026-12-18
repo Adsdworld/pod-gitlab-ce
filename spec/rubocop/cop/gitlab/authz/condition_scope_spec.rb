@@ -202,6 +202,30 @@ RSpec.describe RuboCop::Cop::Gitlab::Authz::ConditionScope, feature_category: :s
       RUBY
     end
 
+    it 'keeps the with_options scope across with_score and desc' do
+      expect_offense(<<~RUBY)
+        class ExamplePolicy
+          with_options scope: :subject, score: 0
+                              ^^^^^^^^ Scope `subject` caches per-subject but `@user` was referenced. This causes cache bugs. Remove the scope or the disallowed references. See https://docs.gitlab.com/development/policies/#scope
+
+          with_score 0
+          desc 'User owns the record'
+          condition(:is_owner) { @user && @subject.owner_id == @user.id }
+        end
+      RUBY
+    end
+
+    it 'keeps the with_options scope across a with_options call without a scope' do
+      expect_offense(<<~RUBY)
+        class ExamplePolicy
+          with_options scope: :subject
+                              ^^^^^^^^ Scope `subject` caches per-subject but `@user` was referenced. This causes cache bugs. Remove the scope or the disallowed references. See https://docs.gitlab.com/development/policies/#scope
+          with_options score: 0
+          condition(:is_owner) { @user && @subject.owner_id == @user.id }
+        end
+      RUBY
+    end
+
     it 'applies with_options only to the immediately following condition' do
       expect_no_offenses(<<~RUBY)
         class ExamplePolicy

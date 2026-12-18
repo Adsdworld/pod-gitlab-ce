@@ -4,6 +4,7 @@ classes:
 - ApplicationSetting
 feature_categories:
 - continuous_integration
+- incident_management
 - integrations
 - observability
 - service_ping

@@ -1,4 +1,4 @@
-import { GlAlert } from '@gitlab/ui';
+import { GlAlert, GlFormGroup } from '@gitlab/ui';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import CertificateAuthorityForm from '~/admin/ssh_certificates/components/certificate_authority_form.vue';
@@ -30,11 +30,9 @@ describe('CertificateAuthorityForm', () => {
   };
 
   const findForm = () => wrapper.findByTestId('certificate-authority-form');
-  // GlFormGroup forwards label/description/state/invalid-feedback as attrs to
-  // the inner BFormGroup, so read them from there.
   const findFormGroup = (labelFor) =>
     wrapper
-      .findAllComponents({ name: 'BFormGroup' })
+      .findAllComponents(GlFormGroup)
       .wrappers.find((formGroup) => formGroup.props('labelFor') === labelFor);
   const findTitleGroup = () => findFormGroup('certificate-authority-title');
   const findFingerprintGroup = () => findFormGroup('certificate-authority-fingerprint');

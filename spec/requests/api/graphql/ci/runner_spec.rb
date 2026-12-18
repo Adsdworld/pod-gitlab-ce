@@ -198,18 +198,18 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
     context 'with runner managers' do
       let_it_be(:runner) { create(:ci_runner) }
       let_it_be(:runner_manager) do
-        create(:ci_runner_machine, :online,
+        create(:ci_runner_manager, :online,
           runner: runner, ip_address: '127.0.0.1', version: '16.3', revision: 'a', architecture: 'arm', platform: 'osx',
           executor_type: 'docker')
       end
 
       describe 'managers' do
         let_it_be(:runner2) { create(:ci_runner) }
-        let_it_be(:runner_manager2_1) { create(:ci_runner_machine, runner: runner2) }
-        let_it_be(:runner_manager2_2) { create(:ci_runner_machine, runner: runner2) }
+        let_it_be(:runner_manager2_1) { create(:ci_runner_manager, runner: runner2) }
+        let_it_be(:runner_manager2_2) { create(:ci_runner_manager, runner: runner2) }
 
         context 'when filtering by status' do
-          let!(:offline_runner_manager) { create(:ci_runner_machine, :offline, runner: runner2) }
+          let!(:offline_runner_manager) { create(:ci_runner_manager, :offline, runner: runner2) }
 
           let(:query) do
             %(
@@ -298,30 +298,18 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
             create(:ci_build, :picked, runner_manager: runner_manager2_1)
           end
 
-          shared_examples 'job execution status of managers' do
-            it 'returns the status of each manager' do
-              post_graphql(query, current_user: user)
+          it 'returns the status of each manager' do
+            post_graphql(query, current_user: user)
 
-              expect(graphql_data).to match(
-                'runner1' => { 'managers' => { 'nodes' => [
-                  a_graphql_entity_for(runner_manager, job_execution_status: 'IDLE')
-                ] } },
-                'runner2' => { 'managers' => { 'nodes' => [
-                  a_graphql_entity_for(runner_manager2_2, job_execution_status: 'IDLE'),
-                  a_graphql_entity_for(runner_manager2_1, job_execution_status: 'ACTIVE')
-                ] } }
-              )
-            end
-          end
-
-          it_behaves_like 'job execution status of managers'
-
-          context 'when ci_runner_manager_job_status_by_runner is disabled' do
-            before do
-              stub_feature_flags(ci_runner_manager_job_status_by_runner: false)
-            end
-
-            it_behaves_like 'job execution status of managers'
+            expect(graphql_data).to match(
+              'runner1' => { 'managers' => { 'nodes' => [
+                a_graphql_entity_for(runner_manager, job_execution_status: 'IDLE')
+              ] } },
+              'runner2' => { 'managers' => { 'nodes' => [
+                a_graphql_entity_for(runner_manager2_2, job_execution_status: 'IDLE'),
+                a_graphql_entity_for(runner_manager2_1, job_execution_status: 'ACTIVE')
+              ] } }
+            )
           end
         end
 
@@ -352,7 +340,7 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
         let!(:build) { create(:ci_build, :picked, runner: runner, pipeline: pipeline) }
 
         before do
-          create(:ci_runner_machine_build, runner_manager: runner_manager, build: build)
+          create(:ci_runner_manager_build, runner_manager: runner_manager, build: build)
         end
 
         it_behaves_like 'runner details fetch'
@@ -677,7 +665,7 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
 
       it 'does not execute more queries per runner', :use_sql_query_cache, :aggregate_failures do
         create(:ci_build, :failed, runner: project_runner)
-        create(:ci_runner_machine, runner: project_runner, version: '16.4.0')
+        create(:ci_runner_manager, runner: project_runner, version: '16.4.0')
 
         # warm-up license cache and so on:
         personal_access_token = create(:personal_access_token, user: user)
@@ -690,7 +678,7 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
         control = ActiveRecord::QueryRecorder.new(skip_cached: false) { post_graphql(query, **args) }
 
         create(:ci_build, :failed, runner: project_runner)
-        create(:ci_runner_machine, runner: project_runner, version: '16.4.1')
+        create(:ci_runner_manager, runner: project_runner, version: '16.4.1')
 
         # Issue to fix N+1 - https://gitlab.com/gitlab-org/gitlab/-/issues/638841
         expect { post_graphql(query, **args) }.not_to exceed_all_query_limit(control).with_threshold(3)
@@ -1029,7 +1017,7 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
     let(:created_at) { Time.current }
     let(:token_prefix) { registration_type == :authenticated_user ? 'glrt-' : '' }
     let(:runner_traits) { [] }
-    let(:registration_type) {}
+    let(:registration_type) { nil }
     let(:query) do
       %(
         query {
@@ -1175,7 +1163,8 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
       where(:field) do
         [
           'detailedStatus { id detailsPath group icon text }',
-          'project { id name webUrl }'
+          'project { id name webUrl }',
+          '... on CiJob { jobDescription }'
         ] + %w[
           shortSha
           browseArtifactsPath
@@ -1425,6 +1414,57 @@ RSpec.describe 'Query.runner(id)', :freeze_time, feature_category: :fleet_visibi
         let(:user) { create(:user, :admin) }
         let(:boundary_object) { :instance }
         let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+      end
+    end
+
+    context 'with the managers of a project runner' do
+      let(:query) do
+        <<~GRAPHQL
+          query {
+            runner(id: "#{active_project_runner.to_global_id}") {
+              managers {
+                nodes {
+                  systemId
+                }
+              }
+            }
+          }
+        GRAPHQL
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type', :read_runner do
+        let(:user) { create(:user, maintainer_of: project1) }
+        let(:boundary_object) { project1 }
+        let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+        let(:skipped_data_path) { [:runner, :managers, :nodes, 0, :system_id] }
+      end
+    end
+
+    context 'with the managers of a group runner' do
+      let_it_be(:runner_group) { create(:group) }
+      let_it_be(:group_runner_with_manager) do
+        create(:ci_runner, :group, :with_runner_manager, groups: [runner_group])
+      end
+
+      let(:query) do
+        <<~GRAPHQL
+          query {
+            runner(id: "#{group_runner_with_manager.to_global_id}") {
+              managers {
+                nodes {
+                  systemId
+                }
+              }
+            }
+          }
+        GRAPHQL
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type', :read_runner do
+        let(:user) { create(:user, maintainer_of: runner_group) }
+        let(:boundary_object) { runner_group }
+        let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+        let(:skipped_data_path) { [:runner, :managers, :nodes, 0, :system_id] }
       end
     end
   end

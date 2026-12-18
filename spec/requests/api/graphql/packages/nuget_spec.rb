@@ -19,10 +19,10 @@ RSpec.describe 'nuget package details', feature_category: :package_registry do
   let(:dependency_link_response) { graphql_data_at(:package, :dependency_links, :nodes) }
   let(:dependency_response) { graphql_dig_at(dependency_link_response, :dependency) }
 
-  subject { post_graphql(query, current_user: user) }
+  subject(:post_query) { post_graphql(query, current_user: user) }
 
   before do
-    subject
+    post_query
   end
 
   it_behaves_like 'a package detail'
@@ -59,5 +59,71 @@ RSpec.describe 'nuget package details', feature_category: :package_registry do
     end.not_to exceed_query_limit(control_count)
 
     expect(response).to have_gitlab_http_status(:ok)
+  end
+
+  it 'avoids N+1 queries for nuget dependency link metadata' do
+    nuget_package = create(:nuget_package, project: project)
+    create(:packages_dependency_link, :with_nuget_metadatum, package: nuget_package)
+
+    metadata_query = graphql_query_for(:package, { id: global_id_of(nuget_package) }, <<~FIELDS)
+      dependencyLinks {
+        nodes {
+          metadata {
+            ... on NugetDependencyLinkMetadata {
+              targetFramework
+            }
+          }
+        }
+      }
+    FIELDS
+
+    post_graphql(metadata_query, current_user: user)
+
+    control_count = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+      post_graphql(metadata_query, current_user: user)
+    end
+
+    create_list(:packages_dependency_link, 4, :with_nuget_metadatum, package: nuget_package)
+
+    expect do
+      post_graphql(metadata_query, current_user: user)
+    end.not_to exceed_all_query_limit(control_count)
+
+    expect(control_count.log.grep(/SELECT "packages_dependency_links"\.\* FROM/).size).to eq(1)
+
+    nodes = graphql_data_at(:package, :dependency_links, :nodes)
+    expect(nodes.size).to eq(5)
+    expect(nodes).to all(include('metadata' => a_hash_including('targetFramework' => '.NETStandard2.0')))
+  end
+
+  it 'returns dependency metadata through edges and leaves it null when absent' do
+    link_without_metadata = create(:packages_dependency_link, package: package)
+    edge_query = graphql_query_for(:package, { id: package_global_id }, <<~FIELDS)
+      dependencyLinks {
+        nodes { id }
+        edges {
+          node {
+            id
+            metadata {
+              ... on NugetDependencyLinkMetadata {
+                targetFramework
+              }
+            }
+          }
+        }
+      }
+    FIELDS
+
+    queries = ActiveRecord::QueryRecorder.new do
+      post_graphql(edge_query, current_user: user)
+    end
+
+    expect(queries.log.grep(/FROM "packages_nuget_dependency_link_metadata"/).size).to eq(1)
+
+    nodes = graphql_data_at(:package, :dependency_links, :edges).pluck('node')
+    expect(nodes).to contain_exactly(
+      { 'id' => global_id_of(dependency_link).to_s, 'metadata' => { 'targetFramework' => '.NETStandard2.0' } },
+      { 'id' => global_id_of(link_without_metadata).to_s, 'metadata' => nil }
+    )
   end
 end

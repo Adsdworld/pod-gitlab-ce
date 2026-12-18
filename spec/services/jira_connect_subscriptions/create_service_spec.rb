@@ -121,9 +121,9 @@ RSpec.describe JiraConnectSubscriptions::CreateService, feature_category: :integ
     it 'does not create integration when instance is not configured for Jira Cloud app and returns success' do
       stub_application_setting(jira_connect_application_key: nil)
 
-      expect(subject[:status]).to eq(:success)
-
       expect { subject }.not_to change { Integrations::JiraCloudApp.count }
+
+      expect(subject[:status]).to eq(:success)
       expect(PropagateIntegrationWorker).not_to have_received(:perform_async)
     end
 
@@ -196,6 +196,40 @@ RSpec.describe JiraConnectSubscriptions::CreateService, feature_category: :integ
       expect(subgroup_integration_1.reload).to be_active
       expect(project_integration_1.reload).to be_active
       expect(jira_integration.reload).not_to be_active
+    end
+
+    context 'when another group has an inactive jira cloud app integration' do
+      let_it_be(:other_group_integration) { create(:jira_cloud_app_integration, :group, :inactive) }
+
+      it 'does not activate it' do
+        expect(subject[:status]).to eq(:success)
+
+        expect(other_group_integration.reload).not_to be_active
+      end
+    end
+
+    context 'when a descendant integration is already active' do
+      let_it_be(:active_integration) do
+        create(:jira_cloud_app_integration, project: create(:project, group: subgroup_2),
+          inherit_from_id: group_integration.id, updated_at: 1.day.ago)
+      end
+
+      it 'does not write it' do
+        expect { subject }.not_to change { active_integration.reload.updated_at }
+      end
+    end
+
+    context 'when a subgroup has a duplicate jira cloud app integration' do
+      let_it_be(:duplicate_integration) do
+        build(:jira_cloud_app_integration, :group, :inactive, group: subgroup_1).tap { |i| i.save!(validate: false) }
+      end
+
+      it 'activates all of them' do
+        expect(subject[:status]).to eq(:success)
+
+        expect(subgroup_integration_1.reload).to be_active
+        expect(duplicate_integration.reload).to be_active
+      end
     end
   end
 

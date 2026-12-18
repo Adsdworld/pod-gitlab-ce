@@ -5,11 +5,11 @@ module Types
     module NoteableInterface
       include Types::BaseInterface
 
-      field :notes, resolver: Resolvers::Noteable::NotesResolver, null: false,
-        description: "All notes on this noteable."
+      field :commenters, Types::UserType.connection_type, null: false, description: "All commenters on the noteable."
       field :discussions, Types::Notes::DiscussionType.connection_type, null: false,
         description: "All discussions on the noteable."
-      field :commenters, Types::UserType.connection_type, null: false, description: "All commenters on the noteable."
+      field :notes, resolver: Resolvers::Noteable::NotesResolver, null: false,
+        description: "All notes on this noteable."
 
       def self.resolve_type(object, context)
         case object

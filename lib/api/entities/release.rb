@@ -47,7 +47,10 @@ module API
       expose :warnings, if: ->(_, options) { options[:warnings].present? },
         documentation: {
           type: 'String', is_array: true,
-          example: ['No evidence was collected for this release.']
+          example: ['No evidence was collected for this release.'],
+          desc: 'Warnings about the release, such as release evidence that would exceed the size limit. Only ' \
+            'present when there are warnings. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269740) in GitLab 19.6.'
         } do |_, options|
         options[:warnings]
       end

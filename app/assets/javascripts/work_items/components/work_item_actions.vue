@@ -3,7 +3,6 @@ import {
   GlDisclosureDropdown,
   GlDisclosureDropdownGroup,
   GlDisclosureDropdownItem,
-  GlDropdownDivider,
   GlIcon,
   GlLoadingIcon,
   GlModal,
@@ -16,9 +15,7 @@ import { nextTick } from 'vue';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 
 import { __, s__, sprintf } from '~/locale';
-import { getModifierKey } from '~/constants';
 import Tracking from '~/tracking';
-import { keyboardShortcutsDisabled } from '~/behaviors/shortcuts/shortcuts_disabled';
 import toast from '~/vue_shared/plugins/global_toast';
 import { isLoggedIn } from '~/lib/utils/common_utils';
 import { copyToClipboard as copyTextToClipboard } from '~/lib/utils/copy_to_clipboard';
@@ -52,22 +49,12 @@ export default {
   copyReferenceItem: { text: __('Copy reference') },
   reportAbuseItem: { text: __('Report abuse') },
   i18n: {
-    enableConfidentiality: s__('WorkItem|Turn on confidentiality'),
-    disableConfidentiality: s__('WorkItem|Turn off confidentiality'),
-    confidentialParentTooltip: s__(
-      'WorkItem|Child items of a confidential parent must be confidential. Turn off confidentiality on the parent item first.',
-    ),
     notifications: s__('WorkItem|Notifications'),
-    notificationOn: s__('WorkItem|Notifications turned on.'),
-    notificationOff: s__('WorkItem|Notifications turned off.'),
-    referenceCopied: __('Reference copied'),
-    emailAddressCopied: __('Email address copied'),
     moreActions: __('More actions'),
   },
   components: {
     GlDisclosureDropdown,
     GlDisclosureDropdownItem,
-    GlDropdownDivider,
     GlDisclosureDropdownGroup,
     GlIcon,
     GlLoadingIcon,
@@ -217,11 +204,6 @@ export default {
       type: Boolean,
       required: true,
     },
-    widgets: {
-      type: Array,
-      required: false,
-      default: () => [],
-    },
     features: {
       type: Object,
       required: false,
@@ -236,10 +218,6 @@ export default {
       type: String,
       required: false,
       default: '',
-    },
-    showSidebar: {
-      type: Boolean,
-      required: true,
     },
     truncationEnabled: {
       type: Boolean,
@@ -256,7 +234,6 @@ export default {
     'dropdown-show',
     'error',
     'toggle-report-abuse-modal',
-    'toggle-sidebar',
     'toggle-truncation-enabled',
     'toggle-work-item-confidentiality',
     'work-item-created',
@@ -296,7 +273,6 @@ export default {
       variables() {
         return {
           id: this.workItemId,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -376,14 +352,18 @@ export default {
     },
     confidentialItemText() {
       return this.isConfidential
-        ? this.$options.i18n.disableConfidentiality
-        : this.$options.i18n.enableConfidentiality;
+        ? s__('WorkItem|Turn off confidentiality')
+        : s__('WorkItem|Turn on confidentiality');
     },
     confidentialItemIcon() {
       return this.isConfidential ? 'eye' : 'eye-slash';
     },
     confidentialTooltip() {
-      return this.isParentConfidential ? this.$options.i18n.confidentialParentTooltip : '';
+      return this.isParentConfidential
+        ? s__(
+            'WorkItem|Child items of a confidential parent must be confidential. Turn off confidentiality on the parent item first.',
+          )
+        : '';
     },
     lockDiscussionText() {
       return this.isDiscussionLocked ? __('Unlock discussion') : __('Lock discussion');
@@ -437,13 +417,6 @@ export default {
     },
     showMoveButton() {
       return this.workItemTypeConfiguration?.supportsMoveAction && this.canMove;
-    },
-    toggleSidebarLabel() {
-      return this.showSidebar ? s__('WorkItem|Hide sidebar') : s__('WorkItem|Show sidebar');
-    },
-    toggleSidebarKeys() {
-      const modifierKey = getModifierKey();
-      return keyboardShortcutsDisabled() ? null : `${modifierKey}/`;
     },
   },
   watch: {
@@ -504,7 +477,6 @@ export default {
               id: this.workItemId,
               subscribed,
             },
-            useWorkItemFeatures: true,
           },
           optimisticResponse: {
             workItemSubscribe: {
@@ -527,7 +499,9 @@ export default {
           }
 
           toast(
-            subscribed ? this.$options.i18n.notificationOn : this.$options.i18n.notificationOff,
+            subscribed
+              ? s__('WorkItem|Notifications turned on.')
+              : s__('WorkItem|Notifications turned off.'),
           );
         })
         .catch((error) => {
@@ -554,7 +528,6 @@ export default {
                 discussionLocked: !this.isDiscussionLocked,
               },
             },
-            useWorkItemFeatures: true,
           },
         })
         .then(({ data }) => {
@@ -587,7 +560,6 @@ export default {
               id: this.workItemId,
               workItemTypeId: this.objectiveWorkItemTypeId,
             },
-            useWorkItemFeatures: true,
           },
         });
         if (errors.length > 0) {
@@ -641,7 +613,11 @@ export default {
       @shown="showDropdown"
       @hidden="hideDropdown"
     >
-      <template v-if="isLoggedIn && !hideSubscribe">
+      <gl-disclosure-dropdown-group
+        v-if="isLoggedIn && !hideSubscribe"
+        bordered
+        border-position="bottom"
+      >
         <gl-disclosure-dropdown-item
           class="gl-flex gl-w-full gl-justify-end"
           data-testid="notifications-toggle-form"
@@ -665,8 +641,7 @@ export default {
             </gl-toggle>
           </template>
         </gl-disclosure-dropdown-item>
-        <gl-dropdown-divider />
-      </template>
+      </gl-disclosure-dropdown-group>
 
       <work-item-state-toggle
         v-if="showStateItem"
@@ -685,7 +660,7 @@ export default {
       <gl-disclosure-dropdown-item
         v-if="canCreateRelatedItem && canUpdate"
         :item="$options.newRelatedItem"
-        icon="plus"
+        icon="work-item-new"
         data-testid="new-related-work-item"
         @action="isCreateWorkItemModalVisible = true"
       />
@@ -728,7 +703,7 @@ export default {
 
       <gl-disclosure-dropdown-item
         v-if="canUpdateMetadata"
-        v-gl-tooltip.left.viewport.d0="confidentialTooltip"
+        v-gl-tooltip.left.d0="confidentialTooltip"
         :item="confidentialItem"
         data-testid="confidentiality-toggle-action"
         @action="handleToggleWorkItemConfidentiality"
@@ -746,7 +721,7 @@ export default {
         data-testid="copy-reference-action"
         :data-clipboard-text="workItemReference"
         class="shortcut-copy-reference"
-        @action="copyToClipboard(workItemReference, $options.i18n.referenceCopied)"
+        @action="copyToClipboard(workItemReference, __('Reference copied'))"
       />
 
       <gl-disclosure-dropdown-item
@@ -755,7 +730,7 @@ export default {
         icon="copy-to-clipboard"
         data-testid="copy-create-note-email-action"
         :data-clipboard-text="workItemCreateNoteEmail"
-        @action="copyToClipboard(workItemCreateNoteEmail, $options.i18n.emailAddressCopied)"
+        @action="copyToClipboard(workItemCreateNoteEmail, __('Email address copied'))"
       />
 
       <gl-disclosure-dropdown-group v-if="showReportAndDeleteGroup" bordered>
@@ -820,21 +795,6 @@ export default {
             </gl-toggle>
           </template>
         </gl-disclosure-dropdown-item>
-        <gl-disclosure-dropdown-item
-          data-testid="sidebar-toggle-action"
-          class="work-item-container-xs-hidden js-sidebar-toggle-action gl-hidden @md/panel:gl-block"
-          @action="$emit('toggle-sidebar')"
-        >
-          <template #list-item>
-            <div class="gl-flex gl-items-center gl-justify-between">
-              <span>
-                <gl-icon name="sidebar-right" class="gl-mr-2" />
-                {{ toggleSidebarLabel }}
-              </span>
-              <kbd v-if="toggleSidebarKeys" class="flat">{{ toggleSidebarKeys }}</kbd>
-            </div>
-          </template>
-        </gl-disclosure-dropdown-item>
       </gl-disclosure-dropdown-group>
     </gl-disclosure-dropdown>
 
@@ -871,7 +831,6 @@ export default {
       :full-path="fullPath"
       :has-children="hasChildren"
       :has-parent="hasParent"
-      :widgets="widgets"
       :features="features"
       :allowed-child-types="allowedChildTypes"
       :namespace-full-name="namespaceFullName"

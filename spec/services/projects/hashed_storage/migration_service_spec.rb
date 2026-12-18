@@ -26,7 +26,12 @@ RSpec.describe Projects::HashedStorage::MigrationService, feature_category: :gro
         hashed_project.storage_version = ::Project::HASHED_STORAGE_FEATURES[:attachments]
         hashed_attachments_path = FileUploader.absolute_base_dir(hashed_project)
 
-        expect(logger).to receive(:info).with(/Project attachments moved from '#{legacy_attachments_path}' to '#{hashed_attachments_path}'/)
+        expect(logger).to receive(:info).with(
+          message: "Project attachments moved",
+          old_path: legacy_attachments_path,
+          new_path: hashed_attachments_path,
+          Labkit::Fields::GL_PROJECT_ID => project.id
+        )
 
         expect { service.execute }.to change { project.storage_version }.from(1).to(2)
       end

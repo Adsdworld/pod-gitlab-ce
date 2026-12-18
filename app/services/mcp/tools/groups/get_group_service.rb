@@ -4,8 +4,9 @@ module Mcp
   module Tools
     module Groups
       class GetGroupService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'Get details about a GitLab group.',
           description: 'Get metadata for a single GitLab group: numeric ID, full path, name, visibility, ' \
             'parent, and web URL. Identify the group with exactly one of url or group_id. ' \
             'Use list_groups to discover groups.',

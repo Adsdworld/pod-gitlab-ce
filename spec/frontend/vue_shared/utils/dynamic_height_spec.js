@@ -125,14 +125,18 @@ describe('DynamicHeightManager', () => {
       expect(mockElement.style.height).toBe(expectedHeight);
     });
 
-    it('uses custom minHeight when provided', () => {
-      manager.options.minHeight = 300;
-      manager.setHeight();
+    describe('when minHeight option is custom', () => {
+      beforeEach(() => {
+        manager.options.minHeight = 300;
+        manager.setHeight();
+      });
 
-      const expectedContentHeight = 800 - 200;
-      const expectedHeight = `max(calc(100vh - ${expectedContentHeight}px), 300px)`;
+      it('uses custom minHeight', () => {
+        const expectedContentHeight = 800 - 200;
+        const expectedHeight = `max(calc(100vh - ${expectedContentHeight}px), 300px)`;
 
-      expect(mockElement.style.height).toBe(expectedHeight);
+        expect(mockElement.style.height).toBe(expectedHeight);
+      });
     });
 
     it('handles missing content wrapper gracefully', () => {
@@ -144,11 +148,15 @@ describe('DynamicHeightManager', () => {
       expect(mockElement.style.height).toBe(expectedHeight);
     });
 
-    it('does not set height when element is null', () => {
-      manager.element = null;
-      manager.setHeight();
+    describe('when element is null', () => {
+      beforeEach(() => {
+        manager.element = null;
+        manager.setHeight();
+      });
 
-      expect(mockElement.style.height).toBe('');
+      it('does not set height', () => {
+        expect(mockElement.style.height).toBe('');
+      });
     });
   });
 
@@ -167,13 +175,19 @@ describe('DynamicHeightManager', () => {
       expect(manager.setHeight).toHaveBeenCalled();
     });
 
-    it('updates debounced function when debounce value changes', () => {
-      const originalDebouncedFn = manager.debouncedSetHeight;
+    describe('when debounce value changes', () => {
+      let originalDebouncedFn;
 
-      manager.updateOptions({ debounce: 200 });
+      beforeEach(() => {
+        originalDebouncedFn = manager.debouncedSetHeight;
 
-      expect(manager.debouncedSetHeight).not.toBe(originalDebouncedFn);
-      expect(manager.options.debounce).toBe(200);
+        manager.updateOptions({ debounce: 200 });
+      });
+
+      it('updates debounced function', () => {
+        expect(manager.debouncedSetHeight).not.toBe(originalDebouncedFn);
+        expect(manager.options.debounce).toBe(200);
+      });
     });
   });
 
@@ -189,10 +203,14 @@ describe('DynamicHeightManager', () => {
       expect(manager.resizeObserver).toBeNull();
     });
 
-    it('handles case when ResizeObserver is null', () => {
-      manager = new DynamicHeightManager(mockElement);
+    describe('when ResizeObserver is null', () => {
+      beforeEach(() => {
+        manager = new DynamicHeightManager(mockElement);
+      });
 
-      expect(() => manager.destroy()).not.toThrow();
+      it('does not throw', () => {
+        expect(() => manager.destroy()).not.toThrow();
+      });
     });
   });
 

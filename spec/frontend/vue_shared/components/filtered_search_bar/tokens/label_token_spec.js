@@ -140,7 +140,7 @@ describe('LabelToken', () => {
           expect(findBaseToken().props('suggestions')).toEqual(mockLabels);
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
 
@@ -186,7 +186,7 @@ describe('LabelToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -215,7 +215,7 @@ describe('LabelToken', () => {
       });
     });
 
-    it('renders token item when value is selected', () => {
+    it('renders the selected value as a token item', () => {
       const tokenSegments = findTokenSegments();
 
       expect(tokenSegments).toHaveLength(3); // Label, =, "Foo Label"
@@ -225,14 +225,13 @@ describe('LabelToken', () => {
       );
     });
 
-    it.each`
+    describe.each`
       value                     | expectedText              | labelExists
       ${'None'}                 | ${'None'}                 | ${false}
       ${'Any'}                  | ${'Any'}                  | ${false}
       ${mockRegularLabel.title} | ${mockRegularLabel.title} | ${true}
-    `(
-      'when "$value" is selected, shows "$expectedText" and presence of GlLabel is $labelExists',
-      async ({ value, expectedText, labelExists }) => {
+    `('when "$value" is selected', ({ value, expectedText, labelExists }) => {
+      beforeEach(async () => {
         wrapper = createComponent({
           value: { data: value, operator: '=' },
           config: {
@@ -241,12 +240,14 @@ describe('LabelToken', () => {
         });
 
         await nextTick();
+      });
 
+      it(`shows "${expectedText}" and presence of GlLabel is ${labelExists}`, () => {
         const tokenSegments = findTokenSegments();
         expect(tokenSegments.at(2).text()).toBe(expectedText);
         expect(tokenSegments.at(2).findComponent(GlLabel).exists()).toBe(labelExists);
-      },
-    );
+      });
+    });
 
     it('renders provided defaultLabels as suggestions', async () => {
       wrapper = createComponent({
@@ -267,7 +268,7 @@ describe('LabelToken', () => {
       });
     });
 
-    it('does not render divider when no defaultLabels', async () => {
+    it('does not render divider without defaultLabels', async () => {
       wrapper = createComponent({
         active: true,
         config: { ...mockLabelToken, defaultLabels: [] },

@@ -35,10 +35,20 @@ describe("What's new single feature", () => {
   const findDrawerBackButton = () => wrapper.findByTestId('whats-new-article-close');
   const findDrawerCloseButton = () => wrapper.find('[aria-label="Close drawer"]');
   const findUnreadArticleIcon = () => wrapper.findByTestId('unread-article-icon');
+  const findMarkAllAsReadButton = () => wrapper.findByTestId('whats-new-mark-all-as-read');
+  const findMarkAllAsReadGlButton = () =>
+    wrapper
+      .findAllComponents(GlButton)
+      .wrappers.find((button) => button.attributes('data-testid') === 'whats-new-mark-all-as-read');
 
-  const createWrapper = ({ feature, showUnread = false } = {}) => {
+  const createWrapper = ({
+    feature,
+    showUnread = false,
+    showMarkAllAsRead = false,
+    markingAllAsRead = false,
+  } = {}) => {
     wrapper = shallowMountExtended(Feature, {
-      propsData: { feature, showUnread },
+      propsData: { feature, showUnread, showMarkAllAsRead, markingAllAsRead },
       stubs: { GlDrawer, GlButton },
     });
   };
@@ -151,6 +161,58 @@ describe("What's new single feature", () => {
       createWrapper({ feature: { releaseHeading: true, release: '17.10' } });
       expect(findReleaseHeading().text()).toBe('17.10 release');
       expect(findReleaseHeading().element.tagName).toBe('H4');
+    });
+
+    describe('when showMarkAllAsRead is false', () => {
+      beforeEach(() => {
+        createWrapper({ feature: { releaseHeading: true, release: 18 } });
+      });
+
+      it('does not render the mark all as read button', () => {
+        expect(findMarkAllAsReadButton().exists()).toBe(false);
+      });
+    });
+
+    describe('when showMarkAllAsRead is true', () => {
+      beforeEach(() => {
+        createWrapper({ feature: { releaseHeading: true, release: 18 }, showMarkAllAsRead: true });
+      });
+
+      it('renders the mark all as read button outside the heading', () => {
+        expect(findMarkAllAsReadButton().text()).toBe('Mark all as read');
+        expect(findMarkAllAsReadGlButton().props('loading')).toBe(false);
+        expect(findReleaseHeading().text()).toBe('18.0 release');
+      });
+
+      it('emits mark-all-as-read when clicked', () => {
+        findMarkAllAsReadButton().trigger('click');
+
+        expect(wrapper.emitted('mark-all-as-read')).toHaveLength(1);
+      });
+    });
+
+    describe('when marking all as read is in progress', () => {
+      beforeEach(() => {
+        createWrapper({
+          feature: { releaseHeading: true, release: 18 },
+          showMarkAllAsRead: true,
+          markingAllAsRead: true,
+        });
+      });
+
+      it('shows the mark all as read button as loading', () => {
+        expect(findMarkAllAsReadGlButton().props('loading')).toBe(true);
+      });
+    });
+  });
+
+  describe('when the item is an article and showMarkAllAsRead is true', () => {
+    beforeEach(() => {
+      createWrapper({ feature: exampleFeature, showMarkAllAsRead: true });
+    });
+
+    it('does not render the mark all as read button', () => {
+      expect(findMarkAllAsReadButton().exists()).toBe(false);
     });
   });
 

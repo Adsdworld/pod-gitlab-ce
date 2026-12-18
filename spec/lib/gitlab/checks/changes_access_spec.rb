@@ -42,6 +42,111 @@ RSpec.describe Gitlab::Checks::ChangesAccess, feature_category: :source_code_man
       end
     end
 
+    context 'with a ref limit' do
+      let(:ref_limit_log_message) do
+        'Push exceeds the ref limit but was not rejected because enforcement is disabled'
+      end
+
+      context 'when the push is within the limit' do
+        before do
+          stub_application_setting(max_refs_per_push: changes.length)
+        end
+
+        it 'does not raise an error' do
+          expect { subject.validate! }.not_to raise_error
+        end
+
+        it 'does not log a ref limit warning', :aggregate_failures do
+          allow(Gitlab::AppJsonLogger).to receive(:info)
+
+          expect(Gitlab::AppJsonLogger).not_to receive(:info).with(
+            a_hash_including(message: ref_limit_log_message)
+          )
+
+          expect { subject.validate! }.not_to raise_error
+        end
+      end
+
+      context 'when the limit is 0' do
+        before do
+          stub_application_setting(max_refs_per_push: 0)
+        end
+
+        it 'does not raise an error' do
+          expect { subject.validate! }.not_to raise_error
+        end
+      end
+
+      context 'when the push exceeds the limit' do
+        let(:changes) do
+          [
+            { oldrev: oldrev, newrev: newrev, ref: 'refs/heads/one' },
+            { oldrev: oldrev, newrev: newrev, ref: 'refs/heads/two' },
+            { oldrev: oldrev, newrev: newrev, ref: 'refs/heads/three' }
+          ]
+        end
+
+        before do
+          stub_application_setting(max_refs_per_push: 2)
+        end
+
+        shared_examples 'a logged but accepted push' do
+          it 'logs the push and allows it', :aggregate_failures do
+            allow(Gitlab::AppJsonLogger).to receive(:info)
+
+            expect(Gitlab::AppJsonLogger).to receive(:info).with(
+              a_hash_including(
+                message: ref_limit_log_message,
+                ref_limit: 2,
+                total_ref_count: 3
+              )
+            )
+
+            expect { subject.validate! }.not_to raise_error
+          end
+        end
+
+        it 'raises a ForbiddenError naming the limit' do
+          expect { subject.validate! }.to raise_error(
+            Gitlab::GitAccess::ForbiddenError,
+            'This push updates 3 refs, more than the limit of 2. Push the refs in smaller batches.'
+          )
+        end
+
+        it 'does not build any per-ref check', :aggregate_failures do
+          expect(Gitlab::Checks::SingleChangeAccess).not_to receive(:new)
+
+          expect { subject.validate! }.to raise_error(Gitlab::GitAccess::ForbiddenError)
+        end
+
+        context 'when enforcement is enabled for this project' do
+          before do
+            stub_feature_flags(git_push_ref_limit_enforce: project)
+          end
+
+          it 'raises a ForbiddenError' do
+            expect { subject.validate! }.to raise_error(Gitlab::GitAccess::ForbiddenError)
+          end
+        end
+
+        context 'when enforcement is enabled only for another project' do
+          before do
+            stub_feature_flags(git_push_ref_limit_enforce: create(:project))
+          end
+
+          it_behaves_like 'a logged but accepted push'
+        end
+
+        context 'when enforcement is disabled' do
+          before do
+            stub_feature_flags(git_push_ref_limit_enforce: false)
+          end
+
+          it_behaves_like 'a logged but accepted push'
+        end
+      end
+    end
+
     context 'when time limit was reached' do
       let(:logger) { Gitlab::Checks::TimedLogger.new(start_time: timeout.ago, timeout: timeout) }
 

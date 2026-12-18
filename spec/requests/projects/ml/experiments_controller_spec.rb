@@ -151,13 +151,15 @@ RSpec.describe Projects::Ml::ExperimentsController, feature_category: :mlops do
         end
 
         it 'formats and filters the parameters' do
-          expect(Projects::Ml::CandidateFinder).to receive(:new).and_call_original do |exp, params|
+          expect(Projects::Ml::CandidateFinder).to receive(:new).and_wrap_original do |original, exp, params|
             expect(params.to_h).to include({
               name: 'some_name',
               order_by: 'name',
               order_by_type: 'metric',
               sort: 'asc'
             })
+
+            original.call(exp, params)
           end
 
           show_experiment
@@ -185,6 +187,14 @@ RSpec.describe Projects::Ml::ExperimentsController, feature_category: :mlops do
       context 'when the candidates were created by CI jobs' do
         it_behaves_like 'does not perform N+1 sql queries' do
           let(:created_by_ci_job) { true }
+        end
+      end
+
+      context 'when read_ml_candidate_latest_metrics is enabled' do
+        include_context 'with the latest ML run metrics read from their table'
+
+        it_behaves_like 'does not perform N+1 sql queries' do
+          let(:created_by_ci_job) { false }
         end
       end
 
@@ -224,16 +234,41 @@ RSpec.describe Projects::Ml::ExperimentsController, feature_category: :mlops do
 
           expect(CSV.parse(response.body, headers: true).pluck('external_id')).to eq([candidate_with_metric.eid])
         end
+
+        context 'when read_ml_candidate_latest_metrics is enabled' do
+          include_context 'with the latest ML run metrics read from their table'
+
+          before do
+            create(:ml_candidate_latest_metrics, metric: candidate_with_metric.metrics.first)
+          end
+
+          it 'lists the candidates without the metric too' do
+            show_experiment_csv
+
+            expect(CSV.parse(response.body, headers: true).map { |row| row.values_at('external_id', 'metric1') })
+              .to contain_exactly([candidate_with_metric.eid, '0.3'], [experiment.candidates.first.eid, nil])
+          end
+        end
       end
 
-      it 'does not perform N+1 sql queries' do
-        create_candidates_with_metric_history(2)
-        show_experiment_csv
-        control = ActiveRecord::QueryRecorder.new(skip_cached: false) { show_experiment_csv }
+      shared_examples 'a CSV export without N+1 queries' do
+        it 'does not perform N+1 sql queries' do
+          create_candidates_with_metric_history(2)
+          show_experiment_csv
+          control = ActiveRecord::QueryRecorder.new(skip_cached: false) { show_experiment_csv }
 
-        create_candidates_with_metric_history(3)
+          create_candidates_with_metric_history(3)
 
-        expect { show_experiment_csv }.not_to exceed_all_query_limit(control)
+          expect { show_experiment_csv }.not_to exceed_all_query_limit(control)
+        end
+      end
+
+      it_behaves_like 'a CSV export without N+1 queries'
+
+      context 'when read_ml_candidate_latest_metrics is enabled' do
+        include_context 'with the latest ML run metrics read from their table'
+
+        it_behaves_like 'a CSV export without N+1 queries'
       end
 
       describe '404' do
@@ -307,6 +342,8 @@ RSpec.describe Projects::Ml::ExperimentsController, feature_category: :mlops do
         create(:ml_candidate_metrics, candidate: candidate, name: 'loss', step: step)
         create(:ml_candidate_metrics, candidate: candidate, name: 'accuracy', step: step)
       end
+
+      candidate.metrics.last(2).each { |metric| create(:ml_candidate_latest_metrics, metric: metric) }
     end
   end
 
@@ -323,7 +360,9 @@ RSpec.describe Projects::Ml::ExperimentsController, feature_category: :mlops do
       ci_build = create(:ci_build, project: project, user: create(:user)) if created_by_ci_job
 
       create(:ml_candidates, :with_metrics_and_params, experiment: experiment, project: project, user: create(:user),
-        package: create(:ml_model_package, project: project), ci_build: ci_build)
+        package: create(:ml_model_package, project: project), ci_build: ci_build).tap do |candidate|
+        candidate.metrics.each { |metric| create(:ml_candidate_latest_metrics, metric: metric) }
+      end
     end
   end
 end

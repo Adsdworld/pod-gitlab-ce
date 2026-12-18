@@ -33,7 +33,13 @@ describe('CascadingLockIcon', () => {
     expect(findIcon().props()).toMatchObject({
       name: 'lock',
       ariaLabel: 'Lock popover icon',
+      size: 16,
     });
+  });
+
+  it('renders the icon at the requested size', () => {
+    wrapper = createComponent({ iconSize: 12 });
+    expect(findIcon().props('size')).toBe(12);
   });
 
   it('does not render LockPopover when targetElement is null', () => {
@@ -84,15 +90,9 @@ describe('CascadingLockIcon', () => {
     // Invalid prop
     createComponent({ ancestorNamespace: { path: '/test' } });
 
-    const includesValidatorError = (spy) =>
-      spy.mock.calls[0]?.[0].includes(
-        '[Vue warn]: Invalid prop: custom validator check failed for prop "ancestorNamespace".',
-      );
-
-    const failsInVue2 = includesValidatorError(consoleErrorSpy);
-    const failsInVue3 = includesValidatorError(consoleWarnSpy);
-
-    expect(failsInVue2 || failsInVue3).toBe(true);
+    expect(consoleWarnSpy.mock.calls[0]?.[0]).toContain(
+      '[Vue warn]: Invalid prop: custom validator check failed for prop "ancestorNamespace".',
+    );
 
     consoleErrorSpy.mockRestore();
   });

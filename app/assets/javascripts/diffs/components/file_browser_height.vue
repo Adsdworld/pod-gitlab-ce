@@ -37,9 +37,9 @@ export default {
     :sticky-top-offset="stickyTopOffset"
     :sticky-bottom-offset="bottomPadding"
   >
-    <template v-if="glSlots().default" #default><slot></slot></template>
+    <template v-if="glSlots().default" #default><slot /></template>
   </sticky-viewport-filler-height>
   <div v-else>
-    <slot></slot>
+    <slot />
   </div>
 </template>

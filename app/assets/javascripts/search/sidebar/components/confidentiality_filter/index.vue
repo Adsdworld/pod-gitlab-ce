@@ -1,5 +1,4 @@
 <script>
-import { __ } from '~/locale';
 import {
   SCOPE_ISSUES,
   SCOPE_WORK_ITEMS,
@@ -12,9 +11,6 @@ export default {
   name: 'ConfidentialityFilter',
   components: {
     RadioFilter,
-  },
-  i18n: {
-    header: __('Confidentiality'),
   },
   computed: {
     filtersArray() {
@@ -40,7 +36,7 @@ export default {
   <div>
     <radio-filter
       :filters-array="filtersArray"
-      :header="$options.i18n.header"
+      :header="__('Confidentiality')"
       :filter-param="$options.CONFIDENTAL_FILTER_PARAM"
     />
   </div>

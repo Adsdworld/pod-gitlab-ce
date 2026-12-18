@@ -25,10 +25,11 @@ Gitlab::Database::DataIsolation.configure do |config|
   config.strategy = :arel
   config.sharding_key_map = sharding_key_map
   config.current_sharding_key_value = ->(type) {
-    return unless Gitlab::Organizations::Isolation.enabled?
+    # Runs inside without_data_isolation (Arel::Scope#add_scope), which already
+    # returns early when the context is disabled.
+    return unless Gitlab::Organizations::Isolation.enabled_ignoring_context?
 
-    organization_id = Current.organization&.id if Current.organization_assigned
-    return unless organization_id
+    organization_id = Gitlab::Organizations::Isolation.isolated_organization.id
 
     case type
     when :projects

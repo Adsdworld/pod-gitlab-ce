@@ -2,6 +2,30 @@
 
 require 'spec_helper'
 
+RSpec.shared_examples 'a runners list without N+1 queries' do |edges_path:, runner_count:|
+  def clear_query_caches
+    [ApplicationRecord, Ci::ApplicationRecord].each { |model| model.connection.clear_query_cache }
+  end
+
+  it 'avoids N+1 queries', :use_sql_query_cache do
+    post_graphql(query, variables: variables, **args)
+
+    # Count uncached queries only: the query cache serves a repeated identical query in production.
+    control = ActiveRecord::QueryRecorder.new do
+      clear_query_caches
+      post_graphql(query, variables: variables, **args)
+    end
+
+    add_runners
+
+    expect do
+      clear_query_caches
+      post_graphql(query, variables: variables, **args)
+    end.to issue_same_number_of_queries_as(control).ignoring_cached_queries
+    expect(graphql_data.dig(*edges_path).size).to eq(runner_count)
+  end
+end
+
 RSpec.describe 'Query.runners', feature_category: :fleet_visibility do
   include GraphqlHelpers
 
@@ -11,7 +35,7 @@ RSpec.describe 'Query.runners', feature_category: :fleet_visibility do
     runner_manager_args = { version: version, revision: revision, ip_address: ip_address }.compact
 
     create(:ci_runner, **args).tap do |runner|
-      create(:ci_runner_machine, runner: runner, **runner_manager_args)
+      create(:ci_runner_manager, runner: runner, **runner_manager_args)
     end
   end
 
@@ -30,7 +54,7 @@ RSpec.describe 'Query.runners', feature_category: :fleet_visibility do
     let_it_be(:project) { create(:project, :public) }
     let_it_be(:instance_runner) { create(:ci_runner, :instance, :almost_offline, description: 'Instance runner') }
     let_it_be(:instance_runner_manager) do
-      create(:ci_runner_machine, runner: instance_runner, version: 'abc', revision: '123', ip_address: '127.0.0.1')
+      create(:ci_runner_manager, runner: instance_runner, version: 'abc', revision: '123', ip_address: '127.0.0.1')
     end
 
     let_it_be(:project_runner) do
@@ -38,7 +62,7 @@ RSpec.describe 'Query.runners', feature_category: :fleet_visibility do
     end
 
     let_it_be(:project_runner_manager) do
-      create(:ci_runner_machine, runner: project_runner, version: 'def', revision: '456', ip_address: '127.0.0.1')
+      create(:ci_runner_manager, runner: project_runner, version: 'def', revision: '456', ip_address: '127.0.0.1')
     end
 
     let(:runners_graphql_data) { graphql_data_at(:runners) }
@@ -314,8 +338,7 @@ RSpec.describe 'Query.runners', feature_category: :fleet_visibility do
     # - createdBy: Known N+1 issues, but only on exotic fields which we don't normally use
     # - ownerProject.pipeline: Needs arguments (iid or sha)
     # - project.productAnalyticsState: Can be requested only for 1 Project(s) at a time.
-    # - ownerProject, projects, groups: Known per-project N+1, see https://gitlab.com/gitlab-org/gitlab/-/issues/638842
-    let(:excluded_fields) { %w[createdBy jobs pipeline productAnalyticsState ownerProject projects groups] }
+    let(:excluded_fields) { %w[createdBy jobs pipeline productAnalyticsState] }
 
     let(:runners_query) do
       <<~QUERY
@@ -348,13 +371,13 @@ RSpec.describe 'Query.runners', feature_category: :fleet_visibility do
       runner3.assign_to(create(:project))
 
       # Add more runner managers (including to existing runners)
-      runner_manager1 = create(:ci_runner_machine, runner: runner1)
-      create(:ci_runner_machine, runner: runner1)
-      create(:ci_runner_machine, runner: runner2, system_xid: runner_manager1.system_xid)
-      create(:ci_runner_machine, runner: runner3)
-      create(:ci_runner_machine, runner: runner4, version: '16.4.1')
-      create(:ci_runner_machine, runner: runner5, version: '16.4.0', system_xid: runner_manager1.system_xid)
-      create(:ci_runner_machine, runner: runner3)
+      runner_manager1 = create(:ci_runner_manager, runner: runner1)
+      create(:ci_runner_manager, runner: runner1)
+      create(:ci_runner_manager, runner: runner2, system_xid: runner_manager1.system_xid)
+      create(:ci_runner_manager, runner: runner3)
+      create(:ci_runner_manager, runner: runner4, version: '16.4.1')
+      create(:ci_runner_manager, runner: runner5, version: '16.4.0', system_xid: runner_manager1.system_xid)
+      create(:ci_runner_manager, runner: runner3)
 
       create(:ci_build, :failed, runner: runner4)
       create(:ci_build, :failed, runner: runner5)
@@ -495,6 +518,31 @@ RSpec.describe 'Group.runners', feature_category: :fleet_visibility do
     end
   end
 
+  describe 'query limits' do
+    let_it_be(:subgroup) { create(:group, parent: group) }
+    let_it_be(:personal_access_token) { create(:personal_access_token, user: group_owner) }
+
+    let(:query) { get_graphql_query_as_string('ci/runner/graphql/list/group_runners.query.graphql') }
+    let(:variables) { { groupFullPath: group.full_path, membership: 'DESCENDANTS', first: 20 } }
+    let(:args) { { current_user: group_owner, token: { personal_access_token: personal_access_token } } }
+
+    def add_runners
+      [group, subgroup].each do |parent|
+        create(:ci_runner_manager, runner: create(:ci_runner, :group, groups: [parent]))
+      end
+
+      runner = create(:ci_runner, :project, projects: [create(:project, group: group)])
+      runner.assign_to(create(:project, group: subgroup))
+      create(:ci_runner_manager, runner: runner)
+    end
+
+    before_all do
+      add_runners
+    end
+
+    it_behaves_like 'a runners list without N+1 queries', edges_path: %w[group runners edges], runner_count: 6
+  end
+
   describe 'granular token authorization' do
     let(:query) do
       <<~GRAPHQL
@@ -582,6 +630,30 @@ RSpec.describe 'Project.runners', feature_category: :fleet_visibility do
     end
   end
 
+  describe 'query limits' do
+    let_it_be(:group_project) { create(:project, group: create(:group)) }
+    let_it_be(:project_maintainer) { create(:user, maintainer_of: group_project) }
+    let_it_be(:personal_access_token) { create(:personal_access_token, user: project_maintainer) }
+
+    let(:query) { get_graphql_query_as_string('ci/runner/graphql/list/project_runners.query.graphql') }
+    let(:variables) { { fullPath: group_project.full_path, first: 20 } }
+    let(:args) { { current_user: project_maintainer, token: { personal_access_token: personal_access_token } } }
+
+    def add_runners
+      create(:ci_runner_manager, runner: create(:ci_runner, :group, groups: [group_project.group]))
+
+      runner = create(:ci_runner, :project, projects: [group_project])
+      runner.assign_to(create(:project, group: group_project.group))
+      create(:ci_runner_manager, runner: runner)
+    end
+
+    before_all do
+      add_runners
+    end
+
+    it_behaves_like 'a runners list without N+1 queries', edges_path: %w[project runners edges], runner_count: 4
+  end
+
   describe 'granular token authorization' do
     let(:query) do
       <<~GRAPHQL
@@ -602,5 +674,34 @@ RSpec.describe 'Project.runners', feature_category: :fleet_visibility do
       let(:boundary_object) { project }
       let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
     end
+  end
+end
+
+RSpec.describe 'User.runners', feature_category: :fleet_visibility do
+  include GraphqlHelpers
+
+  let_it_be(:group) { create(:group) }
+  let_it_be(:project) { create(:project, group: group) }
+  let_it_be(:user) { create(:user, owner_of: group) }
+  let_it_be(:personal_access_token) { create(:personal_access_token, user: user) }
+
+  describe 'query limits' do
+    let(:query) { get_graphql_query_as_string('ci/runner/graphql/list/project_assignable_runners.query.graphql') }
+    let(:variables) { { fullPath: project.full_path, first: 20 } }
+    let(:args) { { current_user: user, token: { personal_access_token: personal_access_token } } }
+
+    def add_runners
+      2.times do
+        runner = create(:ci_runner, :project, projects: [create(:project, group: group)])
+        runner.assign_to(create(:project, group: group))
+        create(:ci_runner_manager, runner: runner)
+      end
+    end
+
+    before_all do
+      add_runners
+    end
+
+    it_behaves_like 'a runners list without N+1 queries', edges_path: %w[currentUser runners edges], runner_count: 4
   end
 end

@@ -12,7 +12,12 @@ module Packages
       end
 
       def root
-        v2_path = expose_path(api_v4_group___packages_composer_p2_package_name_path({ id: @group.id, package_name: '%package%', format: '.json' }, true))
+        v2_path = expose_path(
+          api_v4_group___packages_composer_p2_package_name_path(
+            { id: @group.id, package_name: '%package%', format: '.json' },
+            true
+          )
+        )
 
         index = {
           'packages' => [],
@@ -24,7 +29,12 @@ module Packages
         # to compute.
         return index if @is_v2
 
-        v1_path = expose_path(api_v4_group___packages_composer_package_name_path({ id: @group.id, package_name: '%package%$%hash%', format: '.json' }, true))
+        v1_path = expose_path(
+          api_v4_group___packages_composer_package_name_path(
+            { id: @group.id, package_name: '%package%$%hash%', format: '.json' },
+            true
+          )
+        )
 
         index.merge!(
           'provider-includes' => {

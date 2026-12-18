@@ -118,6 +118,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::SkipJobs, feature_category: :scalabili
           subject.call(TestWorker.new, job, queue) { nil }
 
           expect(job).to include({ 'deferred' => true, 'deferred_by' => :feature_flag, 'deferred_count' => 1 })
+          expect(job).not_to have_key('deferred_mailer')
         end
 
         it 'keeps the place of the job in its call chain' do
@@ -267,6 +268,20 @@ RSpec.describe Gitlab::SidekiqMiddleware::SkipJobs, feature_category: :scalabili
               .to include('wrapped' => 'ActionMailer::MailDeliveryJob', 'deferred_count' => 2)
           end
 
+          it 'records the mailer and method on the job for the logs' do
+            Sidekiq::Testing.fake! { subject.call(worker_instance, job, queue) { nil } }
+
+            expect(job['deferred_mailer']).to eq('Notify:test_email')
+          end
+
+          it 'defers a malformed mail payload without recording a mailer' do
+            job['args'] = ['not a hash']
+
+            Sidekiq::Testing.fake! { subject.call(worker_instance, job, queue) { nil } }
+
+            expect(job).to include('deferred' => true, 'deferred_mailer' => nil)
+          end
+
           it 'increments counter' do
             expect(metric).to receive(:increment).with({
               worker: metric_worker,
@@ -276,6 +291,161 @@ RSpec.describe Gitlab::SidekiqMiddleware::SkipJobs, feature_category: :scalabili
             })
 
             Sidekiq::Testing.fake! { subject.call(worker_instance, job, queue) { nil } }
+          end
+        end
+
+        context 'when pausing a single mailer' do
+          let(:drop_ff) { false }
+          let(:run_ff) { true }
+
+          shared_examples 'defers the mail job' do
+            it 'does not yield control' do
+              expect { |b| subject.call(worker_instance, job, queue, &b) }.not_to yield_control
+            end
+
+            it 're-enqueues the mail job with the wrapped class, queue, retry and args' do
+              Sidekiq::Testing.fake! { subject.call(worker_instance, job, queue) { nil } }
+
+              expect(job_wrapper.jobs.last).to include(
+                'wrapped' => 'ActionMailer::MailDeliveryJob',
+                'queue' => queue,
+                'retry' => 3,
+                'args' => job['args'],
+                'deferred' => true,
+                'deferred_by' => 'feature_flag'
+              )
+            end
+
+            it 'counts it against the mail job class' do
+              expect(metric).to receive(:increment).with(hash_including(worker: metric_worker, action: 'deferred'))
+
+              Sidekiq::Testing.fake! { subject.call(worker_instance, job, queue) { nil } }
+            end
+
+            it 'records the mailer and method on the job for the logs' do
+              Sidekiq::Testing.fake! { subject.call(worker_instance, job, queue) { nil } }
+
+              expect(job['deferred_mailer']).to eq('Notify:test_email')
+            end
+          end
+
+          context 'with the mailer paused' do
+            before do
+              stub_feature_flags(run_sidekiq_jobs_Notify: false)
+            end
+
+            it_behaves_like 'defers the mail job'
+          end
+
+          context 'with the mailer method paused' do
+            before do
+              stub_feature_flags('run_sidekiq_jobs_Notify:test_email': false)
+            end
+
+            it_behaves_like 'defers the mail job'
+          end
+
+          context 'with another method of the mailer paused' do
+            before do
+              stub_feature_flags('run_sidekiq_jobs_Notify:other_email': false)
+            end
+
+            it_behaves_like 'runs the job normally'
+          end
+
+          context 'with another mailer paused' do
+            before do
+              stub_feature_flags(run_sidekiq_jobs_Other: false, 'run_sidekiq_jobs_Other:test_email': false)
+            end
+
+            it_behaves_like 'runs the job normally'
+          end
+
+          context 'with the mailer paused and drop_sidekiq_jobs enabled for mail jobs' do
+            let(:drop_ff) { true }
+
+            before do
+              stub_feature_flags(run_sidekiq_jobs_Notify: false)
+            end
+
+            it_behaves_like 'drops the job'
+          end
+
+          context 'with the mailer flag explicitly enabled' do
+            before do
+              stub_feature_flags(run_sidekiq_jobs_Notify: true)
+            end
+
+            it_behaves_like 'runs the job normally'
+          end
+
+          context 'with a malformed mail payload' do
+            using RSpec::Parameterized::TableSyntax
+
+            where(:args) do
+              [
+                [nil],
+                [['unexpected']],
+                [[{ 'job_class' => 'ActionMailer::MailDeliveryJob' }]],
+                [[{ 'arguments' => [123, 'test_email'] }]],
+                [[{ 'arguments' => ['Notify'] }]]
+              ]
+            end
+
+            with_them do
+              before do
+                stub_feature_flags(run_sidekiq_jobs_Notify: false)
+                job['args'] = args
+              end
+
+              it_behaves_like 'runs the job normally'
+            end
+          end
+
+          context 'with a non-mail ActiveJob job carrying the same arguments' do
+            let(:other_job_class) { Class.new(ActiveJob::Base) } # rubocop:disable Rails/ApplicationJob -- no ApplicationJob exists
+
+            before do
+              stub_const('OtherActiveJob', other_job_class)
+              stub_feature_flags(
+                drop_sidekiq_jobs_OtherActiveJob: false,
+                run_sidekiq_jobs_OtherActiveJob: true,
+                run_sidekiq_jobs_Notify: false
+              )
+              job['wrapped'] = 'OtherActiveJob'
+            end
+
+            it 'is not paused by the mailer flag' do
+              expect { |b| subject.call(worker_instance, job, queue, &b) }.to yield_control
+            end
+          end
+
+          describe 'flag lookups per job' do
+            let(:looked_up) { [] }
+
+            before do
+              allow(Feature).to receive(:enabled?).and_wrap_original do |original, key, *args, **kwargs|
+                looked_up << key.to_s if key.to_s.match?(/\A(run|drop)_sidekiq_jobs_/)
+                original.call(key, *args, **kwargs)
+              end
+            end
+
+            it 'checks the drop, class, mailer and method flags for a mail job when nothing is paused' do
+              subject.call(worker_instance, job, queue) { nil }
+
+              expect(looked_up).to eq(%w[
+                drop_sidekiq_jobs_ActionMailer::MailDeliveryJob
+                run_sidekiq_jobs_ActionMailer::MailDeliveryJob
+                run_sidekiq_jobs_Notify
+                run_sidekiq_jobs_Notify:test_email
+              ])
+            end
+
+            it 'checks only the drop and run flags for any other job' do
+              subject.call(TestWorker.new, { 'jid' => 1, 'args' => [1] }, 'test_queue') { nil }
+
+              expect(looked_up).to eq(%w[drop_sidekiq_jobs_TestWorker run_sidekiq_jobs_TestWorker])
+            end
           end
         end
       end
@@ -461,24 +631,6 @@ RSpec.describe Gitlab::SidekiqMiddleware::SkipJobs, feature_category: :scalabili
               .and_return(setter)
             expect(setter).to receive(:set).with(jid: job['jid']).and_return(setter)
             expect(setter).to receive(:perform_in).with(8.minutes.to_i, *job['args'])
-
-            subject.call(TestWorker.new, job, queue) { nil }
-          end
-        end
-
-        context 'when incremental_database_health_defer_delay is disabled' do
-          let(:job) { { 'jid' => 123, 'args' => [456], 'deferred_count' => 5 } }
-
-          before do
-            stub_feature_flags(incremental_database_health_defer_delay: false)
-          end
-
-          it 'defers the job by the fixed delay_by' do
-            expect(TestWorker).to receive(:set)
-              .with(deferred: true, deferred_count: 6, deferred_by: :database_health_check)
-              .and_return(setter)
-            expect(setter).to receive(:set).with(jid: job['jid']).and_return(setter)
-            expect(setter).to receive(:perform_in).with(health_signal_attrs[:delay_by], *job['args'])
 
             subject.call(TestWorker.new, job, queue) { nil }
           end

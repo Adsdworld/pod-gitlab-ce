@@ -94,7 +94,8 @@ module Gitlab
       end
 
       def next_backoff
-        return MAX_BACKOFF if @backoff_count >= 11 # optimization to prevent expensive exponentiation and possible overflows
+        # optimization to prevent expensive exponentiation and possible overflows
+        return MAX_BACKOFF if @backoff_count >= 11
 
         backoff = (INITIAL_BACKOFF * (BACKOFF_GROWTH_FACTOR**@backoff_count))
           .clamp(INITIAL_BACKOFF, MAX_BACKOFF)

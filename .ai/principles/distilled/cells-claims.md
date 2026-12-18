@@ -1,6 +1,6 @@
 ---
-source_checksum: bd607c600a716097
-distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
+source_checksum: 8450ea341fca2eda
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -15,6 +15,13 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Claim attributes that are used for routing (URL, REST API, GraphQL API) or for logging in, as these must be globally unique across the cluster.
 - Ensure every `cells_claims_attribute` specifies a `type` (claim type); an optional per-attribute `feature_flag` can be added for deployment safety during initial rollout and removed once the attribute is validated and stable in production.
 - Define `cells_claims_metadata` with `subject_type` and `subject_key` on every claimable model; `source_type` and source value are inferred automatically.
+
+### Sending `organization_id` with a Claim
+
+- Rely on `Cells::Claimable` to derive `organization_id` from the table's `sharding_key` (the column is read directly when it references `organizations`; otherwise it is read through the matching `belongs_to` association). Use the optional `organization_key:` keyword on `cells_claims_metadata` only to override the derived value or when none can be derived; it accepts a `Symbol` (column) or a `Proc` (evaluated on the record). When no `organization_key` is derived or set, the model sends no `organization_id`.
+- Set `organization_key:` explicitly when the table has more than one sharding key column, no `belongs_to` association matches the sharding key column, or the parent table is not sharded by `organization_id`.
+- Preload any association that an explicit `organization_key` `Proc` reads with `cells_claims_scope { includes(:association) }` to prevent N+1 queries during bulk and verification scans. Derived keys preload their association automatically; an explicit key disables that preload.
+- Account for the `cells_claims_organization_id_in_begin_update` feature flag (disabled by default), which gates all `organization_id` plumbing; when disabled, claims carry no `organization_id`, and verification does not treat a `nil` local value as drift.
 
 ### Adding a New Claimable Model
 
@@ -44,6 +51,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 ### Conditional Claiming (`if:` and `cells_claims_scope`)
 
 - Use the `if:` lambda option on `cells_claims_attribute` to skip claiming specific values (for example, sub-paths or `nil` values); the lambda receives the record and must return a boolean.
+- Expect `if:` to behave as follows: create claims only when `true`; on update, always destroy the old value (even if `if:` was `false` when it was saved) and create the new value only when `true`; on record destroy, send destroy requests only when `true`.
 - Use `cells_claims_scope` with a block returning an `ActiveRecord::Relation` to exclude rows from verification at the database level; define a block only when database-level exclusion is needed.
 - Use `if:` and `cells_claims_scope` together when per-record save-time filtering and verification-time query filtering are both needed; use `if:` alone when only instance-level filtering (for example, skipping `nil`) is required.
 - DO NOT rely on `if:` alone to exclude rows from verification scans when a database-level filter is also needed — define `cells_claims_scope` in that case.
@@ -66,7 +74,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 
 ### Tests
 
-- Add `it_behaves_like 'cells claimable model'` to the model spec, specifying `subject_type`, `subject_key`, `source_type`, and `claiming_attributes`.
+- Add `it_behaves_like 'cells claimable model'` to the model spec, specifying `subject_type`, `subject_key`, `source_type`, `claiming_attributes`, and `organization_key:` (omit `organization_key:` only if the model has no `organization_key`, derived or declared; when it is a `Proc`, pass the constant `Proc` itself as the argument, as with `subject_key:`).
 - Add a dedicated spec file at `spec/cells/claims/<model>_spec.rb` using the shared examples `'creating new claims'`, `'deleting existing claims'`, and `'updating existing claims'`.
 - Override `claims_records` in the shared context when associated models also have claimable attributes (for example, `User` and its `Email` association).
 - Define `transform_attributes` for the `'updating existing claims'` shared example to specify which attributes change and verify old claims are destroyed and new ones are created.

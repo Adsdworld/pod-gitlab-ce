@@ -119,7 +119,7 @@ describe('AlertDetails', () => {
           }),
           ...stubs,
         },
-        pinia,
+        global: { plugins: [pinia] },
       }),
     );
   }

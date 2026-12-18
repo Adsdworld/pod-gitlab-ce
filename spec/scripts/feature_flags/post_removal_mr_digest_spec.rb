@@ -7,7 +7,7 @@ RSpec.describe FeatureFlags::PostRemovalMrDigest, feature_category: :tooling do
   let(:logger) { StringIO.new }
   let(:api_helper) { instance_double(Keeps::Helpers::GitlabApiHelper) }
   let(:notes_url) do
-    'https://gitlab.com/api/v4/projects/gitlab-org%2Fquality%2Fengineering-productivity%2Fteam/issues/597/notes'
+    'https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/issues/639081/notes'
   end
 
   let(:merge_requests) do

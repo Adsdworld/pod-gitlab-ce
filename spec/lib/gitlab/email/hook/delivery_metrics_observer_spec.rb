@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Email::Hook::DeliveryMetricsObserver do
+RSpec.describe Gitlab::Email::Hook::DeliveryMetricsObserver, feature_category: :notifications do
   # Rails 8.1 excludes `mail` from `action_methods`, so it can no longer be called
   # directly on ActionMailer::Base. Route it through a mailer action instead.
   let(:mailer_class) do

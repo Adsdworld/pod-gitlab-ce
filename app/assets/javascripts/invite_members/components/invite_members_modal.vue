@@ -41,6 +41,7 @@ import {
   MAX_INVITES,
 } from '../constants';
 import eventHub from '../event_hub';
+import { memberInviteSuccessMessage } from '../utils/member_invite_message';
 import {
   displaySuccessfulInvitationAlert,
   reloadOnMemberInvitationSuccess,
@@ -403,17 +404,27 @@ export default {
       this.inviteToRootGroup = false;
       this.hasReachedInviteCap = false;
     },
+    successMessage() {
+      const [emails, userIds] = this.partitionNewUsersToInvite();
+
+      return memberInviteSuccessMessage({
+        addedCount: userIds ? userIds.split(',').length : 0,
+        invitedCount: emails ? emails.split(',').length : 0,
+      });
+    },
     onInviteSuccess() {
       this.track('invite_successful', { label: this.source });
 
+      const message = this.successMessage();
+
       if (this.reloadPageOnSubmit) {
-        reloadOnMemberInvitationSuccess();
+        reloadOnMemberInvitationSuccess(message);
       } else {
-        this.showSuccessMessage();
+        this.showSuccessMessage(message);
       }
     },
-    showSuccessMessage() {
-      this.$toast.show(this.$options.labels.toastMessageSuccessful);
+    showSuccessMessage(message) {
+      this.$toast.show(message);
 
       this.closeModal();
     },
@@ -540,11 +551,12 @@ export default {
       </gl-form-group>
     </template>
 
-    <template #select="{ exceptionState, inputId }">
+    <template #select="{ exceptionState, inputId, describedById }">
       <members-token-select
         v-model="newUsersToInvite"
         class="gl-mb-2"
         :input-id="inputId"
+        :described-by-id="describedById"
         :exception-state="exceptionState"
         :users-with-warning="usersWithWarning"
         :invalid-members="invalidMembers"

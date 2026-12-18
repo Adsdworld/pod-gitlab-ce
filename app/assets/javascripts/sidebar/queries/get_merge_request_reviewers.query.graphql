@@ -1,10 +1,12 @@
 #import "~/graphql_shared/fragments/user.fragment.graphql"
 #import "~/graphql_shared/fragments/user_availability.fragment.graphql"
 #import "ee_else_ce/sidebar/queries/reviewer_applicable_approval_rules.fragment.graphql"
+#import "ee_else_ce/sidebar/queries/reviewers_project.fragment.graphql"
 
 query mergeRequestReviewers($fullPath: ID!, $iid: String!) {
   namespace: project(fullPath: $fullPath) {
     id
+    ...ReviewersProject
     issuable: mergeRequest(iid: $iid) {
       id
       reviewers {

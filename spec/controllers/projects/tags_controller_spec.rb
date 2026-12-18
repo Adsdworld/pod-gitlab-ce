@@ -81,7 +81,7 @@ RSpec.describe Projects::TagsController, feature_category: :source_code_manageme
       end
     end
 
-    context 'default sort for tags' do
+    context 'with default sort for tags' do
       it 'sorts tags by recently updated' do
         subject
 
@@ -137,7 +137,7 @@ RSpec.describe Projects::TagsController, feature_category: :source_code_manageme
       end
     end
 
-    context '@tag_pipeline_status' do
+    context 'for @tag_pipeline_status' do
       context 'when no pipelines exist' do
         it 'is empty' do
           subject
@@ -195,7 +195,7 @@ RSpec.describe Projects::TagsController, feature_category: :source_code_manageme
   end
 
   describe 'GET show' do
-    context "valid tag" do
+    context "with valid tag" do
       let(:id) { 'v1.0.0' }
 
       before do
@@ -205,7 +205,7 @@ RSpec.describe Projects::TagsController, feature_category: :source_code_manageme
       it { is_expected.to respond_with(:success) }
     end
 
-    context "invalid tag" do
+    context "with invalid tag" do
       let(:id) { 'latest' }
 
       before do

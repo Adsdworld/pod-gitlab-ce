@@ -6,7 +6,7 @@ require_relative '../../code_reuse_helpers'
 module RuboCop
   module Cop
     module QA
-      # This cop checks for the usage of data-qa-selectors or .qa-* classes in non-QA files
+      # Checks for the usage of data-qa-selectors or .qa-* classes in non-QA files
       #
       # @example
       #   # bad

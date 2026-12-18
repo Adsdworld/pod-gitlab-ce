@@ -1281,6 +1281,59 @@ RSpec.describe ProjectsHelper, feature_category: :source_code_management do
     end
   end
 
+  describe '#empty_repository_first_files_description' do
+    using RSpec::Parameterized::TableSyntax
+
+    let(:group) { build_stubbed(:group) }
+    let(:empty_project) { build_stubbed(:project, :empty_repo, namespace: group) }
+
+    subject(:description) { helper.empty_repository_first_files_description(empty_project) }
+
+    where(:protection, :text) do
+      :protection_none                    | 'Files appear here after someone with the Developer, Maintainer, or Owner role adds them.'
+      :protection_partial                 | 'Files appear here after someone with the Developer, Maintainer, or Owner role adds them.'
+      :protected_after_initial_push       | 'Files appear here after someone with the Developer, Maintainer, or Owner role adds them.'
+      :protected_against_developer_pushes | 'Files appear here after someone with the Maintainer or Owner role adds them.'
+      :protected_fully                    | 'Files appear here after someone with the Maintainer or Owner role adds them.'
+    end
+
+    with_them do
+      before do
+        allow(group).to receive(:default_branch_protection_settings)
+          .and_return(Gitlab::Access::BranchProtection.public_send(protection))
+      end
+
+      it 'names the roles that can add the first files', :aggregate_failures do
+        expect(description).to include(text)
+        expect(description).to have_link('Who can add the first files?',
+          href: help_page_path('user/project/repository/branches/default.md',
+            anchor: 'protect-initial-default-branches'),
+          class: 'gl-link-inline')
+      end
+    end
+
+    context 'when the project is read-only' do
+      where(:archived, :deletion_scheduled) do
+        true  | false
+        false | true
+      end
+
+      with_them do
+        before do
+          allow(empty_project).to receive_messages(
+            self_or_ancestors_archived?: archived,
+            deletion_in_progress_or_scheduled_in_hierarchy_chain?: deletion_scheduled
+          )
+        end
+
+        it 'says files cannot be added, without the help link', :aggregate_failures do
+          expect(description).to eq('Files cannot be added while this project is read-only.')
+          expect(description).to have_no_link('Who can add the first files?')
+        end
+      end
+    end
+  end
+
   describe '#show_dormant_project_deletion_banner?' do
     shared_examples 'does not show the banner' do |pass_project: true|
       it { expect(helper.show_dormant_project_deletion_banner?(pass_project ? project : nil)).to be(false) }
@@ -1708,12 +1761,12 @@ RSpec.describe ProjectsHelper, feature_category: :source_code_management do
       end
 
       it 'returns visibility level content_tag' do
-        expected_result = "<button class=\"has-tooltip gl-border-0 gl-bg-transparent gl-p-0 gl-leading-0 gl-text-inherit\" data-container=\"body\" data-placement=\"top\" title=\"#{description}\" type=\"button\" aria-label=\"#{description}\">#{icon}</button>"
+        expected_result = "<button class=\"has-tooltip gl-border-0 gl-bg-transparent gl-p-0 gl-leading-0 gl-text-inherit\" data-placement=\"top\" title=\"#{description}\" type=\"button\" aria-label=\"#{description}\">#{icon}</button>"
         expect(helper.visibility_level_content(project)).to eq(expected_result)
       end
 
       it 'returns visibility level content_tag with extra CSS classes' do
-        expected_result = "<button class=\"has-tooltip gl-border-0 gl-bg-transparent gl-p-0 gl-leading-0 gl-text-inherit extra-class\" data-container=\"body\" data-placement=\"top\" title=\"#{description}\" type=\"button\" aria-label=\"#{description}\">#{icon}</button>"
+        expected_result = "<button class=\"has-tooltip gl-border-0 gl-bg-transparent gl-p-0 gl-leading-0 gl-text-inherit extra-class\" data-placement=\"top\" title=\"#{description}\" type=\"button\" aria-label=\"#{description}\">#{icon}</button>"
 
         expect(helper).to receive(:visibility_level_icon)
           .with(anything, options: { class: 'extra-icon-class', variant: nil })
@@ -1871,6 +1924,14 @@ RSpec.describe ProjectsHelper, feature_category: :source_code_management do
     context 'when project is marked for deletion' do
       before do
         project.update!(marked_for_deletion_at: Date.current)
+      end
+
+      it { is_expected.to match(hash_including(marked_for_deletion: 'true')) }
+    end
+
+    context 'when project deletion is in progress' do
+      before do
+        project.update!(pending_delete: true)
       end
 
       it { is_expected.to match(hash_including(marked_for_deletion: 'true')) }

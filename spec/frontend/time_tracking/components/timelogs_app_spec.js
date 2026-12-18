@@ -10,6 +10,7 @@ import { createAlert } from '~/alert';
 import { mountExtended, extendedWrapper } from 'helpers/vue_test_utils_helper';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
+import { setLanguage } from 'helpers/locale_helper';
 import * as urlUtility from '~/lib/utils/url_utility';
 import getTimelogsQuery from '~/time_tracking/components/queries/get_timelogs.query.graphql';
 import TimelogsApp from '~/time_tracking/components/timelogs_app.vue';
@@ -452,6 +453,28 @@ describe('Timelogs app', () => {
 
       expect(findTotalTimeSpentContainer().exists()).toBe(true);
       expect(findTotalTimeSpentContainer().text()).toBe('24h');
+    });
+
+    describe('when the language is not English', () => {
+      beforeEach(() => {
+        setLanguage('de');
+      });
+
+      afterEach(() => {
+        setLanguage(null);
+      });
+
+      it('shows the value with localized units', async () => {
+        mountComponent({}, resolvedNonPaginatedListMock);
+
+        await waitForPromises();
+
+        expect(findTotalTimeSpentContainer().text()).toBe(
+          new Intl.NumberFormat('de', { style: 'unit', unit: 'day', unitDisplay: 'short' }).format(
+            3,
+          ),
+        );
+      });
     });
   });
 

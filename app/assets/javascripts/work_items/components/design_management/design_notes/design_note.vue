@@ -35,8 +35,6 @@ export default {
   i18n: {
     editCommentLabel: __('Edit comment'),
     moreActionsLabel: __('More actions'),
-    deleteCommentText: __('Delete comment'),
-    copyCommentLink: __('Copy link'),
   },
   components: {
     AwardsList,
@@ -145,7 +143,7 @@ export default {
           },
         },
         {
-          text: this.$options.i18n.copyCommentLink,
+          text: __('Copy link'),
           action: () => {
             this.$toast.show(__('Link copied to clipboard.'));
           },
@@ -157,7 +155,7 @@ export default {
           },
         },
         {
-          text: this.$options.i18n.deleteCommentText,
+          text: __('Delete comment'),
           action: () => {
             this.$emit('delete-note', this.note);
           },
@@ -281,7 +279,7 @@ export default {
 <template>
   <timeline-entry-item :id="`note_${noteAnchorId}`" class="design-note note-form">
     <gl-avatar-link
-      :href="author.webUrl"
+      :href="author.webPath"
       :data-user-id="authorId"
       :data-username="author.username"
       class="link-inherit-color js-user-link gl-float-left gl-mr-3"
@@ -299,7 +297,7 @@ export default {
         <gl-link
           v-if="hasAuthor"
           v-once
-          :href="author.webUrl"
+          :href="author.webPath"
           class="js-user-link link-inherit-color"
           data-testid="user-link"
           :data-user-id="authorId"
@@ -313,7 +311,7 @@ export default {
         <span class="note-headline-light note-headline-meta">
           <span class="system-note-message"> <slot></slot> </span>
           <gl-link
-            class="note-timestamp system-note-separator link-inherit-color gl-inline-block gl-text-sm"
+            class="note-timestamp link-inherit-color gl-inline-block gl-text-sm"
             :href="`#note_${noteAnchorId}`"
           >
             <time-ago-tooltip :time="note.createdAt" tooltip-placement="bottom" />

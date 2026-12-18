@@ -29,84 +29,116 @@ describe('IntegrationStatus', () => {
   describe('icon', () => {
     const icon = 'status-success';
     const iconClass = 'gl-text-success';
-    it.each`
+
+    describe.each`
       props                  | iconName         | iconClassName
       ${{ icon, iconClass }} | ${icon}          | ${iconClass}
       ${{ icon }}            | ${icon}          | ${'!gl-fill-icon-info'}
       ${{ iconClass }}       | ${'information'} | ${iconClass}
       ${null}                | ${'information'} | ${'!gl-fill-icon-info'}
-    `('displays correct icon when props are $props', ({ props, iconName, iconClassName }) => {
-      createWrapper({ props });
+    `('when props are $props', ({ props, iconName, iconClassName }) => {
+      beforeEach(() => {
+        createWrapper({ props });
+      });
 
-      expect(findIcon().props('name')).toBe(iconName);
-      expect(findIcon().attributes('class')).toContain(iconClassName);
+      it('displays the icon with its name and class', () => {
+        expect(findIcon().props('name')).toBe(iconName);
+        expect(findIcon().attributes('class')).toContain(iconClassName);
+      });
     });
   });
 
   describe('helpUrl', () => {
-    it('displays a link with the correct help url when provided in props', () => {
+    describe('when provided in props', () => {
       const props = {
         helpUrl: 'help-page-path',
       };
-      createWrapper({ props });
 
-      expect(findLink().attributes('href')).toBe(props.helpUrl);
-      expect(findLink().text()).toBe(defaultProps.text);
+      beforeEach(() => {
+        createWrapper({ props });
+      });
+
+      it('displays a link with the correct help url', () => {
+        expect(findLink().attributes('href')).toBe(props.helpUrl);
+        expect(findLink().text()).toBe(defaultProps.text);
+      });
     });
 
-    it("displays the text without a link when it's not provided", () => {
-      createWrapper();
+    describe("when it's not provided", () => {
+      beforeEach(() => {
+        createWrapper();
+      });
 
-      expect(findLink().exists()).toBe(false);
-      expect(wrapper.text()).toBe(defaultProps.text);
+      it('displays the text without a link', () => {
+        expect(findLink().exists()).toBe(false);
+        expect(wrapper.text()).toBe(defaultProps.text);
+      });
     });
   });
 
   describe('badge', () => {
-    it('does not display premium feature badge when featureName is not provided', () => {
-      createWrapper();
-
-      expect(findBadge().exists()).toBe(false);
-    });
-
-    it('does not display premium feature badge when featureName is provided and is available for the project via glFeatures', () => {
-      const props = { featureName: 'feature' };
-      const glFeatures = { feature: true };
-      createWrapper({ props, glFeatures });
-
-      expect(findBadge().exists()).toBe(false);
-    });
-
-    it('does not display premium feature badge when featureName is provided and is available for the project via glLicensedFeatures', () => {
-      const props = { featureName: 'feature' };
-      const glLicensedFeatures = { feature: true };
-      createWrapper({ props, glLicensedFeatures });
-
-      expect(findBadge().exists()).toBe(false);
-    });
-
-    it('displays premium feature badge when featureName is provided and is not available for the project via glFeatures', () => {
-      const props = { featureName: 'feature' };
-      const glFeatures = { feature: false };
-      createWrapper({ props, glFeatures });
-
-      expect(findBadge().props()).toMatchObject({
-        icon: 'license',
-        variant: 'tier',
+    describe('when featureName is not provided', () => {
+      beforeEach(() => {
+        createWrapper();
       });
-      expect(findBadge().text()).toBe('Premium');
+
+      it('does not display premium feature badge', () => {
+        expect(findBadge().exists()).toBe(false);
+      });
     });
 
-    it('displays premium feature badge when featureName is provided and is not available for the project via glLicensedFeatures', () => {
-      const props = { featureName: 'feature' };
-      const glLicensedFeatures = { feature: false };
-      createWrapper({ props, glLicensedFeatures });
-
-      expect(findBadge().props()).toMatchObject({
-        icon: 'license',
-        variant: 'tier',
+    describe('when featureName is provided and is available for the project via glFeatures', () => {
+      beforeEach(() => {
+        createWrapper({ props: { featureName: 'feature' }, glFeatures: { feature: true } });
       });
-      expect(findBadge().text()).toBe('Premium');
+
+      it('does not display premium feature badge', () => {
+        expect(findBadge().exists()).toBe(false);
+      });
+    });
+
+    describe('when featureName is provided and is available for the project via glLicensedFeatures', () => {
+      beforeEach(() => {
+        createWrapper({
+          props: { featureName: 'feature' },
+          glLicensedFeatures: { feature: true },
+        });
+      });
+
+      it('does not display premium feature badge', () => {
+        expect(findBadge().exists()).toBe(false);
+      });
+    });
+
+    describe('when featureName is provided and is not available for the project via glFeatures', () => {
+      beforeEach(() => {
+        createWrapper({ props: { featureName: 'feature' }, glFeatures: { feature: false } });
+      });
+
+      it('displays premium feature badge', () => {
+        expect(findBadge().props()).toMatchObject({
+          icon: 'license',
+          variant: 'tier',
+        });
+        expect(findBadge().text()).toBe('Premium');
+      });
+    });
+
+    describe('when featureName is provided and is not available for the project via glLicensedFeatures', () => {
+      beforeEach(() => {
+        createWrapper({
+          props: { featureName: 'feature' },
+          glLicensedFeatures: { feature: false },
+        });
+      });
+
+      it('displays premium feature badge', () => {
+        expect(findBadge().props()).toMatchObject({
+          icon: 'license',
+          variant: 'tier',
+        });
+        expect(findBadge().text()).toBe('Premium');
+      });
     });
   });
 });

@@ -11,7 +11,7 @@ module DesignManagement
 
         @target_issue = params.fetch(:target_issue)
         @target_project = @target_issue.project
-        @target_repository = @target_project.design_repository
+        @target_repository = DesignManagement.repository_for(@target_project)
         @target_design_collection = @target_issue.design_collection
         @temporary_branch = "CopyDesignCollectionService_#{SecureRandom.hex}"
         # The user who triggered the copy may not have permissions to push

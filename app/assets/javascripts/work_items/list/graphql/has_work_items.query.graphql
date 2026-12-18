@@ -7,7 +7,7 @@ query hasWorkItems(
   namespace(fullPath: $fullPath) {
     id
     workItems(workItemTypeIds: $workItemTypeIds, includeDescendants: $includeDescendants) {
-      count(limit: 1)
+      timeLimitedCount(limit: 1)
     }
   }
 }

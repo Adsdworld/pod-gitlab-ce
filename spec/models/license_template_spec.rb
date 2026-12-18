@@ -54,6 +54,49 @@ RSpec.describe LicenseTemplate do
       expect(template.content).to eq(expected)
       expect(template.content.object_id).not_to eq(content.object_id)
     end
+
+    it 'leaves the year placeholder unchanged when year is blank' do
+      template.resolve!(project_name: 'Foo Project', fullname: 'Nick Thomas', year: nil)
+
+      expect(template.content).to include('[year]')
+      expect(template.content).to include('Foo Project')
+      expect(template.content).to include('Nick Thomas')
+    end
+
+    context 'when the terms end with "END OF TERMS AND CONDITIONS"' do
+      let(:content) do
+        <<~TEXT
+          Copyright (C) <year>  <name of author>
+
+             END OF TERMS AND CONDITIONS
+
+          Copyright (C) <year>  <name of author>
+        TEXT
+      end
+
+      it 'fills placeholders before the marker only' do
+        template.resolve!(fullname: 'Nick Thomas', year: '1985')
+
+        expect(template.content).to eq(<<~TEXT)
+          Copyright (C) 1985  Nick Thomas
+
+             END OF TERMS AND CONDITIONS
+
+          Copyright (C) <year>  <name of author>
+        TEXT
+      end
+    end
+
+    %w[gpl-3.0 gpl-2.0 agpl-3.0 lgpl-2.1 apache-2.0 ecl-2.0].each do |key|
+      it "leaves appendix placeholders intact in the #{key} template" do
+        template = LicenseTemplateFinder.new(nil, name: key).execute
+
+        original = template.content.dup
+        template.resolve!(project_name: 'Foo Project', fullname: 'Nick Thomas', year: '1985')
+
+        expect(template.content).to eq(original)
+      end
+    end
   end
 
   def build_template(content)

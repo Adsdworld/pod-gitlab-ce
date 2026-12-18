@@ -110,4 +110,100 @@ RSpec.describe Ci::Catalog::BundledResources::Version, feature_category: :pipeli
       expect { resource.versions.latest(nil, 1) }.to raise_error(ArgumentError)
     end
   end
+
+  describe '#find_component' do
+    let_it_be(:version) { create(:ci_catalog_bundled_resource_version) }
+    let_it_be(:component) { create(:ci_catalog_bundled_resource_component, version: version, name: 'build') }
+
+    it 'returns the component with the given name' do
+      expect(version.find_component('build')).to eq(component)
+    end
+
+    it 'returns nil when no component has the name' do
+      expect(version.find_component('missing')).to be_nil
+    end
+  end
+
+  describe '#name' do
+    it 'returns the semantic version with its prefix' do
+      expect(build(:ci_catalog_bundled_resource_version, semver: 'v1.2.0-rc1').name).to eq('v1.2.0-rc1')
+    end
+  end
+
+  describe 'version lookups' do
+    let_it_be(:resource) { create(:ci_catalog_bundled_resource) }
+    let_it_be(:other_resource) { create(:ci_catalog_bundled_resource) }
+
+    let_it_be(:v1_0_0) { create(:ci_catalog_bundled_resource_version, bundled_resource: resource, semver: '1.0.0') }
+    let_it_be(:v1_2_0) { create(:ci_catalog_bundled_resource_version, bundled_resource: resource, semver: 'v1.2.0') }
+    let_it_be(:v2_0_0) { create(:ci_catalog_bundled_resource_version, bundled_resource: resource, semver: '2.0.0') }
+
+    let_it_be(:rc) do
+      create(:ci_catalog_bundled_resource_version, bundled_resource: resource, semver: '2.0.0-rc1')
+    end
+
+    let_it_be(:other_v1_2_0) do
+      create(:ci_catalog_bundled_resource_version, bundled_resource: other_resource, semver: '1.2.0')
+    end
+
+    describe '.order_by_semantic_version_and_id_desc' do
+      it 'orders by semantic version, newest first' do
+        expect(resource.versions.order_by_semantic_version_and_id_desc).to eq([v2_0_0, rc, v1_2_0, v1_0_0])
+      end
+
+      it 'orders versions with the same semantic version by id' do
+        expect(described_class.by_name('1.2.0').order_by_semantic_version_and_id_desc).to eq([other_v1_2_0, v1_2_0])
+      end
+    end
+
+    describe '.by_name' do
+      it 'finds the version with the same semantic version' do
+        expect(resource.versions.by_name('1.2.0')).to contain_exactly(v1_2_0)
+      end
+
+      it 'ignores a `v` prefix' do
+        expect(resource.versions.by_name('v1.0.0')).to contain_exactly(v1_0_0)
+      end
+
+      it 'matches the prerelease' do
+        expect(resource.versions.by_name('2.0.0-rc1')).to contain_exactly(rc)
+      end
+
+      it 'returns nothing when the name is not a semantic version' do
+        expect(resource.versions.by_name('latest')).to be_empty
+      end
+    end
+
+    describe '.search_by_version' do
+      it 'returns the versions whose name contains the term' do
+        expect(resource.versions.search_by_version('2.0.0')).to contain_exactly(v2_0_0, rc)
+      end
+
+      it 'treats SQL wildcards in the term literally' do
+        expect(resource.versions.search_by_version('1_0')).to be_empty
+      end
+    end
+
+    describe '.latest_for_bundled_resources' do
+      it 'returns the newest versions of each resource, up to the limit' do
+        versions = described_class.latest_for_bundled_resources([resource, other_resource], limit: 2)
+
+        expect(versions.group_by(&:catalog_bundled_resource_id)).to eq(
+          resource.id => [v2_0_0, rc],
+          other_resource.id => [other_v1_2_0]
+        )
+      end
+    end
+  end
+
+  describe '.preload_bundled_resource_and_components' do
+    it 'preloads the bundled resource and components' do
+      create(:ci_catalog_bundled_resource_component)
+
+      version = described_class.preload_bundled_resource_and_components.sole
+
+      expect(version.association(:bundled_resource)).to be_loaded
+      expect(version.association(:components)).to be_loaded
+    end
+  end
 end

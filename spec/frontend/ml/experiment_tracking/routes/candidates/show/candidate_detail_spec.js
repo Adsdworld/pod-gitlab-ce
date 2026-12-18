@@ -1,4 +1,4 @@
-import { GlAvatarLabeled, GlButton } from '@gitlab/ui';
+import { GlAvatarLabeled, GlButton, GlKeysetPagination } from '@gitlab/ui';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
@@ -6,9 +6,13 @@ import CandidateDetail from '~/ml/experiment_tracking/routes/candidates/show/can
 import { newCandidate } from 'jest/ml/model_registry/mock_data';
 import PackageFiles from '~/packages_and_registries/package_registry/components/details/package_files.vue';
 import createMockApollo from 'helpers/mock_apollo_helper';
+import waitForPromises from 'helpers/wait_for_promises';
 import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
+import { createAlert } from '~/alert';
+import getCandidateLatestMetricsQuery from '~/ml/experiment_tracking/graphql/queries/get_candidate_latest_metrics.query.graphql';
 
 jest.mock('~/lib/utils/copy_to_clipboard');
+jest.mock('~/alert');
 
 Vue.use(VueApollo);
 
@@ -19,16 +23,71 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
     candidate: newCandidate(),
   };
 
-  const createWrapper = (props = {}, mountFn = mountExtended) => {
-    const apolloProvider = createMockApollo();
+  const latestMetricsResponse = ({ nodes, hasNextPage = false, endCursor = null }) => ({
+    data: {
+      mlCandidate: {
+        __typename: 'MlCandidate',
+        id: 'gid://gitlab/Ml::Candidate/1',
+        latestMetrics: {
+          __typename: 'MlCandidateLatestMetricConnection',
+          nodes: nodes.map(({ name, history }) => ({
+            __typename: 'MlCandidateLatestMetric',
+            id: `gid://gitlab/Ml::CandidateMetric/${name}`,
+            name,
+            history: history.map(([step, value]) => ({
+              __typename: 'MlCandidateMetric',
+              id: `gid://gitlab/Ml::CandidateMetric/${name}-${step}`,
+              step,
+              value,
+            })),
+          })),
+          pageInfo: { __typename: 'PageInfo', hasNextPage, endCursor },
+        },
+      },
+    },
+  });
+
+  const firstPage = latestMetricsResponse({
+    nodes: [
+      {
+        name: 'Accuracy',
+        history: [
+          [2, 0.98],
+          [1, 0.97],
+        ],
+      },
+      { name: 'Loss', history: [[0, 0.5]] },
+    ],
+    hasNextPage: true,
+    endCursor: 'TG9zcw==',
+  });
+  const secondPage = latestMetricsResponse({ nodes: [{ name: 'Recall', history: [[5, 0.4]] }] });
+
+  let latestMetricsHandler;
+
+  const createWrapper = (
+    props = {},
+    mountFn = mountExtended,
+    { paginatedMetrics = false } = {},
+  ) => {
+    const apolloProvider = createMockApollo([
+      [getCandidateLatestMetricsQuery, latestMetricsHandler],
+    ]);
     return mountFn(CandidateDetail, {
       apolloProvider,
       propsData: {
         ...defaultProps,
         ...props,
       },
+      provide: {
+        glFeatures: { mlCandidateMetricsPagination: paginatedMetrics },
+      },
     });
   };
+
+  beforeEach(() => {
+    latestMetricsHandler = jest.fn().mockResolvedValue(firstPage);
+  });
 
   const findArtifactsTab = () => wrapper.findByTestId('artifacts');
   const findAllTabs = () => wrapper.findAll('.gl-tab-nav-item');
@@ -44,6 +103,8 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
   const findParametersSection = () => wrapper.findByTestId('parameters');
   const findParametersTable = () => wrapper.findComponentByTestId('parameters-table');
   const findCiSection = () => wrapper.findByTestId('ci');
+  const findMetricsPagination = () => findMetricsTab().findComponent(GlKeysetPagination);
+  const findMetricsLoadingIcon = () => wrapper.findComponentByTestId('metrics-loading-icon');
 
   describe('Basic rendering', () => {
     beforeEach(() => {
@@ -72,8 +133,10 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
       wrapper = createWrapper();
     });
 
-    it('renders parameters table when parameters exist', () => {
-      expect(findParametersSection().text()).toContain('Parameters');
+    describe('when parameters exist', () => {
+      it('renders parameters table', () => {
+        expect(findParametersSection().text()).toContain('Parameters');
+      });
     });
 
     it('renders metrics table with correct columns', () => {
@@ -88,36 +151,50 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
       ]);
     });
 
-    it('shows no parameters message when parameters are empty', () => {
-      wrapper = createWrapper({
-        candidate: {
-          ...defaultProps.candidate,
-          params: [],
-        },
+    describe('when parameters are empty', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({
+          candidate: {
+            ...defaultProps.candidate,
+            params: [],
+          },
+        });
       });
-      expect(findParametersSection().text()).toContain('No logged parameters');
+
+      it('shows no parameters message', () => {
+        expect(findParametersSection().text()).toContain('No logged parameters');
+      });
     });
   });
 
   describe('CI information section', () => {
-    it('renders CI job information when available', () => {
-      wrapper = createWrapper();
-      expect(findCiJobPathLink().text()).toContain('test');
-    });
-
-    it('renders user information when available', () => {
-      wrapper = createWrapper();
-      expect(findAvatarLabeled().text()).toContain('CI User');
-    });
-
-    it('shows no CI message when CI information is missing', () => {
-      wrapper = createWrapper({
-        candidate: {
-          ...defaultProps.candidate,
-          info: { ...defaultProps.candidate.info, ciJob: null },
-        },
+    describe('when available', () => {
+      beforeEach(() => {
+        wrapper = createWrapper();
       });
-      expect(findCiSection().text()).toContain('Run not linked to a CI build');
+
+      it('renders CI job information', () => {
+        expect(findCiJobPathLink().text()).toContain('test');
+      });
+
+      it('renders user information', () => {
+        expect(findAvatarLabeled().text()).toContain('CI User');
+      });
+    });
+
+    describe('when CI information is missing', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({
+          candidate: {
+            ...defaultProps.candidate,
+            info: { ...defaultProps.candidate.info, ciJob: null },
+          },
+        });
+      });
+
+      it('shows no CI message', () => {
+        expect(findCiSection().text()).toContain('Run not linked to a CI build');
+      });
     });
   });
 
@@ -146,14 +223,19 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
       });
     });
 
-    it('shows no metrics message when metrics are empty', () => {
-      wrapper = createWrapper({
-        candidate: {
-          ...defaultProps.candidate,
-          metrics: [],
-        },
+    describe('when metrics are empty', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({
+          candidate: {
+            ...defaultProps.candidate,
+            metrics: [],
+          },
+        });
       });
-      expect(findMetricsTab().text()).toContain('No logged metrics');
+
+      it('shows no metrics message', () => {
+        expect(findMetricsTab().text()).toContain('No logged metrics');
+      });
     });
 
     it('handles null steps', () => {
@@ -168,22 +250,32 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
       expect(findMetricsTab().text()).toContain('AUC');
     });
 
-    it('renders only the logged steps when steps have gaps', () => {
-      wrapper = createWrapper({
-        candidate: {
-          ...defaultProps.candidate,
-          metrics: [
-            { name: 'Loss', value: '.2', step: 2000000000 },
-            { name: 'Loss', value: '.9', step: 0 },
-          ],
-        },
+    describe('when steps have gaps', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({
+          candidate: {
+            ...defaultProps.candidate,
+            metrics: [
+              { name: 'Loss', value: '.2', step: 2000000000 },
+              { name: 'Loss', value: '.9', step: 0 },
+            ],
+          },
+        });
       });
-      const fields = findMetricsTable().props('fields');
-      expect(fields.map((e) => e.label)).toEqual(['Metric', 'Step 0', 'Step 2000000000']);
+
+      it('renders only the logged steps', () => {
+        const fields = findMetricsTable().props('fields');
+        expect(fields.map((e) => e.label)).toEqual(['Metric', 'Step 0', 'Step 2000000000']);
+      });
     });
 
     it('does not show the truncation alert', () => {
       expect(findMetricsTruncatedAlert().exists()).toBe(false);
+    });
+
+    it('does not load the metrics through GraphQL', () => {
+      expect(latestMetricsHandler).not.toHaveBeenCalled();
+      expect(findMetricsPagination().exists()).toBe(false);
     });
 
     describe('when the metrics are truncated', () => {
@@ -217,14 +309,148 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
     });
   });
 
+  describe('when the ml_candidate_metrics_pagination feature flag is enabled', () => {
+    const createPaginatedWrapper = (props = {}) =>
+      createWrapper(
+        {
+          candidate: { ...defaultProps.candidate, metrics: null, metricsTruncated: null, ...props },
+        },
+        mountExtended,
+        { paginatedMetrics: true },
+      );
+
+    it('shows a loading icon while the first page loads', () => {
+      wrapper = createPaginatedWrapper();
+
+      expect(findMetricsLoadingIcon().exists()).toBe(true);
+      expect(findMetricsTable().exists()).toBe(false);
+    });
+
+    describe('when the first page loads', () => {
+      beforeEach(async () => {
+        wrapper = createPaginatedWrapper();
+        await waitForPromises();
+      });
+
+      it('requests the first page of the run', () => {
+        expect(latestMetricsHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/Ml::Candidate/1',
+          after: null,
+        });
+      });
+
+      it('renders a row per metric and a column per logged step', () => {
+        expect(
+          findMetricsTable()
+            .props('fields')
+            .map((e) => e.label),
+        ).toEqual(['Metric', 'Step 0', 'Step 1', 'Step 2']);
+        expect(findMetricsTable().props('items')).toEqual([
+          { name: 'Accuracy', 1: 0.97, 2: 0.98 },
+          { name: 'Loss', 0: 0.5 },
+        ]);
+      });
+
+      it('does not show the truncation alert', () => {
+        expect(findMetricsTruncatedAlert().exists()).toBe(false);
+      });
+
+      it('loads the next page with the end cursor, and goes back to the first page', async () => {
+        latestMetricsHandler.mockResolvedValueOnce(secondPage);
+
+        expect(findMetricsPagination().props()).toMatchObject({
+          hasNextPage: true,
+          hasPreviousPage: false,
+        });
+
+        findMetricsPagination().vm.$emit('next');
+        await waitForPromises();
+
+        expect(latestMetricsHandler).toHaveBeenLastCalledWith({
+          id: 'gid://gitlab/Ml::Candidate/1',
+          after: 'TG9zcw==',
+        });
+        expect(findMetricsTable().props('items')).toEqual([{ name: 'Recall', 5: 0.4 }]);
+        expect(findMetricsPagination().props()).toMatchObject({
+          hasNextPage: false,
+          hasPreviousPage: true,
+        });
+
+        findMetricsPagination().vm.$emit('prev');
+        await waitForPromises();
+
+        expect(
+          findMetricsTable()
+            .props('items')
+            .map(({ name }) => name),
+        ).toEqual(['Accuracy', 'Loss']);
+      });
+    });
+
+    describe('when a metric has several values at one step', () => {
+      beforeEach(async () => {
+        latestMetricsHandler.mockResolvedValue(
+          latestMetricsResponse({
+            nodes: [
+              {
+                name: 'Loss',
+                history: [
+                  [0, 0.2],
+                  [0, 0.9],
+                ],
+              },
+            ],
+          }),
+        );
+        wrapper = createPaginatedWrapper();
+        await waitForPromises();
+      });
+
+      it('shows the newest value', () => {
+        expect(findMetricsTable().props('items')).toEqual([{ name: 'Loss', 0: 0.2 }]);
+      });
+    });
+
+    describe('when the run has no metrics', () => {
+      beforeEach(async () => {
+        latestMetricsHandler.mockResolvedValue(latestMetricsResponse({ nodes: [] }));
+        wrapper = createPaginatedWrapper();
+        await waitForPromises();
+      });
+
+      it('shows the no metrics message', () => {
+        expect(findMetricsTab().text()).toContain('No logged metrics');
+      });
+    });
+
+    describe('when the metrics fail to load', () => {
+      beforeEach(async () => {
+        latestMetricsHandler.mockRejectedValue(new Error('GraphQL error'));
+        wrapper = createPaginatedWrapper();
+        await waitForPromises();
+      });
+
+      it('shows an alert', () => {
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({ message: 'Failed to load the metrics of the run.' }),
+        );
+      });
+    });
+  });
+
   describe('MLflow ID copy button', () => {
     beforeEach(() => {
       wrapper = createWrapper();
     });
 
-    it('copies MLflow ID to clipboard when clicked', async () => {
-      await findMlflowIdButton().vm.$emit('click');
-      expect(copyToClipboard).toHaveBeenCalledWith('abcdefg');
+    describe('when clicked', () => {
+      beforeEach(async () => {
+        await findMlflowIdButton().vm.$emit('click');
+      });
+
+      it('copies MLflow ID to clipboard', () => {
+        expect(copyToClipboard).toHaveBeenCalledWith('abcdefg');
+      });
     });
   });
 
@@ -240,14 +466,19 @@ describe('ml/experiment_tracking/routes/candidates/show/candidate_detail.vue', (
       });
     });
 
-    it('shows no artifacts message when artifact path is missing', () => {
-      wrapper = createWrapper({
-        candidate: {
-          ...defaultProps.candidate,
-          info: { ...defaultProps.candidate.info, pathToArtifact: null },
-        },
+    describe('when artifact path is missing', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({
+          candidate: {
+            ...defaultProps.candidate,
+            info: { ...defaultProps.candidate.info, pathToArtifact: null },
+          },
+        });
       });
-      expect(findArtifactsTab().text()).toContain('No logged artifacts');
+
+      it('shows no artifacts message', () => {
+        expect(findArtifactsTab().text()).toContain('No logged artifacts');
+      });
     });
   });
 });

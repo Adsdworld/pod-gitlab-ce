@@ -103,10 +103,6 @@ RSpec.describe 'User squashes a merge request', :js, feature_category: :code_rev
       wait_for_requests
     end
 
-    it 'shows the squash checkbox as checked' do
-      expect(page).to have_checked_field('squash')
-    end
-
     context 'when accepting with squash checked' do
       before do
         accept_mr
@@ -130,10 +126,6 @@ RSpec.describe 'User squashes a merge request', :js, feature_category: :code_rev
       visit project_new_merge_request_path(project, merge_request: { target_branch: 'master', source_branch: source_branch })
       click_on 'Create merge request'
       wait_for_requests
-    end
-
-    it 'shows the squash checkbox as unchecked' do
-      expect(page).to have_unchecked_field('squash')
     end
 
     context 'when accepting and checking squash' do

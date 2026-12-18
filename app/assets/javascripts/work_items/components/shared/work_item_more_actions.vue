@@ -13,14 +13,12 @@ import {
   workItemRoadmapPath,
   saveHiddenMetadataKeysToLocalStorage,
   getHiddenMetadataKeysFromLocalStorage,
-} from '~/work_items/utils';
+} from 'ee_else_ce/work_items/utils';
 
 export default {
   name: 'WorkItemMoreActions',
   i18n: {
     displayOptions: s__('WorkItem|Display options'),
-    fields: s__('WorkItems|Fields'),
-    showClosed: s__('WorkItem|Show closed items'),
   },
   components: {
     GlDisclosureDropdown,
@@ -169,7 +167,7 @@ export default {
             <template #list-item>
               <gl-toggle
                 :value="showClosed"
-                :label="$options.i18n.showClosed"
+                :label="s__('WorkItem|Show closed items')"
                 class="gl-justify-between"
                 label-position="left"
               />
@@ -184,7 +182,7 @@ export default {
       </div>
       <div class="gl-pt-3">
         <span class="gl-pl-4 gl-text-sm gl-font-bold">
-          {{ $options.i18n.fields }}
+          {{ s__('WorkItems|Fields') }}
         </span>
         <gl-disclosure-dropdown-item
           v-for="metadata in widgetMetadataFields"

@@ -220,7 +220,7 @@ RSpec.shared_examples 'filters on each package_type' do |is_project: false|
   let_it_be(:package15, freeze: false) { create(:cargo_package, project: project) }
   let_it_be(:package16, freeze: false) { create(:swift_package, project: project) }
 
-  Packages::Package.package_types.keys.each do |package_type|
+  Packages::Package.package_types.each_key do |package_type|
     context "for package type #{package_type}" do
       let(:url) { is_project ? package_filter_url(:type, package_type) : group_filter_url(:type, package_type) }
 

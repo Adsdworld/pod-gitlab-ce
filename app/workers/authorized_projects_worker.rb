@@ -20,7 +20,7 @@ class AuthorizedProjectsWorker
   idempotent!
 
   defer_on_database_health_signal :gitlab_main_org, [], 1.minute,
-    indicators: [Gitlab::Database::HealthStatus::Indicators::WalRate]
+    indicators: Gitlab::Database::HealthStatus::GLOBAL_INDICATORS
 
   sidekiq_retries_exhausted do |job, _exception|
     schedule_safety_net_refresh(job)

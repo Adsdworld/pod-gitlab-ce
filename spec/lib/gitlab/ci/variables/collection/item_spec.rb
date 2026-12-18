@@ -146,6 +146,14 @@ RSpec.describe Gitlab::Ci::Variables::Collection::Item, feature_category: :pipel
         end
       end
     end
+
+    %w[% ${].each do |prefix|
+      it "returns no dependencies for a long unclosed #{prefix} reference" do
+        item = described_class.new(key: 'VAR', value: prefix + ('a' * 500_000))
+
+        Timeout.timeout(5) { expect(item.depends_on).to eq([]) }
+      end
+    end
   end
 
   describe '.fabricate' do

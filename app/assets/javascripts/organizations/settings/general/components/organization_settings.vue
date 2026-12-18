@@ -1,8 +1,8 @@
 <script>
 import { GlSprintf } from '@gitlab/ui';
-import { s__, __ } from '~/locale';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
+import { s__ } from '~/locale';
 import { createAlert } from '~/alert';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import NewEditForm from '~/organizations/shared/components/new_edit_form.vue';
 import {
   FORM_FIELD_NAME,
@@ -22,17 +22,12 @@ export default {
   components: { NewEditForm, SettingsBlock, FormErrorsAlert, HelpPageLink, GlSprintf },
   inject: ['organization'],
   i18n: {
-    submitButtonText: __('Save changes'),
     settingsBlock: {
       title: s__('Organization|Organization settings'),
       description: s__(
         'Organization|Update your organization name, description, and avatar. %{linkStart}Learn more about organizations%{linkEnd}.',
       ),
     },
-    errorMessage: s__(
-      'Organization|An error occurred updating your organization. Please try again.',
-    ),
-    successMessage: s__('Organization|Organization was successfully updated.'),
   },
   fieldsToRender: [FORM_FIELD_NAME, FORM_FIELD_ID, FORM_FIELD_DESCRIPTION, FORM_FIELD_AVATAR],
   props: {
@@ -100,12 +95,18 @@ export default {
         visitUrlWithAlerts(window.location.href, [
           {
             id: 'organization-successfully-updated',
-            message: this.$options.i18n.successMessage,
+            message: s__('Organization|Organization was successfully updated.'),
             variant: 'info',
           },
         ]);
       } catch (error) {
-        createAlert({ message: this.$options.i18n.errorMessage, error, captureError: true });
+        createAlert({
+          message: s__(
+            'Organization|An error occurred updating your organization. Please try again.',
+          ),
+          error,
+          captureError: true,
+        });
       } finally {
         this.loading = false;
       }
@@ -136,7 +137,7 @@ export default {
         :loading="loading"
         :initial-form-values="organization"
         :fields-to-render="$options.fieldsToRender"
-        :submit-button-text="$options.i18n.submitButtonText"
+        :submit-button-text="__('Save changes')"
         :show-cancel-button="false"
         @submit="onSubmit"
       />

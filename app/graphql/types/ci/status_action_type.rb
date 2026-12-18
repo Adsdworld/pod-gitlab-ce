@@ -6,6 +6,8 @@ module Types
     class StatusActionType < BaseObject
       graphql_name 'StatusAction'
 
+      authorize_granular_token parent_authorizes: :read_pipeline
+
       field :button_title, GraphQL::Types::String, null: true,
         description: 'Title for the button, for example: Retry the job.'
       field :confirmation_message, GraphQL::Types::String, null: true,
@@ -33,5 +35,6 @@ module Types
         object[:method]
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

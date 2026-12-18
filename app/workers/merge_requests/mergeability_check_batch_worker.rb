@@ -41,32 +41,30 @@ module MergeRequests
       Preloaders::ProjectPolicyPreloader.new(projects, user).execute
 
       allowed_merge_requests = merge_requests.reject do |merge_request|
-        merge_status_recheck_not_allowed?(merge_request.project, user)
+        merge_request.skip_mergeability_check? || merge_status_recheck_not_allowed?(merge_request.project, user)
       end
 
-      # Behind the flag, each check marks its merge request once it holds the lease.
-      MergeRequest.batch_mark_as_checking(allowed_merge_requests.reject { |mr| mark_under_lease?(mr) }.map(&:id))
-
       allowed_merge_requests.each do |merge_request|
-        result = merge_request.check_mergeability(mark_as_checking: mark_under_lease?(merge_request))
+        # Each check marks its merge request once it holds the lease.
+        result = merge_request.check_mergeability(mark_as_checking: true)
 
         next unless result&.error?
 
-        logger.error(
+        payload = {
           worker: self.class.name,
           message: "Failed to check mergeability of merge request: #{result.message}",
           merge_request_id: merge_request.id
-        )
+        }
+
+        if result.reason.in?(MergeabilityCheckService::EXPECTED_ERROR_REASONS)
+          logger.info(**payload)
+        else
+          logger.error(**payload)
+        end
       end
     end
 
     private
-
-    def mark_under_lease?(merge_request)
-      strong_memoize_with(:mark_under_lease, merge_request.project.id) do
-        Feature.enabled?(:mergeability_check_skip_enqueue_while_running, merge_request.project)
-      end
-    end
 
     def merge_status_recheck_not_allowed?(project, user)
       strong_memoize_with(:merge_status_recheck_not_allowed, project.id, user.id) do

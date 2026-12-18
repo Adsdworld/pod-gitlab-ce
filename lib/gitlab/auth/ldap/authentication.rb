@@ -61,9 +61,7 @@ module Gitlab
           filter = Net::LDAP::Filter.equals(config.uid, uid)
 
           # Apply LDAP user filter if present
-          if config.user_filter.present?
-            filter = Net::LDAP::Filter.join(filter, config.constructed_user_filter)
-          end
+          filter = Net::LDAP::Filter.join(filter, config.constructed_user_filter) if config.user_filter.present?
 
           filter
         end

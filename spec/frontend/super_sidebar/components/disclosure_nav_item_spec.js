@@ -1,4 +1,4 @@
-import { GlDisclosureDropdownItem, GlLink, GlButton } from '@gitlab/ui';
+import { GlDisclosureDropdownItem, GlLink } from '@gitlab/ui';
 import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import DisclosureNavItem from '~/super_sidebar/components/disclosure_nav_item.vue';
 
@@ -7,15 +7,8 @@ describe('DisclosureNavItem component', () => {
 
   const item = { id: 'general', title: 'General', link: '/general' };
 
-  const pinContext = {
-    pinnedItemIds: { ids: [] },
-    panelSupportsPins: true,
-    panelType: 'project',
-  };
-
   const findDropdownItem = () => wrapper.findComponent(GlDisclosureDropdownItem);
   const findLink = () => wrapper.findComponent(GlLink);
-  const findPinButton = () => wrapper.findComponent(GlButton);
 
   const createWrapper = ({ props = {}, mountFn = shallowMountExtended } = {}) => {
     wrapper = mountFn(DisclosureNavItem, {
@@ -23,19 +16,16 @@ describe('DisclosureNavItem component', () => {
     });
   };
 
-  it('renders a dropdown item whose wrapper carries the reveal context class', () => {
+  it('renders a dropdown item labelled with the item title', () => {
     createWrapper();
 
-    expect(findDropdownItem().props('item')).toMatchObject({
-      text: 'General',
-      wrapperClass: expect.stringContaining('show-on-focus-or-hover--context'),
-    });
+    expect(findDropdownItem().props('item')).toEqual({ text: 'General' });
   });
 
   describe('link', () => {
     beforeEach(() => {
       createWrapper({
-        props: { item: { ...item, is_active: true }, pinContext },
+        props: { item: { ...item, is_active: true }, panelType: 'project' },
         mountFn: mountExtended,
       });
     });
@@ -92,74 +82,6 @@ describe('DisclosureNavItem component', () => {
       );
 
       expect(clickSpy).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('pinning', () => {
-    it('does not render a pin button when the panel does not support pins', () => {
-      createWrapper({ mountFn: mountExtended });
-
-      expect(findPinButton().exists()).toBe(false);
-    });
-
-    it('renders a pin button as a sibling of the link, not nested inside it', () => {
-      createWrapper({ props: { pinContext }, mountFn: mountExtended });
-
-      expect(findPinButton().exists()).toBe(true);
-      expect(findLink().findComponent(GlButton).exists()).toBe(false);
-    });
-
-    it('shows an unpin control for an already pinned item', () => {
-      createWrapper({
-        props: { pinContext: { ...pinContext, pinnedItemIds: { ids: ['general'] } } },
-      });
-
-      expect(wrapper.findByTestId('nav-item-unpin').exists()).toBe(true);
-    });
-
-    it('emits pin-add when clicking the pin button', () => {
-      createWrapper({ props: { pinContext }, mountFn: mountExtended });
-
-      wrapper.findByTestId('nav-item-pin').trigger('click');
-
-      expect(wrapper.emitted('pin-add')).toEqual([['general', 'General']]);
-    });
-
-    it('emits pin-remove when clicking the unpin button', () => {
-      createWrapper({
-        props: { pinContext: { ...pinContext, pinnedItemIds: { ids: ['general'] } } },
-        mountFn: mountExtended,
-      });
-
-      wrapper.findByTestId('nav-item-unpin').trigger('click');
-
-      expect(wrapper.emitted('pin-remove')).toEqual([['general', 'General']]);
-    });
-
-    it.each(['enter', 'space'])('emits pin-add on %s keydown', (key) => {
-      createWrapper({ props: { pinContext }, mountFn: mountExtended });
-
-      wrapper.findByTestId('nav-item-pin').trigger(`keydown.${key}`);
-
-      expect(wrapper.emitted('pin-add')).toEqual([['general', 'General']]);
-    });
-
-    it('does not trigger the item action when activating the pin button', () => {
-      createWrapper({ props: { pinContext }, mountFn: mountExtended });
-
-      wrapper.findByTestId('nav-item-pin').trigger('click');
-
-      expect(findDropdownItem().emitted('action')).toBeUndefined();
-    });
-
-    it('does not navigate the link when activating the pin button with the keyboard', () => {
-      createWrapper({ props: { pinContext }, mountFn: mountExtended });
-
-      const clickSpy = jest.spyOn(findLink().element, 'click').mockImplementation(() => {});
-
-      wrapper.findByTestId('nav-item-pin').trigger('keydown.enter');
-
-      expect(clickSpy).not.toHaveBeenCalled();
     });
   });
 });

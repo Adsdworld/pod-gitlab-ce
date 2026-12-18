@@ -1,6 +1,6 @@
 <script>
 import { GlLoadingIcon, GlSprintf } from '@gitlab/ui';
-import { s__, __, sprintf } from '~/locale';
+import { __, sprintf } from '~/locale';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 
 /**
@@ -38,22 +38,14 @@ export default {
     clipboardProps() {
       return {
         category: 'tertiary',
-        tooltipBoundary: 'viewport',
         tooltipPlacement: 'left',
         text: this.value,
-        title:
-          this.clipboardTooltipText ||
-          sprintf(this.$options.i18n.clipboardTooltip, { name: this.name }),
+        title: this.clipboardTooltipText || sprintf(__('Copy %{name}'), { name: this.name }),
       };
     },
     loadingIconLabel() {
-      return sprintf(this.$options.i18n.loadingIconLabel, { name: this.name });
+      return sprintf(__('Loading %{name}'), { name: this.name });
     },
-  },
-  i18n: {
-    loadingIconLabel: __('Loading %{name}'),
-    clipboardTooltip: __('Copy %{name}'),
-    templateText: s__('Sidebar|%{name}: %{value}'),
   },
 };
 </script>
@@ -68,7 +60,7 @@ export default {
 
     <div class="hide-collapsed gl-flex gl-items-center gl-justify-between">
       <span class="gl-overflow-hidden gl-text-ellipsis gl-whitespace-nowrap" :title="value">
-        <gl-sprintf :message="$options.i18n.templateText">
+        <gl-sprintf :message="s__('Sidebar|%{name}: %{value}')">
           <template #name>{{ name }}</template>
           <template #value>{{ value }}</template>
         </gl-sprintf>

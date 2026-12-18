@@ -57,12 +57,19 @@ RSpec.describe Gitlab::BackgroundOperation::UsersDeleteUnconfirmedSecondaryEmail
       allow(::Email).to receive(:cells_claims_enabled_for_attribute?).with(:email).and_return(true)
     end
 
-    it 'schedules bulk claims destroy for deleted records' do
-      expect(::Cells::BulkClaimsWorker).to receive(:perform_async).with(
-        'Email', 'email', hash_including('destroy_metadata')
-      ).at_least(:once)
+    it 'schedules bulk claims destroy without organization_id for deleted records' do
+      destroy_metadata = []
+      allow(::Cells::BulkClaimsWorker).to receive(:perform_async).with('Email', 'email', anything) do |*, args|
+        destroy_metadata.concat(args['destroy_metadata'])
+      end
 
       operation.perform
+
+      expect(destroy_metadata).to contain_exactly(
+        hash_including('primary_key' => email_to_delete.id),
+        hash_including('primary_key' => email_to_delete_2.id)
+      )
+      expect(destroy_metadata.flat_map(&:keys)).not_to include('organization_id')
     end
   end
 

@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 class JiraConnect::InstallationsController < JiraConnect::ApplicationController
+  accept_forge_invocation_token :register
+
+  skip_before_action :verify_atlassian_jwt!, only: :register
+
   def index
     render json: installation_json(current_jira_installation)
   end
@@ -18,6 +22,25 @@ class JiraConnect::InstallationsController < JiraConnect::ApplicationController
         json: { errors: result.message },
         status: :unprocessable_entity
       )
+    end
+  end
+
+  # @note A row that predates Forge has no Forge identifier yet, so the Forge
+  #   app sends the Connect client key to find it.
+  def register
+    return render_403 unless forge_invocation_token
+
+    result = Integrations::JiraForge::RegisterInstallationService.execute(
+      forge_invocation_token,
+      organization_id: Current.organization.id,
+      client_key: params.permit(:clientKey)[:clientKey],
+      system_token: request.headers['X-Forge-Oauth-System'].presence
+    )
+
+    if result.success?
+      render json: { success: true, gitlab_com: result.payload[:installation].instance_url.blank? }
+    else
+      render json: { errors: result.message }, status: result.reason
     end
   end
 

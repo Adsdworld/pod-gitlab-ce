@@ -14,8 +14,26 @@ module Gitlab
     # (inserted before the session store, so it runs after it on the way out) is also what
     # lets it read the last-write timestamp the store committed on this request; keep it.
     class SessionExpiryHeader
+      include Gitlab::Middleware::PublicCacheCheck
+
       HEADER = 'X-Gitlab-Session-Expires-At'
       WARDEN_SESSION_KEY = 'warden.user.user.key'
+
+      # @param env [Hash] the Rack env
+      # @return [Boolean] whether the request carries a signed-in session the header would report on
+      # @note Endpoints that let shared caches store responses use this to leave signed-in requests out.
+      def self.authenticated_session?(env)
+        session = env['rack.session']
+
+        return false unless session
+        # An untouched session means nothing authenticated against it, and loading it
+        # here only to find that out would cost a read on every anonymous request.
+        return false if session.respond_to?(:loaded?) && !session.loaded?
+
+        # Read from the session rather than resolving the user, which costs a query, and
+        # leaves token authenticated requests alone since they carry no session.
+        session[WARDEN_SESSION_KEY].present?
+      end
 
       def initialize(app)
         @app = app
@@ -24,7 +42,7 @@ module Gitlab
       def call(env)
         status, headers, body = @app.call(env)
 
-        expires_at = session_expires_at(env)
+        expires_at = session_expires_at(env) unless publicly_cacheable?(headers)
         headers[HEADER] = expires_at.to_s if expires_at
 
         [status, headers, body]
@@ -33,22 +51,23 @@ module Gitlab
       private
 
       def session_expires_at(env)
+        return unless self.class.authenticated_session?(env)
+
+        user = session_user(env)
+        return unless user
+
         session = env['rack.session']
-
-        return unless session
-        # An untouched session means nothing authenticated against it, and loading it
-        # here only to find that out would cost a read on every anonymous request.
-        return if session.respond_to?(:loaded?) && !session.loaded?
-        # Read from the session rather than resolving the user, which costs a query, and
-        # leaves token authenticated requests alone since they carry no session.
-        return unless session[WARDEN_SESSION_KEY]
-
         last_write_at = env[::Gitlab::Sessions::CacheStore::COMMITTED_LAST_WRITE_AT_KEY] ||
           session[::Gitlab::Sessions::CacheStore::LAST_WRITE_AT_KEY]
-        ::Gitlab::Sessions::Expiry.expires_at(session, last_write_at: last_write_at)
+        ::Gitlab::Sessions::Expiry.expires_at(session, last_write_at: last_write_at, user: user)
       rescue StandardError => e
         ::Gitlab::ErrorTracking.track_exception(e)
         nil
+      end
+
+      def session_user(env)
+        warden = env['warden']
+        catch(:warden) { warden&.user } # rubocop:disable Cop/BanCatchThrow -- ignore Warden errors since we're outside Warden::Manager
       end
     end
   end

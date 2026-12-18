@@ -27,13 +27,13 @@ For more information, see [issue 438452](https://gitlab.com/gitlab-org/gitlab/-/
 To configure the integration in Google Chat:
 
 1. Go to the space where you want to receive notifications from GitLab.
-1. In the upper left, next to the space name, select the down arrow ({{< icon name="chevron-down" >}}) > **Apps & integrations**.
-1. In the **Webhooks** section, select **Add webhooks**.
-1. On the **Incoming webhooks** dialog:
-   - In **Name**, enter a name for your webhook (for example, `GitLab integration`).
-   - Optional. In **Avatar URL**, enter an avatar for your bot.
-1. Select **Save**.
-1. Next to the webhook URL, select the vertical ellipsis ({{< icon name="ellipsis_v" >}}) > **Copy link**.
+1. In the upper left, next to the space name, select the down arrow ({{< icon name="chevron-down" >}}) > {{< external-ui text="Apps & integrations" >}}.
+1. In the {{< external-ui text="Webhooks" >}} section, select {{< external-ui text="Add webhooks" >}}.
+1. On the {{< external-ui text="Incoming webhooks" >}} dialog:
+   - In {{< external-ui text="Name" >}}, enter a name for your webhook (for example, `GitLab integration`).
+   - Optional. In {{< external-ui text="Avatar URL" >}}, enter an avatar for your bot.
+1. Select {{< external-ui text="Save" >}}.
+1. Next to the webhook URL, select the vertical ellipsis ({{< icon name="ellipsis_v" >}}) > {{< external-ui text="Copy link" >}}.
 
 For more information about webhooks, see the
 [Google Chat documentation](https://developers.google.com/workspace/chat/quickstart/webhooks).
@@ -42,19 +42,19 @@ For more information about webhooks, see the
 
 To configure the integration in GitLab:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Settings** > **Integrations**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
 1. Select **Google Chat**.
-1. Under **Enable integration**, select the **Active** checkbox.
+1. Under {{< ui text="Enable integration" >}}, select the {{< ui text="Active" >}} checkbox.
 1. In **Webhook**, [paste the URL you copied from Google Chat](#in-google-chat).
-1. In the **Trigger** section, select the checkbox for each GitLab event
+1. In the {{< ui text="Integrations|Trigger" >}} section, select the checkbox for each GitLab event
    you want to receive notifications for in your Google Chat space.
-1. Optional. In the **Notification settings** section:
+1. Optional. In the {{< ui text="Integrations|Notification settings" >}} section:
    - Select the **Notify only broken pipelines** checkbox
      to receive notifications for failed pipelines only.
-   - Select the **Notify only when status changes** checkbox
+   - Select the **Notify only when pipeline status changes** checkbox
      to receive notifications only when the pipeline status for the ref changes.
-   - From the **Branches for which notifications are to be sent** dropdown list,
+   - From the {{< ui text="Integrations|Branches for which notifications are to be sent" >}} dropdown list,
      select the branches you want to receive notifications for.
-1. Optional. Select **Test settings**.
-1. Select **Save changes**.
+1. Optional. Select {{< ui text="Test settings" >}}.
+1. Select {{< ui text="Save changes" >}}.

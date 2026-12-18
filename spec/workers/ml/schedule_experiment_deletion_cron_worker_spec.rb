@@ -13,8 +13,9 @@ RSpec.describe Ml::ScheduleExperimentDeletionCronWorker, feature_category: :mlop
         create(:ml_experiments, deleted_on: 1.minute.ago)
       end
 
-      it 'starts the deletion workers' do
+      it 'starts the experiment deletion workers' do
         expect(Ml::DestroyExperimentWorker).to receive(:perform_with_capacity)
+        expect(Ml::DestroyModelWorker).not_to receive(:perform_with_capacity)
 
         perform
       end
@@ -29,6 +30,20 @@ RSpec.describe Ml::ScheduleExperimentDeletionCronWorker, feature_category: :mlop
       end
 
       it 'does not start the deletion workers' do
+        expect(Ml::DestroyExperimentWorker).not_to receive(:perform_with_capacity)
+        expect(Ml::DestroyModelWorker).not_to receive(:perform_with_capacity)
+
+        perform
+      end
+    end
+
+    context 'when a model is ready for deletion' do
+      before do
+        create(:ml_models, deleted_on: 1.minute.ago)
+      end
+
+      it 'starts the model deletion workers' do
+        expect(Ml::DestroyModelWorker).to receive(:perform_with_capacity)
         expect(Ml::DestroyExperimentWorker).not_to receive(:perform_with_capacity)
 
         perform

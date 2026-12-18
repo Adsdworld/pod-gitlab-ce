@@ -39,7 +39,6 @@ module.exports = {
       'source-map',
       'three',
       'vue',
-      'vuex',
     ],
   },
 

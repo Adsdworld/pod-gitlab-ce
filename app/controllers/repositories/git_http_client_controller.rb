@@ -31,7 +31,7 @@ module Repositories
     skip_around_action :sessionless_bypass_admin_mode!
     around_action :bypass_admin_mode!, if: :authenticated_user
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     def authenticated_user
       authentication_result&.user || authentication_result&.deploy_token
@@ -60,6 +60,8 @@ module Repositories
         if handle_basic_authentication(login, password)
           return # Allow access
         end
+
+        return render_authentication_unavailable if authentication_result.iam_revocation_check_failed?
       elsif allow_kerberos_auth? && spnego_provided?
         kerberos_user = find_kerberos_user
 
@@ -93,6 +95,15 @@ module Repositories
         plain: format(_("HTTP Basic: Access denied. If a password was provided for Git authentication, the password was incorrect or you're required to use a token instead of a password. If a token was provided, it was either incorrect, expired, or improperly scoped. See %{help_page_url}"), help_page_url: help_page),
         status: :unauthorized
       )
+    end
+
+    # @note No Basic challenge: after a 401 Git erases the stored credentials, which are still valid.
+    def render_authentication_unavailable
+      headers['Retry-After'] = Authn::Tokens::IamOauthToken::REVOCATION_CHECK_RETRY_AFTER_SECONDS.to_s
+      # Workhorse replaces a plain-text 5xx body on LFS routes unless this is set.
+      headers['X-GitLab-Custom-Error'] = '1'
+
+      render plain: _('Authentication is temporarily unavailable. Try again later.'), status: :service_unavailable
     end
 
     def basic_auth_provided?
@@ -133,10 +144,9 @@ module Repositories
     end
 
     def repository
-      strong_memoize(:repository) do
-        repo_type.repository_for(container)
-      end
+      repo_type.repository_for(container)
     end
+    strong_memoize_attr :repository
 
     def repo_type
       parse_repo_path unless defined?(@repo_type)
@@ -147,6 +157,8 @@ module Repositories
     def handle_basic_authentication(login, password)
       @authentication_result = Gitlab::Auth.find_for_git_client(
         login, password, project: project, request: request)
+
+      ::Gitlab::ApplicationContext.push(job: @authentication_result.ci_job) if @authentication_result.ci_job
 
       @authentication_result.success?
     end

@@ -1,3 +1,4 @@
+# @feature_category: deployment_management
 query getAgentActivityEvents($projectPath: ID!, $agentName: String!) {
   project(fullPath: $projectPath) {
     id
@@ -16,7 +17,7 @@ query getAgentActivityEvents($projectPath: ID!, $agentName: String!) {
             id
             name
             username
-            webUrl
+            webPath
           }
         }
       }

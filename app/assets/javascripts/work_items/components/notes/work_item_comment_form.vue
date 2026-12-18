@@ -26,14 +26,6 @@ import workItemOpenChildCountQuery from '../../graphql/open_child_count.query.gr
 
 export default {
   name: 'WorkItemCommentForm',
-  i18n: {
-    internal: s__('Notes|Make this an internal note'),
-    internalVisibility: s__(
-      'Notes|Internal notes are only visible to members with the role of Planner or higher',
-    ),
-    addInternalNote: __('Add internal note'),
-    cancelButtonText: __('Cancel'),
-  },
   constantOptions: {
     markdownDocsPath: helpPagePath('user/markdown'),
   },
@@ -205,6 +197,7 @@ export default {
       blockerItems: [],
       openChildItemsCount: 0,
       closeConfirmModalVisible: false,
+      hasSubmitted: false,
     };
   },
   computed: {
@@ -217,7 +210,7 @@ export default {
       };
     },
     commentButtonTextComputed() {
-      return this.isNoteInternal ? this.$options.i18n.addInternalNote : this.commentButtonText;
+      return this.isNoteInternal ? __('Add internal note') : this.commentButtonText;
     },
     getWorkItemData() {
       return {
@@ -279,7 +272,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -301,7 +293,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -320,7 +311,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -345,7 +335,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -371,8 +360,9 @@ export default {
        *
        * While the form is saving using meta+enter,
        * avoid updating the data which is cleared after form submission.
+       * A fresh form shown while the previous comment saves still takes input.
        */
-      if (!this.isSubmitting) {
+      if (!this.isSubmitting || !this.hasSubmitted) {
         this.commentText = newText;
         updateDraft(this.autosaveKey, this.commentText);
         if (this.commentText) {
@@ -444,6 +434,7 @@ export default {
         trackSavedUsingEditor(this.$refs.markdownEditor.isContentEditorActive, 'WorkItem_Comment');
       }
 
+      this.hasSubmitted = true;
       this.$emit('submit-form', {
         commentText: this.commentText,
         isNoteInternal: this.isNoteInternal,
@@ -510,10 +501,14 @@ export default {
             data-testid="internal-note-checkbox"
             @input="setInternalNoteCheckbox($event)"
           >
-            {{ $options.i18n.internal }}
+            {{ s__('Notes|Make this an internal note') }}
             <help-icon
-              v-gl-tooltip:tooltipcontainer.bottom
-              :title="$options.i18n.internalVisibility"
+              v-gl-tooltip.bottom
+              :title="
+                s__(
+                  'Notes|Internal notes are only visible to members with the role of Planner or higher',
+                )
+              "
             />
           </gl-form-checkbox>
           <div class="gl-flex gl-gap-3">
@@ -535,6 +530,7 @@ export default {
               :full-path="fullPath"
               :has-comment="Boolean(commentText.length)"
               :parent-id="parentId"
+              :disabled="isSubmitting"
               can-update
               @submit-comment="submitForm()"
               @error="$emit('error', $event)"
@@ -545,7 +541,7 @@ export default {
               category="primary"
               :loading="updateInProgress"
               @click="cancelEditing"
-              >{{ $options.i18n.cancelButtonText }}
+              >{{ __('Cancel') }}
             </gl-button>
           </div>
         </div>

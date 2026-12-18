@@ -17,3 +17,6 @@ than grouped by train:
 - To group merge requests by train, use the `target_branch` attribute, or query the GraphQL API
   [`Project.mergeTrains`](../../../../doc/api/graphql/reference/objects.md#project) and
   [`MergeTrain.cars`](../../../../doc/api/graphql/reference/objects.md#mergetrain) fields.
+
+To remove a merge request from a merge train, use the
+`POST /projects/:id/merge_requests/:merge_request_iid/cancel_auto_merge` endpoint.

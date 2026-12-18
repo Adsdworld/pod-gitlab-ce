@@ -12,7 +12,9 @@ module WorkItems
       end
 
       def work_item_type
-        work_items_types_provider.fetch_work_item_type(work_item_type_id)
+        strong_memoize_with(:work_item_type, work_item_type_id) do
+          work_items_types_provider.fetch_work_item_type(work_item_type_id)
+        end
       end
 
       delegate :icon_name, to: :work_item_type, allow_nil: true

@@ -539,6 +539,18 @@ RSpec.describe Admin::ApplicationSettingsController, :do_not_mock_admin_mode_set
         expect(response).to redirect_to(general_admin_application_settings_path)
       end
     end
+
+    context 'for model experiment settings' do
+      let(:application_settings) { ApplicationSetting.current }
+
+      it 'updates ml_experiment_tracking_run_retention_days setting' do
+        expect do
+          put :update, params: { application_setting: { ml_experiment_tracking_run_retention_days: 730 } }
+        end.to change { application_settings.reload.ml_experiment_tracking_run_retention_days }.from(0).to(730)
+
+        expect(response).to redirect_to(general_admin_application_settings_path)
+      end
+    end
   end
 
   describe 'PUT #reset_registration_token', feature_category: :user_management do
@@ -559,7 +571,7 @@ RSpec.describe Admin::ApplicationSettingsController, :do_not_mock_admin_mode_set
     end
   end
 
-  describe 'PUT #reset_error_tracking_access_token', feature_category: :observability do
+  describe 'PUT #reset_error_tracking_access_token', feature_category: :incident_management do
     before do
       sign_in(admin)
     end
@@ -630,7 +642,7 @@ RSpec.describe Admin::ApplicationSettingsController, :do_not_mock_admin_mode_set
     subject(:download_manifest) { get :slack_app_manifest_download }
 
     it 'downloads the GitLab for Slack app manifest' do
-      allow(Slack::Manifest).to receive(:to_h).with(duo_enabled: false, mcp_enabled: false).and_return({ foo: 'bar' })
+      allow(Slack::Manifest).to receive(:to_h).and_return({ foo: 'bar' })
 
       download_manifest
 
@@ -640,7 +652,7 @@ RSpec.describe Admin::ApplicationSettingsController, :do_not_mock_admin_mode_set
       )
     end
 
-    it 'passes duo_enabled: false and mcp_enabled: false' do
+    it 'passes duo_enabled: false and mcp_enabled: false', unless: Gitlab.ee? do
       expect(Slack::Manifest).to receive(:to_json).with(duo_enabled: false, mcp_enabled: false).and_return('{}')
 
       download_manifest
@@ -655,7 +667,7 @@ RSpec.describe Admin::ApplicationSettingsController, :do_not_mock_admin_mode_set
     subject(:share_manifest) { get :slack_app_manifest_share }
 
     it 'redirects the user to the Slack Manifest share URL' do
-      allow(Slack::Manifest).to receive(:to_h).with(duo_enabled: false, mcp_enabled: false).and_return({ foo: 'bar' })
+      allow(Slack::Manifest).to receive(:to_h).and_return({ foo: 'bar' })
 
       share_manifest
 
@@ -664,7 +676,7 @@ RSpec.describe Admin::ApplicationSettingsController, :do_not_mock_admin_mode_set
       )
     end
 
-    it 'passes duo_enabled: false and mcp_enabled: false' do
+    it 'passes duo_enabled: false and mcp_enabled: false', unless: Gitlab.ee? do
       expect(Slack::Manifest).to receive(:share_url)
         .with(duo_enabled: false, mcp_enabled: false).and_return('https://api.slack.com/apps')
 

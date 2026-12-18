@@ -182,6 +182,7 @@ RSpec.describe LooseForeignKeys::CleanupWorker, feature_category: :database do
         :main | :loose_foreign_keys_turbo_mode_main
         :ci   | :loose_foreign_keys_turbo_mode_ci
         :sec  | :loose_foreign_keys_turbo_mode_sec
+        :pm   | :loose_foreign_keys_turbo_mode_pm
       end
 
       with_them do
@@ -213,6 +214,7 @@ RSpec.describe LooseForeignKeys::CleanupWorker, feature_category: :database do
         :main | :loose_foreign_keys_turbo_mode_main
         :ci   | :loose_foreign_keys_turbo_mode_ci
         :sec  | :loose_foreign_keys_turbo_mode_sec
+        :pm   | :loose_foreign_keys_turbo_mode_pm
       end
 
       with_them do

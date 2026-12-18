@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Packages::Nuget::ServiceIndexPresenter do
+RSpec.describe ::Packages::Nuget::ServiceIndexPresenter, feature_category: :package_registry do
   let(:project) { build_stubbed(:project) }
   let(:group) { build_stubbed(:group) }
   let(:presenter) { described_class.new(target) }
@@ -28,9 +28,11 @@ RSpec.describe ::Packages::Nuget::ServiceIndexPresenter do
 
     shared_examples 'returning valid resources' do |resources_count: 9, include_publish_service: true|
       it 'has valid resources' do
+        required_fields = %i[@id @type comment]
+
         expect(subject.size).to eq resources_count
         subject.each do |resource|
-          %i[@id @type comment].each do |field|
+          required_fields.each do |field|
             expect(resource).to have_key(field)
             expect(resource[field]).to be_a(String)
           end
@@ -38,7 +40,7 @@ RSpec.describe ::Packages::Nuget::ServiceIndexPresenter do
       end
 
       it "does #{'not ' unless include_publish_service}return the publish resource", :aggregate_failures do
-        services_types = subject.map { |res| res[:@type] }
+        services_types = subject.pluck(:@type)
 
         publish_service_versions = [
           described_class::SERVICE_VERSIONS[:publish],

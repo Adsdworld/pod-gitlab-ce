@@ -42,6 +42,16 @@ RSpec.describe Tasks::Gitlab::Openapi::V3Document, feature_category: :api do
     rendered_tags.find { |tag| tag['name'] == name }
   end
 
+  describe '.render' do
+    before do
+      allow(::Docs::Api::TagContent).to receive(:new).and_return(tag_content)
+    end
+
+    it 'renders the generated OpenAPI document' do
+      expect(YAML.safe_load(described_class.render)).to eq(generated_spec)
+    end
+  end
+
   it 'prepends the generated-file header' do
     expect(document).to start_with(described_class::INTRODUCTION)
   end

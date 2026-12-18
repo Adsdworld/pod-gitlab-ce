@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 class Projects::ProtectedBranchesController < Projects::ProtectedRefsController
-  skip_before_action :authorize_admin_protected_refs!
   # rubocop:disable Rails/LexicallyScopedActionFilter -- actions are defined in Projects::ProtectedRefsController
   before_action :authorize_create_protected_branch!, only: :create
   before_action :authorize_update_protected_branch!, only: [:index, :show, :update]
@@ -28,8 +27,8 @@ class Projects::ProtectedBranchesController < Projects::ProtectedRefsController
     ::ProtectedBranches
   end
 
-  def load_protected_ref
-    @protected_ref = @project.protected_branches.find(params.permit(:id)[:id])
+  def find_protected_ref
+    @project.protected_branches.find(params.permit(:id)[:id])
   end
 
   def access_levels

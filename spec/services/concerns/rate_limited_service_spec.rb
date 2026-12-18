@@ -77,7 +77,8 @@ RSpec.describe RateLimitedService, feature_category: :rate_limiting do
 
   describe '#execute_without_rate_limiting' do
     let(:rate_limiter_scoped_and_keyed) { instance_double(RateLimitedService::RateLimiterScopedAndKeyed) }
-    let(:subject) do
+
+    subject do
       local_key = key
       local_opts = opts
 
@@ -107,7 +108,7 @@ RSpec.describe RateLimitedService, feature_category: :rate_limiting do
 
   describe '#execute' do
     context 'when rate_limit has not been called' do
-      let(:subject) { Class.new { prepend RateLimitedService }.new }
+      subject { Class.new { prepend RateLimitedService }.new }
 
       it 'raises an RateLimitedNotSetupError exception' do
         expect { subject.execute }.to raise_error(described_class::RateLimitedNotSetupError)
@@ -116,7 +117,8 @@ RSpec.describe RateLimitedService, feature_category: :rate_limiting do
 
     context 'when rate_limit has been called' do
       let(:rate_limiter_scoped_and_keyed) { instance_double(RateLimitedService::RateLimiterScopedAndKeyed) }
-      let(:subject) do
+
+      subject do
         local_key = key
         local_opts = opts
 

@@ -242,6 +242,47 @@ RSpec.describe Gitlab::Sessions::CacheStore, feature_category: :cell do
         expect(write_session).to eq(session_id)
       end
     end
+
+    context 'when the request loaded the session from Redis', :clean_gitlab_redis_sessions do
+      let(:redis_cache_store) do
+        ActiveSupport::Cache::RedisCacheStore.new(
+          namespace: Gitlab::Redis::Sessions::SESSION_NAMESPACE,
+          redis: Gitlab::Redis::Sessions,
+          coder: Gitlab::Sessions::CacheStoreCoder
+        )
+      end
+
+      before do
+        redis_cache_store.write(session_id.private_id, { 'some_key' => 'old_value' })
+        cache_store.find_session(env, session_id)
+      end
+
+      it 'writes the session' do
+        expect(write_session).to eq(session_id)
+        expect(redis_cache_store.read(session_id.private_id)).to include('some_key' => 'some_value')
+      end
+
+      context 'when another request destroyed the session in the meantime' do
+        before do
+          redis_cache_store.delete(session_id.private_id)
+        end
+
+        it 'does not restore the session' do
+          expect(write_session).to be(false)
+          expect(redis_cache_store.exist?(session_id.private_id)).to be(false)
+        end
+
+        it 'writes a session with a new ID' do
+          new_session_id = Rack::Session::SessionId.new(SecureRandom.hex(16))
+
+          result = cache_store.write_session(env, new_session_id, session_data, { redis_expiry: redis_expiry })
+
+          expect(result).to eq(new_session_id)
+          expect(redis_cache_store.read(new_session_id.private_id)).to include('some_key' => 'some_value')
+          expect(redis_cache_store.exist?(session_id.private_id)).to be(false)
+        end
+      end
+    end
   end
 
   describe '.write_throttle_interval' do

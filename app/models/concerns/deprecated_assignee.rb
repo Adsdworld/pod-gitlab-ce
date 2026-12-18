@@ -34,18 +34,14 @@ module DeprecatedAssignee
   end
 
   def assignee_ids
-    if Gitlab::Database.read_only? && pending_assignees_population?
-      return Array(deprecated_assignee_id)
-    end
+    return Array(deprecated_assignee_id) if Gitlab::Database.read_only? && pending_assignees_population?
 
     update_assignees_relation
     super
   end
 
   def assignees
-    if Gitlab::Database.read_only? && pending_assignees_population?
-      return User.where(id: deprecated_assignee_id)
-    end
+    return User.where(id: deprecated_assignee_id) if Gitlab::Database.read_only? && pending_assignees_population?
 
     update_assignees_relation
     super
@@ -72,11 +68,11 @@ module DeprecatedAssignee
   # This code should be removed in the clean-up phase of the
   # background migration (#59457).
   def update_assignees_relation
-    if pending_assignees_population?
-      transaction do
-        merge_request_assignees.create!(user_id: deprecated_assignee_id, merge_request_id: id)
-        update_column(:assignee_id, nil)
-      end
+    return unless pending_assignees_population?
+
+    transaction do
+      merge_request_assignees.create!(user_id: deprecated_assignee_id, merge_request_id: id)
+      update_column(:assignee_id, nil)
     end
   end
 

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Pages::Settings do
+RSpec.describe Gitlab::Pages::Settings, feature_category: :pages do
   let(:settings) { double(path: 'the path', local_store: 'local store') }
 
   describe '#path' do

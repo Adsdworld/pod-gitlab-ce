@@ -5,10 +5,10 @@ module API
     class MemberAccess < Grape::Entity
       expose :access_level, documentation: { desc: 'Access level of the current user.' }
       expose :notification_level,
-        documentation: { desc: 'Notification level of the current user.' } do |member, options|
-        if member.notification_setting
-          ::NotificationSetting.levels[member.notification_setting.level]
-        end
+        documentation: {
+          type: 'Integer', nullable: true, desc: 'Notification level of the current user.'
+        } do |member, options|
+        ::NotificationSetting.levels[member.notification_setting.level] if member.notification_setting
       end
     end
   end

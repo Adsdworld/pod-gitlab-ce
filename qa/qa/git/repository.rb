@@ -146,9 +146,9 @@ module QA
         run_git("git merge #{branch}")
       end
 
-      def init_repository
+      def init_repository(sha256: Runtime::Env.use_sha256_repository_object_storage)
         cmd = "git init --initial-branch=#{default_branch}"
-        cmd += " --object-format=sha256" if Runtime::Env.use_sha256_repository_object_storage
+        cmd += " --object-format=sha256" if sha256
         run_git(cmd)
       end
 

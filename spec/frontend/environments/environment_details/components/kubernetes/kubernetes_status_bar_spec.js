@@ -126,47 +126,53 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_st
         expect(wrapper.emitted('error')).toEqual([[connectionStatusError]]);
       });
 
-      it.each([
+      describe.each([
         [connectionStatus.connected, 'not shown', false],
         [connectionStatus.connecting, 'shown', true],
         [connectionStatus.disconnected, 'shown', true],
-      ])(
-        'when connectionStatus is %s flux connection status badge is %s',
-        (status, condition, exists) => {
+      ])('when connectionStatus is %s', (status, condition, exists) => {
+        beforeEach(() => {
           createWrapper({
             fluxResourcePath: kustomizationResourcePath,
             connectionStatusValue: status,
           });
+        });
 
+        it(`flux connection status badge is ${condition}`, () => {
           expect(findFluxConnectionStatusBadge().exists()).toBe(exists);
-        },
-      );
+        });
+      });
     });
   });
 
   describe('health badge', () => {
-    it('shows loading icon when cluster health is not present', () => {
-      createWrapper();
+    describe('when cluster health is not present', () => {
+      beforeEach(() => {
+        createWrapper();
+      });
 
-      expect(findLoadingIcon().exists()).toBe(true);
+      it('shows loading icon', () => {
+        expect(findLoadingIcon().exists()).toBe(true);
+      });
     });
 
-    it.each([
+    describe.each([
       [CLUSTER_HEALTH_SUCCESS, 'success', 'status-success', 'Healthy'],
       [CLUSTER_HEALTH_ERROR, 'danger', 'status-alert', 'Unhealthy'],
       [CLUSTER_HEALTH_NEEDS_ATTENTION, 'warning', 'status-alert', 'Needs attention'],
       [CLUSTER_HEALTH_UNKNOWN, 'neutral', 'status-waiting', 'Unknown'],
-    ])(
-      'when clusterHealthStatus is %s shows health badge with variant %s, icon %s and text %s',
       // eslint-disable-next-line max-params
-      (status, variant, icon, text) => {
+    ])('when clusterHealthStatus is %s', (status, variant, icon, text) => {
+      beforeEach(() => {
         createWrapper({ clusterHealthStatus: status });
+      });
 
+      it(`shows health badge with variant ${variant}, icon ${icon} and text ${text}`, () => {
         expect(findLoadingIcon().exists()).toBe(false);
         expect(findHealthBadge().props()).toMatchObject({ variant, icon });
         expect(findHealthBadge().text()).toBe(text);
-      },
-    );
+      });
+    });
   });
 
   describe('sync badge', () => {
@@ -187,7 +193,7 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_st
     describe('when flux status data is provided', () => {
       const message = 'Message from Flux';
 
-      it.each`
+      describe.each`
         status       | type             | reason           | statusText       | statusPopover
         ${'True'}    | ${'Stalled'}     | ${''}            | ${'Stalled'}     | ${message}
         ${'True'}    | ${'Reconciling'} | ${''}            | ${'Reconciling'} | ${'Flux sync reconciling'}
@@ -196,23 +202,27 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_st
         ${'False'}   | ${'Ready'}       | ${''}            | ${'Failed'}      | ${message}
         ${'Unknown'} | ${'Ready'}       | ${''}            | ${'Unknown'}     | ${'Unable to detect state. How are states detected?'}
       `(
-        'renders sync status as $statusText when status is $status, type is $type, and reason is $reason',
+        'when status is $status, type is $type, and reason is $reason',
         ({ status, type, reason, statusText, statusPopover }) => {
-          createWrapper({
-            fluxResourceStatus: {
-              conditions: [
-                {
-                  status,
-                  type,
-                  reason,
-                  message,
-                },
-              ],
-            },
+          beforeEach(() => {
+            createWrapper({
+              fluxResourceStatus: {
+                conditions: [
+                  {
+                    status,
+                    type,
+                    reason,
+                    message,
+                  },
+                ],
+              },
+            });
           });
 
-          expect(findSyncBadge().text()).toContain(statusText);
-          expect(findPopover().text()).toBe(statusPopover);
+          it(`renders sync status as ${statusText}`, () => {
+            expect(findSyncBadge().text()).toContain(statusText);
+            expect(findPopover().text()).toBe(statusPopover);
+          });
         },
       );
 
@@ -224,13 +234,18 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_st
         expect(findSyncBadge().attributes('href')).toBe('#');
       });
 
-      it('emits `show-flux-resource-details` event when badge is clicked', () => {
-        createWrapper({
-          fluxResourceStatus: { conditions: [{ status: 'True', type: 'Ready' }] },
+      describe('when badge is clicked', () => {
+        beforeEach(() => {
+          createWrapper({
+            fluxResourceStatus: { conditions: [{ status: 'True', type: 'Ready' }] },
+          });
+
+          findSyncBadge().vm.$emit('click');
         });
 
-        findSyncBadge().vm.$emit('click');
-        expect(wrapper.emitted('show-flux-resource-details')).toBeDefined();
+        it('emits `show-flux-resource-details` event', () => {
+          expect(wrapper.emitted('show-flux-resource-details')).toBeDefined();
+        });
       });
 
       describe('when the status message is too long', () => {
@@ -267,9 +282,14 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_st
           expect(viewMoreButton().text()).toBe('View details.');
         });
 
-        it('emits `show-flux-resource-details` event with the status section specified when popover link is clicked', () => {
-          viewMoreButton().vm.$emit('click');
-          expect(wrapper.emitted('show-flux-resource-details')).toEqual([['status']]);
+        describe('when popover link is clicked', () => {
+          beforeEach(() => {
+            viewMoreButton().vm.$emit('click');
+          });
+
+          it('emits `show-flux-resource-details` event with the status section specified', () => {
+            expect(wrapper.emitted('show-flux-resource-details')).toEqual([['status']]);
+          });
         });
       });
     });

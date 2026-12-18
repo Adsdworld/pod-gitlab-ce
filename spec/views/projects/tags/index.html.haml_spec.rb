@@ -78,7 +78,7 @@ RSpec.describe 'projects/tags/index.html.haml', feature_category: :source_code_m
     it 'shows no build status or placeholder when no pipelines present' do
       render
 
-      expect(page.find('.content-list li', text: tag)).not_to have_css '[data-testid="status_success_borderless-icon"]'
+      expect(page.find('.content-list li', text: tag)).to have_no_testid('status_success_borderless-icon')
     end
 
     it 'shows no build status or placeholder when pipelines are private' do
@@ -87,7 +87,7 @@ RSpec.describe 'projects/tags/index.html.haml', feature_category: :source_code_m
 
       render
 
-      expect(page.find('.content-list li', text: tag)).not_to have_css '[data-testid="status_success_borderless-icon"]'
+      expect(page.find('.content-list li', text: tag)).to have_no_testid('status_success_borderless-icon')
     end
   end
 

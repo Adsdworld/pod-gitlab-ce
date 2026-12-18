@@ -230,7 +230,7 @@ RSpec.describe DropdownsHelper, feature_category: :design_system do
       it_behaves_like 'contains the content'
     end
 
-    context 'without a content class' do
+    context 'with a content class' do
       let(:content) { helper.dropdown_footer(add_content_class: true) { 'foo' } }
 
       it_behaves_like 'contains the content'

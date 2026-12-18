@@ -344,8 +344,8 @@ RSpec.describe AlertManagement::Alert, feature_category: :incident_management do
     it 'sets ended_at' do
       triggered_alert.resolved_at = resolve_time
 
-      expect(triggered_alert.ended_at).to eq(resolve_time)
-      expect(triggered_alert.resolved_at).to eq(resolve_time)
+      expect(triggered_alert.ended_at).to be_like_time(resolve_time)
+      expect(triggered_alert.resolved_at).to be_like_time(resolve_time)
     end
   end
 end

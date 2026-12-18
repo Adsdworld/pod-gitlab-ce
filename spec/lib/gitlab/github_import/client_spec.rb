@@ -127,6 +127,15 @@ RSpec.describe Gitlab::GithubImport::Client, feature_category: :importers do
     end
   end
 
+  describe '#milestone' do
+    it 'returns the details of a milestone' do
+      expect(client.octokit).to receive(:milestone).with('foo/bar', 999).and_return({ number: 999 })
+      expect(client).to receive(:with_rate_limit).and_yield
+
+      expect(client.milestone('foo/bar', 999)).to eq(number: 999)
+    end
+  end
+
   describe '#each_hook_delivery_page' do
     before do
       allow(client).to receive(:with_rate_limit).and_yield

@@ -367,6 +367,12 @@ RSpec.describe Gitlab::FileTypeDetection do
         expect(custom_class).to be_image
       end
 
+      it 'returns true for an avif image file' do
+        allow(custom_class).to receive(:filename).and_return('image.avif')
+
+        expect(custom_class).to be_image
+      end
+
       it 'returns false if file has a dangerous image extension' do
         allow(custom_class).to receive(:filename).and_return('unsanitized.svg')
 
@@ -487,6 +493,12 @@ RSpec.describe Gitlab::FileTypeDetection do
     describe '#embeddable?' do
       it 'returns true for an image file' do
         allow(custom_class).to receive(:filename).and_return('dk.png')
+
+        expect(custom_class).to be_embeddable
+      end
+
+      it 'returns true for an avif image file' do
+        allow(custom_class).to receive(:filename).and_return('image.avif')
 
         expect(custom_class).to be_embeddable
       end

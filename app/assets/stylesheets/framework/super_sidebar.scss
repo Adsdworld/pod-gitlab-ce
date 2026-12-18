@@ -61,10 +61,19 @@ $command-palette-spacing: px-to-rem(14px);
   }
 }
 
+@keyframes super-sidebar-expand-nowrap {
+  from,
+  to {
+    white-space: nowrap;
+  }
+}
+
 /**
  * Super sidebar
  */
 .super-sidebar {
+  // Shared with the loading placeholder. 1.75rem is GitLab UI's nav item min-width, which has no token.
+  --super-sidebar-icon-only-width: calc(1.75rem + 2 * var(--gl-spacing-scale-3));
   display: flex;
   flex-direction: column;
   position: relative;
@@ -85,9 +94,18 @@ $command-palette-spacing: px-to-rem(14px);
     @include media-breakpoint-up(xl) {
       width: $super-sidebar-width;
     }
+
+    @supports (width: calc-size(auto, size)) {
+      &.super-sidebar-toggled-manually {
+        // Duration matches the sidebar width transition in layout.scss.
+        animation: super-sidebar-expand-nowrap 0.25s;
+      }
+    }
   }
 
   &:is(.super-sidebar-is-icon-only) {
+    width: var(--super-sidebar-icon-only-width);
+
     // Stack section buttons above SVG polygon for clickable space
     // Only target top-level nav items, not those inside flyout menus
     > * .super-sidebar-nav-item:not(.nav-flyout-menu .super-sidebar-nav-item) {
@@ -127,7 +145,6 @@ $command-palette-spacing: px-to-rem(14px);
 
   &.super-sidebar-loading {
     position: static;
-    width: 0;
     transform: translate3d(-100%, 0, 0);
     transition: none;
 
@@ -138,14 +155,11 @@ $command-palette-spacing: px-to-rem(14px);
       transform: translate3d(0, 0, 0);
     }
 
-    &:not(.super-sidebar-is-icon-only) {
-      @include media-breakpoint-up(xl) {
-        width: $super-sidebar-width;
-      }
-    }
-
     &.super-sidebar-is-icon-only {
-      width: $gl-button-medium-size;
+      @include media-breakpoint-up(xl) {
+        // The server's collapsed class zeroes the margin the mounted rail has
+        margin-left: calc(-1 * var(--gl-spacing-scale-3));
+      }
     }
   }
 
@@ -160,6 +174,130 @@ $command-palette-spacing: px-to-rem(14px);
   #trial-status-sidebar-widget:hover {
     text-decoration: none;
     color: var(--gl-color-neutral-0);
+  }
+}
+
+// Spotlight hover (hide_unpinned_sidebar_items feature flag)
+// Registered so the per-frame position writes don't restyle the item's descendants.
+@property --super-sidebar-spotlight-x {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --super-sidebar-spotlight-y {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --super-sidebar-spotlight-glow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --super-sidebar-spotlight-level {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --super-sidebar-spotlight-press {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+// The glow follows the cursor, so reduced motion gets the plain hover rather than a static glow.
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .super-sidebar-spotlight {
+    --super-sidebar-spotlight-secondary: var(--gl-nav-item-selected-indicator-color);
+
+    @each $theme, $color in (neutral: purple, indigo: orange, blue: green, green: blue, red: orange, gray: purple) {
+      .ui-#{$theme} & {
+        --super-sidebar-spotlight-secondary: var(--gl-color-#{$color}-500);
+      }
+
+      .gl-dark.ui-#{$theme} & {
+        --super-sidebar-spotlight-secondary: var(--gl-color-#{$color}-300);
+      }
+    }
+
+    .gl-nav-item {
+      // No design tokens exist for these durations.
+      --super-sidebar-spotlight-level-transition: --super-sidebar-spotlight-level 140ms #{$gl-easing-out-cubic};
+      --super-sidebar-spotlight-shape: calc(150px + 50px * var(--super-sidebar-spotlight-press))
+        calc(64px + 20px * var(--super-sidebar-spotlight-press)) at var(--super-sidebar-spotlight-x)
+        var(--super-sidebar-spotlight-y);
+      --super-sidebar-spotlight-surface: transparent;
+      --super-sidebar-spotlight-strength: calc(
+        15% * var(--super-sidebar-spotlight-glow) *
+          (var(--super-sidebar-spotlight-level) + 0.8 * var(--super-sidebar-spotlight-press))
+      );
+      --super-sidebar-spotlight-press-transition: --super-sidebar-spotlight-press 260ms #{$gl-easing-out-cubic};
+      // The last layer clears the hover background under the glow, as deep as the glow is strong.
+      background-image:
+        radial-gradient(
+          var(--super-sidebar-spotlight-shape),
+          color-mix(in srgb, var(--gl-nav-item-selected-indicator-color) var(--super-sidebar-spotlight-strength), transparent),
+          color-mix(
+              in srgb,
+              var(--super-sidebar-spotlight-secondary) calc(0.5 * var(--super-sidebar-spotlight-strength)),
+              transparent
+            )
+            50%,
+          transparent 100%
+        ),
+        radial-gradient(
+          var(--super-sidebar-spotlight-shape),
+          color-mix(
+            in srgb,
+            var(--super-sidebar-spotlight-surface)
+              calc(100% - 70% * min(1, var(--super-sidebar-spotlight-level) + var(--super-sidebar-spotlight-press))),
+            transparent
+          ),
+          var(--super-sidebar-spotlight-surface) 100%
+        );
+      transition:
+        --super-sidebar-spotlight-glow 180ms $gl-easing-out-cubic,
+        var(--super-sidebar-spotlight-level-transition),
+        var(--super-sidebar-spotlight-press-transition);
+
+      .gl-dark & {
+        background-blend-mode: screen, normal;
+      }
+
+      // Keyboard focus keeps the standard focus ring and background, even under the cursor.
+      &:hover:not(:focus-visible) {
+        --super-sidebar-spotlight-glow: 1;
+        --super-sidebar-spotlight-surface: var(--gl-nav-item-background-color-hover);
+        background-color: transparent;
+        transition: var(--super-sidebar-spotlight-level-transition), var(--super-sidebar-spotlight-press-transition);
+
+        &:active {
+          --super-sidebar-spotlight-surface: var(--gl-nav-item-background-color-active);
+        }
+      }
+
+      &.selected:hover:not(:focus-visible) {
+        --super-sidebar-spotlight-surface: var(--gl-nav-item-selected-background-color-hover);
+
+        &:active {
+          --super-sidebar-spotlight-surface: var(--gl-nav-item-selected-background-color-active);
+        }
+      }
+
+      &:active {
+        --super-sidebar-spotlight-press: 1;
+        --super-sidebar-spotlight-press-transition: --super-sidebar-spotlight-press 60ms #{$gl-easing-out-cubic};
+      }
+
+      &.super-sidebar-spotlight-resting {
+        --super-sidebar-spotlight-level: 0.4;
+        --super-sidebar-spotlight-level-transition: --super-sidebar-spotlight-level 600ms ease-in-out;
+      }
+    }
   }
 }
 
@@ -229,6 +367,10 @@ $command-palette-spacing: px-to-rem(14px);
  */
 .feature-library-modal {
   &.gl-modal .modal-dialog {
+    width: calc(100% - #{2 * $gl-padding});
+    max-width: px-to-rem(1120px);
+    margin-left: auto;
+    margin-right: auto;
     align-items: flex-start;
     margin-top: 5vh;
     min-height: 0;
@@ -247,23 +389,35 @@ $command-palette-spacing: px-to-rem(14px);
     }
   }
 
+  .gl-search-box-by-type-input.gl-form-input {
+    @apply gl-h-8;
+  }
+
+  .feature-library-pinned-icon {
+    color: var(--gl-nav-item-selected-indicator-color);
+    background-color: color-mix(in srgb, var(--gl-nav-item-selected-indicator-color) 16%, transparent);
+  }
+
   .feature-library-scroll-area {
     // Keeps the modal from collapsing on empty results, while staying small
     // enough not to overflow short viewports.
     min-height: min(20rem, 40vh);
   }
 
-  // Let the scroll area (and its top/bottom scrim gradients) bleed to the
-  // modal body edges by cancelling the body's horizontal padding, then
-  // re-inset the actual content so it stays aligned with the search box.
-  .feature-library-scroll-bleed {
-    margin-left: -$gl-padding;
-    margin-right: -$gl-padding;
+  .feature-library-explore-card {
+    background-image: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--feature-library-explore-card-gradient-start, transparent) 20%, transparent),
+      transparent
+    );
   }
 
-  .feature-library-scroll-inset {
-    padding-left: $gl-padding;
-    padding-right: $gl-padding;
+  .feature-library-explore-card-premium {
+    --feature-library-explore-card-gradient-start: var(--gl-color-brand-orange-02p);
+  }
+
+  .feature-library-explore-card-ultimate {
+    --feature-library-explore-card-gradient-start: var(--gl-color-brand-purple-02p);
   }
 }
 
@@ -380,6 +534,7 @@ $command-palette-spacing: px-to-rem(14px);
  */
 .transition-opacity-on-hover--context {
   .transition-opacity-on-hover--target {
+    @include gl-prefers-reduced-motion-transition;
     @apply gl-transition-opacity;
     @apply gl-duration-fast;
     @apply gl-ease-linear;
@@ -474,20 +629,12 @@ $command-palette-spacing: px-to-rem(14px);
 // Tweaks to the dropdown styles width to match the
 // dropdown width
 .super-sidebar-org-switcher-dropdown .gl-new-dropdown-panel,
-.super-sidebar-mr-menu-dropdown .gl-new-dropdown-panel,
 .super-sidebar-new-menu-dropdown .gl-new-dropdown-panel,
 .super-sidebar-user-dropdown .gl-new-dropdown-panel,
 .super-sidebar-help-center-dropdown .gl-new-dropdown-panel,
 .super-sidebar-settings-dropdown .gl-new-dropdown-panel {
   @apply gl-min-w-28 #{!important};
   @apply gl-w-28 #{!important};
-}
-
-// Keep the selected background on the settings toggle but drop the edge
-// indicator bar, which reads as clutter on this always-present control.
-// Applies to both the header and footer placements of the disclosure.
-.super-sidebar-settings-dropdown .gl-nav-item.selected::before {
-  @apply gl-hidden;
 }
 
 .custom-gradient-progress .gl-progress {
@@ -527,6 +674,12 @@ $command-palette-spacing: px-to-rem(14px);
       @starting-style {
         opacity: 0;
       }
+    }
+
+    // Under Vue 3, GlCollapse hides its content for a frame as it starts
+    // collapsing, which replays the entrance above. Expanding keeps it.
+    .collapsing.v-leave-from :is(.nav-item-link-label, .nav-item-link-badge) {
+      transition: none;
     }
   }
 }

@@ -135,6 +135,90 @@ which user and subject. For example, you can see in the last line that
 the rule was activated because the user `sidneyjones` had the Reporter role on
 `Project/4`.
 
+To debug an ability as `Ability.allowed?` checks it, use `Ability.debug` instead.
+It includes the output of `policy.debug`, and ignores the request store policy cache
+unless you pass `cache: true`. For example:
+
+```ruby
+Ability.debug(user, :read_group, group)
+```
+
+In a Rails console, wrap `Ability.debug` calls in `Ability.debug_context`.
+If no request store is active, the context starts one for the block and clears it afterwards.
+If one is already active, for example after `RequestStore.begin!`, the context keeps it.
+In that case, the context removes only the policy cache and admin mode entries. Other entries,
+such as a composite identity link, stay in the request store after the block.
+`Ability.debug_context` raises an error outside a Rails console. Contexts cannot be nested.
+
+In a Rails console, administrators are always in admin mode, because
+`Gitlab::Auth::CurrentUserMode` treats the console as a privileged runtime. A check can therefore
+pass in the console that a server denies when admin mode is turned on in the application
+settings. To debug as the server does, pass `admin_mode_required: true`. In the block,
+`Gitlab::CurrentSettings.admin_mode` returns the value you pass for all code in the block. The
+context uses a read-only copy of the settings, so the real settings are not changed.
+`Ability.debug` calls in the block treat administrators as not in admin mode, unless you pass
+them in `admin_mode`:
+
+```ruby
+Ability.debug_context(admin_mode_required: true) do
+  Ability.debug(admin, :admin_all_resources)
+end
+
+Ability.debug_context(admin_mode_required: true, admin_mode: admin) do
+  Ability.debug(admin, :admin_all_resources)
+end
+```
+
+To compare users in the same state, make several `Ability.debug` calls in one context.
+Only the users in `admin_mode`, one user or an array, are in admin mode:
+
+```ruby
+Ability.debug_context(admin_mode_required: true, admin_mode: admin) do
+  Ability.debug(admin, :admin_all_resources)
+  Ability.debug(other_admin, :admin_all_resources)
+  Ability.debug(user, :admin_all_resources)
+end
+```
+
+Each `Ability.debug` call in a context starts with a line that shows the state it ran in:
+
+```plaintext
+######## Ability debug context: admin_mode_required=on, admin_mode=[@sidneyjones] ########
+DeclarativePolicy: admin_all_resources (@sidneyjones : :global)
++ [0] enable when admin ((@sidneyjones : :global))
+=> allowed
+```
+
+A composite identity link exists only for the duration of a request. To debug a service account
+that has composite identity enforced, create the link in the same context as the
+`Ability.debug` call. Without it, `Ability.debug` reports that there is no user to check as:
+
+```ruby
+Ability.debug_context do
+  Gitlab::Auth::Identity.link_from_scoped_user(service_account, scoped_user)
+  Ability.debug(service_account, :read_group, group)
+end
+```
+
+`Ability.debug` also prints a separate section between `########` banner lines. Each line
+in this section has a `{tag}` label instead of a `[score]`. If the user does not have composite
+identity enforced, the section says that the check was skipped. Otherwise, it shows how the
+user to check was found, followed by the policy output for that user:
+
+```plaintext
+######## Ability composite identity check ########
++ {enforced} composite_identity_enforced? (@sidneyjones)
+  {identity} @sidneyjones is a service account: finding its scoped user
++ {linked} identity link found in the request store
++ {valid} linked, and the scoped user is not itself composite
++ {resolved} checking as @zhangwei
+DeclarativePolicy: read_group (@zhangwei : Group/4)
++ [16] enable when role_enables_read_group ((@zhangwei : Group/4))
+=> allowed
++ {result} composite identity check passed
+######## end Ability composite identity check ########
+```
+
 When a policy is asked whether a particular ability is allowed
 (`policy.allowed?(:some_ability)`), it does not necessarily have to
 compute all the conditions on the policy. First, only the rules relevant

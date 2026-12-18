@@ -66,6 +66,59 @@ RSpec.describe 'Sessions', feature_category: :system_access do
     end
   end
 
+  context 'when the sign-in page shows a provider with an iam_ partner', :aggregate_failures do
+    let(:counter) { instance_double(Prometheus::Client::Counter, increment: nil) }
+
+    before do
+      stub_feature_flags(iam_federated_login: true, federated_oidc_rollout_github: false)
+      stub_omniauth_setting(enabled: true, providers: [
+        Gitlab::Configs.build_options(name: 'github'),
+        Gitlab::Configs.build_options(name: 'iam_github')
+      ])
+      allow(Devise).to receive(:omniauth_providers).and_return([:github, :iam_github])
+      allow(Gitlab::Metrics).to receive(:counter).and_call_original
+      allow(Gitlab::Metrics).to receive(:counter)
+        .with(:gitlab_sign_in_page_provider_buttons_total, anything, anything)
+        .and_return(counter)
+    end
+
+    def expect_one_button_counted(flow:)
+      expect(counter).to have_received(:increment).once
+      expect(counter).to have_received(:increment).with(sign_in_page: 'sign_in', provider: 'github', flow: flow)
+    end
+
+    it 'counts the button shown once, labelled as the regular page' do
+      get new_user_session_path
+
+      expect_one_button_counted(flow: 'direct')
+    end
+
+    it 'counts github as federated when its rollout flag is on' do
+      stub_feature_flags(federated_oidc_rollout_github: true)
+      allow_next_instance_of(ActionDispatch::Routing::RoutesProxy) do |instance|
+        allow(instance).to receive(:user_iam_github_omniauth_authorize_path)
+          .and_return('/users/auth/iam_github')
+      end
+
+      get new_user_session_path
+
+      expect_one_button_counted(flow: 'federated')
+    end
+
+    it 'counts the page that a failed reCAPTCHA re-renders' do
+      stub_application_setting(recaptcha_enabled: true)
+      # Without this, `verify_recaptcha` returns true in the test environment
+      allow(Recaptcha.configuration).to receive(:skip_verify_env).and_return([])
+
+      post user_session_path,
+        params: { user: { login: user.username, password: user.password } },
+        headers: { SessionsController::CAPTCHA_HEADER => '1' }
+
+      expect(response.body).to include(_('There was an error with the reCAPTCHA. Please solve the reCAPTCHA again.'))
+      expect_one_button_counted(flow: 'direct')
+    end
+  end
+
   context 'when user has pending invitations' do
     it 'accepts the invitations and stores a user location' do
       create(:group_member, :invited, invite_email: user.email)
@@ -154,6 +207,84 @@ RSpec.describe 'Sessions', feature_category: :system_access do
 
       follow_redirect!
       expect(response).to redirect_to(profile_two_factor_auth_path)
+    end
+  end
+
+  context 'when a remembered user whose session expired visits sign-in with redirect_to_referer' do
+    let_it_be(:project) { create(:project, :public) }
+
+    before do
+      stub_application_setting(remember_me_enabled: true)
+    end
+
+    it 'signs them back in via remember_user_token and redirects to the referer', :aggregate_failures do
+      post user_session_path, params: {
+        user: { login: user.username, password: user.password, remember_me: '1' }
+      }
+      expect(cookies['remember_user_token']).to be_present
+
+      cookies.delete(Rails.application.config.session_options[:key])
+      expect(cookies['remember_user_token']).to be_present
+
+      get new_user_session_path(redirect_to_referer: 'yes'),
+        headers: { 'HTTP_REFERER' => "http://#{host}#{project_path(project)}" }
+
+      expect(response).to redirect_to(project_url(project, host: host))
+    end
+  end
+
+  context 'when an already-signed-in user visits sign-in route variants' do
+    before do
+      login_as(user)
+    end
+
+    it 'redirects /users/sign_in/ to root_path without looping' do
+      get '/users/sign_in/'
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    it 'redirects /users/sign_in.html to root_path without looping' do
+      get '/users/sign_in.html'
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    it 'ignores the sign-in path referer when redirect_to_referer is yes' do
+      get new_user_session_path(redirect_to_referer: 'yes'),
+        headers: { 'HTTP_REFERER' => "http://#{host}#{new_user_session_path}" }
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    it 'redirects to root_path without looping when referer is a sign-in route variant', :aggregate_failures do
+      get new_user_session_path(redirect_to_referer: 'yes'),
+        headers: { 'HTTP_REFERER' => "http://#{host}/users/sign_in.html" }
+
+      expect(response).to redirect_to("http://#{host}/users/sign_in.html")
+
+      follow_redirect!
+      expect(response).to redirect_to(root_path)
+    end
+  end
+
+  context 'when referer is malformed with redirect_to_referer' do
+    let(:malformed_referer) { "http://#{host}/invalid referer" }
+
+    it 'renders the sign-in page for an unauthenticated user' do
+      get new_user_session_path(redirect_to_referer: 'yes'),
+        headers: { 'HTTP_REFERER' => malformed_referer }
+
+      expect(response).to have_gitlab_http_status(:ok)
+    end
+
+    it 'redirects an already-signed-in user to root_path' do
+      login_as(user)
+
+      get new_user_session_path(redirect_to_referer: 'yes'),
+        headers: { 'HTTP_REFERER' => malformed_referer }
+
+      expect(response).to redirect_to(root_path)
     end
   end
 
@@ -294,13 +425,22 @@ RSpec.describe 'Sessions', feature_category: :system_access do
           expect(request.session[:login_challenge]).to be_nil
         end
 
+        it 'accepts the challenge when an old identity link page is the return path' do
+          get new_user_settings_identities_path(state: SecureRandom.uuid)
+          expect(request.session[:user_return_to]).to start_with(new_user_settings_identities_path)
+
+          sign_in_within_iam_challenge_flow
+
+          expect(response).to redirect_to(iam_redirect_url)
+        end
+
         it 'passes the stored client_id to the accept service and clears it', :aggregate_failures do
           service = instance_double(
             Authn::IamService::AcceptLoginChallengeService,
             execute: ServiceResponse.success(payload: { redirect_to: iam_redirect_url })
           )
           expect(Authn::IamService::AcceptLoginChallengeService).to receive(:new)
-            .with(challenge: valid_challenge, user: user, client_id: 'test-app').and_return(service)
+            .with(challenge: valid_challenge, user: user, client_id: 'test-app', signed_in_at: nil).and_return(service)
 
           get new_user_session_path, params: { login_challenge: valid_challenge, client_id: 'test-app' }
           post user_session_path, params: { user: { login: user.username, password: user.password } }
@@ -458,7 +598,7 @@ RSpec.describe 'Sessions', feature_category: :system_access do
 
           expect(response).to redirect_to(iam_redirect_url)
           expect(Authn::IamService::AcceptLoginChallengeService).to have_received(:new)
-            .with(challenge: valid_challenge, user: user, client_id: 'test-app').twice
+            .with(challenge: valid_challenge, user: user, client_id: 'test-app', signed_in_at: nil).twice
         end
 
         it 'checks the first sign-in for an unknown device' do

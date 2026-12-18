@@ -298,7 +298,7 @@ RSpec.describe Gitlab::Database::Reindexing, feature_category: :database, time_t
   end
 
   describe '.minimum_index_size!' do
-    let(:current_application_settings) { Gitlab::CurrentSettings.current_application_settings }
+    let(:current_application_settings) { Gitlab::CurrentSettings.writable_application_settings }
     let(:bytes) { 2.gigabytes }
 
     subject(:minimum_index_size) { described_class.minimum_index_size!(bytes) }
@@ -308,10 +308,31 @@ RSpec.describe Gitlab::Database::Reindexing, feature_category: :database, time_t
 
       expect(current_application_settings.database_reindexing['reindexing_minimum_index_size']).to be(bytes)
     end
+
+    context 'when another reindexing setting was saved after the settings were cached', :request_store do
+      before do
+        stub_env('IN_MEMORY_APPLICATION_SETTINGS', 'false')
+        create(:application_setting)
+        Gitlab::CurrentSettings.expire_current_application_settings
+        current_application_settings
+        ApplicationSetting.current_without_cache.update!(
+          database_reindexing: { 'reindexing_minimum_relative_bloat_size' => 0.5 }
+        )
+      end
+
+      it 'keeps the newer saved value' do
+        minimum_index_size
+
+        expect(ApplicationSetting.current_without_cache.database_reindexing).to include(
+          'reindexing_minimum_index_size' => bytes,
+          'reindexing_minimum_relative_bloat_size' => 0.5
+        )
+      end
+    end
   end
 
   describe '.minimum_relative_bloat_size!' do
-    let(:current_application_settings) { Gitlab::CurrentSettings.current_application_settings }
+    let(:current_application_settings) { Gitlab::CurrentSettings.writable_application_settings }
     let(:threshold) { 0.3 }
 
     subject(:minimum_relative_bloat_size) { described_class.minimum_relative_bloat_size!(threshold) }

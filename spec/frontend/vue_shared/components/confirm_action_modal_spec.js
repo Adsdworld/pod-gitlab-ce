@@ -48,17 +48,21 @@ describe('Confirm action modal', () => {
       expect(findModal().text()).toContain('Do you really want to delete?');
     });
 
-    it.each`
+    describe.each`
       action                                 | trigger
       ${'cancel button is clicked'}          | ${'cancel'}
       ${'escape key is pressed'}             | ${'esc'}
       ${'backdrop was clicked'}              | ${'backdrop'}
       ${'X icon in the header is clicked'}   | ${'headerclose'}
       ${'closed by calling hide() function'} | ${null}
-    `('closes the modal when $action', ({ trigger }) => {
-      findModal().vm.$emit('hide', { trigger, preventDefault });
-      // Check that the modal was not prevented from closing.
-      expect(preventDefault).not.toHaveBeenCalled();
+    `('when $action', ({ trigger }) => {
+      beforeEach(() => {
+        findModal().vm.$emit('hide', { trigger, preventDefault });
+      });
+
+      it('closes the modal', () => {
+        expect(preventDefault).not.toHaveBeenCalled();
+      });
     });
 
     describe('OK button', () => {

@@ -47,10 +47,9 @@ module Autocomplete
     private
 
     def author
-      strong_memoize(:author) do
-        User.find_by_id(author_id)
-      end
+      User.find_by_id(author_id)
     end
+    strong_memoize_attr :author
 
     # Returns the users based on the input parameters, as an Array.
     #

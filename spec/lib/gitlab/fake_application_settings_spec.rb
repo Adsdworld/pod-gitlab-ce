@@ -39,5 +39,29 @@ RSpec.describe Gitlab::FakeApplicationSettings do
     expect(setting.test?).to eq(123)
   end
 
+  context 'when initialized with string keys' do
+    let(:setting) do
+      described_class.new(
+        defaults.merge(
+          'foobar' => 'overridden',
+          'home_page_url' => 'https://example.com',
+          'signup_enabled' => false,
+          'string_only_flag' => true
+        )
+      )
+    end
+
+    it 'normalizes keys to symbols, the later key winning on a collision', :aggregate_failures do
+      expect(setting.foobar).to eq('overridden')
+      expect(setting.home_page_url).to eq('https://example.com')
+      expect(setting.read_attribute(:home_page_url)).to eq('https://example.com')
+      expect(setting.read_attribute('home_page_url')).to eq('https://example.com')
+      expect(setting.has_attribute?(:home_page_url)).to be(true)
+      expect(setting.signup_enabled).to be(false)
+      expect(setting.signup_enabled?).to be(false)
+      expect(setting.string_only_flag?).to be(true)
+    end
+  end
+
   it_behaves_like 'application settings examples'
 end

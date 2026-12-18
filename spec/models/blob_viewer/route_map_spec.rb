@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe BlobViewer::RouteMap do
+RSpec.describe BlobViewer::RouteMap, feature_category: :review_apps do
   include FakeBlobHelpers
 
   let(:project) { build_stubbed(:project) }

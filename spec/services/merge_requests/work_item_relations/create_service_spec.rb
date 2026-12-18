@@ -7,7 +7,7 @@ RSpec.describe MergeRequests::WorkItemRelations::CreateService, feature_category
   let(:target_work_items) { [work_item] }
   let(:link_type) { :related }
   let_it_be(:user) { create(:user, developer_of: project) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
   let_it_be(:work_item) { create(:work_item, :issue, project: project) }
   let_it_be(:other_work_item) { create(:work_item, :issue, project: project) }
 

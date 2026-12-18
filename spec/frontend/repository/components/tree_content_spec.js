@@ -74,7 +74,7 @@ describe('Repository table component', () => {
         sync: true,
       });
       expect(performanceMarkAndMeasure).not.toHaveBeenCalledWith(
-        expect.objectContaining({ measures: expect.any(Array) }),
+        expect.objectContaining({ mark: 'repository-tree-first-row-rendered' }),
       );
 
       findFileTable().vm.$emit('row-rendered');
@@ -96,7 +96,8 @@ describe('Repository table component', () => {
       findFileTable().vm.$emit('row-rendered');
       findFileTable().vm.$emit('row-rendered');
 
-      expect(performanceMarkAndMeasure).toHaveBeenCalledTimes(1);
+      const marks = performanceMarkAndMeasure.mock.calls.map(([call]) => call.mark);
+      expect(marks.filter((mark) => mark === 'repository-tree-first-row-rendered')).toHaveLength(1);
     });
 
     it('starts a fresh timing when recreated for another path', async () => {
@@ -112,6 +113,7 @@ describe('Repository table component', () => {
       await waitForPromises();
       expect(performance.clearMarks).toHaveBeenCalledWith('repository-tree-load-start');
       expect(performance.clearMarks).toHaveBeenCalledWith('repository-tree-first-row-rendered');
+      expect(performance.clearMarks).toHaveBeenCalledWith('repository-tree-all-rows-rendered');
       expect(performanceMarkAndMeasure).toHaveBeenCalledWith({
         mark: 'repository-tree-load-start',
         sync: true,
@@ -123,6 +125,157 @@ describe('Repository table component', () => {
           measures: expect.any(Array),
         }),
       );
+    });
+  });
+
+  describe('full list timing', () => {
+    const allRowsMeasure = {
+      mark: 'repository-tree-all-rows-rendered',
+      measures: [{ name: 'Repository File List: All rows', start: 'repository-tree-load-start' }],
+      sync: true,
+    };
+    const allRowsCalls = () =>
+      performanceMarkAndMeasure.mock.calls.filter(
+        ([{ mark }]) => mark === 'repository-tree-all-rows-rendered',
+      );
+
+    afterEach(() => {
+      performanceMarkAndMeasure.mockReset();
+    });
+
+    it('measures all rows after the first row renders when fetching finishes first', async () => {
+      createComponent();
+      await waitForPromises();
+
+      expect(allRowsCalls()).toHaveLength(0);
+
+      findFileTable().vm.$emit('row-rendered');
+
+      expect(performanceMarkAndMeasure.mock.calls.slice(-2).map(([call]) => call.mark)).toEqual([
+        'repository-tree-first-row-rendered',
+        'repository-tree-all-rows-rendered',
+      ]);
+    });
+
+    it('measures after the last automatic fetch renders its entries', async () => {
+      let resolveLastPage;
+      const lastPage = new Promise((resolve) => {
+        resolveLastPage = resolve;
+      });
+      const responseHandler = jest
+        .fn()
+        .mockResolvedValueOnce(paginatedTreeResponseFactory({ hasNextPage: true }))
+        .mockReturnValueOnce(lastPage);
+      const renderedEntries = [];
+      performanceMarkAndMeasure.mockImplementation(({ mark }) => {
+        if (mark !== 'repository-tree-all-rows-rendered') return;
+        const { trees, submodules, blobs } = findFileTable().props('entries');
+        renderedEntries.push(trees.length + submodules.length + blobs.length);
+      });
+
+      createComponent({ responseHandler });
+      await waitForPromises();
+      findFileTable().vm.$emit('row-rendered');
+      expect(allRowsCalls()).toHaveLength(0);
+
+      resolveLastPage(paginatedTreeResponseFactory());
+      await waitForPromises();
+
+      expect(responseHandler).toHaveBeenCalledTimes(2);
+      expect(allRowsCalls()).toEqual([[allRowsMeasure]]);
+      expect(renderedEntries).toEqual([12]);
+    });
+
+    describe('when the page limit stops fetching', () => {
+      let responseHandler;
+
+      beforeEach(async () => {
+        responseHandler = jest
+          .fn()
+          .mockResolvedValue(
+            paginatedTreeResponseFactory({ numberOfBlobs: TREE_PAGE_LIMIT, hasNextPage: true }),
+          );
+        createComponent({ responseHandler });
+        await waitForPromises();
+        findFileTable().vm.$emit('row-rendered');
+      });
+
+      it('measures the rows loaded so far', () => {
+        expect(findFileTable().props('hasMore')).toBe(true);
+        expect(allRowsCalls()).toEqual([[allRowsMeasure]]);
+      });
+
+      it('leaves out rows loaded with "Show more"', async () => {
+        findFileTable().vm.$emit('show-more');
+        await waitForPromises();
+
+        expect(responseHandler).toHaveBeenCalledTimes(2);
+        expect(allRowsCalls()).toHaveLength(1);
+      });
+    });
+
+    it('measures an empty list after the last fetch', async () => {
+      const responseHandler = jest
+        .fn()
+        .mockResolvedValue(paginatedTreeResponseFactory({ numberOfBlobs: 0, numberOfTrees: 0 }));
+      createComponent({ responseHandler });
+      await waitForPromises();
+
+      expect(allRowsCalls()).toEqual([[allRowsMeasure]]);
+    });
+
+    describe('when fetching fails', () => {
+      beforeEach(async () => {
+        createComponent({ responseHandler: jest.fn().mockRejectedValue('Error') });
+        await waitForPromises();
+      });
+
+      it('does not measure', () => {
+        expect(allRowsCalls()).toHaveLength(0);
+      });
+    });
+
+    it.each([false, true])(
+      'ignores a destroyed folder response when hasNextPage is %s',
+      async (hasNextPage) => {
+        let resolveOldFolder;
+        const responseHandler = jest
+          .fn()
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              resolveOldFolder = resolve;
+            }),
+          )
+          .mockResolvedValue(paginatedTreeResponseFactory());
+        createComponent({ path: 'old-folder', responseHandler });
+        await waitForPromises();
+        const oldFolder = wrapper.vm;
+        wrapper.destroy();
+
+        createComponent({ path: 'new-folder' });
+        await waitForPromises();
+        performanceMarkAndMeasure.mockClear();
+
+        resolveOldFolder(paginatedTreeResponseFactory({ hasNextPage }));
+        await waitForPromises();
+
+        expect(oldFolder.entries).toEqual({ trees: [], submodules: [], blobs: [] });
+        expect(responseHandler).toHaveBeenCalledTimes(1);
+        expect(allRowsCalls()).toHaveLength(0);
+      },
+    );
+
+    it('ignores a render callback queued before the folder was destroyed', async () => {
+      createComponent();
+      await nextTick();
+
+      wrapper.vm.recordAllRowsRendered();
+      wrapper.destroy();
+      performanceMarkAndMeasure.mockClear();
+
+      await waitForPromises();
+
+      expect(allRowsCalls()).toHaveLength(0);
     });
   });
 

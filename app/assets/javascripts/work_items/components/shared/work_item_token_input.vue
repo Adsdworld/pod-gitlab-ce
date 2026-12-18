@@ -1,6 +1,6 @@
 <script>
 import { GlTokenSelector, GlAlert } from '@gitlab/ui';
-import { debounce, escape } from 'lodash-es';
+import { debounce, escape, uniqueId } from 'lodash-es';
 
 import { isNumeric } from '~/lib/utils/number_utils';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
@@ -57,6 +57,11 @@ export default {
       type: Boolean,
       required: false,
       default: false,
+    },
+    selectionError: {
+      type: String,
+      required: false,
+      default: null,
     },
   },
   emits: ['input', 'searching'],
@@ -126,9 +131,7 @@ export default {
       searchTerm: '',
       searchStarted: false,
       error: '',
-      textInputAttrs: {
-        class: '!gl-min-w-fit',
-      },
+      selectionErrorId: uniqueId('work-item-selection-error-'),
     };
   },
   computed: {
@@ -152,8 +155,14 @@ export default {
         this.$apollo.queries.workItemsByReference.loading
       );
     },
-    tokenSelectorContainerClass() {
-      return !this.areWorkItemsToAddValid ? '!gl-shadow-inner-1-red-500' : '';
+    selectionState() {
+      return !this.areWorkItemsToAddValid || this.selectionError ? false : null;
+    },
+    textInputAttrs() {
+      return {
+        class: '!gl-min-w-fit',
+        'aria-describedby': this.selectionError ? this.selectionErrorId : undefined,
+      };
     },
     queryVariables() {
       const variables = {
@@ -243,7 +252,7 @@ export default {
       :loading="isLoading"
       :placeholder="s__('WorkItem|Search existing items or enter an item\'s URL or reference ID')"
       menu-class="gl-dropdown-menu-wide dropdown-reduced-height !gl-min-h-7"
-      :container-class="tokenSelectorContainerClass"
+      :state="selectionState"
       data-testid="work-item-token-select-input"
       :text-input-attrs="textInputAttrs"
       @text-input="debouncedSearchKeyUpdate"
@@ -277,5 +286,15 @@ export default {
         }}</span>
       </template>
     </gl-token-selector>
+    <div
+      :id="selectionErrorId"
+      role="alert"
+      aria-atomic="true"
+      class="gl-text-danger"
+      :class="{ 'gl-mt-2': selectionError }"
+      data-testid="work-item-selection-error"
+    >
+      {{ selectionError }}
+    </div>
   </div>
 </template>

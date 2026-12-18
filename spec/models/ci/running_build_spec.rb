@@ -10,6 +10,13 @@ RSpec.describe Ci::RunningBuild, feature_category: :continuous_integration do
   let(:runner) { create(:ci_runner, :instance_type) }
   let(:build) { create(:ci_build, :running, runner: runner, pipeline: pipeline) }
 
+  describe 'associations' do
+    it 'belongs to a build through composite keys' do
+      is_expected.to belong_to(:build).class_name('Ci::Build')
+        .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+  end
+
   describe '.upsert_build!' do
     subject(:upsert_build) { described_class.upsert_build!(build) }
 

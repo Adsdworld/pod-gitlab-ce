@@ -4,18 +4,12 @@ require 'spec_helper'
 
 RSpec.describe Admin::PlanLimits::UpdateService, feature_category: :consumables_cost_management do
   let_it_be(:user) { create(:admin) }
-  let_it_be(:plan) { create(:plan, name: 'free') }
-  # `freeze: false` is required in this spec: one or more `let_it_be` subjects
-  # cannot be frozen by default (deep_freeze traversal failure, a non-AR
-  # subject, or an in-memory mutation that survives reload/refind). Do not
-  # drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
-  # (see gitlab-org/gitlab#602925).
-  let_it_be(:limits, freeze: false) { plan.actual_limits }
-  # `freeze: false` is kept here because this `let_it_be` subject is not an
-  # ActiveRecord record, so freezing gives no cross-example isolation benefit
-  # and `let_it_be_with_reload`/`refind` are no-ops on it. Keep as-is (see
-  # gitlab-org/gitlab#602925).
-  let_it_be(:params, freeze: false) do
+  # The service updates `plan.actual_limits` in memory. Reload the plan so that
+  # the limits and their history from one example do not leak into the next.
+  let_it_be_with_reload(:plan) { create(:plan, name: 'free') }
+  let(:limits) { plan.actual_limits }
+
+  let(:params) do
     {
       ci_pipeline_size: 101,
       ci_active_jobs: 102,
@@ -56,7 +50,7 @@ RSpec.describe Admin::PlanLimits::UpdateService, feature_category: :consumables_
         end
       end
 
-      it 'logs the allowed attributes only', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/436572' do
+      it 'logs the allowed attributes only' do
         update_plan_limits
 
         expect(limits.limits_history).to eq(

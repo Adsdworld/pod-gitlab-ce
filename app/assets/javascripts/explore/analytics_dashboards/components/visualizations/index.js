@@ -1,3 +1,4 @@
+import { defineAsyncComponent } from 'vue';
 /**
  * Registers FOSS-resolvable visualizations.
  *
@@ -8,9 +9,9 @@
  */
 
 export default {
-  AreaChart: () => import('./area_chart.vue'),
-  DataTable: () => import('./data_table/data_table.vue'),
-  Glql: () => import('./glql.vue'),
-  LineChart: () => import('./line_chart.vue'),
-  SingleStat: () => import('./single_stat.vue'),
+  AreaChart: defineAsyncComponent(() => import('./area_chart.vue')),
+  DataTable: defineAsyncComponent(() => import('./data_table/data_table.vue')),
+  Glql: defineAsyncComponent(() => import('./glql.vue')),
+  LineChart: defineAsyncComponent(() => import('./line_chart.vue')),
+  SingleStat: defineAsyncComponent(() => import('./single_stat.vue')),
 };

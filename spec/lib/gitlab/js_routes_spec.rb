@@ -3,6 +3,16 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::JsRoutes, feature_category: :tooling do
+  describe '.match_ci_env!' do
+    it 'warns and exits when FOSS_ONLY is enabled' do
+      stub_env('FOSS_ONLY' => 'true')
+
+      expect { described_class.match_ci_env!('gitlab:js:routes') }
+        .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        .and output(/cannot run with FOSS_ONLY=true/).to_stderr
+    end
+  end
+
   describe '.generate!' do
     let_it_be(:expected_base_path) do
       Rails.root.join('app/assets/javascripts/lib/utils/path_helpers')
@@ -21,6 +31,7 @@ RSpec.describe Gitlab::JsRoutes, feature_category: :tooling do
         expect(file_contents).to include("const isOptionsObject")
         expect(file_contents).to include("export const resolveOrganizationScope")
         expect(file_contents).to include("export const splitProjectFullPath")
+        expect(file_contents).to include("export const withProjectFullPath")
       end
 
       it 'outputs core.js file' do
@@ -40,23 +51,15 @@ RSpec.describe Gitlab::JsRoutes, feature_category: :tooling do
           file_contents = File.read(file_path)
           expect(file_contents).to include("import { __jsr } from '~/lib/utils/path_helpers/core';")
           expect(file_contents).to include(
-            "import { splitProjectFullPath } from '~/lib/utils/path_helpers/utils';"
+            "import { withProjectFullPath } from '~/lib/utils/path_helpers/utils';"
           )
           expect(file_contents).not_to include('resolveOrganizationScope')
+          expect(file_contents).not_to include('splitProjectFullPath')
           expect(file_contents).not_to include('_organizationNamespaceProject')
-          expect(file_contents).to include(
-            "export const projectPreviewMarkdownPath = /*#__PURE__*/ (projectFullPath, ...args) => {"
-          )
-          expect(file_contents).to include(
-            "const _namespaceProjectPreviewMarkdownPath = /*#__PURE__*/ __jsr.r("
-          )
-          expect(file_contents).to include(
-            <<-JS
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPreviewMarkdownPath(namespacePath, projectPath, ...args);
-            JS
-          )
+          expect(file_contents).to include(<<~JS.chomp)
+            export const projectPreviewMarkdownPath = /*#__PURE__*/ withProjectFullPath(
+              () => /*#__PURE__*/ __jsr.r(
+          JS
         end
 
         it 'generates group path helpers as unscoped' do
@@ -134,7 +137,7 @@ RSpec.describe Gitlab::JsRoutes, feature_category: :tooling do
           file_contents = File.read(file_path)
           expect(file_contents).to include("import { __jsr } from '~/lib/utils/path_helpers/core';")
           expect(file_contents).not_to include('resolveOrganizationScope')
-          expect(file_contents).not_to include('splitProjectFullPath')
+          expect(file_contents).not_to include('withProjectFullPath')
           expect(file_contents).to include(
             "export const organizationPath = /*#__PURE__*/ __jsr.r("
           )

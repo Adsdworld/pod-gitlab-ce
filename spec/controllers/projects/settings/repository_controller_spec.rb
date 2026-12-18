@@ -19,6 +19,14 @@ RSpec.describe Projects::Settings::RepositoryController, feature_category: :sour
       expect(response).to render_template(:show)
     end
 
+    it 'pushes the update_protected_branch ability to the frontend' do
+      allow(controller).to receive(:push_frontend_ability).and_call_original
+      expect(controller).to receive(:push_frontend_ability)
+        .with(ability: :update_protected_branch, resource: project, user: user).and_call_original
+
+      get :show, params: base_params
+    end
+
     context 'with remote mirrors pagination' do
       let_it_be(:remote_mirrors) { create_list(:remote_mirror, 3, project: project) }
 
@@ -123,7 +131,7 @@ RSpec.describe Projects::Settings::RepositoryController, feature_category: :sour
 
     subject { post :create_deploy_token, params: request_params, format: :json }
 
-    context('a good request') do
+    context('with a good request') do
       let(:deploy_token_params) { good_deploy_token_params }
       let(:expected_response) do
         {
@@ -150,7 +158,7 @@ RSpec.describe Projects::Settings::RepositoryController, feature_category: :sour
       end
     end
 
-    context('a bad request') do
+    context('with a bad request') do
       let(:deploy_token_params) { good_deploy_token_params.except(:read_repository) }
       let(:expected_response) { { 'message' => "Scopes can't be blank" } }
 
@@ -162,7 +170,7 @@ RSpec.describe Projects::Settings::RepositoryController, feature_category: :sour
       end
     end
 
-    context('an invalid request') do
+    context('with an invalid request') do
       let(:deploy_token_params) { good_deploy_token_params.except(:name) }
 
       it 'raises a validation error' do
@@ -184,6 +192,51 @@ RSpec.describe Projects::Settings::RepositoryController, feature_category: :sour
 
   describe 'PUT update' do
     let(:project) { create(:project, :repository, maintainers: user) }
+
+    context 'when updating ignore negated closing keywords' do
+      let(:request_params) do
+        base_params.merge(project: { project_setting_attributes: { ignore_negated_closing_keywords: '1' } })
+      end
+
+      before do
+        project.project_setting.save!
+      end
+
+      it 'updates the setting when the feature flag is enabled' do
+        put :update, params: request_params
+
+        expect(project.reload.project_setting.ignore_negated_closing_keywords).to be(true)
+      end
+
+      it 'turns the setting off when the feature flag is enabled' do
+        project.project_setting.update!(ignore_negated_closing_keywords: true)
+
+        put :update, params: base_params.merge(
+          project: { project_setting_attributes: { ignore_negated_closing_keywords: '0' } }
+        )
+
+        expect(project.reload.project_setting.ignore_negated_closing_keywords).to be(false)
+      end
+
+      it 'ignores the parameter when the feature flag is disabled' do
+        stub_feature_flags(ignore_negated_issue_closing_keywords: false)
+
+        put :update, params: request_params
+
+        expect(project.reload.project_setting.ignore_negated_closing_keywords).to be(false)
+      end
+
+      it 'keeps an enabled setting when the feature flag is disabled' do
+        stub_feature_flags(ignore_negated_issue_closing_keywords: false)
+        project.project_setting.update!(ignore_negated_closing_keywords: true)
+
+        put :update, params: base_params.merge(
+          project: { project_setting_attributes: { ignore_negated_closing_keywords: '0' } }
+        )
+
+        expect(project.reload.project_setting.ignore_negated_closing_keywords).to be(true)
+      end
+    end
 
     context 'with Git throttle overrides' do
       let_it_be(:column) { :throttle_authenticated_git_http_requests_per_period }

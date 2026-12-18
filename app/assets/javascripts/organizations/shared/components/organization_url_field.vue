@@ -1,6 +1,5 @@
 <script>
 import { GlFormInputGroup, GlFormInput, GlInputGroupText, GlTruncate } from '@gitlab/ui';
-import { s__ } from '~/locale';
 
 export default {
   name: 'OrganizationUrlField',
@@ -9,9 +8,6 @@ export default {
     GlFormInput,
     GlInputGroupText,
     GlTruncate,
-  },
-  i18n: {
-    pathPlaceholder: s__('Organization|my-organization'),
   },
   formId: 'new-organization-form',
   inject: ['organizationsUrl'],
@@ -44,7 +40,7 @@ export default {
       v-bind="validation"
       :id="id"
       :value="value"
-      :placeholder="$options.i18n.pathPlaceholder"
+      :placeholder="s__('Organization|my-organization')"
       class="!gl-h-auto"
       @input="$emit('input', $event)"
       @blur="$emit('blur', $event)"

@@ -10,6 +10,7 @@ class StuckExportJobsWorker
   # This worker updates export states inline and does not schedule
   # other jobs.
   include CronjobQueue
+
   # rubocop:enable Scalability/CronWorkerContext
 
   feature_category :importers

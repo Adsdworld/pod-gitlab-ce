@@ -20,9 +20,7 @@ module Gitlab
                 errors.add(:base, "#{name} config should implement the script:, run:, or trigger: keyword")
               end
 
-              unless has_visible_job?
-                errors.add(:config, NO_VISIBLE_JOBS_MESSAGE)
-              end
+              errors.add(:config, NO_VISIBLE_JOBS_MESSAGE) unless has_visible_job?
             end
 
             def each_unmatched_job
@@ -51,7 +49,7 @@ module Gitlab
           end
 
           def self.find_type(name, config)
-            self.all_types.find do |type|
+            all_types.find do |type|
               type.matching?(name, config)
             end
           end

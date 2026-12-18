@@ -32,8 +32,7 @@ describe('SetStatusForm', () => {
     await waitForPromises();
   };
 
-  const findMessageInput = () =>
-    wrapper.findByPlaceholderText(SetStatusForm.i18n.statusMessagePlaceholder);
+  const findMessageInput = () => wrapper.findByPlaceholderText("What's your status?");
   const findSelectedEmoji = (emoji) =>
     wrapper.findByTestId('selected-emoji').find(`gl-emoji[data-name="${emoji}"]`);
 
@@ -183,9 +182,7 @@ describe('SetStatusForm', () => {
       await createComponent();
 
       await wrapper
-        .findByLabelText(
-          `${SetStatusForm.i18n.availabilityCheckboxLabel} ${SetStatusForm.i18n.availabilityCheckboxHelpText}`,
-        )
+        .findByLabelText('Set yourself as busy Displays that you are busy or not able to respond')
         .setChecked();
 
       expect(wrapper.emitted('availability-input')).toEqual([[true]]);

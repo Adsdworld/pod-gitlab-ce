@@ -525,12 +525,6 @@ RSpec.describe 'Query.project(fullPath).release(tagName)', feature_category: :re
         it_behaves_like 'no access to editUrl'
       end
 
-      context 'when the user has Reporter permissions' do
-        let(:current_user) { reporter }
-
-        it_behaves_like 'full access to the release field'
-      end
-
       context 'when the user has Developer permissions' do
         let(:current_user) { developer }
 

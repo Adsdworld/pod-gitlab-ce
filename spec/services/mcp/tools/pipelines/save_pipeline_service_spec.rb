@@ -96,6 +96,95 @@ RSpec.describe Mcp::Tools::Pipelines::SavePipelineService, feature_category: :mc
   end
 
   describe '#execute' do
+    context 'with a write-only granular token on a private project' do
+      let_it_be(:private_project) { create(:project, :private, :small_repo, developers: [user]) }
+
+      let(:token) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(private_project),
+          permissions: token_permissions)
+      end
+
+      before do
+        service.set_cred(current_user: user, access_token: token)
+      end
+
+      context 'when creating a pipeline' do
+        let(:token_permissions) { [:create_pipeline] }
+        let(:params) { { arguments: { project_id: private_project.full_path, ref: private_project.default_branch } } }
+
+        before do
+          stub_ci_pipeline_yaml_file(YAML.dump(test: { script: 'echo test' }))
+        end
+
+        it 'reports the completed write and warns against repeating it', :aggregate_failures do
+          result = nil
+
+          expect { result = service.execute(request: request, params: params) }
+            .to change { private_project.ci_pipelines.count }.by(1)
+
+          expect(result[:isError]).to be(false)
+          expect(result[:content].first[:text]).to include(
+            'Operation completed successfully.',
+            'The token needs these permissions to read the result:',
+            'Pipeline: Read',
+            'Do not repeat this operation: it has already succeeded.'
+          )
+          expect(result[:content].first[:text]).not_to include('Access denied')
+          expect(result[:structuredContent]).to be_empty
+        end
+      end
+
+      context 'when retrying a pipeline' do
+        let(:token_permissions) { [:update_pipeline] }
+        let(:pipeline) do
+          create(:ci_pipeline, project: private_project, sha: private_project.commit.sha, status: :failed)
+        end
+
+        let!(:failed_build) { create(:ci_build, :failed, pipeline: pipeline) }
+        let(:params) { { arguments: { pipeline_id: pipeline.id, action: 'retry' } } }
+
+        it 'reports success after creating a replacement job', :aggregate_failures do
+          result = nil
+
+          expect { result = service.execute(request: request, params: params) }
+            .to change { pipeline.builds.count }.by(1)
+
+          expect(failed_build.reload).to be_retried
+          expect(result[:isError]).to be(false)
+          expect(result[:content].first[:text]).to include(
+            'Operation completed successfully.',
+            'The token needs these permissions to read the result:',
+            'Pipeline: Read'
+          )
+          expect(result[:content].first[:text]).not_to include('Do not repeat', 'Access denied')
+          expect(result[:structuredContent]).to be_empty
+        end
+      end
+
+      context 'when canceling a pipeline' do
+        let(:token_permissions) { [:update_pipeline] }
+        let(:pipeline) { create(:ci_pipeline, project: private_project, status: :running) }
+        let!(:running_build) { create(:ci_build, :running, pipeline: pipeline) }
+        let(:params) { { arguments: { pipeline_id: pipeline.id, action: 'cancel' } } }
+
+        it 'reports success after canceling the running job', :aggregate_failures do
+          result = nil
+
+          expect { result = service.execute(request: request, params: params) }
+            .to change { running_build.reload.status }.from('running').to('canceled')
+
+          expect(result[:isError]).to be(false)
+          expect(result[:content].first[:text]).to include(
+            'Operation completed successfully.',
+            'The token needs these permissions to read the result:',
+            'Pipeline: Read'
+          )
+          expect(result[:content].first[:text]).not_to include('Do not repeat', 'Access denied')
+          expect(result[:structuredContent]).to be_empty
+        end
+      end
+    end
+
     context 'when creating a pipeline' do
       let(:params) { { arguments: { project_id: project.full_path, ref: project.default_branch } } }
 
@@ -686,6 +775,12 @@ RSpec.describe Mcp::Tools::Pipelines::SavePipelineService, feature_category: :mc
 
     it 'still governs the create form by its project' do
       arguments = { project_id: project.full_path, ref: 'master' }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to eq([project])
+    end
+
+    it 'governs the merge request pipeline form by its project' do
+      arguments = { project_id: project.full_path, merge_request_iid: 1 }.with_indifferent_access
 
       expect(service.governed_containers(arguments).containers).to eq([project])
     end

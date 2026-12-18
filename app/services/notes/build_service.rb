@@ -2,10 +2,9 @@
 
 module Notes
   class BuildService < ::BaseService
-    include Gitlab::Utils::StrongMemoize
-
     def execute(executing_user: nil)
       in_reply_to_discussion_id = params.delete(:in_reply_to_discussion_id)
+      skip_notes_limit = params.delete(:skip_notes_limit)
       handle_external_author
 
       executing_user ||= current_user
@@ -15,8 +14,12 @@ module Notes
       if in_reply_to_discussion_id.present?
         discussion = find_discussion(in_reply_to_discussion_id)
 
-        return discussion_not_found unless discussion && can?(executing_user, :create_note, discussion.noteable)
+        unless discussion && Ability.allowed?(executing_user, :create_note, discussion.noteable)
+          return discussion_not_found
+        end
+
         return system_note_reply_error unless discussion.can_reply_to_system_note?
+        return notes_limit_error if !skip_notes_limit && notes_limit_reached?(discussion)
 
         discussion = discussion.convert_to_discussion! if discussion.can_convert_to_discussion?
 
@@ -59,38 +62,24 @@ module Notes
       note.author = Gitlab::Auth::Identity.resolve_composite_identity_actor(current_user)
 
       parent_confidential = discussion&.confidential?
-      can_set_confidential = can?(current_user, :mark_note_as_internal, note)
+      can_set_confidential = Ability.allowed?(current_user, :mark_note_as_internal, note)
 
       return discussion_not_found if parent_confidential && !can_set_confidential
 
       note.confidential = (parent_confidential.nil? && can_set_confidential ? params.delete(:confidential) : parent_confidential)
-      note.resolve_without_save(current_user) if discussion && discussion_resolved?(discussion)
+      note.resolve_without_save(current_user) if discussion&.first_note&.discussion_resolved?
       note
     end
 
     def find_discussion(discussion_id)
-      return notes_scope.find_discussion(discussion_id) unless loads_first_note?
-
       # Loading every note into Rails made each reply cost O(N) in the thread length. A reply needs only the first
       # note, and `to_discussion` gives the discussion methods that depend on it.
       notes_scope.first_note_of_discussion(discussion_id)&.to_discussion
     end
 
-    def discussion_resolved?(discussion)
-      return discussion.resolved? unless loads_first_note?
-
-      discussion.first_note.discussion_resolved?
-    end
-
     def notes_scope
       project ? project.notes : Note
     end
-
-    # Checked once, so that both uses agree within a call.
-    def loads_first_note?
-      Feature.enabled?(:reply_build_service_loads_first_note, project)
-    end
-    strong_memoize_attr :loads_first_note?
 
     def discussion_not_found
       note = Note.new
@@ -101,6 +90,20 @@ module Notes
     def system_note_reply_error
       note = Note.new
       note.errors.add(:base, _('Replies to system notes are not allowed'))
+      note
+    end
+
+    def notes_limit_reached?(discussion)
+      return false unless Feature.enabled?(:limit_notes_per_discussion, project)
+
+      limit = ::Discussion::MAX_NOTES_LIMIT
+
+      notes_scope.with_discussion_ids(discussion.id).limit(limit).count >= limit
+    end
+
+    def notes_limit_error
+      note = Note.new
+      note.errors.add(:base, _('Maximum number of comments in this thread exceeded'))
       note
     end
   end

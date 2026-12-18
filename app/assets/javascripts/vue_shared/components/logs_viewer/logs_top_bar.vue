@@ -21,8 +21,6 @@ export default {
   },
   emits: ['scroll-to-bottom', 'scroll-to-top', 'toggle-full-screen'],
   i18n: {
-    enterFullScreen: s__('LogsViewer|Enter full screen'),
-    exitFullScreen: s__('LogsViewer|Exit full screen'),
     scrollToTop: s__('LogsViewer|Scroll to top'),
     scrollToBottom: s__('LogsViewer|Scroll to bottom'),
   },
@@ -32,8 +30,8 @@ export default {
     },
     toggleFullScreenText() {
       return this.isFullScreen
-        ? this.$options.i18n.exitFullScreen
-        : this.$options.i18n.enterFullScreen;
+        ? s__('LogsViewer|Exit full screen')
+        : s__('LogsViewer|Enter full screen');
     },
     headerTopClass() {
       return this.isFullScreen ? 'gl-top-0' : 'top-app-header';

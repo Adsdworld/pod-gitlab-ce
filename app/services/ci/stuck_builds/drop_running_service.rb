@@ -8,7 +8,10 @@ module Ci
       BUILD_RUNNING_OUTDATED_TIMEOUT = 30.minutes
 
       def execute
-        Gitlab::AppLogger.info "#{self.class}: Cleaning running, timed-out builds"
+        Gitlab::AppLogger.info(
+          message: "Cleaning running, timed-out builds",
+          Labkit::Fields::CLASS_NAME => self.class.name
+        )
 
         Ci::Partition.find_each do |partition|
           drop(running_stuck_builds(partition), failure_reason: :no_updates_running)

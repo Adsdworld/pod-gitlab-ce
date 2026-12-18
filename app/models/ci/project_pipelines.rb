@@ -46,6 +46,23 @@ module Ci
       ci_pipelines.auto_devops_source
     end
 
+    # `ref` is a branch or tag name, as stored on the pipeline. It comes from user input,
+    # so a ref like `HEAD` finds no pipeline instead of raising.
+    def build_with_artifacts_in_latest_successful_pipeline(name:, ref: project.default_branch, sha: nil)
+      latest_pipeline = if sha
+                          ci_pipelines.latest_successful_for_sha(sha)
+                        elsif ref
+                          ci_pipelines.latest_successful_for_ref(ref)
+                        end
+
+      latest_pipeline&.build_with_artifacts_in_self_and_project_descendants(name)
+    end
+
+    def build_with_artifacts_in_latest_successful_pipeline!(name:, **options)
+      build_with_artifacts_in_latest_successful_pipeline(name: name, **options) ||
+        raise(ActiveRecord::RecordNotFound, "Couldn't find job #{name}")
+    end
+
     private
 
     attr_reader :project

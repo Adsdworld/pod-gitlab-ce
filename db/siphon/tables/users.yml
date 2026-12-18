@@ -18,6 +18,14 @@ replication_targets:
   - name: clickhouse_main
     target: siphon_users
     priority: 4
+    consistency_checks:
+      - identifier: users
+        columns:
+          - id
+          - name
+          - organization_id
+          - user_type
+          - username
   - name: gcs_parquet_consumer
     dedup_by:
       - id

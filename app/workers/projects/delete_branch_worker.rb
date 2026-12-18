@@ -9,7 +9,7 @@ module Projects
 
     data_consistency :always
 
-    feature_category :source_code_management
+    feature_category :repository_services
     urgency :high
     idempotent!
 

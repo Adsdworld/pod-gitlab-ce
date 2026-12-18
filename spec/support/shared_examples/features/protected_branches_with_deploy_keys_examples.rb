@@ -23,8 +23,8 @@ RSpec.shared_examples 'deploy keys with protected branches' do
           dropdown_headers = page.all('.dropdown-header').map(&:text)
 
           expect(dropdown_headers).to match_array(all_dropdown_sections)
-          expect(page).to have_content(write_access_key.title)
-          expect(page).not_to have_content(readonly_access_key.title)
+          expect(page).to have_text(write_access_key.title)
+          expect(page).to have_no_text(readonly_access_key.title)
         end
       end
 

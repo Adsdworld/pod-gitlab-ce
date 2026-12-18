@@ -35,30 +35,53 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
     visit project_tree_path(project, test_sha)
     wait_for_requests
 
-    expect(page).to have_selector('.tree-item')
-    expect(page).to have_content('add tests for .gitattributes custom highlighting')
-    expect(page).not_to have_selector('[data-testid="alert-danger"]')
-    expect(page).not_to have_selector('[data-testid="label-lfs"]', text: 'LFS')
+    within('.repository-app') do
+      expect(page).to have_css('.file-tree-browser')
+      expect(page).to have_css('.tree-ref-container')
+      expect(page).to have_testid('last-commit')
+      expect(page).to have_css('.tree-item')
+      expect(page).to have_text('add tests for .gitattributes custom highlighting')
+      expect(page).to have_no_testid('alert-danger')
+      expect(page).to have_no_testid('label-lfs', text: 'LFS')
+    end
+  end
+
+  context 'when repository_single_vue_app is disabled' do
+    before do
+      stub_feature_flags(repository_single_vue_app: false)
+    end
+
+    it 'renders the tree in the legacy layout' do
+      visit project_tree_path(project, test_sha)
+
+      expect(page).to have_css('.file-tree-browser')
+      expect(page).to have_css('.tree-ref-container')
+      expect(page).to have_testid('last-commit')
+      expect(page).to have_css('.tree-item')
+      expect(page).to have_text('add tests for .gitattributes custom highlighting')
+      expect(page).to have_no_css('#js-repository-app')
+      expect(page).to have_no_testid('alert-danger')
+    end
   end
 
   it 'renders tree table for a subtree without errors' do
     visit project_tree_path(project, File.join(test_sha, 'files'))
     wait_for_requests
 
-    expect(page).to have_selector('.tree-item')
-    expect(page).to have_content('add spaces in whitespace file')
-    expect(page).not_to have_selector('[data-testid="label-lfs"]', text: 'LFS')
-    expect(page).not_to have_selector('[data-testid="alert-danger"]')
+    expect(page).to have_css('.tree-item')
+    expect(page).to have_text('add spaces in whitespace file')
+    expect(page).to have_no_testid('label-lfs', text: 'LFS')
+    expect(page).to have_no_testid('alert-danger')
   end
 
   it 'renders tree table with non-ASCII filenames without errors' do
     visit project_tree_path(project, File.join(test_sha, 'encoding'))
     wait_for_requests
 
-    expect(page).to have_selector('.tree-item')
-    expect(page).to have_content('Files, encoding and much more')
-    expect(page).to have_content('テスト.txt')
-    expect(page).not_to have_selector('[data-testid="alert-danger"]')
+    expect(page).to have_css('.tree-item')
+    expect(page).to have_text('Files, encoding and much more')
+    expect(page).to have_text('テスト.txt')
+    expect(page).to have_no_testid('alert-danger')
   end
 
   context "with a tree that contains pathspec characters" do
@@ -77,9 +100,9 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
     end
 
     it "renders tree table without errors" do
-      expect(page).to have_selector('.tree-item')
-      expect(page).to have_content('test.txt')
-      expect(page).to have_content(message)
+      expect(page).to have_css('.tree-item')
+      expect(page).to have_text('test.txt')
+      expect(page).to have_text(message)
 
       # Check last commit
       expect(find('.commit-content').text).to include(message)
@@ -95,8 +118,8 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
       wait_for_requests
 
       within_testid('last-commit') do
-        expect(page).to have_selector('.gl-avatar')
-        expect(page).to have_content('Merge branch')
+        expect(page).to have_css('.gl-avatar')
+        expect(page).to have_text('Merge branch')
       end
     end
   end
@@ -106,8 +129,8 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
       visit project_tree_path(project, '33f3729a45c02fc67d00adb1b8bca394b0e761d9')
       wait_for_requests
 
-      expect(page).not_to have_selector '.js-loading-signature-badge'
-      expect(page).to have_selector '.gl-badge.badge-neutral'
+      expect(page).to have_no_css '.js-loading-signature-badge'
+      expect(page).to have_css '.gl-badge.badge-neutral'
     end
 
     context 'on a directory that has not changed recently' do
@@ -116,8 +139,8 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
         visit project_tree_path(project, tree_path)
         wait_for_requests
 
-        expect(page).not_to have_selector '.js-loading-signature-badge'
-        expect(page).to have_selector '.gl-badge.badge-neutral'
+        expect(page).to have_no_css '.js-loading-signature-badge'
+        expect(page).to have_css '.gl-badge.badge-neutral'
       end
     end
   end
@@ -133,7 +156,7 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
     end
 
     it 'renders LFS badge on blob item' do
-      expect(page).to have_selector('[data-testid="label-lfs"]', text: 'LFS')
+      expect(page).to have_testid('label-lfs', text: 'LFS')
     end
   end
 
@@ -146,8 +169,8 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
       visit project_tree_path(project, 'master')
       wait_for_requests
 
-      expect(page).to have_selector('.tree-item')
-      expect(page).not_to have_selector('[data-testid="alert-danger"]')
+      expect(page).to have_css('.tree-item')
+      expect(page).to have_no_testid('alert-danger')
     end
 
     context 'for signed commit' do
@@ -155,25 +178,26 @@ RSpec.describe 'Projects tree', :js, feature_category: :web_ide do
         visit project_tree_path(project, '33f3729a45c02fc67d00adb1b8bca394b0e761d9')
         wait_for_requests
 
-        expect(page).not_to have_selector '.js-loading-signature-badge'
-        expect(page).to have_selector '.gl-badge.badge-neutral'
+        expect(page).to have_no_css '.js-loading-signature-badge'
+        expect(page).to have_css '.gl-badge.badge-neutral'
       end
     end
   end
 
   context 'ref switcher', :js do
-    it 'switches ref to branch',
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/24867' do
+    it 'switches ref to branch' do
       ref_selector = '.ref-selector'
       ref_name = 'fix'
       visit project_tree_path(project, 'master')
 
       click_button 'master'
-      send_keys ref_name
+      expect_listbox_item('master')
+      fill_in 'Search by Git revision', with: ref_name
 
-      select_listbox_item ref_name
+      select_listbox_item ref_name, exact_text: true
 
-      expect(find(ref_selector)).to have_text(ref_name)
+      expect(page).to have_current_path(project_tree_path(project, ref_name), ignore_query: true)
+      expect(find(ref_selector)).to have_button(ref_name)
     end
   end
 end

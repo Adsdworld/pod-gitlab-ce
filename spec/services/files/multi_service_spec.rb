@@ -287,6 +287,29 @@ RSpec.describe Files::MultiService, feature_category: :source_code_management do
       end
     end
 
+    context 'with target_sha' do
+      def execute_with(target_sha)
+        described_class.new(project, user, commit_params.merge(target_sha: target_sha)).execute
+      end
+
+      it 'passes it to the commit' do
+        expect(repository).to receive(:commit_files)
+          .with(anything, hash_including(target_sha: branch_commit_id)).and_call_original
+
+        expect(execute_with(branch_commit_id)[:status]).to eq(:success)
+      end
+
+      it 'fails when the branch moved away from it' do
+        expect(execute_with(repository.commit("#{branch_name}~1").sha)[:status]).to eq(:error)
+      end
+
+      it 'passes nil when it is not given, so the commit reads the branch head' do
+        expect(repository).to receive(:commit_files).with(anything, hash_including(target_sha: nil)).and_call_original
+
+        expect(subject.execute[:status]).to eq(:success)
+      end
+    end
+
     context 'when force is set to true and branch already exists' do
       let(:commit_params) do
         {

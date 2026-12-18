@@ -20,17 +20,21 @@ export default {
     dropdownItems() {
       const items = [
         {
-          text: this.$options.i18n.fineGrainedToken,
+          text: s__('AccessTokens|Fine-grained token'),
           href: this.accessTokenGranularNewUrl,
-          description: this.$options.i18n.fineGrainedTokenDescription,
+          description: s__(
+            'AccessTokens|Limit scope to specific groups and projects and fine-grained permissions to resources.',
+          ),
         },
       ];
 
       if (!this.granularTokensEnforced) {
         items.push({
-          text: this.$options.i18n.legacyToken,
+          text: s__('AccessTokens|Legacy token'),
           href: this.accessTokenLegacyNewUrl,
-          description: this.$options.i18n.legacyTokenDescription,
+          description: s__(
+            'AccessTokens|Scoped to all groups and projects with broad permissions to resources.',
+          ),
           extraAttrs: { 'data-testid': 'create-legacy-token-item' },
         });
       }
@@ -47,24 +51,13 @@ export default {
       this.trackEvent(CLICK_GENERATE_FINE_GRAINED_PERSONAL_ACCESS_TOKEN);
     },
   },
-  i18n: {
-    buttonTitle: s__('AccessTokens|Generate token'),
-    fineGrainedToken: s__('AccessTokens|Fine-grained token'),
-    fineGrainedTokenDescription: s__(
-      'AccessTokens|Limit scope to specific groups and projects and fine-grained permissions to resources.',
-    ),
-    legacyToken: s__('AccessTokens|Legacy token'),
-    legacyTokenDescription: s__(
-      'AccessTokens|Scoped to all groups and projects with broad permissions to resources.',
-    ),
-  },
 };
 </script>
 
 <template>
   <gl-disclosure-dropdown
     :items="dropdownItems"
-    :toggle-text="$options.i18n.buttonTitle"
+    :toggle-text="s__('AccessTokens|Generate token')"
     size="small"
     placement="bottom-end"
     fluid-width

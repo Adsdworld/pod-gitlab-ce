@@ -13,14 +13,13 @@ class NewNoteWorker # rubocop:disable Scalability/IdempotentWorker
   worker_resource_boundary :cpu
   weight 2
 
-  # Keep extra parameter to preserve backwards compatibility with
-  # old `NewNoteWorker` jobs (can remove later)
-  def perform(note_id, _params = {})
+  # @see Notes::CreateService#new_note_worker_params
+  def perform(note_id, params = {})
     Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/497631', new_threshold: 200)
 
     if note = Note.find_by_id(note_id)
       NotificationService.new.new_note(note) unless note.skip_notification?
-      Notes::PostProcessService.new(note).execute
+      Notes::PostProcessService.new(note, client_ip: params['client_ip']).execute
     else
       Gitlab::AppLogger.error("NewNoteWorker: couldn't find note with ID=#{note_id}, skipping job")
     end

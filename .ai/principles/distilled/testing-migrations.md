@@ -1,6 +1,6 @@
 ---
-source_checksum: 3bc306dac82c12f6
-distilled_at_sha: f821a52e7e6c48d5eb961fe53f9049f25bb4d274
+source_checksum: 019dc277c8dae2db
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -10,9 +10,12 @@ distilled_at_sha: f821a52e7e6c48d5eb961fe53f9049f25bb4d274
 
 ### When to Write a Migration Test
 
-- Write migration tests for all post migrations (`db/post_migrate`) and background migrations (`lib/gitlab/background_migration`) — these are mandatory.
-- Write a migration test for all data migrations — these are mandatory.
-- Write migration tests for other migrations only when necessary; schema-only post migrations are exempt.
+- Write a migration test only when it can catch a bug that no other test catches — migration tests are slow and add time to every pipeline that runs them.
+- Write migration tests for background migrations (`lib/gitlab/background_migration`).
+- Write migration tests for data migrations that have their own SQL or that read data to decide what to write.
+- Write a test for each branch of a migration with a condition, such as `Gitlab.com_except_jh?`.
+- Write migration tests for post-deployment migrations (`db/post_migrate`) that queue a batched background migration.
+- DO NOT write a test for a migration that only calls existing helpers with values fixed in the source (for example, `create_or_update_plan_limit` for a list of plans) — such a test only repeats the migration.
 
 ### File Placement and Tagging
 

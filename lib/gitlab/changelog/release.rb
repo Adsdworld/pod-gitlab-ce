@@ -14,7 +14,7 @@ module Gitlab
 
         # This ensures that entries are presented in the same order as the
         # categories Hash in the user's configuration.
-        @config.categories.values.each do |category|
+        @config.categories.each_value do |category|
           @entries[category] = []
         end
       end

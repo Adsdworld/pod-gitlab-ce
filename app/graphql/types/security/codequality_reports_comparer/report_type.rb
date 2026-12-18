@@ -9,6 +9,8 @@ module Types
 
         description 'Represents compared code quality report.'
 
+        authorize_granular_token parent_authorizes: :read_job
+
         field :status,
           type: CodequalityReportsComparer::StatusEnum,
           null: false,

@@ -158,4 +158,43 @@ RSpec.describe 'getting a WorkItem description template and content', feature_ca
       expect(graphql_errors).to be_nil
     end
   end
+
+  describe 'granular token authorization' do
+    let_it_be(:other_project) { create(:project, group: group) }
+
+    let(:user) { current_user }
+    let(:boundary_object) { project }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+    let(:query) do
+      graphql_query_for(:workItemDescriptionTemplateContent,
+        { templateContentInput: { projectId: project.id, name: "project_issues_template_a" } })
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', :read_template
+
+    context 'when the token holds read_template' do
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(boundary_object),
+          permissions: [::Authz::PermissionGroups::Assignable.preferred_for_permission(:read_template).name])
+      end
+
+      it 'returns the template of the token project', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(expected_graphql_data['content']).to eq('project_issues_template_a content')
+      end
+
+      context 'on another project' do
+        let(:boundary_object) { other_project }
+
+        it 'does not return the template', :aggregate_failures do
+          request
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(expected_graphql_data).to be_nil
+        end
+      end
+    end
+  end
 end

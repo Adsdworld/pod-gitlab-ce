@@ -5,7 +5,7 @@ require 'rspec/core/rake_task'
 require_relative '../support/matchers/abort_matcher'
 
 RSpec.describe 'frontend rake tasks', :silence_stdout, feature_category: :tooling do
-  let(:install_command) { 'yarn install --pure-lockfile --ignore-engines --prefer-offline' }
+  let(:install_command) { 'yarn install --immutable' }
 
   before do
     allow(Rails).to receive(:env).and_return(double(production?: false)) # rubocop:disable RSpec/VerifiedDoubles -- Rails.env is a StringInquirer

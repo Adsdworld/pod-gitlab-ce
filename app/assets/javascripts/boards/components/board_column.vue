@@ -51,6 +51,11 @@ export default {
       required: false,
       default: false,
     },
+    listDragDisabled: {
+      type: Boolean,
+      default: false,
+      required: false,
+    },
     columnIndex: {
       type: Number,
       required: true,
@@ -73,6 +78,7 @@ export default {
     'focus-adjacent',
     'highlight-list',
     'set-active-list',
+    'set-add-column-form-visibility',
     'set-filters',
   ],
   data() {
@@ -104,12 +110,18 @@ export default {
       };
     },
   },
+  beforeUnmount() {
+    if (this.showNewListForm) {
+      this.$emit('set-add-column-form-visibility', false);
+    }
+  },
   methods: {
     toggleNewForm() {
       this.showNewForm = !this.showNewForm;
     },
     setShowNewListAfter(value) {
       this.showNewListForm = value;
+      this.$emit('set-add-column-form-visibility', value);
     },
   },
 };
@@ -140,6 +152,7 @@ export default {
           :list="list"
           :filter-params="filters"
           :board-id="boardId"
+          :list-drag-disabled="listDragDisabled"
           @toggle-new-form="toggleNewForm"
           @set-active-list="$emit('set-active-list', $event)"
         />

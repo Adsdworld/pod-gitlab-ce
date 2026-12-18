@@ -14,6 +14,8 @@
 #   GLCI_HOUSEKEEPER_ANTHROPIC_KEY  Anthropic API key for keeps that use
 #                                   Keeps::Helpers::AiEditor.
 #   CI_SLACK_WEBHOOK_URL            Used by the failure alert in after_script.
+#   FEATURE_FLAG_REMOVAL_API_TOKEN  Duo session and digest note token for
+#                                   housekeeper:delete-old-feature-flags.
 #
 # The jobs reuse the standard Rails + DB CI setup: .rails-job-base runs
 # scripts/prepare_build.sh, and .use-pg17 provides the postgres and redis
@@ -99,7 +101,7 @@ housekeeper:cleanup-gl-introduced:
   # The keep runs Prettier on the files it changes.
   before_script:
     - !reference [.default-before_script, before_script]
-    - yarn_install_script
+    - otel_span --kind dependency_install -- yarn_install_script
   rules:
     - if: '$HOUSEKEEPING_KEEP != "cleanup_gl_introduced"'
       when: never
@@ -115,7 +117,7 @@ housekeeper:generate-eslint-todos:
     - .ruby-node-cache
   before_script:
     - !reference [.default-before_script, before_script]
-    - yarn_install_script
+    - otel_span --kind dependency_install -- yarn_install_script
     # The GraphQL rules need the schema. The Rails dump gives the same todo lists as the Apollo
     # schema of the eslint job, which needs another image.
     - bundle exec rake gitlab:graphql:schema:dump
@@ -147,3 +149,28 @@ housekeeper:update-zoekt-compatibility-matrix:
     - !reference [".housekeeping:rules:scheduled", rules]
   variables:
     KEEP: "Keeps::UpdateZoektCompatibilityMatrix"
+
+housekeeper:delete-old-feature-flags:
+  extends: .housekeeping-keep
+  rules:
+    - if: '$HOUSEKEEPING_KEEP != "delete_old_feature_flags"'
+      when: never
+    - !reference [".housekeeping:rules:scheduled", rules]
+  variables:
+    KEEP: "Keeps::DeleteOldFeatureFlags"
+    # Sessions can't use write tools yet: https://gitlab.com/gitlab-org/gitlab/-/work_items/639320
+    # Until then the keep uses the per-file editor (Keeps::Helpers::AiEditor), which needs the
+    # Anthropic key. The DUO_WORKFLOW_* values stay for when the session path is turned back on.
+    FF_REMOVAL_USE_DUO: "false"
+    ANTHROPIC_API_KEY: $GLCI_HOUSEKEEPER_ANTHROPIC_KEY
+    DUO_WORKFLOW_TIMEOUT_SECONDS: "1800"
+    DUO_WORKFLOW_API_TOKEN: $FEATURE_FLAG_REMOVAL_API_TOKEN
+    MAX_MRS: 2
+    # One day longer than the weekly schedule, so the digest still lists MRs from
+    # a run that failed before posting. Already noted MRs are skipped.
+    FEATURE_FLAG_REMOVAL_LOOKBACK_DAYS: "8"
+    SLACK_CHANNEL: "development"
+  script:
+    - !reference [.housekeeping-keep, script]
+    # The MRs are already open by now, so a failed digest note must not fail the job.
+    - bundle exec ruby scripts/feature_flags/post_removal_mr_digest.rb || echo "Weekly digest note failed, see the output above"

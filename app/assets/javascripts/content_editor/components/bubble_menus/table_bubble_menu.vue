@@ -48,7 +48,7 @@ function pasteItems() {
 function headerAlignments({ map, table, left, right }) {
   return map
     .cellsInRect({ left, right, top: 0, bottom: 1 })
-    .map((pos) => table.nodeAt(pos).attrs.align);
+    .map((pos) => table.nodeAt(pos).attrs.align ?? 'left');
 }
 
 function getDropdownItems({ selectedRect, cellType, rowspan = 1, colspan = 1, aligns = ['left'] }) {

@@ -88,20 +88,32 @@ describe('RunnerDeleteModal', () => {
       });
     });
 
-    it('When "show" method is called, modal is shown', () => {
+    it('does not show the modal initially', () => {
       expect(showModalSpy).toHaveBeenCalledTimes(0);
-
-      wrapper.vm.show();
-
-      expect(showModalSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('When confirmed, modal gets hidden', () => {
+    describe('when "show" method is called', () => {
+      beforeEach(() => {
+        wrapper.vm.show();
+      });
+
+      it('modal is shown', () => {
+        expect(showModalSpy).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('does not hide the modal initially', () => {
       expect(hideModalSpy).toHaveBeenCalledTimes(0);
+    });
 
-      findGlModal().vm.$emit('primary');
+    describe('when confirmed', () => {
+      beforeEach(() => {
+        findGlModal().vm.$emit('primary');
+      });
 
-      expect(hideModalSpy).toHaveBeenCalledTimes(1);
+      it('modal gets hidden', () => {
+        expect(hideModalSpy).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

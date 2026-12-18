@@ -5,7 +5,7 @@ module Mutations
     class UpdateUserAchievementPriorities < BaseMutation
       graphql_name 'UserAchievementPrioritiesUpdate'
 
-      authorize_granular_token permissions: :update_user_achievement,
+      authorize_granular_token permissions: :reorder_achievement,
         boundary: :user,
         boundary_type: :user
 
@@ -24,7 +24,7 @@ module Mutations
         user_achievements = args.delete(:user_achievement_ids).map { |id| find_object(id) }
 
         user_achievements.each do |user_achievement|
-          unless Ability.allowed?(current_user, :update_owned_user_achievement, user_achievement)
+          unless Ability.allowed?(current_user, :reorder_achievement, user_achievement)
             raise_resource_not_available_error!
           end
         end

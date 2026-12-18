@@ -91,6 +91,7 @@ export default {
         text: this.$options.i18n.modal.button[this.action],
         attributes: {
           variant: 'danger',
+          'data-testid': 'token-action-confirm-button',
         },
       };
     },
@@ -137,6 +138,7 @@ export default {
           },
           text: s__('AccessTokens|Revoke'),
           variant: 'danger',
+          extraAttrs: { 'data-testid': 'revoke-token-item' },
         },
       ];
     },

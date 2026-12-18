@@ -21,7 +21,7 @@ query fetchRelatedMergeRequests($projectPath: ID!, $iid: String!, $after: String
           title
           createdAt
           mergedAt
-          webUrl
+          webPath
           milestone {
             ...MilestoneFragment
           }

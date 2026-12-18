@@ -187,7 +187,7 @@ RSpec.describe Projects::JobsController, :clean_gitlab_redis_shared_state, featu
         sign_in(user)
 
         allow_any_instance_of(Ci::Build)
-          .to receive(:merge_request)
+          .to receive(:oldest_merge_request_for_commit)
           .and_return(merge_request)
       end
 
@@ -561,7 +561,7 @@ RSpec.describe Projects::JobsController, :clean_gitlab_redis_shared_state, featu
         sign_in(user)
 
         allow_any_instance_of(Ci::Build)
-          .to receive(:merge_request)
+          .to receive(:oldest_merge_request_for_commit)
           .and_return(merge_request)
       end
 
@@ -719,6 +719,7 @@ RSpec.describe Projects::JobsController, :clean_gitlab_redis_shared_state, featu
         expect(response).to match_response_schema('job/build_trace')
         expect(json_response['id']).to eq job.id
         expect(json_response['status']).to eq job.status
+        expect(json_response['archived']).to be(true)
         expect(json_response['state']).to be_present
         expect(json_response['append']).not_to be_nil
         expect(json_response['truncated']).not_to be_nil
@@ -773,6 +774,7 @@ RSpec.describe Projects::JobsController, :clean_gitlab_redis_shared_state, featu
           expect(response).to match_response_schema('job/build_trace')
           expect(json_response['id']).to eq job.id
           expect(json_response['status']).to eq job.status
+          expect(json_response['archived']).to be(false)
           expect(json_response['lines']).to match_array [{ 'content' => [{ 'text' => 'BUILD TRACE' }], 'offset' => 0 }]
         end
       end

@@ -208,6 +208,39 @@ RSpec.describe Banzai::ReferenceParser::SnippetParser, feature_category: :markdo
     end
   end
 
+  describe '#nodes_visible_to_user for personal snippets' do
+    let_it_be_with_reload(:current_organization) { create(:organization) }
+    let_it_be(:organization_user) { create(:user, organization: current_organization) }
+    let_it_be(:organization_snippet) { create(:personal_snippet, :public, author: organization_user) }
+    let_it_be(:other_snippet) { create(:personal_snippet, :public) }
+
+    let(:context) { Banzai::RenderContext.new(nil, organization_user) }
+
+    subject(:parser) { described_class.new(context) }
+
+    def visible_nodes(snippet)
+      link['data-snippet'] = snippet.id.to_s
+
+      context.reference_resolver.resolving { parser.nodes_visible_to_user(organization_user, [link]) }
+    end
+
+    it 'returns the nodes for a personal snippet from another organization' do
+      expect(visible_nodes(other_snippet)).to eq([link])
+    end
+
+    context 'when the current organization is isolated' do
+      include_context 'with an isolated current organization'
+
+      it 'returns the nodes for a personal snippet from the organization' do
+        expect(visible_nodes(organization_snippet)).to eq([link])
+      end
+
+      it 'returns an empty Array for a personal snippet from another organization' do
+        expect(visible_nodes(other_snippet)).to eq([])
+      end
+    end
+  end
+
   describe '#referenced_by' do
     let(:snippet) { create(:project_snippet, project: project) }
 

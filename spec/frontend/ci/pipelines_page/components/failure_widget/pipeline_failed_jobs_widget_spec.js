@@ -118,40 +118,44 @@ describe('PipelineFailedJobsWidget component', () => {
   });
 
   describe('polling', () => {
-    it('does not poll for failed jobs count when pipeline is inactive', async () => {
-      createComponent();
+    describe('when pipeline is inactive', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(defaultHandler).toHaveBeenCalledTimes(1);
+      it('does not poll for failed jobs count', async () => {
+        expect(defaultHandler).toHaveBeenCalledTimes(1);
 
-      jest.advanceTimersByTime(10000);
+        jest.advanceTimersByTime(10000);
 
-      await waitForPromises();
+        await waitForPromises();
 
-      expect(defaultHandler).toHaveBeenCalledTimes(1);
+        expect(defaultHandler).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('polls for failed jobs count when pipeline is active', async () => {
-      createComponent({ handler: activeHandler });
+    describe('when pipeline is active', () => {
+      beforeEach(async () => {
+        createComponent({ handler: activeHandler });
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(activeHandler).toHaveBeenCalledTimes(1);
+      it('polls for failed jobs count', async () => {
+        expect(activeHandler).toHaveBeenCalledTimes(1);
 
-      jest.advanceTimersByTime(10000);
+        jest.advanceTimersByTime(10000);
 
-      await waitForPromises();
+        await waitForPromises();
 
-      expect(activeHandler).toHaveBeenCalledTimes(2);
-    });
+        expect(activeHandler).toHaveBeenCalledTimes(2);
+      });
 
-    it('should set up toggle visibility when pipeline is active', async () => {
-      createComponent({ handler: activeHandler });
-
-      await waitForPromises();
-
-      expect(setupQueryPollingByVisibility).toHaveBeenCalled();
+      it('should set up toggle visibility', () => {
+        expect(setupQueryPollingByVisibility).toHaveBeenCalled();
+      });
     });
   });
 

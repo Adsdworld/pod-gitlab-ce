@@ -16,11 +16,11 @@ RSpec.describe 'getting the packages protection rules linked to a project', :agg
     )
   end
 
-  subject { post_graphql(query, current_user: user) }
+  subject(:post_query) { post_graphql(query, current_user: user) }
 
   context 'with authorized user owner' do
     before do
-      subject
+      post_query
     end
 
     context 'with package protection rule' do
@@ -57,13 +57,43 @@ RSpec.describe 'getting the packages protection rules linked to a project', :agg
     let_it_be(:user) { create(:user, developer_of: project) }
 
     before do
-      subject
+      post_query
     end
 
     it_behaves_like 'a working graphql query'
 
     it 'returns no package protection rules' do
       expect(graphql_data_at(:project, :packagesProtectionRules, :nodes)).to eq []
+    end
+  end
+
+  context 'with a fine-grained personal access token' do
+    let_it_be(:package_protection_rule) { create(:package_protection_rule, project: project) }
+
+    let(:boundary_object) { project }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_package_protection_rule]
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+      let(:parent_data_path) { %i[project] }
+      let(:field_data_path) { %i[project packagesProtectionRules] }
+    end
+
+    context 'when the token can read packages' do
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+          permissions: %w[read_project read_package])
+      end
+
+      it 'returns the package protection rules' do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(graphql_data_at(:project, :packagesProtectionRules, :nodes)).to contain_exactly(
+          hash_including('packageNamePattern' => package_protection_rule.package_name_pattern)
+        )
+      end
     end
   end
 end

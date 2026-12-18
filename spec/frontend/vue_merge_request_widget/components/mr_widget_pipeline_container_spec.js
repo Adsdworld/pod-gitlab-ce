@@ -9,38 +9,31 @@ import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { extendedWrapper } from 'helpers/vue_test_utils_helper';
 import axios from '~/lib/utils/axios_utils';
-import { setFaviconOverlay } from '~/lib/utils/favicon';
 import { HTTP_STATUS_OK } from '~/lib/utils/http_status';
 
 import ArtifactsApp from '~/vue_merge_request_widget/components/artifacts_list_app.vue';
 import DeploymentList from '~/vue_merge_request_widget/components/deployment/deployment_list.vue';
 import MrWidgetPipeline from '~/vue_merge_request_widget/components/mr_widget_pipeline.vue';
 import MrWidgetPipelineContainer from '~/vue_merge_request_widget/components/mr_widget_pipeline_container.vue';
+import { EVENT_PIPELINE_STATUS_UPDATED } from '~/vue_merge_request_widget/constants';
+import eventHub from '~/vue_merge_request_widget/event_hub';
 
-import getMergePipeline from '~/vue_merge_request_widget/queries/get_merge_pipeline.query.graphql';
 import mrPipelineUpdatedSubscription from '~/vue_merge_request_widget/subscriptions/mr_pipeline_updated.subscription.graphql';
-import { mockStore, mockMergePipelineQueryResponse, mockPipelineSubscription } from '../mock_data';
+import { mockStore, mockPipelineSubscription } from '../mock_data';
 
 Vue.use(VueApollo);
 Vue.use(PiniaVuePlugin);
 jest.mock('~/alert');
-jest.mock('~/lib/utils/favicon');
 
 describe('MrWidgetPipelineContainer', () => {
   let wrapper;
   let mock;
-  let mergePipelineResponse;
   let apolloProvider;
   let mockSubscription;
   let subscriptionHandler;
 
-  const createComponent = async ({
-    props = {},
-    mergePipelineHandler = mergePipelineResponse,
-  } = {}) => {
-    const handlers = [[getMergePipeline, mergePipelineHandler]];
-
-    apolloProvider = createMockApollo(handlers);
+  const createComponent = async ({ props = {} } = {}) => {
+    apolloProvider = createMockApollo();
 
     subscriptionHandler = jest.fn(() => {
       mockSubscription = createMockSubscription();
@@ -59,7 +52,7 @@ describe('MrWidgetPipelineContainer', () => {
           ...props,
         },
         apolloProvider,
-        pinia: createTestingPinia({ stubActions: false }),
+        global: { plugins: [createTestingPinia({ stubActions: false })] },
       }),
     );
 
@@ -99,6 +92,14 @@ describe('MrWidgetPipelineContainer', () => {
       });
     });
 
+    it('passes the pipeline unavailable reason to the pipeline widget', async () => {
+      await createComponent({
+        props: { mr: { ...mockStore, pipelineUnavailableReason: 'missing' } },
+      });
+
+      expect(findMrWidgetPipeline().props('pipelineUnavailableReason')).toBe('missing');
+    });
+
     it('renders deployments', () => {
       const expectedProps = mockStore.deployments.map((dep) =>
         expect.objectContaining({
@@ -117,9 +118,6 @@ describe('MrWidgetPipelineContainer', () => {
 
   describe('when post merge', () => {
     beforeEach(async () => {
-      mergePipelineResponse = jest.fn();
-      mergePipelineResponse.mockResolvedValue(mockMergePipelineQueryResponse);
-
       await createComponent({
         props: {
           isPostMerge: true,
@@ -145,6 +143,7 @@ describe('MrWidgetPipelineContainer', () => {
         sourceBranch: mockStore.targetBranch,
         sourceBranchLink: mockStore.targetBranch,
         mergeRequestPath: mockStore.mergeRequestPath,
+        pipelineUnavailableReason: null,
       });
     });
 
@@ -200,9 +199,7 @@ describe('MrWidgetPipelineContainer', () => {
   });
 
   describe('subscription', () => {
-    const mockSetPipelineStatusData = jest.fn();
-
-    const createSubscriptionComponent = ({ isPostMerge = false, mr = {} } = {}) =>
+    const createSubscriptionComponent = ({ isPostMerge = false } = {}) =>
       createComponent({
         props: {
           isPostMerge,
@@ -210,38 +207,24 @@ describe('MrWidgetPipelineContainer', () => {
             ...mockStore,
             pipeline: { ...mockStore.pipeline, id: 1 },
             mergePipeline: { id: 1 },
-            setPipelineStatusData: mockSetPipelineStatusData,
-            ...mr,
           },
         },
       });
 
-    const sendSubscriptionData = async (data = mockPipelineSubscription) => {
-      mockSubscription.next({ data: { ciPipelineStatusUpdated: data } });
+    it.each([false, true])(
+      'emits each status update for the other readers, with isPostMerge %s',
+      async (isPostMerge) => {
+        jest.spyOn(eventHub, '$emit');
+        await createSubscriptionComponent({ isPostMerge });
 
-      await waitForPromises();
-    };
+        mockSubscription.next({ data: { ciPipelineStatusUpdated: mockPipelineSubscription } });
+        await waitForPromises();
 
-    it('when subscription data is received the data is stored in the store', async () => {
-      await createSubscriptionComponent();
-      await sendSubscriptionData();
-
-      expect(mockSetPipelineStatusData).toHaveBeenCalledWith(mockPipelineSubscription, false);
-      expect(setFaviconOverlay).toHaveBeenCalledWith(
-        mockPipelineSubscription.detailedStatus.favicon,
-      );
-    });
-
-    it.each`
-      description                           | options                            | data
-      ${'for the post merge pipeline'}      | ${{ isPostMerge: true }}           | ${mockPipelineSubscription}
-      ${'when the merge request is merged'} | ${{ mr: { isMergedState: true } }} | ${mockPipelineSubscription}
-      ${'without a favicon'}                | ${{}}                              | ${{ ...mockPipelineSubscription, detailedStatus: { ...mockPipelineSubscription.detailedStatus, favicon: null } }}
-    `('does not set the favicon $description', async ({ options, data }) => {
-      await createSubscriptionComponent(options);
-      await sendSubscriptionData(data);
-
-      expect(setFaviconOverlay).not.toHaveBeenCalled();
-    });
+        expect(eventHub.$emit).toHaveBeenCalledWith(EVENT_PIPELINE_STATUS_UPDATED, {
+          pipeline: mockPipelineSubscription,
+          isPostMerge,
+        });
+      },
+    );
   });
 });

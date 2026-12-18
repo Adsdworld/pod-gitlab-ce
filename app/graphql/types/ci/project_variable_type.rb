@@ -36,6 +36,7 @@ module Types
         ::Ci::VariableValue.new(object).evaluate
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end
 

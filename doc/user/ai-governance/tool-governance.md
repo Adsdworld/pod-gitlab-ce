@@ -16,10 +16,13 @@ title: Agent tool governance
 {{< history >}}
 
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/20466) in GitLab 19.1 as a [beta](../../policy/development_stages_support.md#beta) [with a feature flag](../../administration/feature_flags/_index.md) named `gitlab_duo_governance_settings`. Enabled by default.
-- Added for background flows, such as the Developer Flow, in GitLab 19.3 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_workflow_background_tool_governance`. Disabled by default.
 - Feature flag `gitlab_duo_governance_settings` removed in GitLab 19.4.
 - Default for local file reads [changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/256385) from **Always Ask** to **Always Allow** in GitLab 19.5.
 - Per-tab permissions [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264808) in GitLab 19.6.
+- Tools with no **Automated DAP flows** mode [changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276716) to be blocked when **On GitLab** is set to {{< ui text="AiToolRuleMode|Ask" >}} or {{< ui text="AiToolRuleMode|Deny" >}} in GitLab 19.7.
+- Mode labels [changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278497) from **Always Allow**, **Always Ask**, and **Always Deny** to {{< ui text="AiToolRuleMode|Allow" >}}, {{< ui text="AiToolRuleMode|Ask" >}}, and {{< ui text="AiToolRuleMode|Deny" >}} in GitLab 19.7.
+- Access type columns [renamed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278497) from **Cloud access**, **Local access**, and **Background access** to {{< ui text="AiGovernance|On GitLab" >}}, {{< ui text="AiGovernance|IDE, CLI and MCP" >}}, and {{< ui text="AiGovernance|Automated DAP flows" >}} in GitLab 19.7.
+- Default for `create_file_with_contents`, `edit_file`, and `mkdir` in {{< ui text="AiGovernance|IDE, CLI and MCP" >}} [changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/279768) from {{< ui text="AiToolRuleMode|Ask" >}} to {{< ui text="AiToolRuleMode|Allow" >}} in GitLab 19.8 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_workflow_local_tool_governance`. Disabled by default.
 
 {{< /history >}}
 
@@ -28,14 +31,18 @@ title: Agent tool governance
 > It is subject to change without notice.
 > For more information, see [GitLab Testing Agreement](https://handbook.gitlab.com/handbook/legal/testing-agreement/).
 
+Agent tool governance includes two related but separate features:
+
+- Tool governance sets a mode for each tool.
+  Tool governance applies to GitLab Duo Agent Platform tools and tools served by the GitLab MCP server.
+- [Blocking MCP servers](#block-model-context-protocol-mcp-servers) blocks all tools
+  from an external MCP server. You configure MCP server blocking in the **MCP Registry** tab,
+  and the feature has different availability from tool governance.
+
 Tool governance sits at the execution boundary. After an agent has been
 admitted to a project, and before a tool is invoked, the governance layer
-consults the configured rules for the user's role and the tool's action
+consults the rules configured for the group or project and the tool's action
 category, then enforces the resulting mode.
-
-> [!flag]
-> Enforcement for background flows is controlled by a feature flag.
-> For more information, see the history.
 
 Tools are classified into three action categories:
 
@@ -47,49 +54,216 @@ Agent tool governance (human-in-the-loop guardrail) lets administrators define h
 enforced at the moment of execution. Instead of allowing agents to invoke
 any tool without review, you can configure each tool to one of three modes:
 
-- **Always Allow**: The tool executes silently without prompting the user.
-- **Always Ask**: The user is shown an inline approval card and must approve
+- {{< ui text="AiToolRuleMode|Allow" >}}: The tool executes silently without prompting the user.
+- {{< ui text="AiToolRuleMode|Ask" >}}: The user is shown an inline approval card and must approve
   or reject the action before it proceeds.
-- **Always Deny**: The tool is blocked entirely and is invisible to the agent.
+- {{< ui text="AiToolRuleMode|Deny" >}}: The tool is blocked entirely and is invisible to the agent.
   The agent never sees the tool and the user is never prompted.
 
 This feature applies to Agentic Chat and IDE extensions. For flows, governance
 enforcement depends on where the flow runs:
 
-- For flows that run in an IDE extension, GitLab enforces governance rules.
-- For background flows, such as the Developer Flow, GitLab enforces governance rules
-  if the `duo_workflow_background_tool_governance` feature flag is enabled.
+- For flows that run in an IDE extension, GitLab enforces
+  [IDE, CLI and MCP](#ide-cli-and-mcp) rules.
+- For the Developer Flow, GitLab enforces [Automated DAP flows](#automated-dap-flows) rules.
+- For other background flows, GitLab enforces [On GitLab](#on-gitlab) rules.
 
 ## Access types
 
-Each tool has a separate mode for each access type. The access type depends on
-who the agent acts as and where it runs:
+Each tool has a separate mode for each access type.
 
-Cloud access
-: Runs on GitLab as the user.
-  For example, GitLab Duo Agentic Chat in the GitLab UI.
+The access type depends on how the session starts and connects to GitLab,
+not who the session acts as.
+For example, automatic vulnerability resolution uses
+{{< ui text="AiGovernance|On GitLab" >}} rules.
+For which group's rules apply to a flow, see
+[rules from the group that pays for GitLab Duo](#rules-from-the-group-that-pays-for-gitlab-duo).
 
-Local access
-: Runs on the user's machine as the user.
-  For example, the IDE extensions and the GitLab Duo CLI.
+To view the access types for each tool:
 
-Background access
-: Runs on GitLab as a service account, without waiting for anyone.
-  For example, flows started by an automation or a mention, and code review.
+1. In the top bar, select **Search or go to** and find your top-level group.
+1. In the left sidebar, select **AI** > **Governance**.
+1. Select the {{< ui text="AiGovernance|Tool management" >}} tab.
+   Each access type is a column.
 
-> [!note]
-> Local access modes apply only to calls to the GitLab MCP server. They don't apply
-> to the built-in tools of the IDE extensions or the GitLab Duo CLI, such as local file tools.
+### On GitLab
+
+> [!flag]
+> While the feature flags for Automated DAP flows and External surfaces for GitLab Duo are turned off,
+> the Developer Flow and GitLab Duo conversations in the GitLab for Slack app use On GitLab rules.
+> For more information, see [Automated DAP flows](#automated-dap-flows) and
+> [External surfaces for GitLab Duo](#external-surfaces-for-gitlab-duo).
+
+On GitLab covers sessions that GitLab runs, including:
+
+- GitLab Duo Agentic Chat in the GitLab UI
+- Code review
+- GitLab flows started by an automation, including a mention, or from the AI Catalog
+- Vulnerability resolution
+
+For these sessions:
+
+- GitLab tools use the mode set for {{< ui text="AiGovernance|On GitLab" >}}.
+- GitLab MCP server tools called from these sessions
+  also use the mode set for {{< ui text="AiGovernance|On GitLab" >}}.
+
+The Developer Flow uses [Automated DAP flows](#automated-dap-flows), not On GitLab.
+GitLab Duo conversations in the GitLab for Slack app use
+[External surfaces for GitLab Duo](#external-surfaces-for-gitlab-duo).
+
+### IDE, CLI and MCP
+
+{{< history >}}
+
+- Tool governance for local access [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/249463) in GitLab 19.3 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_workflow_local_tool_governance`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of tool governance for local access is controlled by a feature flag.
+> The flag applies only to GitLab tools in IDE and CLI sessions.
+> GitLab MCP server tools called from these sessions use IDE, CLI and MCP rules either way.
+> For GitLab Duo CLI tools, see [GitLab Duo CLI tools](#gitlab-duo-cli-tools).
+> For more information, see the history.
+
+IDE, CLI and MCP covers:
+
+- The IDE extensions
+- The GitLab Duo CLI
+- Third-party MCP clients that connect to the GitLab MCP server, such as Claude Code or Cursor
+- GitLab MCP server calls from external agents that an automation starts,
+  because their token is not bound to a GitLab Duo session
+
+For these sessions:
+
+- GitLab tools in IDE and CLI sessions use the mode set for {{< ui text="AiGovernance|IDE, CLI and MCP" >}}.
+  For more information, see [auto mode](#auto-mode).
+- GitLab MCP server tools use the mode set for {{< ui text="AiGovernance|IDE, CLI and MCP" >}}.
+  The server enforces {{< ui text="AiToolRuleMode|Deny" >}}.
+  Whether {{< ui text="AiToolRuleMode|Ask" >}} prompts you depends on the client.
+- In GitLab Duo CLI 9.33.0 and later, tools that the GitLab Duo CLI serves from its local MCP server
+  use the mode set for {{< ui text="AiGovernance|IDE, CLI and MCP" >}}.
+  For more information, see [GitLab Duo CLI tools](#gitlab-duo-cli-tools).
+
+### Automated DAP flows
+
+{{< history >}}
+
+- [Added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245926) for the Developer Flow in GitLab 19.3 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_workflow_background_tool_governance`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this access type is controlled by a feature flag.
+> For more information, see the history.
+
+Automated DAP flows covers only the Developer Flow.
+
+Other flows that run without anyone watching, such as code review,
+use {{< ui text="AiGovernance|On GitLab" >}} rules.
+
+For the Developer Flow:
+
+- GitLab tools use the mode set for {{< ui text="AiGovernance|Automated DAP flows" >}}.
+  You can set only {{< ui text="AiToolRuleMode|Allow" >}}
+  or {{< ui text="AiToolRuleMode|Deny" >}}, because nobody is present to approve a tool.
+- GitLab MCP server tools called from the Developer Flow
+  also use the mode set for {{< ui text="AiGovernance|Automated DAP flows" >}}.
+
+A tool with no {{< ui text="AiGovernance|Automated DAP flows" >}} mode is blocked when
+{{< ui text="AiGovernance|On GitLab" >}} is set to {{< ui text="AiToolRuleMode|Ask" >}}
+or {{< ui text="AiToolRuleMode|Deny" >}}.
+To allow the tool in the Developer Flow, set {{< ui text="AiGovernance|Automated DAP flows" >}}
+to {{< ui text="AiToolRuleMode|Allow" >}}.
+
+### External surfaces for GitLab Duo
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/24939) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_tool_governance_messaging_surface`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this access type is controlled by a feature flag.
+> For more information, see the history.
+
+External surfaces for GitLab Duo covers only conversations with
+[GitLab Duo in the GitLab for Slack app](../project/integrations/gitlab_slack_application.md#gitlab-duo).
+
+Flows that a Slack mention starts on a runner use
+{{< ui text="AiGovernance|On GitLab" >}} or {{< ui text="AiGovernance|Automated DAP flows" >}} rules.
+
+For these conversations:
+
+- GitLab tools use the mode set for {{< ui text="AiGovernance|External surfaces for GitLab Duo" >}}.
+  A tool with no mode set for {{< ui text="AiGovernance|External surfaces for GitLab Duo" >}}
+  uses its {{< ui text="AiGovernance|On GitLab" >}} mode.
+  A project {{< ui text="AiGovernance|On GitLab" >}} rule also applies
+  when the project sets no mode for {{< ui text="AiGovernance|External surfaces for GitLab Duo" >}}.
+- GitLab MCP server tools called from these conversations also use the mode set for
+  {{< ui text="AiGovernance|External surfaces for GitLab Duo" >}}.
 
 ## Default governance matrix
 
 | Classification | Mode |
 |------|------|
-| Read (GitLab resources) | Always Allow |
-| Read (local files) | Always Allow |
-| Read (agent session) | Always Allow |
-| Write | Always Ask |
-| Delete | Always Ask |
+| Read (GitLab resources) | Allow |
+| Read (local files) | Allow |
+| Read (agent session) | Allow |
+| Write | Ask |
+| Delete | Ask |
+
+`create_file_with_contents`, `edit_file`, and `mkdir` default to {{< ui text="AiToolRuleMode|Allow" >}} for {{< ui text="AiGovernance|IDE, CLI and MCP" >}}.
+`run_tests` keeps {{< ui text="AiToolRuleMode|Ask" >}}, like `run_command`.
+
+### Allow common write tools by default
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273263) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_tool_governance_relaxed_defaults`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+>
+> The feature flag is checked for your top-level group and applies to all its subgroups and projects.
+> When the feature flag is turned off, the tools in this section default to
+> {{< ui text="AiToolRuleMode|Ask" >}}, like all other write tools in the
+> [default governance matrix](#default-governance-matrix).
+>
+> If `duo_workflow_background_fail_closed` is turned on, background write and delete tools
+> with no rule default to {{< ui text="AiToolRuleMode|Deny" >}}, whether or not this feature flag is
+> turned on.
+
+The following write tools default to {{< ui text="AiToolRuleMode|Allow" >}} instead of {{< ui text="AiToolRuleMode|Ask" >}}
+for the {{< ui text="AiGovernance|On GitLab" >}}, {{< ui text="AiGovernance|IDE, CLI and MCP" >}},
+and {{< ui text="AiGovernance|External surfaces for GitLab Duo" >}} [access types](#access-types):
+
+| Area | Tools |
+|------|-------|
+| Issues, epics, and work items | `create_issue`, `update_issue`, `create_epic`, `update_epic`, `create_work_item`, `update_work_item` |
+| Comments and discussions | `create_issue_note`, `create_work_item_note`, `create_merge_request_note`, `create_merge_request_diff_note`, `reply_to_discussion` |
+| Merge requests | `create_merge_request`, `update_merge_request`, `create_branch`, `add_merge_request_reviewers`, `post_suggested_reviewers`, `submit_mr_review` |
+| Vulnerabilities | `link_vulnerability_to_issue`, `link_vulnerability_to_merge_request` |
+
+All other write and delete tools keep {{< ui text="AiToolRuleMode|Ask" >}}, including:
+
+- `create_commit`
+- `set_discussion_resolved`
+- `create_vulnerability_issue`
+- `dismiss_vulnerability`, `confirm_vulnerability`, and other tools that change the state of a vulnerability
+
+These defaults do not change [Automated DAP flows](#automated-dap-flows).
+A tool with no {{< ui text="AiGovernance|Automated DAP flows" >}} mode defaults to {{< ui text="AiToolRuleMode|Allow" >}},
+unless {{< ui text="AiGovernance|On GitLab" >}} is set to {{< ui text="AiToolRuleMode|Ask" >}} or {{< ui text="AiToolRuleMode|Deny" >}}.
+
+A mode you set for a tool always applies, and a project rule can still be stricter than the group rule.
+
+These defaults do not apply to the equivalent GitLab MCP server tools, such as `save_merge_request`.
+In GitLab Duo Agent Platform sessions, those tools still prompt for approval.
 
 ### GitLab MCP server tools
 
@@ -97,12 +271,9 @@ Background access
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606073) in GitLab 19.4 with a [feature flag](../../administration/feature_flags/_index.md) named `duo_mcp_tool_governance`. Disabled by default.
 - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/607499) in GitLab 19.4.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/274037) in GitLab 19.7. Feature flag `duo_mcp_tool_governance` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 Tools exposed by the GitLab MCP server appear on the **Tool management** tab
 with a source of `mcp`, alongside the GitLab Duo Agent Platform tools. You set
@@ -113,8 +284,8 @@ a mode for them the same way, as described in
 > Tool governance applies when GitLab Duo agents call GitLab MCP server tools.
 > It also applies to third-party MCP clients that connect directly to the
 > GitLab MCP server, such as Claude Desktop, Claude Code, or Cursor.
-> For these clients, the server enforces [Always Deny](#always-deny-enforcement),
-> and the client decides how to handle [Always Ask](#always-ask).
+> For these clients, the server enforces [Deny](#deny-enforcement),
+> and the client decides how to handle [Ask](#ask).
 > To limit the tools these clients receive, see
 > [select tool groups (toolsets)](../model_context_protocol/mcp_server.md#select-tool-groups-toolsets).
 
@@ -144,7 +315,7 @@ tool. You don't need to find and set the MCP server tool separately.
 If you don't set a mode, behavior is unchanged. Read-only MCP tools remain
 pre-approved. Write and delete MCP tools still prompt for approval.
 
-#### Always Deny enforcement
+#### Deny enforcement
 
 {{< history >}}
 
@@ -157,7 +328,7 @@ pre-approved. Write and delete MCP tools still prompt for approval.
 > The availability of this feature is controlled by a feature flag.
 > For more information, see the history.
 
-**Always Deny** is enforced by the GitLab MCP server, not by the client
+{{< ui text="AiToolRuleMode|Deny" >}} is enforced by the GitLab MCP server, not by the client
 that connects to it. A third-party client such as Claude Code or Cursor might
 call a denied tool. The server refuses the call before the tool runs, and
 answers with a tool execution error (`isError: true`) that names the denied tool.
@@ -166,11 +337,11 @@ The error also names the group or project that denied the call if you can read i
 The access type the server checks depends on who calls the tool:
 
 - For third-party clients, the GitLab Duo CLI, and external agents started by an
-  automation, the server uses the mode set for [local access](#access-types), the same
+  automation, the server uses the mode set for [IDE, CLI and MCP](#ide-cli-and-mcp), the same
   mode that applies to the IDE extensions.
 - For GitLab Duo Agentic Chat and other flows, the server uses the access type that
   the session uses for its own tools. For example, a call from Agentic Chat in the
-  GitLab UI uses the mode set for cloud access.
+  GitLab UI uses the mode set for On GitLab.
 
 If the session's workflow was deleted, or you no longer have access to it, the server
 refuses calls to tools in governed groups and projects, and leaves those tools out
@@ -199,34 +370,48 @@ A call that names a group is also checked against the rules of the projects in t
 A deny rule on one of those projects blocks the call, even if you cannot access that project.
 
 Denied tools are also not included in the tool list the server advertises, so a
-client does not offer them. A list request does not name any project
-or group. Those rules therefore resolve against your default GitLab Duo
-namespace, and if you don't have a default namespace, the list is unfiltered. Only rules set
-on that namespace apply. A rule set on one of its projects does not hide a tool from the list. Enforcement is
-unaffected either way: a denied tool is refused when it is called, even if it
+client does not offer them. A client can name the group or project you work in with the
+`X-Gitlab-Namespace-Id` header. The list then uses the rules of that group or project.
+For more information, see
+[apply tool rules from a group or project](../model_context_protocol/mcp_server.md#apply-tool-rules-from-a-group-or-project).
+
+Without the header, the list uses the rules of your default GitLab Duo namespace.
+If you don't have a default namespace, the list is unfiltered. Only rules set
+on that namespace apply. A rule set on one of its projects does not hide a tool from the list.
+
+Enforcement is unaffected either way: a denied tool is refused when it is called, even if it
 was listed.
 
-#### Always Ask
+#### Ask
 
-**Always Ask** is not enforced by the GitLab MCP server. Tools set to **Always Ask**
-are listed with an annotation that asks the client to confirm with you first.
+> [!note]
+> When a client uses a GitLab MCP server tool, {{< ui text="AiToolRuleMode|Ask" >}} rules come from
+> the group or project in the `X-Gitlab-Namespace-Id` header,
+> or otherwise from your default GitLab Duo namespace.
+> They do not come from the group or project the tool acts on.
+> To enforce a rule for the group or project, use {{< ui text="AiToolRuleMode|Deny" >}}.
+
+{{< ui text="AiToolRuleMode|Ask" >}} is not enforced by the GitLab MCP server.
+Tools set to {{< ui text="AiToolRuleMode|Ask" >}} are listed with an annotation
+that asks the client to confirm with you first.
 The client's implementation determines if the rule is applied.
-Only tools you set to **Always Ask** get the annotation. Tools left on **Default**
-are not annotated, even when the UI shows "Default (uses Always Ask)".
+Only tools you set to {{< ui text="AiToolRuleMode|Ask" >}} get the annotation.
+Tools left on {{< ui text="AiGovernance|Default" >}} are not annotated,
+even when the UI shows {{< ui text="AiGovernance|Default" >}} with the hint "Uses Ask".
 
 This applies only to clients connecting to the GitLab MCP server. In GitLab Duo
-Agent Platform, Always Ask pauses the agent and asks you to approve. For more
-information, see [Approval prompt (Always Ask)](#approval-prompt-always-ask).
+Agent Platform, {{< ui text="AiToolRuleMode|Ask" >}} pauses the agent and asks you to approve.
+For more information, see [Approval prompt (Ask)](#approval-prompt-ask).
 
-| Client | Always Deny | Always Ask |
+| Client | Deny | Ask |
 |---|---|---|
 | Claude Code 2.1.199 and later | Enforced | Prompts for confirmation |
 | Claude Code earlier than 2.1.199 | Enforced | Runs without prompting |
 | Cursor, Windsurf, other MCP clients | Enforced | Runs without prompting |
 
-Always Deny is enforced for every client because the server refuses the call.
-Use Always Deny rather than Always Ask when you need stronger enforcement
-across all clients.
+{{< ui text="AiToolRuleMode|Deny" >}} is enforced for every client because the server refuses the call.
+Use {{< ui text="AiToolRuleMode|Deny" >}} rather than {{< ui text="AiToolRuleMode|Ask" >}}
+when you need stronger enforcement across all clients.
 
 ### GitLab Duo CLI tools
 
@@ -247,23 +432,23 @@ category of **Duo CLI**. You set a mode for them the same way as for other tools
 
 | Tool | ID | Description | Default mode |
 |------|----|-------------|--------------|
-| Duo CLI Code Review | `mcp__duo__review` | Review the local code changes in the GitLab Duo CLI. | Always Allow |
+| Duo CLI Code Review | `mcp__duo__review` | Review the local code changes in the GitLab Duo CLI. | Allow |
 
 With GitLab Duo CLI 9.33.0 and later:
 
-- The mode you set for [local access](#access-types) applies to these tools, even when
+- The mode you set for [IDE, CLI and MCP](#ide-cli-and-mcp) applies to these tools, even when
   tool governance for local access is not turned on for your group.
-- Tools set to **Always Allow** run without an approval prompt.
+- Tools set to {{< ui text="AiToolRuleMode|Allow" >}} run without an approval prompt.
 - The tools are available even when the
-  [**Allow external MCP tools**](../gitlab_duo/model_context_protocol/mcp_clients.md#allow-external-mcp-tools)
+  [{{< ui text="DuoAgentPlatform|IDE access" >}}](../gitlab_duo/model_context_protocol/mcp_clients.md#allow-external-mcp-tools)
   setting is turned off.
 
 Earlier versions of the GitLab Duo CLI treat these tools like any other external MCP tool.
 
-### Approval prompt (Always Ask)
+### Approval prompt (Ask)
 
 When a GitLab Duo Agent Platform agent calls a tool configured as
-`Always Ask`, execution pauses and an inline approval card is displayed.
+{{< ui text="AiToolRuleMode|Ask" >}}, execution pauses and an inline approval card is displayed.
 The card shows:
 
 - The name of the tool being invoked.
@@ -274,11 +459,11 @@ If you approve, the tool executes and the agent continues. If you reject,
 the tool is not executed. The agent receives a rejection signal and may
 attempt an alternative approach or stop.
 
-### Denial message (Always Deny)
+### Denial message (Deny)
 
-When an agent attempts to invoke a tool that is configured as **Always Deny**
-for your role, the tool is not surfaced to the agent. If the agent's plan
-requires a denied tool, it receives an error indicating the tool is
+When an agent attempts to invoke a tool that is configured as {{< ui text="AiToolRuleMode|Deny" >}},
+the tool is not surfaced to the agent.
+If the agent's plan requires a denied tool, it receives an error indicating the tool is
 unavailable due to governance policy.
 
 ## Rule resolution and cascading
@@ -298,11 +483,17 @@ The fail-closed principle applies. If the governance service encounters
 a persistent error when resolving rules, the agent receives no tools rather
 than silently allowing execution.
 
-## Auto mode in the GitLab Duo CLI
+### Rules from the group that pays for GitLab Duo
+
+{{< details >}}
+
+- Offering: GitLab.com
+
+{{< /details >}}
 
 {{< history >}}
 
-- Tool governance for local access [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/249463) in GitLab 19.3 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_workflow_local_tool_governance`. Disabled by default.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273991) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_tool_governance_paying_group`. Disabled by default.
 
 {{< /history >}}
 
@@ -310,11 +501,36 @@ than silently allowing execution.
 > The availability of this feature is controlled by a feature flag.
 > For more information, see the history.
 
-If tool governance for local access is turned on for your top-level group, your rules still
-apply in [auto mode](../gitlab_duo_cli/use.md#auto-mode):
+Sometimes a group other than the project's top-level group pays for a person's GitLab Duo usage.
+In that case, the rules of both groups apply, and the most restrictive mode wins.
 
-- Tools set to **Always ask** still prompt for approval.
-- Tools set to **Always deny** do not run.
+For a flow, the person is the one in the flow's composite identity.
+For example, when a scan starts vulnerability resolution, the rules of the group that pays for
+the vulnerability author's GitLab Duo usage also apply.
+
+## Auto mode
+
+> [!flag]
+> The availability of tool governance for local access is controlled by a feature flag.
+> For more information, see the history in [IDE, CLI and MCP](#ide-cli-and-mcp).
+
+If tool governance for local access is turned on for your top-level group, your rules still
+apply in auto mode, in both the [GitLab Duo CLI](../gitlab_duo_cli/use.md#auto-mode)
+and [your IDE](../gitlab_duo_chat/agentic_chat.md#auto-mode-in-your-ide):
+
+- Tools set to {{< ui text="AiToolRuleMode|Ask" >}} still prompt for approval.
+- Tools set to {{< ui text="AiToolRuleMode|Deny" >}} do not run.
+- Tools left on {{< ui text="AiGovernance|Default" >}} run without approval,
+  even when the default mode is {{< ui text="AiToolRuleMode|Ask" >}}.
+  This includes shell tools such as `run_command`.
+
+To require approval for a tool in auto mode, set it to {{< ui text="AiToolRuleMode|Ask" >}}.
+
+> [!warning]
+> If you set a single tool, such as `mkdir`, to {{< ui text="AiToolRuleMode|Deny" >}},
+> GitLab Duo can still run the same action as a shell command with `run_command`.
+> To prevent this, also set `run_command` to {{< ui text="AiToolRuleMode|Ask" >}}
+> or {{< ui text="AiToolRuleMode|Deny" >}}.
 
 If tool governance for local access is not turned on for your top-level group, auto mode runs
 tools without approval.
@@ -335,8 +551,11 @@ To configure tool governance rules for a group:
 
 1. In the top bar, select **Search or go to** and find your top-level group.
 1. In the left sidebar, select **AI** > **Governance**.
-1. For each tool, select a mode from the **Mode** dropdown list: **Always Allow**, **Always Ask**, or **Always Deny**.
-1. Select **Save changes**.
+1. Select the {{< ui text="AiGovernance|Tool management" >}} tab.
+1. For each tool, select a mode from the dropdown list:
+   {{< ui text="AiToolRuleMode|Allow" >}}, {{< ui text="AiToolRuleMode|Ask" >}}, or
+   {{< ui text="AiToolRuleMode|Deny" >}}.
+   The change is saved when you select a mode.
 
 Changes apply to all subgroups and projects that do not have a project-level override.
 
@@ -353,16 +572,19 @@ To configure tool governance rules for a project:
 
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **AI** > **Governance**.
-1. For each tool, select a mode from the dropdown: **Always Allow**, **Always Ask**, or **Always Deny**.
-1. Select **Save changes**.
+1. Select the {{< ui text="AiGovernance|Tool management" >}} tab.
+1. For each tool, select a mode from the dropdown list:
+   {{< ui text="AiToolRuleMode|Allow" >}}, {{< ui text="AiToolRuleMode|Ask" >}}, or
+   {{< ui text="AiToolRuleMode|Deny" >}}.
+   The change is saved when you select a mode.
 
 ## Block Model Context Protocol (MCP) servers
 
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/601159) in GitLab 19.3 as a [beta](../../policy/development_stages_support.md) with a [feature flag](../../administration/feature_flags/_index.md) named `mcp_server_block_enforcement`. Disabled by default.
-- Enforcement [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/251329) for GitLab Self-Managed and GitLab Dedicated in GitLab 19.4, applied when the session's tool configuration is built. Enabled by default.
-- Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated in GitLab 19.4.
+- Enforcement of MCP server blocks [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/251329) for GitLab Self-Managed and GitLab Dedicated in GitLab 19.4, applied when the session's tool configuration is built. Enabled by default.
+- Enforcement of MCP server blocks enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated in GitLab 19.4.
 
 {{< /history >}}
 
@@ -378,6 +600,16 @@ invoked, regardless of individual tool governance settings or user approvals.
 > [!flag]
 > Enforcement of MCP server blocks is controlled by a feature flag.
 > For more information, see the history.
+>
+> The {{< ui text="AiGovernance|MCP registry" >}} tab, used to block MCP servers, is part of
+> [MCP servers in the AI Catalog](../gitlab_duo/model_context_protocol/ai_catalog_mcp_servers.md).
+> That feature is an experiment and its availability is controlled with the `ai_catalog_mcp_servers`
+> feature flag. The flag is disabled by default. If MCP servers in the AI Catalog is not available,
+> the {{< ui text="AiGovernance|MCP registry" >}} tab shows a message that explains why
+> and who can turn on the feature, if anyone. You can't block servers.
+>
+> The `ai_catalog_mcp_servers` feature flag is separate from the `mcp_server_block_enforcement`
+> feature flag, which controls whether blocks take effect.
 
 If enforcement is not enabled on your instance, the MCP Registry still shows the server as blocked.
 The block itself does not take effect, so the server's tools remain available to GitLab Duo Agentic Chat.
@@ -398,9 +630,10 @@ conversation, or ask the agent to retry the tool.
 Blocking applies to GitLab Duo Agentic Chat in the UI. IDE and CLI clients configure
 MCP servers through local configuration files, which this setting does not control.
 
-This differs from the **Always Deny** tool governance mode:
+This differs from the {{< ui text="AiToolRuleMode|Deny" >}} tool governance mode:
 
-- **Always Deny** applies to individual tools and is configured per project or group.
+- {{< ui text="AiToolRuleMode|Deny" >}} applies to individual tools
+  and is configured per project or group.
 - Blocking an MCP server applies to all tools from that server and is configured in
   the MCP Registry. It overrides any user approval or tool governance setting.
 
@@ -417,6 +650,8 @@ You can block an MCP server at the group or project level:
 Prerequisites:
 
 - You have the Owner role for the top-level group.
+- You can use [MCP servers in the AI Catalog](../gitlab_duo/model_context_protocol/ai_catalog_mcp_servers.md).
+  This experiment requires that GitLab Duo experiment and beta features are turned on.
 
 To block an MCP server for a group:
 
@@ -433,6 +668,8 @@ blocked server are removed for all users in the group and its subgroups and proj
 Prerequisites:
 
 - You have the Owner role for the project.
+- You can use [MCP servers in the AI Catalog](../gitlab_duo/model_context_protocol/ai_catalog_mcp_servers.md).
+  This experiment requires that GitLab Duo experiment and beta features are turned on.
 
 To block an MCP server for a project:
 
@@ -449,24 +686,41 @@ ancestor.
 
 ## Known issues
 
-- [Background access](#access-types) supports only **Always Allow** and **Always Deny**.
-  **Always Ask** does not apply, because no user is present to respond to an approval prompt
-  in a background flow. A tool with no configured background access rule defaults to **Always Allow**.
+- [Automated DAP flows](#automated-dap-flows) supports only {{< ui text="AiToolRuleMode|Allow" >}} and {{< ui text="AiToolRuleMode|Deny" >}}.
+  {{< ui text="AiToolRuleMode|Ask" >}} does not apply, because no user is present to respond to an approval prompt
+  in a background flow. A tool with no {{< ui text="AiGovernance|Automated DAP flows" >}} mode defaults to {{< ui text="AiToolRuleMode|Allow" >}},
+  unless {{< ui text="AiGovernance|On GitLab" >}} is set to {{< ui text="AiToolRuleMode|Ask" >}} or {{< ui text="AiToolRuleMode|Deny" >}}.
 - The `search` tool served by the GitLab MCP server aggregates what the GitLab Duo Agent Platform
   exposes as separate, narrower search tools, and replaces those tools in the toolset.
   Rules configured on the narrower tools have no effect while `search` is available, including
-  **Always Allow**, which the **Tool management** tab still shows as allowed.
-  Setting `search` to **Always Deny** removes the aggregated tool and returns the narrower ones,
-  which are allowed by default, so search remains available.
+  {{< ui text="AiToolRuleMode|Allow" >}}, which the {{< ui text="AiGovernance|Tool management" >}} tab
+  still shows as allowed.
+  Setting `search` to {{< ui text="AiToolRuleMode|Deny" >}} removes the aggregated tool and returns
+  the narrower ones, which are allowed by default, so search remains available.
   To remove the search tools that `search` replaces, also set `gitlab_issue_search`,
-  `gitlab_blob_search`, and `gitlab_merge_request_search` to **Always Deny**. Other search tools,
-  such as `gitlab_commit_search` and `gitlab_documentation_search`, have their own rules and stay
-  allowed by default. Denying `gitlab_merge_request_search` also denies the `list_merge_requests` tool,
+  `gitlab_blob_search`, and `gitlab_merge_request_search` to {{< ui text="AiToolRuleMode|Deny" >}}.
+  Other search tools, such as `gitlab_commit_search` and `gitlab_documentation_search`,
+  have their own rules and stay allowed by default.
+  Denying `gitlab_merge_request_search` also denies the `list_merge_requests` tool,
   because governance treats the two names as one tool.
-- In GitLab 19.4, setting `search` to **Always Deny** removed `search` without restoring the narrower
-  tools, which left the agent with no issue search and no code search.
+- In GitLab 19.4, setting `search` to {{< ui text="AiToolRuleMode|Deny" >}} removed `search` without
+  restoring the narrower tools, which left the agent with no issue search and no code search.
   This issue is resolved in GitLab 19.5, where denying `search` restores `gitlab_issue_search`,
   `gitlab_blob_search`, and `gitlab_merge_request_search`.
+- If tool governance for local access is turned on for your top-level group, a GitLab Duo CLI
+  session that cannot prompt you for approval, such as a headless `duo run` session, never asks
+  for approval. A tool with no rule that defaults to {{< ui text="AiToolRuleMode|Ask" >}} runs if you turned on
+  [auto mode](../gitlab_duo_cli/use.md#auto-mode) for the project or group, and is denied if you
+  did not. A tool set to {{< ui text="AiToolRuleMode|Ask" >}} is denied, the same as a tool set to
+  {{< ui text="AiToolRuleMode|Deny" >}}.
+  Two kinds of tools are not covered by this behavior. They still require approval, so calling one
+  stops the session with an error:
+  - A [GitLab MCP server tool](#gitlab-mcp-server-tools) with no matching GitLab Duo Agent
+    Platform tool.
+  - A local MCP tool you configured yourself.
+
+  [GitLab Duo context exclusions](../duo_agent_platform/context.md#manage-context-exclusions)
+  still apply.
 
 ## Related topics
 

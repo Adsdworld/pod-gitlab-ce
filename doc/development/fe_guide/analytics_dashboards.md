@@ -69,6 +69,25 @@ The supported options are:
 - `experiment`
 - `beta`
 
+#### Dashboard description link
+
+Explore dashboards can show a link after the dashboard description, for example to link to documentation.
+Set `descriptionLink` to an object with the link `text` and `url`:
+
+```yaml
+title: Duo Agent Platform Impact
+description: See what your AI spend produced across your teams, and where to act next.
+descriptionLink:
+  text: Learn more and give feedback
+  url: /help/user/analytics/dap_impact_dashboard
+```
+
+The `url` must be a root-relative path, like `/help/...`, or an `http://` or `https://` URL.
+Root-relative paths open in the same tab and include the instance's relative URL root.
+Other URLs open in a new tab with an external link icon.
+
+Group and project dashboards do not support `descriptionLink`, because the `analytics_dashboard_legacy.json` schema rejects it.
+
 ### Panel
 
 Panels form the foundation of a dashboard and act as containers for your visualizations. Each panel is built using the GitLab standardized UI component called [GlDashboardPanel](https://gitlab-org.gitlab.io/gitlab-ui/?path=/docs/dashboards-dashboards-panel--docs).

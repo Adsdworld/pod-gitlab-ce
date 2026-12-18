@@ -33,7 +33,9 @@ RSpec.describe Issuable::DiscussionsListService, feature_category: :team_plannin
   end
 
   describe 'fetching notes for merge requests' do
-    let_it_be(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+    let_it_be(:issuable) do
+      create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+    end
 
     it_behaves_like 'listing issuable discussions', user_role: :reporter, internal_discussions: 0, total_discussions: 6
   end

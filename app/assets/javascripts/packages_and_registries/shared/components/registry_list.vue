@@ -107,9 +107,6 @@ export default {
       return this.selectableItemIds.includes(this.getItemId(item));
     },
   },
-  i18n: {
-    deleteSelected: __('Delete selected'),
-  },
 };
 </script>
 
@@ -139,7 +136,7 @@ export default {
           </gl-sprintf>
         </span>
         <gl-button variant="danger" size="small" @click="$emit('delete', selectedItems)">
-          {{ $options.i18n.deleteSelected }}
+          {{ __('Delete selected') }}
         </gl-button>
       </div>
     </div>

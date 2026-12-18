@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
+
 module Tooling
   module Danger
     module SidekiqArgs
@@ -34,7 +36,7 @@ module Tooling
             nil
           end
 
-        changed_files.grep(%r{\A#{folder_prefix}#{WORKER_FILES_REGEX}})
+        changed_files.grep(%r{\A#{ProjectHelper::DOMAIN_PREFIX}#{folder_prefix}#{WORKER_FILES_REGEX}})
       end
 
       def args_changed?(diff)

@@ -59,7 +59,7 @@ describe('clipboard button', () => {
     it('shows the tooltip on hover and focus, but not on click', () => {
       const { modifiers } = getBinding(findButton().element, 'gl-tooltip');
 
-      expect(modifiers).toEqual({ hover: true, focus: true, viewport: true, html: true });
+      expect(modifiers).toEqual({ hover: true, focus: true, html: true });
     });
 
     it('lets the Vue component handle the copy feedback instead of the legacy handler', () => {
@@ -151,21 +151,26 @@ describe('clipboard button', () => {
       expect(findButton().props('icon')).toBe('link');
     });
 
-    it('restarts the 2 seconds when copying again', async () => {
-      createWrapper();
+    describe('when the content is copied', () => {
+      beforeEach(async () => {
+        createWrapper();
 
-      await copy();
-      jest.advanceTimersByTime(1500);
-      await copy();
-      jest.advanceTimersByTime(1500);
-      await nextTick();
+        await copy();
+      });
 
-      expect(findButton().props('icon')).toBe('check');
+      it('restarts the 2 seconds on a second copy', async () => {
+        jest.advanceTimersByTime(1500);
+        await copy();
+        jest.advanceTimersByTime(1500);
+        await nextTick();
 
-      jest.advanceTimersByTime(500);
-      await nextTick();
+        expect(findButton().props('icon')).toBe('check');
 
-      expect(findButton().props('icon')).toBe('copy-to-clipboard');
+        jest.advanceTimersByTime(500);
+        await nextTick();
+
+        expect(findButton().props('icon')).toBe('copy-to-clipboard');
+      });
     });
 
     it('does not set aria-live on the button', () => {

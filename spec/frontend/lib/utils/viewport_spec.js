@@ -35,7 +35,7 @@ describe('Viewport utils', () => {
       expect(tooltip.style.display).toBe('');
     });
 
-    it('restores tooltips even when callback throws', () => {
+    it('restores tooltips even if the callback throws', () => {
       const tooltip = document.createElement('div');
       tooltip.setAttribute('role', 'tooltip');
       document.body.appendChild(tooltip);
@@ -74,7 +74,7 @@ describe('Viewport utils', () => {
       });
     });
 
-    it('works when no tooltips exist', () => {
+    it('does not throw if no tooltips exist', () => {
       expect(() => {
         withHiddenTooltips(() => {});
       }).not.toThrow();
@@ -128,39 +128,66 @@ describe('Viewport utils', () => {
       document.body.innerHTML = '';
     });
 
-    it('returns null when no element covers the target', () => {
-      mockElementFromPoint(null);
-      expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+    describe('when no element covers the target', () => {
+      beforeEach(() => {
+        mockElementFromPoint(null);
+      });
+
+      it('returns null', () => {
+        expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+      });
     });
 
-    it('returns null when element at point is the target itself', () => {
-      mockElementFromPoint(element);
-      expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+    describe('when element at point is the target itself', () => {
+      beforeEach(() => {
+        mockElementFromPoint(element);
+      });
+
+      it('returns null', () => {
+        expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+      });
     });
 
-    it('returns null when element at point is a child of the target', () => {
-      const child = document.createElement('span');
-      element.appendChild(child);
-      mockElementFromPoint(child);
-      expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+    describe('when element at point is a child of the target', () => {
+      beforeEach(() => {
+        const child = document.createElement('span');
+        element.appendChild(child);
+        mockElementFromPoint(child);
+      });
+
+      it('returns null', () => {
+        expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+      });
     });
 
-    it('returns sticky element when it covers the target', () => {
-      const stickyElement = document.createElement('div');
-      document.body.appendChild(stickyElement);
-      mockElementFromPoint(stickyElement);
-      jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'sticky' });
+    describe('when a sticky element covers the target', () => {
+      let stickyElement;
 
-      expect(findCoveringElementAtPoint(element, 50, 100)).toBe(stickyElement);
+      beforeEach(() => {
+        stickyElement = document.createElement('div');
+        document.body.appendChild(stickyElement);
+        mockElementFromPoint(stickyElement);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'sticky' });
+      });
+
+      it('returns the sticky element', () => {
+        expect(findCoveringElementAtPoint(element, 50, 100)).toBe(stickyElement);
+      });
     });
 
-    it('returns fixed element when it covers the target', () => {
-      const fixedElement = document.createElement('div');
-      document.body.appendChild(fixedElement);
-      mockElementFromPoint(fixedElement);
-      jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'fixed' });
+    describe('when a fixed element covers the target', () => {
+      let fixedElement;
 
-      expect(findCoveringElementAtPoint(element, 50, 100)).toBe(fixedElement);
+      beforeEach(() => {
+        fixedElement = document.createElement('div');
+        document.body.appendChild(fixedElement);
+        mockElementFromPoint(fixedElement);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'fixed' });
+      });
+
+      it('returns the fixed element', () => {
+        expect(findCoveringElementAtPoint(element, 50, 100)).toBe(fixedElement);
+      });
     });
 
     it('traverses up to find sticky ancestor', () => {
@@ -179,16 +206,20 @@ describe('Viewport utils', () => {
       expect(findCoveringElementAtPoint(element, 50, 100)).toBe(stickyParent);
     });
 
-    it('returns null when no sticky or fixed ancestor is found', () => {
-      const regularElement = document.createElement('div');
-      document.body.appendChild(regularElement);
+    describe('when no sticky or fixed ancestor is found', () => {
+      beforeEach(() => {
+        const regularElement = document.createElement('div');
+        document.body.appendChild(regularElement);
 
-      Object.defineProperty(regularElement, 'offsetParent', { value: document.body });
+        Object.defineProperty(regularElement, 'offsetParent', { value: document.body });
 
-      mockElementFromPoint(regularElement);
-      jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'static' });
+        mockElementFromPoint(regularElement);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'static' });
+      });
 
-      expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+      it('returns null', () => {
+        expect(findCoveringElementAtPoint(element, 50, 100)).toBeNull();
+      });
     });
 
     it('shifts y coordinate by 1px to avoid border', () => {
@@ -246,49 +277,74 @@ describe('Viewport utils', () => {
       document.body.innerHTML = '';
     });
 
-    it('returns null when no element covers the target', async () => {
-      mockElementFromPoint(null);
+    describe('when no element covers the target', () => {
+      let promise;
 
-      const promise = getCovering(element);
-      triggerWithRect();
+      beforeEach(() => {
+        mockElementFromPoint(null);
 
-      expect(await promise).toBeNull();
+        promise = getCovering(element);
+        triggerWithRect();
+      });
+
+      it('returns null', async () => {
+        expect(await promise).toBeNull();
+      });
     });
 
-    it('returns null when element at point is the target itself', async () => {
-      mockElementFromPoint(element);
+    describe('when element at point is the target itself', () => {
+      let promise;
 
-      const promise = getCovering(element);
-      triggerWithRect();
+      beforeEach(() => {
+        mockElementFromPoint(element);
 
-      expect(await promise).toBeNull();
+        promise = getCovering(element);
+        triggerWithRect();
+      });
+
+      it('returns null', async () => {
+        expect(await promise).toBeNull();
+      });
     });
 
-    it('returns sticky element when it covers the target', async () => {
-      const stickyElement = document.createElement('div');
-      document.body.appendChild(stickyElement);
-      mockElementFromPoint(stickyElement);
-      jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'sticky' });
+    describe('when a sticky element covers the target', () => {
+      let stickyElement;
+      let promise;
 
-      const promise = getCovering(element);
-      triggerWithRect();
+      beforeEach(() => {
+        stickyElement = document.createElement('div');
+        document.body.appendChild(stickyElement);
+        mockElementFromPoint(stickyElement);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'sticky' });
 
-      expect(await promise).toBe(stickyElement);
+        promise = getCovering(element);
+        triggerWithRect();
+      });
+
+      it('returns the sticky element', async () => {
+        expect(await promise).toBe(stickyElement);
+      });
     });
 
-    it('returns null when no sticky or fixed ancestor is found', async () => {
-      const regularElement = document.createElement('div');
-      document.body.appendChild(regularElement);
+    describe('when no sticky or fixed ancestor is found', () => {
+      let promise;
 
-      Object.defineProperty(regularElement, 'offsetParent', { value: document.body });
+      beforeEach(() => {
+        const regularElement = document.createElement('div');
+        document.body.appendChild(regularElement);
 
-      mockElementFromPoint(regularElement);
-      jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'static' });
+        Object.defineProperty(regularElement, 'offsetParent', { value: document.body });
 
-      const promise = getCovering(element);
-      triggerWithRect();
+        mockElementFromPoint(regularElement);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'static' });
 
-      expect(await promise).toBeNull();
+        promise = getCovering(element);
+        triggerWithRect();
+      });
+
+      it('returns null', async () => {
+        expect(await promise).toBeNull();
+      });
     });
   });
 });

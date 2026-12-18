@@ -37,6 +37,15 @@ RSpec.describe ::Authn::OauthApplications::RevokeService, feature_category: :sys
       expect(access_token.reload).to be_revoked
     end
 
+    it 'revokes a token created after the revocation started', :aggregate_failures do
+      later_token = create(:oauth_access_token, resource_owner: user, application: application,
+        created_at: cut_off + 1.second)
+
+      service.execute
+
+      expect(later_token.reload).to be_revoked
+    end
+
     it 'returns a success ServiceResponse' do
       response = service.execute
 
@@ -130,6 +139,20 @@ RSpec.describe ::Authn::OauthApplications::RevokeService, feature_category: :sys
         expect(consent.reload).to be_revoked
         expect(consent.updated_at).to eq(cut_off + 2.seconds)
         expect(consent_during_call.reload).to be_authorized
+      end
+
+      it 'revokes a token created during the IAM call' do
+        token_during_call = nil
+        allow(grpc_client).to receive(:revoke_user_client_tokens) do
+          travel(1.second)
+          token_during_call = create(:oauth_access_token, resource_owner: user, application: application)
+          travel(1.second)
+          iam_response
+        end
+
+        service.execute
+
+        expect(token_during_call.reload).to be_revoked
       end
 
       it 'leaves a consent created after the cut-off authorized' do

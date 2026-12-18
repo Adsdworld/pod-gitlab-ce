@@ -25,6 +25,7 @@ RSpec.describe Gitlab::GithubImport::Importer::RepositoryImporter, feature_categ
       :project,
       id: 1,
       unsafe_import_url: 'foo.git',
+      import_data: nil,
       import_source: 'foo/bar',
       repository_storage: 'foo',
       disk_path: 'foo',
@@ -253,6 +254,56 @@ RSpec.describe Gitlab::GithubImport::Importer::RepositoryImporter, feature_categ
       end
     end
 
+    context 'when the project has a linked credential' do
+      before do
+        allow_next_instance_of(::Import::Github::RefreshOauthTokenService) do |service|
+          allow(service).to receive(:fetch_url).and_return('https://ghu_linked@foo.git')
+        end
+        allow(client).to receive(:repository).with('foo/bar').and_return({ default_branch: 'develop' })
+        allow(project).to receive(:change_head)
+        allow(project).to receive(:ensure_repository)
+        allow(importer).to receive(:validate_repository_size!)
+        allow(::Repositories::HousekeepingService).to receive_message_chain(:new, :execute)
+      end
+
+      it 'fetches with the linked credential URL' do
+        expect(repository)
+          .to receive(:fetch_as_mirror)
+          .with('https://ghu_linked@foo.git', refmap: Gitlab::GithubImport.refmap,
+            forced: true, resolved_address: '')
+
+        importer.import_repository
+      end
+    end
+
+    context 'when the token is refreshed between two imports' do
+      before do
+        allow(client).to receive(:repository).with('foo/bar').and_return({ default_branch: 'develop' })
+        allow(project).to receive(:change_head)
+        allow(project).to receive(:ensure_repository)
+        allow(importer).to receive(:validate_repository_size!)
+        allow(::Repositories::HousekeepingService).to receive_message_chain(:new, :execute)
+      end
+
+      it 'fetches the second time with the refreshed token' do
+        import_url = 'https://ghu_old@foo.git'
+        allow(project).to receive(:unsafe_import_url) { import_url }
+
+        expect(repository)
+          .to receive(:fetch_as_mirror)
+          .with('https://ghu_old@foo.git', refmap: Gitlab::GithubImport.refmap, forced: true, resolved_address: '')
+          .ordered
+        expect(repository)
+          .to receive(:fetch_as_mirror)
+          .with('https://ghu_new@foo.git', refmap: Gitlab::GithubImport.refmap, forced: true, resolved_address: '')
+          .ordered
+
+        importer.import_repository
+        import_url = 'https://ghu_new@foo.git'
+        importer.import_repository
+      end
+    end
+
     it_behaves_like 'passes resolved_address for DNS rebinding protection'
   end
 
@@ -281,6 +332,34 @@ RSpec.describe Gitlab::GithubImport::Importer::RepositoryImporter, feature_categ
         expect(wiki_repository)
           .to receive(:import_repository)
           .with(importer.wiki_url, resolved_address: '93.184.216.34')
+          .and_return(true)
+
+        expect(importer.import_wiki_repository).to be(true)
+      end
+    end
+
+    context 'when the project has a linked credential' do
+      before do
+        allow_next_instance_of(::Import::Github::RefreshOauthTokenService) do |service|
+          allow(service).to receive(:fetch_url).and_return('https://ghu_linked@foo.git')
+        end
+      end
+
+      it 'imports the wiki with the linked credential URL' do
+        expect(wiki_repository)
+          .to receive(:import_repository)
+          .with('https://ghu_linked@foo.wiki.git', resolved_address: '')
+          .and_return(true)
+
+        expect(importer.import_wiki_repository).to be(true)
+      end
+    end
+
+    context 'when the project has no linked credential' do
+      it 'imports the wiki with the import copy URL' do
+        expect(wiki_repository)
+          .to receive(:import_repository)
+          .with('foo.wiki.git', resolved_address: '')
           .and_return(true)
 
         expect(importer.import_wiki_repository).to be(true)

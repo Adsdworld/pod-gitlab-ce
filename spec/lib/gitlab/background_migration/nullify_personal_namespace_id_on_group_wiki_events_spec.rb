@@ -138,9 +138,10 @@ RSpec.describe Gitlab::BackgroundMigration::NullifyPersonalNamespaceIdOnGroupWik
     # before(:context) is skipped when the migration is outside the test window
     next if migration_out_of_test_window?(described_class)
 
+    # Rows are deleted after each example, so the table is empty and the constraint can be added as valid
     ApplicationRecord.connection.execute(<<~SQL)
       ALTER TABLE events
-        ADD CONSTRAINT check_5766fc2949 CHECK ((num_nonnulls(group_id, personal_namespace_id, project_id) = 1)) NOT VALID
+        ADD CONSTRAINT check_5766fc2949 CHECK ((num_nonnulls(group_id, personal_namespace_id, project_id) = 1))
     SQL
   end
 

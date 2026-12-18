@@ -242,4 +242,58 @@ RSpec.describe Ci::JobVariables::ValidateLimitsService, feature_category: :conti
       it { is_expected.to be_success }
     end
   end
+
+  describe 'ci_job_variable_limits feature flag' do
+    let(:variables) { [{ key: 'A', value: 'xyz' }, { key: 'B', value: 'y' }] }
+
+    before do
+      project.actual_limits.update!(ci_job_variables_count: 1)
+    end
+
+    it 'logs the rejected request' do
+      expect(Gitlab::AppJsonLogger).to receive(:info).with(
+        a_hash_including(
+          'message' => 'Job variables exceed a plan limit',
+          'gl_root_namespace_id' => project.root_ancestor.id,
+          'extra' => {
+            project_id: project.id, variables_count: 2, largest_value_size: 3, count_limit: 1, rejected: true
+          }
+        )
+      )
+
+      expect(result).to be_error
+    end
+
+    context 'when disabled for the top-level namespace' do
+      before do
+        stub_feature_flags(ci_job_variable_limits: false)
+      end
+
+      it 'accepts the variables and logs them as not rejected' do
+        expect(Gitlab::AppJsonLogger).to receive(:info).with(
+          a_hash_including('extra' => a_hash_including(rejected: false))
+        )
+
+        expect(result).to be_success
+      end
+    end
+
+    context 'when enabled for another top-level namespace' do
+      before do
+        stub_feature_flags(ci_job_variable_limits: create(:group))
+      end
+
+      it { is_expected.to be_success }
+    end
+
+    context 'when within the limits' do
+      let(:variables) { [{ key: 'A', value: 'x' }] }
+
+      it 'does not log' do
+        expect(Gitlab::AppJsonLogger).not_to receive(:info)
+
+        expect(result).to be_success
+      end
+    end
+  end
 end

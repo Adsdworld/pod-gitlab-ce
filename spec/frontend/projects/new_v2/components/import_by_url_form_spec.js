@@ -225,6 +225,18 @@ describe('Import Project by URL Form', () => {
       await nextTick();
       expect(findImportButton().props('disabled')).toBe(true);
     });
+
+    it('shows a loading state on the `create project` button while the project path is validating', async () => {
+      expect(findImportButton().props('loading')).toBe(false);
+
+      findSharedFields().vm.$emit('on-project-fields-loading', true);
+      await nextTick();
+      expect(findImportButton().props('loading')).toBe(true);
+
+      findSharedFields().vm.$emit('on-project-fields-loading', false);
+      await nextTick();
+      expect(findImportButton().props('loading')).toBe(false);
+    });
   });
 
   describe('when the repository is marked private', () => {

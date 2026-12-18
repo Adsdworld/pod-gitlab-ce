@@ -30,7 +30,10 @@ Requests over the rate limit are logged into the `auth.log` file.
 For example, if you set a limit of 400 for `POST /organizations`, requests to the API endpoint that
 exceed a rate of 400 within one minute are blocked. Access to the endpoint is restored after one minute.
 
-You can configure the per minute rate limit per user for requests to the [POST /organizations API](../../api/organizations.md#create-an-organization). The default is 10.
+You can configure the per minute rate limit per user for creating an organization. The limit applies to the
+[POST /organizations API](../../api/organizations.md#create-an-organization). When the `organization_rate_limit`
+feature flag is enabled, it also applies to the `organizationCreate` GraphQL mutation and to creating an organization
+from a group in the group settings. The default is 10.
 
 ## Organization user limits
 
@@ -40,9 +43,10 @@ The limits apply to the user making the request, not to the user being added or 
 | Endpoint | Limit |
 |----------|-------|
 | [`GET /organizations/:id/users`](../../api/organizations.md#list-organization-users) | 120 |
+| [`GET /organizations/:id/users/:user_id`](../../api/organizations.md#retrieve-an-organization-user) | 120, shared with `GET /organizations/:id/users` |
 | [`POST /organizations/:id/users`](../../api/organizations.md#add-a-user-to-an-organization) | 20 |
-| [`PUT /organizations/:id/users/:user_id`](../../api/organizations.md#update-an-organization-user) | 20 |
-| [`DELETE /organizations/:id/users/:user_id`](../../api/organizations.md#remove-a-user-from-an-organization) | 20 |
+| [`PUT /organizations/:id/users/:user_id`](../../api/organizations.md#update-an-organization-user) | 20, shared with the `organizationUserUpdate` GraphQL mutation when the `organization_rate_limit` feature flag is enabled |
+| [`DELETE /organizations/:id/users/:user_id`](../../api/organizations.md#remove-a-user-from-an-organization) | 20, shared with the `organizationUserDelete` GraphQL mutation when the `organization_rate_limit` feature flag is enabled |
 
 ## Change the rate limit
 

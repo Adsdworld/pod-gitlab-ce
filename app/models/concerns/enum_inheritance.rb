@@ -37,7 +37,9 @@ module EnumInheritance
   extend ActiveSupport::Concern
 
   included do
-    def self.sti_class_to_enum_map = inheritance_column_to_class_map.invert
+    def self.sti_class_to_enum_map
+      inheritance_column_to_class_map.invert
+    end
   end
 
   class_methods do

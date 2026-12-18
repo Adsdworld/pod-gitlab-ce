@@ -125,6 +125,32 @@ RSpec.describe Authn::IamService::LookupRelationshipsClient, feature_category: :
       lookup(page_size: nil, page_token: nil)
     end
 
+    it 'sends no subject filter by default' do
+      expect(lookup_stub).to receive(:lookup_relationships) do |request, _metadata|
+        expect(request.subjects).to be_empty
+
+        response
+      end
+
+      lookup
+    end
+
+    it 'sends the given subjects as organization identities', :aggregate_failures do
+      organization_uuid = Gitlab::Utils.uuid_v7
+
+      expect(lookup_stub).to receive(:lookup_relationships) do |request, _metadata|
+        identities = request.subjects.map(&:identity)
+        expect(identities.map { |identity| [identity.origin, identity.origin_id, identity.local_id] }).to eq([
+          [:ORIGIN_ORGANIZATION, organization_uuid, '42'],
+          [:ORIGIN_ORGANIZATION, organization_uuid, '43']
+        ])
+
+        response
+      end
+
+      lookup(subjects: [42, '43'].map { |id| { id: id, organization_uuid: organization_uuid } })
+    end
+
     context 'when the IAM lookup fails with a gRPC status' do
       # Each gRPC error IAM can return maps to a machine-readable reason the
       # caller translates; the client stays transport-only.

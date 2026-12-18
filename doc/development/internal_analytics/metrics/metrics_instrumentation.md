@@ -244,15 +244,14 @@ module Gitlab
   module Usage
     module Metrics
       module Instrumentations
-          class IssuesBoardsCountMetric < NumbersMetric
-            operation :add
+        class IssuesBoardsCountMetric < NumbersMetric
+          operation :add
 
-            data do |time_frame|
-              [
-                 CountIssuesMetric.new(time_frame: time_frame).value,
-                 CountBoardsMetric.new(time_frame: time_frame).value
-              ]
-            end
+          data do |time_frame|
+            [
+              CountIssuesMetric.new(time_frame: time_frame).value,
+              CountBoardsMetric.new(time_frame: time_frame).value
+            ]
           end
         end
       end

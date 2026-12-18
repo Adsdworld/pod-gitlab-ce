@@ -10,10 +10,48 @@ include:
   - local: .gitlab/ci/rails/ee-only.gitlab-ci.yml
     rules:
       - if: '$CI_PROJECT_NAME =~ /^gitlab(-ee)?$/ || $CI_PROJECT_NAME =~ /^gitlab-jh/'
+  # Only included in the weekly schedule, so other pipelines don't evaluate these jobs.
+  - local: .gitlab/ci/rails/weekly.gitlab-ci.yml
+    rules:
+      # The jobs' own rules check the rest of the schedule condition.
+      - if: '$SCHEDULE_TYPE == "weekly"'
+  # Only included in the PG previous nightly schedule, so other pipelines don't evaluate these jobs.
+  - local: .gitlab/ci/rails/nightly-pg-previous.gitlab-ci.yml
+    rules:
+      # The jobs' own rules check the rest of the schedule condition.
+      - if: '$NIGHTLY_PG_ROLE == "previous"'
+  # Only included in the PG next nightly schedule, so other pipelines don't evaluate these jobs.
+  - local: .gitlab/ci/rails/nightly-pg-next.gitlab-ci.yml
+    rules:
+      # The jobs' own rules check the rest of the schedule condition.
+      - if: '$NIGHTLY_PG_ROLE == "next"'
+  # Only included in nightly schedules, so other pipelines don't evaluate these jobs.
+  - local: .gitlab/ci/rails/nightly-opensearch.gitlab-ci.yml
+    rules:
+      # The jobs' own rules check the rest of the schedule condition.
+      - if: '$SCHEDULE_TYPE == "nightly"'
+  # Only included when the single-db-sec-connection jobs can run (see .rails:rules:single-db-sec-connection).
+  - local: .gitlab/ci/rails/single-db-sec-connection.gitlab-ci.yml
+    rules:
+      - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "schedule" && $SCHEDULE_TYPE == "nightly"'
+      - if: '($CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE != "merge_train") && $CI_MERGE_REQUEST_LABELS =~ /pipeline:run-single-db/'
+      - if: '($CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE != "merge_train") && $CI_MERGE_REQUEST_LABELS =~ /pipeline:single-db-sec-connection/'
+      - if: '$ENABLE_RSPEC_SINGLE_DB_SEC_CONNECTION == "true"'
+  # Only included when the praefect jobs can run (see .rails:rules:praefect-with-db).
+  - local: .gitlab/ci/rails/praefect.gitlab-ci.yml
+    rules:
+      - if: '$ENABLE_RSPEC_PRAEFECT == "true"'
+      - if: '($CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE != "merge_train") && $CI_MERGE_REQUEST_LABELS =~ /pipeline:run-praefect-with-db/'
+  # Only included when the gitaly-mvcc jobs can run (see .rails:rules:gitaly-mvcc).
+  - local: .gitlab/ci/rails/gitaly-mvcc.gitlab-ci.yml
+    rules:
+      - if: '$ENABLE_RSPEC_GITALY_MVCC == "true"'
+      - if: '($CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE != "merge_train") && $CI_MERGE_REQUEST_LABELS =~ /pipeline:run-gitaly-mvcc/'
 
 ###############################################################
 # EE/FOSS: default refs (MRs, default branch, schedules) jobs #
 setup-test-env:
+  description: "Builds the test environment that every RSpec job reuses, so a broken setup fails once"
   extends:
     - .rails-job-base
     - .setup-test-env-cache
@@ -27,17 +65,15 @@ setup-test-env:
       optional: true
   variables:
     SETUP_DB: "false"
-    # A parallel download can mix two versions of the Gitaly cache when another job
-    # uploads it mid-download. Remove once this runner issue is fixed on GitLab.com:
-    # https://gitlab.com/gitlab-org/gitlab-runner/-/work_items/40109
-    FF_USE_PARALLEL_CACHE_TRANSFER: "false"
   script:
     - source scripts/gitlab_component_helpers.sh
     - setup_test_env
   artifacts:
     expire_in: 7d
     paths:
-      - ${TMP_TEST_FOLDER}/gitaly/_build/bin/
+      - ${TMP_TEST_FOLDER}/gitaly/_build/bin/gitaly
+      - ${TMP_TEST_FOLDER}/gitaly/_build/bin/gitaly-backup
+      - ${TMP_TEST_FOLDER}/gitaly/_build/bin/praefect
       - ${TMP_TEST_FOLDER}/gitaly/config.toml
       - ${TMP_TEST_FOLDER}/gitaly/gitaly2.config.toml
       - ${TMP_TEST_FOLDER}/gitaly/internal/
@@ -51,14 +87,13 @@ setup-test-env:
       - ${TMP_TEST_FOLDER}/gitlab-test-fork.bundle
       - ${TMP_TEST_FOLDER}/gitlab-test/
       - ${TMP_TEST_FOLDER}/gitlab-test.bundle
-      - ${TMP_TEST_FOLDER}/repositories/
-      - ${TMP_TEST_FOLDER}/second_storage/
       - ${TMP_TEST_FOLDER}/gitlab-workhorse
       - ${TMP_TEST_FOLDER}/openbao/bin/
       - log/*.log
     when: always
 
 setup-test-env-fips:
+  description: "Builds the test environment on the UBI image for the FIPS Workhorse tests"
   extends:
     - setup-test-env
     - .rails:rules:setup-test-env-fips
@@ -82,20 +117,25 @@ setup-test-env-fips:
 
 # Default PG version: PG17
 rspec migration pg17:
+  description: "Catches broken schema and post-deploy migrations, which block deploys or corrupt data"
   extends:
     - .rspec-base-pg17
     - .rspec-base-migration
     - .rspec-migration-parallel
     - .rails:rules:ee-and-foss-migration
+  needs: !reference [.rspec-base-pg17-needs-without-assets, needs]
 
 rspec background_migration pg17:
+  description: "Catches broken batched background migration classes that could corrupt production data"
   extends:
     - .rspec-base-pg17
     - .rspec-base-migration
     - .rspec-background-migration-parallel
     - .rails:rules:ee-and-foss-background-migration
+  needs: !reference [.rspec-base-pg17-needs-without-assets, needs]
 
 rspec migration pg17 single-db:
+  description: "Catches migrations that break when all tables, including CI, use one database and one connection"
   extends:
     - rspec migration pg17
     - .single-db-rspec
@@ -103,6 +143,7 @@ rspec migration pg17 single-db:
     - .rails:rules:single-db
 
 rspec background_migration pg17 single-db:
+  description: "Catches background migrations that break with one database and one connection"
   extends:
     - rspec background_migration pg17
     - .single-db-rspec
@@ -110,6 +151,7 @@ rspec background_migration pg17 single-db:
     - .rails:rules:single-db
 
 rspec migration pg17 single-db-ci-connection:
+  description: "Catches migrations that break with one database and two connections"
   extends:
     - rspec migration pg17
     - .single-db-ci-connection-rspec
@@ -117,39 +159,35 @@ rspec migration pg17 single-db-ci-connection:
     - .rails:rules:single-db-ci-connection
 
 rspec background_migration pg17 single-db-ci-connection:
+  description: "Catches background migrations that break with one database and two connections"
   extends:
     - rspec background_migration pg17
     - .single-db-ci-connection-rspec
     - .rspec-background-migration-parallel
     - .rails:rules:single-db-ci-connection
 
-rspec migration pg17 praefect:
-  extends:
-    - rspec migration pg17
-    - .praefect-with-db
-    - .rspec-migration-parallel
-    - .rails:rules:praefect-with-db
-
-rspec background_migration pg17 praefect:
-  extends:
-    - rspec background_migration pg17
-    - .praefect-with-db
-    - .rspec-background-migration-parallel
-    - .rails:rules:praefect-with-db
-
 rspec unit-a pg17:
+  description: "Catches Ruby regressions in FOSS unit specs outside models and services, on PostgreSQL 17"
   extends:
     - .rspec-base-pg17
     - .rspec-unit-a-parallel
     - .rails:rules:ee-and-foss-unit
+  needs:
+    - !reference [.rspec-base-pg17-needs-with-trimmed-assets, needs]
+    - !reference [.rspec-file-based-selection-needs, needs]
 
 rspec unit-b pg17:
+  description: "Catches Ruby regressions in FOSS model and service unit specs, on PostgreSQL 17"
   extends:
     - .rspec-base-pg17
     - .rspec-unit-b-parallel
     - .rails:rules:ee-and-foss-unit
+  needs:
+    - !reference [.rspec-base-pg17-needs-with-trimmed-assets, needs]
+    - !reference [.rspec-file-based-selection-needs, needs]
 
 rspec graphql-query-documents pg17:
+  description: "Catches frontend GraphQL queries and mutations that the backend schema rejects"
   extends:
     - .rspec-base-pg17
     - .rails:rules:graphql-query-documents
@@ -158,6 +196,7 @@ rspec graphql-query-documents pg17:
     - rspec_section rspec_simple_job "-- spec/graphql/all_queries_spec.rb"
 
 rspec graphql-document-integration pg17:
+  description: "Catches failures in integration specs that run a changed GraphQL query document"
   extends:
     - .rspec-base-pg17
     - .rails:rules:graphql-document-integration
@@ -173,6 +212,7 @@ rspec graphql-document-integration pg17:
       fi
 
 rspec unit-a pg17 single-redis:
+  description: "Catches unit bugs that appear only with a standalone Redis, not Redis Cluster"
   extends:
     - rspec unit-a pg17
     - .no-redis-cluster
@@ -180,6 +220,7 @@ rspec unit-a pg17 single-redis:
     - .rails:rules:single-redis
 
 rspec unit-b pg17 single-redis:
+  description: "Catches unit bugs that appear only with a standalone Redis, not Redis Cluster"
   extends:
     - rspec unit-b pg17
     - .no-redis-cluster
@@ -187,6 +228,7 @@ rspec unit-b pg17 single-redis:
     - .rails:rules:single-redis
 
 rspec unit-a pg17 single-db:
+  description: "Catches unit bugs that appear only with one database and one connection"
   extends:
     - rspec unit-a pg17
     - .single-db-rspec
@@ -194,6 +236,7 @@ rspec unit-a pg17 single-db:
     - .rails:rules:single-db
 
 rspec unit-b pg17 single-db:
+  description: "Catches unit bugs that appear only with one database and one connection"
   extends:
     - rspec unit-b pg17
     - .single-db-rspec
@@ -201,6 +244,7 @@ rspec unit-b pg17 single-db:
     - .rails:rules:single-db
 
 rspec unit-a pg17 single-db-ci-connection:
+  description: "Catches unit bugs with one database and two connections, the self-managed default"
   extends:
     - rspec unit-a pg17
     - .single-db-ci-connection-rspec
@@ -208,47 +252,25 @@ rspec unit-a pg17 single-db-ci-connection:
     - .rails:rules:single-db-ci-connection
 
 rspec unit-b pg17 single-db-ci-connection:
+  description: "Catches unit bugs with one database and two connections, the self-managed default"
   extends:
     - rspec unit-b pg17
     - .single-db-ci-connection-rspec
     - .rspec-unit-b-parallel
     - .rails:rules:single-db-ci-connection
 
-rspec unit-a pg17 single-db-sec-connection:
-  extends:
-    - rspec unit-a pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-unit-a-parallel
-    - .rails:rules:single-db-sec-connection
-
-rspec unit-b pg17 single-db-sec-connection:
-  extends:
-    - rspec unit-b pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-unit-b-parallel
-    - .rails:rules:single-db-sec-connection
-
-rspec unit-a pg17 praefect:
-  extends:
-    - rspec unit-a pg17
-    - .praefect-with-db
-    - .rspec-unit-a-parallel
-    - .rails:rules:praefect-with-db
-
-rspec unit-b pg17 praefect:
-  extends:
-    - rspec unit-b pg17
-    - .praefect-with-db
-    - .rspec-unit-b-parallel
-    - .rails:rules:praefect-with-db
-
 rspec integration pg17:
+  description: "Catches request, controller and mailer regressions in runs where predictive specs do not run, such as tier-3 MRs and master"
   extends:
     - .rspec-base-pg17
     - .rspec-integration-parallel
     - .rails:rules:ee-and-foss-integration
+  needs:
+    - !reference [.rspec-base-pg17-needs-with-trimmed-assets, needs]
+    - !reference [.rspec-file-based-selection-needs, needs]
 
 rspec integration pg17 single-redis:
+  description: "Catches request-level bugs that appear only with a standalone Redis, not Redis Cluster"
   extends:
     - rspec integration pg17
     - .no-redis-cluster
@@ -256,6 +278,7 @@ rspec integration pg17 single-redis:
     - .rails:rules:single-redis
 
 rspec integration pg17 single-db:
+  description: "Catches request-level bugs that appear only with one database and one connection"
   extends:
     - rspec integration pg17
     - .single-db-rspec
@@ -263,27 +286,15 @@ rspec integration pg17 single-db:
     - .rails:rules:single-db
 
 rspec integration pg17 single-db-ci-connection:
+  description: "Catches request-level bugs with one database and two connections, the self-managed default"
   extends:
     - rspec integration pg17
     - .single-db-ci-connection-rspec
     - .rspec-integration-parallel
     - .rails:rules:single-db-ci-connection
 
-rspec integration pg17 single-db-sec-connection:
-  extends:
-    - rspec integration pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-integration-parallel
-    - .rails:rules:single-db-sec-connection
-
-rspec integration pg17 praefect:
-  extends:
-    - rspec integration pg17
-    - .praefect-with-db
-    - .rspec-integration-parallel
-    - .rails:rules:praefect-with-db
-
 rspec system pg17:
+  description: "Catches UI and JavaScript regressions by running feature specs in a real browser"
   tags:
     - $GLCI_MEDIUM_RUNNER_REQUIRED
   extends:
@@ -293,23 +304,8 @@ rspec system pg17:
   variables:
     DEBUG_GITLAB_TRANSACTION_STACK: "true"
 
-rspec system pg17 vue3:
-  extends:
-    - rspec system pg17
-    - .rails:rules:ee-and-foss-system-vue3
-  needs:
-    # Same as needs of "rspec system pg17" with
-    # "compile-test-assets vue3" instead of "compile-test-assets"
-    - !reference [.repo-from-artifacts, needs]
-    - job: "setup-test-env"
-    - job: "retrieve-tests-metadata"
-    - job: "compile-test-assets vue3"
-    - job: "detect-tests"
-      optional: true
-    - job: "db:setup pg17"
-      optional: true
-
 rspec system pg17 single-redis:
+  description: "Catches UI bugs that appear only with a standalone Redis, not Redis Cluster"
   extends:
     - rspec system pg17
     - .no-redis-cluster
@@ -319,6 +315,7 @@ rspec system pg17 single-redis:
     - !reference [".rails:rules:single-redis", rules]
 
 rspec system pg17 single-db:
+  description: "Catches UI bugs that appear only with one database and one connection"
   extends:
     - rspec system pg17
     - .single-db-rspec
@@ -328,6 +325,7 @@ rspec system pg17 single-db:
     - !reference [".rails:rules:single-db", rules]
 
 rspec system pg17 single-db-ci-connection:
+  description: "Catches UI bugs with one database and two connections"
   extends:
     - rspec system pg17
     - .single-db-ci-connection-rspec
@@ -343,111 +341,8 @@ rspec system pg17 single-db-ci-connection:
     - !reference [".rails:rules:single-db-ci-connection", rules]
     - !reference [".rails:rules:single-db", rules]
 
-rspec system pg17 single-db-sec-connection:
-  extends:
-    - rspec system pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:single-db-sec-connection", rules]
-
-rspec system pg17 praefect:
-  extends:
-    - rspec system pg17
-    - .praefect-with-db
-    - .rspec-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:praefect-with-db", rules]
-
-# Variants of Gitaly jobs where repositories will be created with the MVCC backend enabled.
-# These do not run automatically; set the pipeline:run-gitaly-mvcc label to trigger them all.
-rspec migration pg17 gitaly-mvcc:
-  extends:
-    - rspec migration pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc", rules]
-
-rspec background_migration pg17 gitaly-mvcc:
-  extends:
-    - rspec background_migration pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc", rules]
-
-rspec unit-a pg17 gitaly-mvcc:
-  extends:
-    - rspec unit-a pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc", rules]
-
-rspec unit-b pg17 gitaly-mvcc:
-  extends:
-    - rspec unit-b pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc", rules]
-
-rspec integration pg17 gitaly-mvcc:
-  extends:
-    - rspec integration pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc", rules]
-
-rspec system pg17 gitaly-mvcc:
-  extends:
-    - rspec system pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc-system", rules]
-
-rspec-ee migration pg17 gitaly-mvcc:
-  extends:
-    - rspec-ee migration pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc-ee", rules]
-
-rspec-ee background_migration pg17 gitaly-mvcc:
-  extends:
-    - rspec-ee background_migration pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc-ee", rules]
-
-rspec-ee unit-a pg17 gitaly-mvcc:
-  extends:
-    - rspec-ee unit-a pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc-ee", rules]
-
-rspec-ee unit-b pg17 gitaly-mvcc:
-  extends:
-    - rspec-ee unit-b pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc-ee", rules]
-
-rspec-ee integration pg17 gitaly-mvcc:
-  extends:
-    - rspec-ee integration pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc-ee", rules]
-
-rspec-ee system pg17 gitaly-mvcc:
-  extends:
-    - rspec-ee system pg17
-    - .gitaly-mvcc
-  rules:
-    - !reference [".rails:rules:gitaly-mvcc-ee-system", rules]
-
 rspec fast_spec_helper:
+  description: "Catches load errors in fast_spec_helper or any spec that requires it, by dry-run loading them all together"
   extends:
     - .rspec-base-pg17
     - .rails:rules:ee-and-foss-fast_spec_helper
@@ -457,6 +352,7 @@ rspec fast_spec_helper:
     - rspec_section bin/rspec --dry-run spec/fast_spec_helper.rb ${fast_spec_helper_specs}
 
 rspec unit clickhouse25:
+  description: "Catches ClickHouse query and migration bugs on the oldest supported ClickHouse version"
   extends:
     - .rspec-base-pg17-clickhouse25
     - .rails:rules:clickhouse-changes
@@ -467,22 +363,29 @@ rspec unit clickhouse25:
 # the extra non-UTC `postgres-tz` service, gated by a fork-runnable changes:
 # rule scoped to the partitioning lib + spec files.
 rspec unit partition-tz:
+  description: "Catches partition export and import corruption on database servers that are not UTC"
   extends:
     - .rspec-base-pg17-tz
     - .rails:rules:partition-tz-changes
 
 rspec integration pg17 clickhouse25:
+  description: "Catches ClickHouse-backed API and controller bugs on the oldest supported version"
   extends:
     - .rspec-base-pg17-clickhouse25
     - .rails:rules:ee-and-foss-integration
+  needs:
+    - !reference [.rspec-base, needs]
+    - !reference [.rspec-file-based-selection-needs, needs]
 
 rspec unit clickhouse26:
+  description: "Catches queries and migrations that pass on ClickHouse 25 but fail on 26"
   extends:
     - .rspec-base-pg17-clickhouse26
     - .rails:rules:clickhouse-changes
   parallel: 2
 
 rspec system clickhouse25:
+  description: "Catches UI bugs in the ClickHouse-backed project graphs page"
   tags:
     - $GLCI_MEDIUM_RUNNER_REQUIRED
   extends:
@@ -492,6 +395,7 @@ rspec system clickhouse25:
     DEBUG_GITLAB_TRANSACTION_STACK: "true"
 
 rspec ci-config-validation branch-pipelines:
+  description: "Catches CI rule or YAML edits that break master, scheduled, stable or FOSS pipelines"
   extends:
     - .ci-config-validation-base
   script:
@@ -502,6 +406,7 @@ rspec ci-config-validation branch-pipelines:
       "--tag ci_config_validation -- spec/dot_gitlab_ci/ci_configuration_validation/branch_pipeline_spec.rb"
 
 rspec ci-config-validation pipeline-labels:
+  description: "Catches CI rule edits that silently add or drop jobs for pipeline labels"
   extends:
     - .ci-config-validation-base
   script:
@@ -512,6 +417,7 @@ rspec ci-config-validation pipeline-labels:
       "--tag ci_config_validation -- spec/dot_gitlab_ci/ci_configuration_validation/pipeline_labels_spec.rb"
 
 rspec ci-config-validation mr-pipelines:
+  description: "Catches CI rule edits that add or drop jobs for a given type of changed file"
   extends:
     - .ci-config-validation-base
   script:
@@ -522,6 +428,7 @@ rspec ci-config-validation mr-pipelines:
       "--tag ci_config_validation -- spec/dot_gitlab_ci/ci_configuration_validation/merge_request_pipeline_spec.rb"
 
 gitlab:clickhouse-25:rollback:main:
+  description: "Catches ClickHouse migrations that cannot roll back or need extra rights on version 25"
   extends:
     - .rspec-base
     - .production
@@ -534,6 +441,7 @@ gitlab:clickhouse-25:rollback:main:
       bundle exec rake gitlab:clickhouse:rollback:main VERSION=0
 
 gitlab:clickhouse-26:rollback:main:
+  description: "Catches ClickHouse migrations that fail on version 26 or cannot roll back"
   extends:
     - .rspec-base
     - .production
@@ -547,6 +455,7 @@ gitlab:clickhouse-26:rollback:main:
 
 
 gitlab:setup:
+  description: "Catches schema or seed changes that break a fresh install and the GDK bootstrap"
   extends: .db-job-base
   variables:
     SETUP_DB: "false"
@@ -584,6 +493,7 @@ gitlab:setup:
     - ruby scripts/premerge-simplecov "premerged-$(echo "${CI_JOB_NAME}-${CI_PROJECT_ID}" | tr -c 'a-zA-Z0-9\n' '-')"
 
 rspec:artifact-collector unit:
+  description: "Merges coverage data from the unit jobs so rspec:coverage stays under the 50-job needs limit"
   extends:
     - .artifact-collector
     - .rails:rules:artifact-collector-unit
@@ -598,6 +508,7 @@ rspec:artifact-collector unit:
       optional: true
 
 rspec:artifact-collector part-a:
+  description: "Merges coverage data from the system and background migration jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:artifact-collector-part-a
@@ -608,6 +519,7 @@ rspec:artifact-collector part-a:
       optional: true
 
 rspec:artifact-collector part-c:
+  description: "Merges coverage data from the ClickHouse system job for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:artifact-collector-part-c
@@ -616,6 +528,7 @@ rspec:artifact-collector part-c:
       optional: true
 
 rspec:artifact-collector part-b:
+  description: "Merges coverage data from integration and migration jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:artifact-collector-part-b
@@ -630,6 +543,7 @@ rspec:artifact-collector part-b:
       optional: true
 
 rspec:artifact-collector unit single-redis:
+  description: "Merges coverage data from the single-Redis unit jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:single-redis
@@ -640,6 +554,7 @@ rspec:artifact-collector unit single-redis:
       optional: true
 
 rspec:artifact-collector system single-redis:
+  description: "Merges coverage data from the single-Redis system jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:single-redis
@@ -648,6 +563,7 @@ rspec:artifact-collector system single-redis:
       optional: true
 
 rspec:artifact-collector remainder single-redis:
+  description: "Merges coverage data from the single-Redis integration jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:single-redis
@@ -656,6 +572,7 @@ rspec:artifact-collector remainder single-redis:
       optional: true
 
 rspec:artifact-collector ee unit-a single-redis:
+  description: "Merges coverage data from the EE unit-a single-Redis jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:single-redis
@@ -664,6 +581,7 @@ rspec:artifact-collector ee unit-a single-redis:
       optional: true
 
 rspec:artifact-collector ee unit-b single-redis:
+  description: "Merges coverage data from the EE unit-b single-Redis jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:single-redis
@@ -672,6 +590,7 @@ rspec:artifact-collector ee unit-b single-redis:
       optional: true
 
 rspec:artifact-collector ee remainder single-redis:
+  description: "Merges coverage data from the EE single-Redis jobs for the coverage report"
   extends:
     - .artifact-collector
     - .rails:rules:single-redis
@@ -682,6 +601,7 @@ rspec:artifact-collector ee remainder single-redis:
       optional: true
 
 rspec:artifact-collector ee unit-a:
+  description: "Merges coverage data from EE unit-a, ClickHouse and Elasticsearch unit jobs for the coverage report"
   extends:
     - .artifact-collector
   needs:
@@ -691,11 +611,15 @@ rspec:artifact-collector ee unit-a:
       optional: true
     - job: rspec-ee unit clickhouse25  # 2 jobs
       optional: true
+    - job: rspec-ee unit pg17 es9  # 13 jobs
+      optional: true
   rules:
+    - !reference ['.rails:rules:run-search-tests', rules]
     - !reference ['.rails:rules:ee-only-unit', rules]
     - !reference ['.rails:rules:ee-only-clickhouse-changes', rules]
 
 rspec:artifact-collector ee unit-b:
+  description: "Merges coverage data from the EE unit-b jobs (models and services) for the coverage report"
   extends:
     - .artifact-collector
   needs:
@@ -705,6 +629,7 @@ rspec:artifact-collector ee unit-b:
     - !reference ['.rails:rules:ee-only-unit', rules]
 
 rspec:artifact-collector ee remainder:
+  description: "Merges coverage data from EE migration, integration, system and fail-fast jobs for the coverage report"
   extends:
     - .artifact-collector
   needs:
@@ -720,6 +645,10 @@ rspec:artifact-collector ee remainder:
       optional: true
     - job: rspec-ee system clickhouse25  # 1 job
       optional: true
+    - job: rspec-ee integration pg17 es9  # 2 jobs
+      optional: true
+    - job: rspec-ee system pg17 es9  # 2 jobs
+      optional: true
     - job: rspec fail-fast  # 1 job
       optional: true
     - job: rspec-ee fail-fast  # 1 job
@@ -727,6 +656,7 @@ rspec:artifact-collector ee remainder:
     - job: rspec-ee graphql-document-integration pg17  # 1 job
       optional: true
   rules:
+    - !reference ['.rails:rules:run-search-tests', rules]
     - !reference ['.rails:rules:rspec fail-fast', rules]
     - !reference ['.rails:rules:ee-only-migration', rules]
     - !reference ['.rails:rules:ee-only-background-migration', rules]
@@ -735,7 +665,91 @@ rspec:artifact-collector ee remainder:
     - !reference ['.rails:rules:ee-only-clickhouse-system-changes', rules]
     - !reference ['.rails:rules:graphql-document-integration-ee', rules]
 
+# Compares the per-row query reports with the allow list, and posts to Slack the changes it has not posted yet.
+# Also compares the routes the N+1 shared example tested with the list of untested routes, and posts
+# once a day when that list is out of date.
+# It runs only after every request spec job passed, so a missing report never looks like a fixed N+1.
+rest-list-repeated-queries-allowlist-check:
+  extends:
+    - .fast-no-clone-job
+    - .with-alpine-ruby-image
+    - .rails:rules:rest-list-repeated-queries-allowlist-check
+  stage: post-test
+  allow_failure: true
+  # Two runs at once would both read the same posted state and post the same changes.
+  resource_group: rest-list-repeated-queries-allowlist-check
+  variables:
+    FILES_TO_DOWNLOAD: >
+      scripts/generate_rest_list_repeated_queries_allowlist.rb
+      spec/support/rest_list_repeated_queries_allowlist.yml
+      scripts/check_rest_list_n_plus_one_coverage.rb
+      spec/support/rest_list_n_plus_one_untested_routes.yml
+      doc/api/openapi/openapi_v3.yaml
+      scripts/slack
+    # Scheduled master runs keep here the days each entry was last seen and the changes already
+    # posted to Slack, so a failed pipeline doesn't lose them.
+    STATE_PACKAGE_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/rest-list-repeated-queries/master"
+  needs:
+    - job: rspec integration pg17  # 24 jobs
+      optional: true
+    - job: rspec integration pg17 clickhouse25  # 1 job
+      optional: true
+    - job: rspec-ee integration pg17  # 16 jobs
+      optional: true
+    - job: rspec-ee integration pg17 clickhouse25  # 1 job
+      optional: true
+    - job: rspec-ee integration pg17 es9  # 2 jobs
+      optional: true
+  before_script:
+    - apk add --no-cache --update curl  # Not present in ruby-alpine, so we add it manually
+    - !reference [".fast-no-clone-job", before_script]
+  script:
+    - |
+      for file in rest_list_repeated_queries_last_seen.json rest_list_repeated_queries_posted.json; do
+        if ! curl -f --silent --retry 2 --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --output "${file}" "${STATE_PACKAGE_URL}/${file}"; then
+          echo "WARNING: no saved ${file}, so the job starts it again."
+          rm -f "${file}"
+        fi
+      done
+    - ruby scripts/generate_rest_list_repeated_queries_allowlist.rb rspec --output rest_list_repeated_queries_allowlist.yml --last-seen rest_list_repeated_queries_last_seen.json --posted rest_list_repeated_queries_posted.json --message slack_message.txt > allowlist_check.txt
+    - cat allowlist_check.txt
+    - |
+      if [ "${CI_PIPELINE_SOURCE}" = "schedule" ] && [ "${CI_COMMIT_REF_NAME}" = "${CI_DEFAULT_BRANCH}" ]; then
+        curl -f --silent --retry 2 --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file rest_list_repeated_queries_last_seen.json "${STATE_PACKAGE_URL}/rest_list_repeated_queries_last_seen.json"
+        slack_output=""
+        if [ -s slack_message.txt ]; then
+          slack_output=$(ruby scripts/slack alerts-api-platform "$(cat slack_message.txt)
+      Job log: ${CI_JOB_URL}" warning "GitLab Bot") || slack_output="scripts/slack failed"
+          echo "${slack_output}"
+        fi
+        # scripts/slack prints nothing (bot token) or "ok" (webhook) only when Slack took the message.
+        if [ -z "${slack_output}" ] || [ "${slack_output}" = "ok" ]; then
+          curl -f --silent --retry 2 --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file rest_list_repeated_queries_posted.json "${STATE_PACKAGE_URL}/rest_list_repeated_queries_posted.json"
+        else
+          echo "WARNING: the Slack post failed, so the next run posts these changes again."
+        fi
+      fi
+    - ruby scripts/check_rest_list_n_plus_one_coverage.rb rspec --output rest_list_n_plus_one_untested_routes.yml > coverage_check.txt || coverage_status=$?
+    - cat coverage_check.txt
+    - |
+      if [ -f rest_list_n_plus_one_untested_routes.yml ] && ! cmp -s spec/support/rest_list_n_plus_one_untested_routes.yml rest_list_n_plus_one_untested_routes.yml; then
+        if [ "${CI_PIPELINE_SOURCE}" = "schedule" ] && [ "$(echo "${CI_PIPELINE_CREATED_AT}" | cut -c12-13)" = "08" ]; then
+          ruby scripts/slack alerts-api-platform ":warning: \`spec/support/rest_list_n_plus_one_untested_routes.yml\` is out of date: $(tail -1 coverage_check.txt | cut -d. -f1). Updated list: ${CI_JOB_URL}/artifacts/browse" warning "GitLab Bot"
+        fi
+      fi
+      exit "${coverage_status:-0}"
+  artifacts:
+    expire_in: 31d
+    paths:
+      - allowlist_check.txt
+      - coverage_check.txt
+      - rest_list_repeated_queries_allowlist.yml
+      - rest_list_repeated_queries_last_seen.json
+      - rest_list_n_plus_one_untested_routes.yml
+      - rest_list_repeated_queries_posted.json
+
 rspec:predictive artifact-collector:
+  description: "Gathers predictive child pipeline coverage and results for the coverage and summary jobs"
   extends:
     - .fast-no-clone-job
   stage: post-test
@@ -779,6 +793,7 @@ rspec:predictive artifact-collector:
     when: always
 
 rspec-ee:predictive artifact-collector:
+  description: "Gathers EE predictive child pipeline coverage and results for the coverage and summary jobs"
   extends:
     - .fast-no-clone-job
   stage: post-test
@@ -816,6 +831,7 @@ rspec-ee:predictive artifact-collector:
     when: always
 
 rspec:coverage:
+  description: "Flags changed Ruby lines without test coverage (blocking in tier 2 and above) and publishes the MR coverage report"
   extends:
     - .coverage-base
     - .repo-from-artifacts
@@ -865,17 +881,6 @@ rspec:coverage:
   script:
     - bundle exec scripts/merge-simplecov
     - |
-      if [ -e coverage/coverage.xml ]; then
-        echo "coverage.xml size before stripping whitespace: $(cat coverage/coverage.xml | wc -c | numfmt --to=si --padding=1)"
-        sed -i -E 's/^ +//' coverage/coverage.xml
-        echo "coverage.xml size after stripping whitespace: $(cat coverage/coverage.xml | wc -c | numfmt --to=si --padding=1)"
-
-        # Split into many coverage files, or copy the main coverage file as a fallback.
-        bundle exec ruby scripts/cobertura_splitter.rb coverage/coverage.xml || cp coverage/coverage.xml coverage/coverage-0.xml
-      else
-        echo "Warning: coverage/coverage.xml not found, skipping whitespace stripping"
-      fi
-    - |
       if [ -z "${CI_MERGE_REQUEST_IID}" ]; then
         echo "Not checking the coverage of changes outside merge request pipelines."
       elif [[ ",${CI_MERGE_REQUEST_LABELS}," == *",pipeline:skip-undercoverage,"* ]]; then
@@ -918,6 +923,7 @@ rspec:coverage:
 # posting from each rspec job instead raced hundreds of writers against one note.
 # Also runs on master, which is where the baseline MRs diff against comes from.
 rspec:test-summary:
+  description: "Posts an MR note with runtime and example-count changes of the specs the MR touches, so slow specs show early"
   extends:
     - .default-retry
     - .with-ruby-slim-image
@@ -980,6 +986,7 @@ rspec:test-summary:
 # This job reports failures to the legacy master-broken Slack channel (CR6QH3D7C),
 # by ID so that renaming the channel does not break the alert.
 rspec:feature-flags:
+  description: "Catches feature flag definitions that stay after the code that used them is gone"
   extends:
     - .repo-from-artifacts
     - .rails:rules:rspec-feature-flags
@@ -1046,6 +1053,7 @@ rspec:schedule-nightly-pg-next-report-success:
     - scripts/slack s_database_excellence_alerts "✅ PG NEXT nightly pipeline succeeded! See ${CI_PIPELINE_URL}" ci_passing "GitLab Bot"
 
 rspec:merge-auto-explain-logs:
+  description: "Merges query plan logs from all RSpec jobs and flags new queries against the master baseline"
   extends:
     - .repo-from-artifacts
     - .rails:rules:rspec-merge-auto-explain-logs
@@ -1075,18 +1083,22 @@ rspec:merge-auto-explain-logs:
 # Allowed to fail: a flagged query may originate in spec code, which the detector can't
 # distinguish from app code. Revisit if the CI database has another LWLock incident.
 rspec:check-ci-partition-pruning:
+  description: "Flags new queries that scan every p_ci partition and can overload the CI database; failures are allowed"
   extends:
-    - .repo-from-artifacts
+    - .fast-no-clone-job
     - .rails:rules:check-ci-partition-pruning
   stage: post-test
   needs:
     - job: "rspec:merge-auto-explain-logs"
       artifacts: true
       optional: true
-    - !reference [.repo-from-artifacts, needs]
+  variables:
+    FILES_TO_DOWNLOAD: >
+      scripts/database/check_ci_partition_pruning.rb
+      scripts/api/default_options.rb
   allow_failure: true
   script:
-    - scripts/database/check_ci_partition_pruning.rb "$RSPEC_AUTO_EXPLAIN_LOG_PATH"
+    - ruby scripts/database/check_ci_partition_pruning.rb "$RSPEC_AUTO_EXPLAIN_LOG_PATH"
 
 # EE/FOSS: default refs (MRs, default branch, schedules) jobs #
 #######################################################
@@ -1094,6 +1106,7 @@ rspec:check-ci-partition-pruning:
 ##################################################
 # EE: default refs (MRs, default branch, schedules) jobs #
 rspec-predictive:pipeline-generate:
+  description: "Generates the predictive RSpec child pipelines from test lists and timings"
   extends:
     - .repo-from-artifacts
     - .rails:rules:rspec-predictive:pipeline-generate
@@ -1138,6 +1151,7 @@ rspec-predictive:pipeline-generate:
       - "${GLCI_PREDICTIVE_RSPEC_SYSTEM_FULL_PIPELINE_YML}"
 
 rspec:predictive:trigger:
+  description: "Runs specs mapped to the changed files to catch backend regressions early"
   extends:
     - .rails:rules:rspec-predictive
   stage: test
@@ -1164,6 +1178,7 @@ rspec:predictive:trigger:
         job: rspec-predictive:pipeline-generate
 
 rspec:predictive:trigger single-db:
+  description: "Runs mapped specs on one database and one connection when database-related files change"
   extends:
     - rspec:predictive:trigger
     - .single-db-rspec
@@ -1172,6 +1187,7 @@ rspec:predictive:trigger single-db:
     PIPELINE_NAME: 'rspec:predictive single-db'
 
 rspec:predictive:trigger single-db-ci-connection:
+  description: "Runs mapped specs on one database with separate main and ci connections when database-related files change"
   extends:
     - rspec:predictive:trigger
     - .single-db-ci-connection-rspec
@@ -1180,6 +1196,7 @@ rspec:predictive:trigger single-db-ci-connection:
     PIPELINE_NAME: 'rspec:predictive single-db-ci-connection'
 
 rspec-ee:predictive:trigger:
+  description: "Runs EE specs mapped to the changed files to catch EE backend regressions early"
   extends: rspec:predictive:trigger
   trigger:
     include:
@@ -1189,6 +1206,7 @@ rspec-ee:predictive:trigger:
     PIPELINE_NAME: 'rspec-ee:predictive'
 
 rspec-ee:predictive:trigger single-db:
+  description: "Runs EE mapped specs on one database and one connection when database-related files change"
   extends: rspec:predictive:trigger single-db
   trigger:
     include:
@@ -1198,6 +1216,7 @@ rspec-ee:predictive:trigger single-db:
     PIPELINE_NAME: 'rspec-ee:predictive single-db'
 
 rspec-ee:predictive:trigger single-db-ci-connection:
+  description: "Runs EE mapped specs on one database with main and ci connections when database-related files change"
   extends: rspec:predictive:trigger single-db-ci-connection
   trigger:
     include:
@@ -1206,14 +1225,18 @@ rspec-ee:predictive:trigger single-db-ci-connection:
   variables:
     PIPELINE_NAME: 'rspec-ee:predictive single-db-ci-connection'
 
-# Proof of concept: prints the specs the coverage map would select. It does not run them.
-rspec:file-based-selection:print:
+# Picks specs for the tier 3 unit and integration jobs.
+rspec:file-based-selection:
+  description: "Picks the unit and integration specs that tier-3 MRs run when GLCI_FILE_BASED_RSPEC_SELECTION_ENABLED is true"
   extends:
     - .rails-job-base
     - .rails:rules:file-based-spec-selection
   stage: test
   needs: []
   allow_failure: true
+  # A slow ClickHouse must not hold the rspec jobs; they fall back to the full suite.
+  timeout: 5m
+  retry: 0
   variables:
     SETUP_DB: "false"
   script:
@@ -1222,8 +1245,10 @@ rspec:file-based-selection:print:
     expire_in: 7d
     paths:
       - file_based_selection.json
+      - ${GLCI_FILE_BASED_RSPEC_TESTS_PATH}
 
 rspec:predictive:system-full:trigger:
+  description: "Keeps full system spec coverage when the AI system test selection is not available"
   extends:
     - .rails:rules:rspec-predictive:system-full:trigger
   stage: test
@@ -1251,85 +1276,55 @@ rspec:predictive:system-full:trigger:
         job: rspec-predictive:pipeline-generate
 
 rspec-ee migration pg17:
+  description: "Catches broken EE schema and post-deploy migrations, which block deploys or lose data"
   extends:
     - .rspec-ee-base-pg17
     - .rspec-base-migration
     - .rails:rules:ee-only-migration
     - .rspec-ee-migration-parallel
+  needs: !reference [.rspec-ee-base-pg17-needs-without-assets, needs]
 
 rspec-ee background_migration pg17:
+  description: "Catches broken EE batched background migration classes that handle production data"
   extends:
     - .rspec-ee-base-pg17
     - .rspec-base-migration
     - .rails:rules:ee-only-background-migration
     - .rspec-ee-background-migration-parallel
-
-rspec-ee migration pg17 single-db-sec-connection:
-  extends:
-    - rspec-ee migration pg17
-    - .single-db-sec-connection-rspec
-    - .rails:rules:single-db-sec-connection-ee
-
-rspec-ee background_migration pg17 single-db-sec-connection:
-  extends:
-    - rspec-ee background_migration pg17
-    - .single-db-sec-connection-rspec
-    - .rails:rules:single-db-sec-connection-ee
-
-rspec-ee migration pg17 praefect:
-  extends:
-    - rspec migration pg17
-    - .praefect-with-db
-    - .rspec-migration-parallel
-    - .rails:rules:praefect-with-db
-
-rspec-ee background_migration pg17 praefect:
-  extends:
-    - rspec background_migration pg17
-    - .praefect-with-db
-    - .rspec-background-migration-parallel
-    - .rails:rules:praefect-with-db
+  needs: !reference [.rspec-ee-base-pg17-needs-without-assets, needs]
 
 rspec-ee unit-a pg17:
+  description: "Catches EE Ruby regressions in unit specs outside models and services, on PostgreSQL 17"
   extends:
     - .rspec-ee-base-pg17
     - .rspec-ee-unit-a-parallel
     - .rails:rules:ee-only-unit
+  needs:
+    - !reference [.rspec-ee-base-pg17-needs-with-trimmed-assets, needs]
+    - !reference [.rspec-file-based-selection-needs, needs]
 
 rspec-ee unit-b pg17:
+  description: "Catches EE Ruby regressions in model and service unit specs, on PostgreSQL 17"
   extends:
     - .rspec-ee-base-pg17
     - .rspec-ee-unit-b-parallel
     - .rails:rules:ee-only-unit
-
-rspec-ee unit-a pg17 single-db-sec-connection:
-  extends:
-    - rspec-ee unit-a pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-ee-unit-a-parallel
-    - .rails:rules:single-db-sec-connection-ee
-
-rspec-ee unit-b pg17 single-db-sec-connection:
-  extends:
-    - rspec-ee unit-b pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-ee-unit-b-parallel
-    - .rails:rules:single-db-sec-connection-ee
+  needs:
+    - !reference [.rspec-ee-base-pg17-needs-with-trimmed-assets, needs]
+    - !reference [.rspec-file-based-selection-needs, needs]
 
 rspec-ee integration pg17:
+  description: "Catches EE request, controller and mailer regressions in runs where predictive specs do not run, such as tier-3 MRs and master"
   extends:
     - .rspec-ee-base-pg17
     - .rspec-ee-integration-parallel
     - .rails:rules:ee-only-integration
-
-rspec-ee integration pg17 single-db-sec-connection:
-  extends:
-    - rspec-ee integration pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-ee-integration-parallel
-    - .rails:rules:single-db-sec-connection-ee
+  needs:
+    - !reference [.rspec-ee-base-pg17-needs-with-trimmed-assets, needs]
+    - !reference [.rspec-file-based-selection-needs, needs]
 
 rspec-ee system pg17:
+  description: "Catches EE UI, JavaScript and Rails view regressions with browser feature specs"
   tags:
     - $GLCI_MEDIUM_RUNNER_REQUIRED
   extends:
@@ -1337,32 +1332,9 @@ rspec-ee system pg17:
     - .rspec-ee-system-parallel
     - .rails:rules:ee-only-system
 
-rspec-ee system pg17 vue3:
-  extends:
-    - rspec-ee system pg17
-    - .rails:rules:ee-and-foss-system-vue3
-  needs:
-    # Same as needs of "rspec-ee system pg17" with
-    # "compile-test-assets vue3" instead of "compile-test-assets"
-    - !reference [.repo-from-artifacts, needs]
-    - job: "setup-test-env"
-    - job: "retrieve-tests-metadata"
-    - job: "compile-test-assets vue3"
-    - job: "detect-tests"
-      optional: true
-    - job: "db:setup-ee pg17"
-      optional: true
-
-rspec-ee system pg17 single-db-sec-connection:
-  extends:
-    - rspec-ee system pg17
-    - .single-db-sec-connection-rspec
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:single-db-sec-connection-ee", rules]
 
 rspec-ee system pg17 duo_workflow_service:
+  description: "Catches Rails to Duo Workflow Service regressions that stubs hide elsewhere"
   extends:
     - rspec-ee system pg17
   variables:
@@ -1379,26 +1351,26 @@ rspec-ee system pg17 duo_workflow_service:
     - !reference [".rails:rules:tier-2-with-backend-spec", rules]
     - !reference ['.rails:rules:ee-only-system', rules]
 
-# Integration tests with Elasticsearch and PG production versions
-# These run on merge requests which meet certain conditions and the nightly pipeline
+# Elasticsearch specs run here, against the production ES version, whenever the full EE suite runs.
 rspec-ee unit pg17 es9:
-  tags:
-    - $GLCI_MEDIUM_RUNNER_REQUIRED
+  description: "Catches Advanced Search unit failures on Elasticsearch 9, the GitLab.com version. Team: Global Search"
   extends:
     - .rspec-ee-base-pg17-es9
   parallel: 13
   rules:
     - !reference [".rails:rules:run-search-tests", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly--code-backstage-ee-only", rules]
+    - !reference [".rails:rules:ee-only-unit", rules]
 rspec-ee integration pg17 es9:
+  description: "Catches Elasticsearch 9 failures in search API and controller specs. Team: Global Search"
   extends:
     - .rspec-ee-base-pg17-es9
-  parallel: 1
+  parallel: 2
   rules:
     - !reference [".rails:rules:run-search-tests", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly--code-backstage-ee-only", rules]
+    - !reference [".rails:rules:ee-only-integration", rules]
 
 rspec-ee system pg17 es9:
+  description: "Catches Advanced Search UI flows that break on Elasticsearch 9. Team: Global Search"
   tags:
     - $GLCI_MEDIUM_RUNNER_REQUIRED
   extends:
@@ -1407,7 +1379,7 @@ rspec-ee system pg17 es9:
   rules:
     - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
     - !reference [".rails:rules:run-search-tests", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly--code-backstage-ee-only", rules]
+    - !reference [".rails:rules:ee-only-system", rules]
 
 # EE: default refs (MRs, default branch, schedules) jobs #
 ##################################################
@@ -1417,404 +1389,17 @@ rspec-ee system pg17 es9:
 
 # PG17 is the default now.
 
-# PG16 (Nightly) — PREVIOUS PG version (currently PG16, set by .rspec-base-pg16). Runs only when its own nightly
-# schedule sets NIGHTLY_PG_ROLE=previous.
-rspec migration pg16:
-  extends:
-    - .rspec-base-pg16
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage
-    - .rspec-migration-parallel
-
-rspec background_migration pg16:
-  extends:
-    - .rspec-base-pg16
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage
-    - .rspec-background-migration-parallel
-
-rspec unit-a pg16:
-  extends:
-    - .rspec-base-pg16
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage
-    - .rspec-unit-a-parallel
-
-rspec unit-b pg16:
-  extends:
-    - .rspec-base-pg16
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage
-    - .rspec-unit-b-parallel
-
-rspec integration pg16:
-  extends:
-    - .rspec-base-pg16
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage
-    - .rspec-integration-parallel
-
-rspec system pg16:
-  extends:
-    - .rspec-base-pg16
-    - .rspec-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage", rules]
-
-# PG18 (Nightly) — NEXT PG version (currently PG18, set by .rspec-base-pg18). Runs only when its own nightly
-# schedule sets NIGHTLY_PG_ROLE=next.
-rspec migration pg18:
-  extends:
-    - .rspec-base-pg18
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage
-    - .rspec-migration-parallel
-
-rspec background_migration pg18:
-  extends:
-    - .rspec-base-pg18
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage
-    - .rspec-background-migration-parallel
-
-rspec unit-a pg18:
-  extends:
-    - .rspec-base-pg18
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage
-    - .rspec-unit-a-parallel
-
-rspec unit-b pg18:
-  extends:
-    - .rspec-base-pg18
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage
-    - .rspec-unit-b-parallel
-
-rspec integration pg18:
-  extends:
-    - .rspec-base-pg18
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage
-    - .rspec-integration-parallel
-
-rspec system pg18:
-  extends:
-    - .rspec-base-pg18
-    - .rspec-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly-pg-next--code-backstage", rules]
 # EE/FOSS: default branch nightly scheduled jobs #
 ##########################################
 
 #####################################
 # EE: default branch nightly scheduled jobs #
 
-# PG17
-# Integration tests with supported Elasticsearch and OpenSearch versions
-# and the actual PG production version (PG17)
-rspec-ee unit-a pg17 opensearch1:
-  extends:
-    - .rspec-ee-base-pg17-opensearch1
-    - .rspec-ee-unit-a-parallel
-    - .rails:rules:default-branch-schedule-nightly--code-backstage-ee-only
-
-rspec-ee unit-b pg17 opensearch1:
-  extends:
-    - .rspec-ee-base-pg17-opensearch1
-    - .rspec-ee-unit-b-parallel
-    - .rails:rules:default-branch-schedule-nightly--code-backstage-ee-only
-
-rspec-ee unit-a pg17 opensearch2:
-  extends:
-    - .rspec-ee-base-pg17-opensearch2
-    - .rspec-ee-unit-a-parallel
-    - .rails:rules:default-branch-schedule-nightly--code-backstage-ee-only
-
-rspec-ee unit-b pg17 opensearch2:
-  extends:
-    - .rspec-ee-base-pg17-opensearch2
-    - .rspec-ee-unit-b-parallel
-    - .rails:rules:default-branch-schedule-nightly--code-backstage-ee-only
-
-rspec-ee integration pg17 opensearch1:
-  extends:
-    - .rspec-ee-base-pg17-opensearch1
-    - .rspec-ee-integration-parallel
-    - .rails:rules:default-branch-schedule-nightly--code-backstage-ee-only
-
-rspec-ee integration pg17 opensearch2:
-  extends:
-    - .rspec-ee-base-pg17-opensearch2
-    - .rspec-ee-integration-parallel
-    - .rails:rules:default-branch-schedule-nightly--code-backstage-ee-only
-
-rspec-ee system pg17 opensearch1:
-  extends:
-    - .rspec-ee-base-pg17-opensearch1
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly--code-backstage-ee-only", rules]
-
-rspec-ee system pg17 opensearch2:
-  extends:
-    - .rspec-ee-base-pg17-opensearch2
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly--code-backstage-ee-only", rules]
-
 # Production version tests for ES and PG in nightly pipeline are defined in the previous section
 
-# PG16 (EE-Nightly) — PREVIOUS PG version (currently PG16, set by .rspec-ee-base-pg16). Runs only when its own
-# nightly schedule sets NIGHTLY_PG_ROLE=previous.
-rspec-ee migration pg16:
-  extends:
-    - .rspec-ee-base-pg16
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage-ee-only
-    - .rspec-ee-migration-parallel
-
-rspec-ee background_migration pg16:
-  extends:
-    - .rspec-ee-base-pg16
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage-ee-only
-    - .rspec-ee-background-migration-parallel
-
-rspec-ee unit-a pg16:
-  extends:
-    - .rspec-ee-base-pg16
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage-ee-only
-    - .rspec-ee-unit-a-parallel
-
-rspec-ee unit-b pg16:
-  extends:
-    - .rspec-ee-base-pg16
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage-ee-only
-    - .rspec-ee-unit-b-parallel
-
-rspec-ee integration pg16:
-  extends:
-    - .rspec-ee-base-pg16
-    - .rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage-ee-only
-    - .rspec-ee-integration-parallel
-
-rspec-ee system pg16:
-  extends:
-    - .rspec-ee-base-pg16
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly-pg-previous--code-backstage-ee-only", rules]
-
-# PG18 (EE-Nightly) — NEXT PG version (currently PG18, set by .rspec-ee-base-pg18). Runs only when its own nightly
-# schedule sets NIGHTLY_PG_ROLE=next. Each non-default PG version runs in its own nightly schedule to keep every
-# pipeline under the 2000-job limit.
-rspec-ee migration pg18:
-  extends:
-    - .rspec-ee-base-pg18
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage-ee-only
-    - .rspec-ee-migration-parallel
-
-rspec-ee background_migration pg18:
-  extends:
-    - .rspec-ee-base-pg18
-    - .rspec-base-migration
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage-ee-only
-    - .rspec-ee-background-migration-parallel
-
-rspec-ee unit-a pg18:
-  extends:
-    - .rspec-ee-base-pg18
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage-ee-only
-    - .rspec-ee-unit-a-parallel
-
-rspec-ee unit-b pg18:
-  extends:
-    - .rspec-ee-base-pg18
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage-ee-only
-    - .rspec-ee-unit-b-parallel
-
-rspec-ee integration pg18:
-  extends:
-    - .rspec-ee-base-pg18
-    - .rails:rules:default-branch-schedule-nightly-pg-next--code-backstage-ee-only
-    - .rspec-ee-integration-parallel
-
-rspec-ee system pg18:
-  extends:
-    - .rspec-ee-base-pg18
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:default-branch-schedule-nightly-pg-next--code-backstage-ee-only", rules]
 
 # EE: default branch nightly scheduled jobs #
 #####################################
-
-##################################################
-# Default branch weekly scheduled jobs #
-# Integration tests with Valkey instead of Redis, using the production PG version (PG17)
-
-rspec unit-a pg17 valkey:
-  extends:
-    - .rspec-base-pg17-valkey
-    - .rspec-unit-a-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-rspec unit-b pg17 valkey:
-  extends:
-    - .rspec-base-pg17-valkey
-    - .rspec-unit-b-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-rspec integration pg17 valkey:
-  extends:
-    - .rspec-base-pg17-valkey
-    - .rspec-integration-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-rspec system pg17 valkey:
-  extends:
-    - .rspec-base-pg17-valkey
-    - .rspec-system-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-# Compatibility tests against Redis 7.0 (the minimum version), using the production PG version (PG17)
-
-rspec unit-a pg17 redis70:
-  extends:
-    - .rspec-base-pg17-redis70
-    - .rspec-unit-a-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-rspec unit-b pg17 redis70:
-  extends:
-    - .rspec-base-pg17-redis70
-    - .rspec-unit-b-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-rspec integration pg17 redis70:
-  extends:
-    - .rspec-base-pg17-redis70
-    - .rspec-integration-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-rspec system pg17 redis70:
-  extends:
-    - .rspec-base-pg17-redis70
-    - .rspec-system-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-default-rules
-
-# Default branch weekly scheduled jobs #
-##################################################
-
-##################################################
-# EE: default branch weekly scheduled jobs #
-# Integration tests with Elasticsearch 8.X and OpenSearch versions
-# and the actual PG production version (PG17)
-
-rspec-ee unit-a pg17 es8:
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-es8
-    - .rspec-ee-unit-a-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee unit-b pg17 es8:
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-es8
-    - .rspec-ee-unit-b-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee integration pg17 es8:
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-es8
-    - .rspec-ee-integration-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee system pg17 es8:
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-es8
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:default-branch-schedule-weekly--code-backstage-ee-only", rules]
-
-rspec-ee unit-a pg17 opensearch-latest:
-  tags:
-    - $GLCI_MEDIUM_RUNNER_REQUIRED
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-opensearch-latest
-    - .rspec-ee-unit-a-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee unit-b pg17 opensearch-latest:
-  tags:
-    - $GLCI_MEDIUM_RUNNER_REQUIRED
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-opensearch-latest
-    - .rspec-ee-unit-b-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee integration pg17 opensearch-latest:
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-opensearch-latest
-    - .rspec-ee-integration-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee system pg17 opensearch-latest:
-  tags:
-    - $GLCI_MEDIUM_RUNNER_REQUIRED
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-opensearch-latest
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:default-branch-schedule-weekly--code-backstage-ee-only", rules]
-
-rspec-ee unit-a pg17 pgvector17 es8:
-  tags:
-    - $GLCI_MEDIUM_RUNNER_REQUIRED
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-pgvector17-es8
-    - .rspec-ee-unit-a-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee unit-b pg17 pgvector17 es8:
-  tags:
-    - $GLCI_MEDIUM_RUNNER_REQUIRED
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-pgvector17-es8
-    - .rspec-ee-unit-b-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee integration pg17 pgvector17 es8:
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-pgvector17-es8
-    - .rspec-ee-integration-parallel
-    - .rails:rules:default-branch-schedule-weekly--code-backstage-ee-only
-
-rspec-ee system pg17 pgvector17 es8:
-  tags:
-    - $GLCI_MEDIUM_RUNNER_REQUIRED
-  extends:
-    - .rspec-base-pg17
-    - .rspec-ee-base-pg17-pgvector17-es8
-    - .rspec-ee-system-parallel
-  rules:
-    - !reference [".rails:rules:only-run-system-if-medium-runners-available", rules]
-    - !reference [".rails:rules:default-branch-schedule-weekly--code-backstage-ee-only", rules]
-
-# EE: default branch weekly scheduled jobs #
-##################################################
 
 ##################################################
 # EE: Canonical MR pipelines
@@ -1835,9 +1420,10 @@ rspec-ee system pg17 pgvector17 es8:
   stage: test
   script:
     - !reference [.base-script, script]
-    - rspec_section rspec_fail_fast "${MATCHING_TESTS_PATH}" "--fail-fast=${RSPEC_FAIL_FAST_THRESHOLD} --tag ~zoekt --tag ~click_house"
+    - rspec_section rspec_fail_fast "${MATCHING_TESTS_PATH}" "--fail-fast=${RSPEC_FAIL_FAST_THRESHOLD} --tag ~zoekt --tag ~click_house --tag ~es_service"
 
 rspec fail-fast:
+  description: "Runs the few selected specs first so a failure turns the pipeline red early"
   extends:
     - .rspec-base-pg17
     - .rspec-fail-fast  # extends from .rspec-fail-fast last to override script from .rspec-base-pg17
@@ -1845,6 +1431,7 @@ rspec fail-fast:
     MATCHING_TESTS_PATH: "${GLCI_PREDICTIVE_RSPEC_MATCHING_TESTS_FOSS_PATH}"
 
 fail-pipeline-early:
+  description: "Cancels the pipeline after a fail-fast failure to save compute and time to red"
   extends:
     - .rails:rules:fail-pipeline-early
   stage: post-test
@@ -1868,9 +1455,10 @@ fail-pipeline-early:
     - job: "detect-previous-failed-tests"
   script:
     - !reference [.base-script, script]
-    - rspec_section rspec_rerun_previous_failed_tests "${PREVIOUS_FAILED_TESTS_FILE}"
+    - rspec_section rspec_rerun_previous_failed_tests "${PREVIOUS_FAILED_TESTS_FILE}" "--tag ~es_service"
 
 rspec rspec-pg17-rerun-previous-failed-tests:
+  description: "Reruns specs that failed in the last MR pipeline to show quickly if a fix works"
   extends:
     - .rspec-base-pg17
     - .base-rspec-pg17-rerun-previous-failed-tests
@@ -1878,6 +1466,7 @@ rspec rspec-pg17-rerun-previous-failed-tests:
     PREVIOUS_FAILED_TESTS_FILE: tmp/previous_failed_tests/rspec_failed_tests.txt
 
 rspec rspec-ee-pg17-rerun-previous-failed-tests:
+  description: "Reruns EE specs that failed in the last MR pipeline to give an early red signal"
   extends:
     - .rspec-ee-base-pg17
     - .base-rspec-pg17-rerun-previous-failed-tests

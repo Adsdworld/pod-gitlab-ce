@@ -23,9 +23,7 @@ REPO_NAME = 'gitlab-git-test.git'
 
 def main
   Dir.mktmpdir do |dir|
-    unless system(*%W[git clone --bare #{SOURCE} #{REPO_NAME}], chdir: dir)
-      abort "git clone failed"
-    end
+    abort "git clone failed" unless system(*%W[git clone --bare #{SOURCE} #{REPO_NAME}], chdir: dir)
 
     repo = File.join(dir, REPO_NAME)
     erb = ERB.new(DATA.read)

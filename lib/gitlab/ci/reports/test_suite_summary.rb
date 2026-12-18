@@ -18,6 +18,7 @@ module Gitlab
         def build_ids
           @build_report_results.pluck(:build_id)
         end
+        # rubocop: enable CodeReuse/ActiveRecord
 
         def total_time
           @total_time ||= @build_report_results.sum(&:tests_duration)

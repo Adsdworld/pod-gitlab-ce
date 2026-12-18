@@ -45,8 +45,8 @@ The [backup command](backup_gitlab.md) uses `pg_dump`, which is [not appropriate
 
 {{< tab title="Google" >}}
 
-Schedule [automated daily backups of Google Cloud SQL data](https://cloud.google.com/sql/docs/postgres/backup-recovery/backing-up#schedulebackups).
-Daily backups [can be retained](https://cloud.google.com/sql/docs/postgres/backup-recovery/backups#retention) for up to one year, and transaction logs can be retained for 7 days by default for point-in-time recovery.
+Schedule [automated daily backups of Google Cloud SQL data](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/manage-standard-backups#schedulebackups).
+Daily backups [can be retained](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/backups#backup-retention) for up to one year, and transaction logs can be retained for 7 days by default for point-in-time recovery.
 
 {{< /tab >}}
 
@@ -158,6 +158,23 @@ Set up cronjobs to perform Gitaly server-side backups:
    The value of `PREVIOUS_BACKUP` is not used by this command, but it is required by the command. There is an issue for removing this unnecessary requirement, see [issue 429141](https://gitlab.com/gitlab-org/gitlab/-/issues/429141).
 
 1. Check that the incremental backup succeeded, and added data to object storage.
+1. If the `crontab` command is not installed, install the cron package for your operating system
+   and start the cron service.
+   For example:
+
+   - Amazon Linux 2023:
+
+     ```shell
+     sudo dnf install cronie
+     sudo systemctl enable --now crond
+     ```
+
+   - Debian:
+
+     ```shell
+     sudo apt-get install cron
+     ```
+
 1. [Configure cron to make daily backups](backup_gitlab.md#configuring-cron-to-make-daily-backups). Edit the crontab for the `root` user:
 
    ```shell

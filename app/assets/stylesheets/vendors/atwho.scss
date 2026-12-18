@@ -40,6 +40,9 @@
 
   // TODO: fallback to global style
   .atwho-view-ul {
+    // Contain absolutely positioned children (e.g. gl-sr-only separators)
+    // so they don't overflow .atwho-view and cause a second scrollbar.
+    position: relative;
     padding-top: $gl-spacing-scale-2;
     padding-bottom: $gl-spacing-scale-2;
     max-height: $gl-max-dropdown-max-height;

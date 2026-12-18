@@ -4,9 +4,6 @@ import { __ } from '~/locale';
 
 export default {
   name: 'SidebarEditableItem',
-  i18n: {
-    unassigned: __('Unassigned'),
-  },
   components: { GlButton, GlLoadingIcon },
   directives: {
     GlTooltip: GlTooltipDirective,
@@ -93,7 +90,7 @@ export default {
       return this.isDirty ? __('Escape') : this.editKeyshortcuts;
     },
   },
-  destroyed() {
+  unmounted() {
     window.removeEventListener('click', this.collapseWhenOffClick);
     window.removeEventListener('keyup', this.collapseOnEscape);
   },
@@ -169,7 +166,7 @@ export default {
       <gl-button
         v-if="canUpdate && !initialLoading && canEdit"
         :id="buttonId"
-        v-gl-tooltip.viewport.html
+        v-gl-tooltip.html
         category="tertiary"
         size="small"
         class="hide-collapsed shortcut-sidebar-dropdown-toggle -gl-mr-2 gl-ml-auto"

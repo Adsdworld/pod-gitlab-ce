@@ -141,11 +141,11 @@ export default {
           {{ itemContent.title }}
         </gl-link>
       </div>
-      <div class="item-info-area gl-mt-1 gl-flex gl-shrink-0 gl-grow gl-gap-3">
+      <div class="gl-mt-1 gl-flex gl-shrink-0 gl-grow gl-gap-3">
         <div
           class="item-meta gl-flex gl-grow gl-flex-wrap-reverse gl-gap-3 @sm/panel:gl-justify-between"
         >
-          <div class="item-path-area item-path-id gl-flex gl-flex-wrap gl-items-center gl-gap-3">
+          <div class="item-path-id gl-flex gl-flex-wrap gl-items-center gl-gap-3">
             <span
               v-gl-tooltip
               :title="fullReferenceWithPath"
@@ -157,7 +157,7 @@ export default {
             </span>
             <item-milestone v-if="milestone" :milestone="milestone" />
           </div>
-          <div class="item-attributes-area gl-flex gl-items-center gl-gap-3">
+          <div class="gl-flex gl-items-center gl-gap-3">
             <div
               class="item-assignees gl-order-md-2 gl-flex gl-shrink-0 gl-items-center gl-gap-3 gl-self-end"
             >

@@ -7,10 +7,10 @@ import {
   GlModal,
   GlTooltipDirective,
   GlToastMixin,
+  hideGlTooltip,
 } from '@gitlab/ui';
 import delayedJobMixin from '~/ci/mixins/delayed_job_mixin';
 import { helpPagePath } from '~/helpers/help_page_helper';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { __, s__, sprintf } from '~/locale';
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
 import JobSourceBadge from '~/ci/job_details/components/job_source_badge.vue';
@@ -53,11 +53,6 @@ export default {
   name: 'JobItem',
   confirmationModalDocLink: helpPagePath('/ci/pipelines/downstream_pipelines'),
   i18n: {
-    bridgeBadgeText: __('trigger job'),
-    bridgeRetryText: s__(
-      'PipelineGraph|Downstream pipeline might not display in the graph while the new downstream pipeline is being created.',
-    ),
-    unauthorizedTooltip: __('You are not authorized to run this manual job'),
     manualConfirmationModal: {
       title: s__('PipelineGraph|Are you sure you want to run %{jobName}?'),
       confirmationText: s__('PipelineGraph|Do you want to continue?'),
@@ -72,7 +67,6 @@ export default {
       actionCancel: { text: __('Cancel') },
       actionPrimary: { text: __('Retry') },
     },
-    runAgainTooltipText: __('Run again'),
   },
   hoverClass: JOB_HOVER_CLASS,
   components: {
@@ -283,9 +277,7 @@ export default {
       const { group } = this.status;
       const { title, icon } = this.status.action;
 
-      return icon === 'retry' && group === 'success'
-        ? this.$options.i18n.runAgainTooltipText
-        : title;
+      return icon === 'retry' && group === 'success' ? __('Run again') : title;
     },
   },
   watch: {
@@ -302,7 +294,7 @@ export default {
       }
     },
     hideTooltips() {
-      hideGlTooltip(this);
+      hideGlTooltip();
     },
     jobItemClick(evt) {
       if (this.isSingleItem) {
@@ -319,7 +311,11 @@ export default {
       this.$emit('pipeline-action-request-complete');
 
       if (this.isBridge) {
-        this.$toast.show(this.$options.i18n.bridgeRetryText);
+        this.$toast.show(
+          s__(
+            'PipelineGraph|Downstream pipeline might not display in the graph while the new downstream pipeline is being created.',
+          ),
+        );
       }
     },
     executePendingAction() {
@@ -342,7 +338,7 @@ export default {
   >
     <component
       :is="nameComponent"
-      v-gl-tooltip.viewport.left="{ customClass: 'ci-job-component-tooltip' }"
+      v-gl-tooltip.left="{ customClass: 'ci-job-component-tooltip' }"
       :title="tooltipText"
       :href="detailsPath"
       :class="jobClasses"
@@ -383,7 +379,7 @@ export default {
         variant="info"
         data-testid="job-bridge-badge"
       >
-        {{ $options.i18n.bridgeBadgeText }}
+        {{ __('trigger job') }}
       </gl-badge>
     </component>
 
@@ -403,7 +399,7 @@ export default {
     <action-component
       v-if="hasUnauthorizedManualAction"
       disabled
-      :tooltip-text="$options.i18n.unauthorizedTooltip"
+      :tooltip-text="__('You are not authorized to run this manual job')"
       :action-icon="unauthorizedManualActionIcon"
       :link="`unauthorized-${computedJobId}`"
       class="gl-mr-1"

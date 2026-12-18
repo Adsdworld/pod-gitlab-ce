@@ -9,7 +9,26 @@ RSpec.describe Email do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::USER,
     subject_key: :user_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_EMAILS,
-    claiming_attributes: [:email]
+    claiming_attributes: [:email],
+    organization_key: Proc
+
+  describe '#cells_claims_organization_id' do
+    let(:email) { create(:email, user: user) }
+
+    it "returns the user's organization_id" do
+      expect(email.send(:cells_claims_organization_id)).to eq(user.organization_id)
+    end
+
+    it 'reports an error and returns nil when the user is missing' do
+      expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        .with(
+          an_instance_of(Cells::Claimable::MissingOrganizationError),
+          model: described_class.name, record_id: nil, feature_category: :cell
+        )
+
+      expect(described_class.new.send(:cells_claims_organization_id)).to be_nil
+    end
+  end
 
   describe 'modules' do
     subject { described_class }

@@ -10,10 +10,10 @@ RSpec.describe 'pypi package details', feature_category: :package_registry do
 
   let(:metadata) { query_graphql_fragment('PypiMetadata') }
 
-  subject { post_graphql(query, current_user: user) }
+  subject(:post_query) { post_graphql(query, current_user: user) }
 
   before do
-    subject
+    post_query
   end
 
   it_behaves_like 'a package detail'

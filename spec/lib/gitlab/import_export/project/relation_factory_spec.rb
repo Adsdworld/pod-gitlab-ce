@@ -204,6 +204,40 @@ RSpec.describe Gitlab::ImportExport::Project::RelationFactory, :use_clean_rails_
     end
   end
 
+  context 'when a merge request is nested in another relation' do
+    let(:relation_sym) { :merge_request }
+
+    let(:members_mapper) do
+      Gitlab::ImportExport::MembersMapper.new(
+        exported_members: [{ 'id' => 111, 'access_level' => 30, 'source_type' => 'Project', 'user_id' => 3,
+                             'user' => { 'id' => admin.id, 'public_email' => admin.email, 'username' => admin.username } }],
+        user: importer_user,
+        importable: project)
+    end
+
+    let(:relation_hash) do
+      {
+        'iid' => 27,
+        'target_branch' => 'feature',
+        'source_branch' => 'feature_conflict',
+        'source_project_id' => project.id,
+        'target_project_id' => project.id,
+        'author_id' => admin.id,
+        'title' => 'MR1',
+        'state' => 'opened',
+        'diff_head_sha' => 'ABCD',
+        'source_branch_sha' => 'ABCD',
+        'target_branch_sha' => 'DCBA'
+      }
+    end
+
+    it 'creates the merge request without the diff_head_sha method', :aggregate_failures do
+      expect(created_object).to be_a(MergeRequest)
+      expect(created_object).to be_persisted
+      expect(created_object.iid).to eq(27)
+    end
+  end
+
   context 'issue object' do
     let(:relation_sym) { :issues }
 
@@ -256,6 +290,54 @@ RSpec.describe Gitlab::ImportExport::Project::RelationFactory, :use_clean_rails_
 
     it 'sets relative_position to nil so Issues::PlacementWorker can position it after import' do
       expect(created_object.relative_position).to be_nil
+    end
+
+    it 'does not build a dates source for an undated issue' do
+      expect(created_object.dates_source).to be_nil
+    end
+
+    context 'with imported dates' do
+      let(:due_date) { Date.new(2026, 12, 15) }
+      let(:additional_relation_attributes) { { 'due_date' => due_date.iso8601 } }
+
+      it 'saves a dates source for a legacy issue without an explicit type', :aggregate_failures do
+        created_object.save!
+
+        expect(created_object.reload.due_date).to eq(due_date)
+        expect(created_object.dates_source).to have_attributes(
+          namespace_id: project.project_namespace.id,
+          due_date: due_date, due_date_fixed: due_date, due_date_is_fixed: true
+        )
+      end
+
+      it 'propagates a dates source save error and rolls back the issue' do
+        allow(created_object.dates_source).to receive(:save).and_raise(ActiveRecord::StatementInvalid, 'insert failed')
+
+        expect { created_object.save! }.to raise_error(ActiveRecord::StatementInvalid, 'insert failed')
+        expect(project.issues).to be_empty
+      end
+
+      context 'for a type without the dates widget' do
+        let(:additional_relation_attributes) { super().merge('issue_type' => 'incident') }
+
+        it 'keeps the issue due date without building a dates source', :aggregate_failures do
+          created_object.save!
+
+          expect(created_object.reload.due_date).to eq(due_date)
+          expect(created_object.dates_source).to be_nil
+        end
+      end
+
+      context 'when a date is outside the dates source range' do
+        let(:due_date) { Date.new(999, 12, 31) }
+
+        it 'imports the issue with its original due date', :aggregate_failures do
+          created_object.save!
+
+          expect(created_object.reload.due_date).to eq(due_date)
+          expect(created_object.dates_source).to be_nil
+        end
+      end
     end
 
     context 'when issue_type is provided in the hash' do

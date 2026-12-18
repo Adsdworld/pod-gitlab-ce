@@ -2,7 +2,7 @@
 data_category: operational
 key_path: counts.commit_comment
 description: Count of total unique commit comments. Does not include MR diff comments
-product_group: source_code
+product_group: change_record
 product_categories:
 - source_code_management
 value_type: number

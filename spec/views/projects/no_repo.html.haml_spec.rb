@@ -11,6 +11,68 @@ RSpec.describe 'projects/no_repo', feature_category: :groups_and_projects do
     allow(view).to receive_messages(current_user: user, can?: false)
     allow(view).to receive(:can?).with(user, :remove_project, project).and_return(can_remove_project)
     assign(:project, project)
+    stub_template 'projects/_home_panel.html.haml' => '%h1{ data: { testid: "home-panel-stub" } }'
+  end
+
+  it 'renders the project home panel as the page heading' do
+    render
+
+    expect(rendered).to have_css('h1[data-testid="home-panel-stub"]')
+    expect(rendered).to have_css('h1', count: 1)
+    expect(rendered).to have_css('h2', text: _('No repository'))
+  end
+
+  describe 'create and import buttons' do
+    let(:can_create_repository) { false }
+    let(:can_import_repository) { false }
+
+    before do
+      allow(view).to receive(:can?).with(user, :create_repository, project).and_return(can_create_repository)
+      allow(view).to receive(:can?).with(user, :admin_project, project).and_return(can_import_repository)
+
+      render
+    end
+
+    context 'when the user can create and import a repository' do
+      let(:can_create_repository) { true }
+      let(:can_import_repository) { true }
+
+      it 'renders both buttons and the explanation', :aggregate_failures do
+        expect(rendered).to have_link(_('Create empty repository'), href: project_repository_path(project))
+        expect(rendered).to have_link(_('Import repository'), href: new_project_import_path(project))
+        expect(rendered).to have_text(
+          _('This means you cannot push code until you create an empty repository or import an existing one.')
+        )
+      end
+    end
+
+    context 'when the user can only create a repository' do
+      let(:can_create_repository) { true }
+
+      it 'renders only the create button', :aggregate_failures do
+        expect(rendered).to have_link(_('Create empty repository'))
+        expect(rendered).not_to have_link(_('Import repository'))
+        expect(rendered).not_to have_text(_('You do not have permission to create or import a repository.'))
+      end
+    end
+
+    context 'when the user can only import a repository' do
+      let(:can_import_repository) { true }
+
+      it 'renders only the import button', :aggregate_failures do
+        expect(rendered).not_to have_link(_('Create empty repository'))
+        expect(rendered).to have_link(_('Import repository'))
+        expect(rendered).not_to have_text(_('You do not have permission to create or import a repository.'))
+      end
+    end
+
+    context 'when the user can neither create nor import a repository' do
+      it 'renders no buttons and the permission message', :aggregate_failures do
+        expect(rendered).not_to have_link(_('Create empty repository'))
+        expect(rendered).not_to have_link(_('Import repository'))
+        expect(rendered).to have_text(_('You do not have permission to create or import a repository.'))
+      end
+    end
   end
 
   def delete_button

@@ -199,7 +199,8 @@ RSpec.describe EventCollection do
 
     context 'with group events' do
       let(:groups) { group.self_and_descendants.public_or_visible_to_user(user) }
-      let(:subject) { described_class.new(projects, groups: groups).to_a }
+
+      subject { described_class.new(projects, groups: groups).to_a }
 
       it 'includes also group events' do
         subgroup = create(:group, parent: group)
@@ -290,7 +291,7 @@ RSpec.describe EventCollection do
         end
 
         with_them do
-          let(:subject) do
+          subject do
             described_class.new(projects, groups: Group.where(id: group.id), filter: EventFilter.new(filter))
           end
 

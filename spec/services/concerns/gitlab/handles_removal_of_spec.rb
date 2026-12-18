@@ -7,39 +7,46 @@ RSpec.describe Gitlab::HandlesRemovalOf, feature_category: :database do
     Class.new do
       include Gitlab::HandlesRemovalOf
 
-      handles_removal_of :widgets, 'gadgets'
+      handles_removal_of :widgets, 'gadgets', by: :delete_widgets
     end
   end
 
-  describe '.handled_tables' do
-    it 'exposes declared tables as strings' do
-      expect(service_class.handled_tables).to contain_exactly('widgets', 'gadgets')
+  describe '.handles_removal_of' do
+    it 'requires by:' do
+      expect { service_class.handles_removal_of(:sprockets) }.to raise_error(ArgumentError, /by/)
+    end
+  end
+
+  describe '.removal_handlers' do
+    it 'maps each declared table, as a string, to its handler' do
+      expect(service_class.removal_handlers).to eq('widgets' => :delete_widgets, 'gadgets' => :delete_widgets)
     end
 
     it 'accumulates tables across multiple declarations' do
-      service_class.handles_removal_of(:sprockets)
+      service_class.handles_removal_of(:sprockets, by: :dependent)
 
-      expect(service_class.handled_tables).to contain_exactly('widgets', 'gadgets', 'sprockets')
+      expect(service_class.removal_handlers)
+        .to eq('widgets' => :delete_widgets, 'gadgets' => :delete_widgets, 'sprockets' => :dependent)
     end
 
     context 'with a subclass' do
       let(:subclass) do
         Class.new(service_class) do
-          handles_removal_of :sprockets
+          handles_removal_of :sprockets, by: :delete_sprockets
         end
       end
 
       it 'includes tables declared by ancestors' do
-        expect(subclass.handled_tables).to contain_exactly('widgets', 'gadgets', 'sprockets')
+        expect(subclass.removal_handlers.keys).to contain_exactly('widgets', 'gadgets', 'sprockets')
       end
 
-      it 'exposes only its own declarations through own_handled_tables' do
-        expect(subclass.own_handled_tables).to contain_exactly('sprockets')
+      it 'exposes only its own declarations through own_removal_handlers' do
+        expect(subclass.own_removal_handlers).to eq('sprockets' => :delete_sprockets)
       end
 
       it 'does not leak subclass declarations into the parent' do
-        expect(subclass.handled_tables).to include('sprockets')
-        expect(service_class.handled_tables).to contain_exactly('widgets', 'gadgets')
+        expect(subclass.removal_handlers).to include('sprockets')
+        expect(service_class.removal_handlers.keys).to contain_exactly('widgets', 'gadgets')
       end
     end
   end

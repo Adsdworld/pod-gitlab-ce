@@ -10,10 +10,12 @@ import {
   initPageBreadcrumbs,
   getSuperSidebarData,
   initSuperTopbar,
+  initSettingsSideNav,
 } from '~/super_sidebar/super_sidebar_bundle';
 
 const superSidebarData = getSuperSidebarData();
 
 initSuperSidebar(superSidebarData);
 initSuperTopbar(superSidebarData);
+initSettingsSideNav(superSidebarData);
 initPageBreadcrumbs();

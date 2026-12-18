@@ -183,3 +183,58 @@ func TestSendFileResponseWriterFlushable(t *testing.T) {
 	require.NoError(t, err, "the underlying response writer is not flushable")
 	require.True(t, rw.Flushed)
 }
+
+func TestSendFileLastModified(t *testing.T) {
+	info, err := os.Stat(fixturePath)
+	require.NoError(t, err)
+	const upstreamDate = "Fri, 02 Jan 2026 00:00:00 GMT"
+	fileDate := info.ModTime().UTC().Format(http.TimeFormat)
+
+	for _, tc := range []struct {
+		name         string
+		lastModified string
+		override     string
+		want         string
+	}{
+		{name: "upstream date", lastModified: upstreamDate, override: upstreamDate, want: upstreamDate},
+		{name: "missing date", want: fileDate},
+		{name: "no override", lastModified: upstreamDate, want: fileDate},
+		{name: "invalid override", lastModified: upstreamDate, override: "invalid", want: fileDate},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/file", nil)
+			w := httptest.NewRecorder()
+			SendFile(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set(headers.XSendFileHeader, fixturePath)
+				w.Header().Set("Last-Modified", tc.lastModified)
+				if tc.override != "" {
+					w.Header().Set(headers.GitlabWorkhorseSendfileLastModifiedHeader, tc.override)
+				}
+				w.WriteHeader(http.StatusOK)
+			})).ServeHTTP(w, r)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			response := w.Result()
+			defer response.Body.Close()
+			require.Equal(t, tc.want, response.Header.Get("Last-Modified"))
+			require.NotContains(t, response.Header, headers.GitlabWorkhorseSendfileLastModifiedHeader)
+			require.NotEmpty(t, w.Body.String())
+		})
+	}
+}
+
+func TestSendFileNotModifiedWithUpstreamDate(t *testing.T) {
+	const lastModified = "Fri, 02 Jan 2026 00:00:00 GMT"
+	r := httptest.NewRequest(http.MethodGet, "/file", nil)
+	r.Header.Set("If-Modified-Since", lastModified)
+	w := httptest.NewRecorder()
+	SendFile(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set(headers.XSendFileHeader, fixturePath)
+		w.Header().Set("Last-Modified", lastModified)
+		w.Header().Set(headers.GitlabWorkhorseSendfileLastModifiedHeader, lastModified)
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(w, r)
+
+	require.Equal(t, http.StatusNotModified, w.Code)
+	require.Empty(t, w.Body.String())
+}

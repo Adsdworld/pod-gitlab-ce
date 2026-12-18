@@ -6,7 +6,7 @@ module RuboCop
   module Cop
     module Gitlab
       module RSpec
-        # This cop checks for use of constructs that may lead to deterioration in readability
+        # Checks for use of constructs that may lead to deterioration in readability
         # in specs.
         #
         # @example

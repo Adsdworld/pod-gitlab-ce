@@ -1,5 +1,0 @@
-mutation addProjectCIJobTokenScope($input: CiJobTokenScopeAddProjectInput!) {
-  ciJobTokenScopeAddProject(input: $input) {
-    errors
-  }
-}

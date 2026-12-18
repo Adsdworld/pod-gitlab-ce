@@ -35,7 +35,7 @@ RSpec.describe Gitlab::Ci::RunnerInstructions, feature_category: :fleet_visibili
   end
 
   describe '#install_script' do
-    subject { described_class.new(**params) }
+    subject(:runner_instructions) { described_class.new(**params) }
 
     context 'invalid params' do
       where(:current_params, :expected_error_message) do
@@ -51,10 +51,10 @@ RSpec.describe Gitlab::Ci::RunnerInstructions, feature_category: :fleet_visibili
         let(:params) { current_params }
 
         it 'raises argument error' do
-          result = subject.install_script
+          result = runner_instructions.install_script
 
           expect(result).to be_nil
-          expect(subject.errors).to include(expected_error_message)
+          expect(runner_instructions.errors).to include(expected_error_message)
         end
       end
     end
@@ -82,7 +82,7 @@ RSpec.describe Gitlab::Ci::RunnerInstructions, feature_category: :fleet_visibili
         end
 
         it 'returns string containing correct params' do
-          result = subject.install_script
+          result = runner_instructions.install_script
 
           expect(result).to be_a(String)
 
@@ -106,13 +106,13 @@ RSpec.describe Gitlab::Ci::RunnerInstructions, feature_category: :fleet_visibili
     end
 
     context 'instance' do
-      subject { described_class.new(**params) }
+      subject(:runner_instructions) { described_class.new(**params) }
 
       with_them do
         let(:params) { { os: commands.each_key.first, arch: 'foo' } }
 
         it 'have correct configurations' do
-          result = subject.register_command
+          result = runner_instructions.register_command
 
           expect(result).to include("#{commands[commands.each_key.first]} register")
           expect(result).to include("--registration-token $REGISTRATION_TOKEN")

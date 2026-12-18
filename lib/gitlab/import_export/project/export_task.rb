@@ -11,7 +11,10 @@ module Gitlab
         end
 
         def export
-          return error("Project with path: #{project_path} was not found. Please provide correct project path") unless project
+          unless project
+            return error("Project with path: #{project_path} was not found. Please provide correct project path")
+          end
+
           return error("Invalid file path: #{file_path}. Please provide correct file path") unless file_path_exists?
 
           with_export do

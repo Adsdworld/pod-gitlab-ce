@@ -182,6 +182,220 @@ RSpec.describe Gitlab::ClosingIssueExtractor do
       end
     end
 
+    context 'with a negated keyword' do
+      before do
+        project.project_setting.update!(ignore_negated_closing_keywords: true)
+      end
+
+      where(:message_template) do
+        [
+          ["Does not close %s"],
+          ["Not fixing %s"],
+          ["This does NOT resolve %s"],
+          ["This DOESN'T close %s"],
+          ["NEVER closes %s"],
+          ["CANNOT fix %s"],
+          ["This doesn't close %s"],
+          ["This doesn’t close %s"],
+          ["This won't fix %s"],
+          ["This can't resolve: %s"],
+          ["This cannot fix %s"],
+          ["Cannot implement %s"],
+          ["This will never close %s"],
+          ["Never closes %s"],
+          ["This wrapped line does not\nclose %s"],
+          ["This does not  close %s"],
+          ["This doesn't\tclose %s"],
+          ["- This list item does not\n  close %s"],
+          ["This wrapped line does not\r\nclose %s"],
+          ["#{'é' * 50} doesn't close %s"]
+        ]
+      end
+
+      with_them do
+        it 'does not extract the referenced issue' do
+          message = format(message_template, reference)
+          expect(subject.closed_by_message(message)).to be_empty
+        end
+
+        context 'when the ignore_negated_issue_closing_keywords feature flag is disabled' do
+          before do
+            stub_feature_flags(ignore_negated_issue_closing_keywords: false)
+          end
+
+          it 'extracts the referenced issue' do
+            message = format(message_template, reference)
+            expect(subject.closed_by_message(message)).to eq([issue])
+          end
+        end
+      end
+
+      context 'when the project setting is disabled' do
+        before do
+          project.project_setting.update!(ignore_negated_closing_keywords: false)
+        end
+
+        it 'extracts the referenced issue' do
+          message = "This doesn't close #{reference}"
+
+          expect(subject.closed_by_message(message)).to eq([issue])
+        end
+      end
+
+      it 'ignores a negated keyword in a binary-encoded message' do
+        message = "Caf\u00E9 doesn't close #{reference}".b
+
+        expect(subject.closed_by_message(message)).to be_empty
+      end
+
+      it 'ignores a negated keyword with a curly apostrophe in a binary-encoded message' do
+        message = "Caf\u00E9 doesn\u2019t close #{reference}".b
+
+        expect(subject.closed_by_message(message)).to be_empty
+      end
+    end
+
+    context 'with a negation that does not apply to the keyword' do
+      before do
+        project.project_setting.update!(ignore_negated_closing_keywords: true)
+      end
+
+      where(:message_template) do
+        [
+          ["Not only fixes %s but also adds a spec"],
+          ["This is not a refactor, it fixes %s"],
+          ["It does not work without this. Fixes %s"],
+          ["Why not?\nCloses %s"],
+          ["It should not\n\nCloses %s"],
+          ["It should not\r\n\r\nCloses %s"],
+          ["Untie the knot fixes %s"],
+          ["Section n-t closes %s"],
+          ["Whenever closing %s"]
+        ]
+      end
+
+      with_them do
+        it 'extracts the referenced issue' do
+          message = format(message_template, reference)
+          expect(subject.closed_by_message(message)).to eq([issue])
+        end
+      end
+    end
+
+    context 'with a binary-encoded message' do
+      it 'extracts the referenced issue' do
+        message = "Caf\u00E9: closes #{reference}".b
+
+        expect(subject.closed_by_message(message)).to eq([issue])
+      end
+    end
+
+    context 'with negated and non-negated keywords in the same message' do
+      let_it_be(:other_issue) { create(:issue, project: project) }
+
+      before do
+        project.project_setting.update!(ignore_negated_closing_keywords: true)
+      end
+
+      it 'extracts only the issue with the non-negated keyword' do
+        message = "Closes #{reference} and doesn't close #{other_issue.to_reference}"
+
+        expect(subject.closed_by_message(message)).to eq([issue])
+      end
+
+      it 'ignores every reference that follows a negated keyword' do
+        message = "Doesn't close #{reference}, #{other_issue.to_reference}"
+
+        expect(subject.closed_by_message(message)).to be_empty
+      end
+
+      context 'when the feature flag is disabled' do
+        before do
+          stub_feature_flags(ignore_negated_issue_closing_keywords: false)
+        end
+
+        it 'extracts both references' do
+          message = "Closes #{reference} and doesn't close #{other_issue.to_reference}"
+
+          expect(subject.closed_by_message(message)).to match_array([issue, other_issue])
+        end
+      end
+
+      context 'when the project setting is disabled' do
+        before do
+          project.project_setting.update!(ignore_negated_closing_keywords: false)
+        end
+
+        it 'extracts both references' do
+          message = "Closes #{reference} and doesn't close #{other_issue.to_reference}"
+
+          expect(subject.closed_by_message(message)).to match_array([issue, other_issue])
+        end
+      end
+    end
+
+    context 'when the feature flag and project setting are combined' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:flag_enabled, :setting_enabled, :message_template, :expected_issues) do
+        true  | true  | "This doesn't close %s"      | []
+        true  | false | "This doesn't close %s"      | [:issue]
+        false | true  | "This doesn't close %s"      | [:issue]
+        false | false | "This doesn't close %s"      | [:issue]
+        true  | true  | "Closes %s"                  | [:issue]
+        true  | false | "Closes %s"                  | [:issue]
+        false | true  | "Closes %s"                  | [:issue]
+        false | false | "Closes %s"                  | [:issue]
+        true  | true  | "This does not\nclose %s"    | []
+        true  | false | "This does not\nclose %s"    | [:issue]
+        false | true  | "This does not\nclose %s"    | [:issue]
+        true  | true  | "Not only fixes %s"          | [:issue]
+        true  | true  | "It should not\n\nCloses %s" | [:issue]
+      end
+
+      with_them do
+        before do
+          stub_feature_flags(ignore_negated_issue_closing_keywords: flag_enabled)
+          project.project_setting.update!(ignore_negated_closing_keywords: setting_enabled)
+        end
+
+        it 'closes the issue only when the flag and the setting both allow it' do
+          message = format(message_template, reference)
+
+          expect(subject.closed_by_message(message)).to eq(expected_issues.map { |name| public_send(name) })
+        end
+      end
+    end
+
+    context 'when projects differ' do
+      it 'leaves the setting off for a project that has not turned it on' do
+        expect(create(:project).project_setting.ignore_negated_closing_keywords?).to be(false)
+      end
+
+      it 'uses the setting on the project given to the extractor' do
+        project.project_setting.update!(ignore_negated_closing_keywords: true)
+        project2.project_setting.update!(ignore_negated_closing_keywords: false)
+
+        on_project = described_class.new(project, project.creator)
+        on_project2 = described_class.new(project2, project.creator)
+
+        expect(on_project.closed_by_message("This doesn't close #{reference}")).to be_empty
+        expect(on_project2.closed_by_message("This doesn't close #{issue2.to_reference}")).to eq([issue2])
+      end
+
+      it 'uses the feature flag actor of the project given to the extractor' do
+        stub_feature_flags(ignore_negated_issue_closing_keywords: project)
+        project.project_setting.update!(ignore_negated_closing_keywords: true)
+        project2.project_setting.update!(ignore_negated_closing_keywords: true)
+
+        on_project = described_class.new(project, project.creator)
+        on_project2 = described_class.new(project2, project.creator)
+
+        expect(on_project.closed_by_message("This doesn't close #{reference}")).to be_empty
+        expect(on_project2.closed_by_message("This doesn't close #{issue2.to_reference}")).to eq([issue2])
+      end
+    end
+
     context 'with multiple references' do
       let_it_be(:other_issue) { create(:issue, project: project) }
       let_it_be(:third_issue) { create(:issue, project: project) }

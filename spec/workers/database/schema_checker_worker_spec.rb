@@ -5,21 +5,21 @@ require 'spec_helper'
 RSpec.describe Database::SchemaCheckerWorker, feature_category: :database do
   let(:mock_result) do
     {
-      'schema_check_results' => {
+      schema_check_results: {
         'main' => {
-          'missing_tables' => %w[users projects],
-          'missing_indexes' => ['index_users_on_email'],
-          'missing_foreign_keys' => ['fk_projects_namespace_id'],
-          'missing_sequences' => []
+          missing_tables: [{ name: 'users' }, { name: 'projects' }],
+          missing_indexes: [{ name: 'index_users_on_email' }],
+          missing_foreign_keys: [{ name: 'fk_projects_namespace_id' }],
+          missing_sequences: []
         }
       },
-      'metadata' => {
-        'last_updated_at' => Time.now.iso8601
+      metadata: {
+        last_run_at: Time.current.iso8601
       }
     }
   end
 
-  subject(:worker) { described_class.new }
+  subject(:worker) { described_class.new.tap { |worker| worker.jid = 'a1b2c3' } }
 
   describe '#perform', :use_clean_rails_redis_caching do
     it_behaves_like 'an idempotent worker'
@@ -32,7 +32,7 @@ RSpec.describe Database::SchemaCheckerWorker, feature_category: :database do
       worker.perform
 
       stored_data = Gitlab::Json.parse(Rails.cache.read(described_class::SCHEMA_CHECK_CACHE_KEY))
-      expect(stored_data).to eq(mock_result)
+      expect(stored_data).to eq(mock_result.deep_stringify_keys.deep_merge('metadata' => { 'job_id' => 'a1b2c3' }))
     end
 
     context 'when an error occurs', :freeze_time do
@@ -64,7 +64,8 @@ RSpec.describe Database::SchemaCheckerWorker, feature_category: :database do
           'error' => true,
           'message' => error_message,
           'metadata' => {
-            'last_run_at' => current_time
+            'last_run_at' => current_time,
+            'job_id' => 'a1b2c3'
           }
         })
       end

@@ -287,6 +287,31 @@ RSpec.describe API::Ci::Variables, feature_category: :pipeline_composition do
           )
         end
       end
+
+      context 'when the value is over the plan size limit' do
+        before do
+          create(:plan_limits, :default_plan, ci_variable_value_size: 10)
+        end
+
+        it 'returns a size limit error' do
+          expect do
+            post api("/projects/#{project.id}/variables", user), params: { key: 'TOO_BIG', value: 'a' * 11 }
+          end.not_to change { project.variables.count }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']['base']).to contain_exactly(
+            "Value for variable TOO_BIG exceeds the 10 B limit. " \
+              "For more information, see #{Ci::Variable.limits_doc_link}"
+          )
+        end
+
+        it 'logs the rejection once' do
+          allow(Gitlab::AppJsonLogger).to receive(:info).and_call_original
+          expect(Gitlab::AppJsonLogger).to receive(:info).with(hash_including('extra' => hash_including(rejected: true))).once
+
+          post api("/projects/#{project.id}/variables", user), params: { key: 'TOO_BIG', value: 'a' * 11 }
+        end
+      end
     end
 
     context 'authorized user with invalid permissions' do

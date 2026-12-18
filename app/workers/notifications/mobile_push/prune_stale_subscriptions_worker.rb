@@ -8,7 +8,7 @@ module Notifications
 
       idempotent!
       data_consistency :sticky
-      feature_category :notifications
+      feature_category :mobile
       defer_on_database_health_signal :gitlab_main, [:mobile_device_push_subscriptions], 5.minutes
 
       STALE_AFTER = 90.days

@@ -9,8 +9,8 @@ RSpec.describe Gitlab::RspecFlaky::Report, :aggregate_failures, :freeze_time do
   let(:collection_hash) do
     {
       a: { example_id: 'spec/foo/bar_spec.rb:2' },
-      b: { example_id: 'spec/foo/baz_spec.rb:3', first_flaky_at: (Time.now - thirty_one_days).to_s,
-           last_flaky_at: (Time.now - thirty_one_days).to_s }
+      b: { example_id: 'spec/foo/baz_spec.rb:3', first_flaky_at: (Time.now.utc - thirty_one_days).to_s,
+           last_flaky_at: (Time.now.utc - thirty_one_days).to_s }
     }
   end
 

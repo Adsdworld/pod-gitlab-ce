@@ -48,6 +48,7 @@ RSpec.describe PersonalAccessTokens::RotateService, feature_category: :system_ac
       let(:namespace) { token.user.namespace }
       let(:project) { nil }
       let(:additional_properties) { { type: 'legacy', creation_source: PersonalAccessToken::CREATION_SOURCE_UNKNOWN } }
+
       subject(:track_event) { response }
     end
 

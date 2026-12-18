@@ -403,6 +403,40 @@ RSpec.describe Gitlab::InternalEvents, :snowplow, feature_category: :application
 
         expect_snowplow_tracking(nil, additional_properties, extra: {})
       end
+
+      context 'with the real validator' do
+        before do
+          allow_next_instance_of(Gitlab::Tracking::EventValidator) do |instance|
+            allow(instance).to receive(:validate!).and_call_original
+          end
+        end
+
+        context 'in production on self-managed' do
+          before do
+            stub_rails_env('production')
+            allow(Gitlab).to receive(:com?).and_return(false)
+          end
+
+          it 'logs a warning and tracks the event without reporting an error', :aggregate_failures do
+            track_event
+
+            expect(Gitlab::ErrorTracking).not_to have_received(:track_and_raise_for_dev_exception)
+            expect(Gitlab::AppJsonLogger).to have_received(:warn)
+              .with("Tracking event: #{event_name}, undocumented property: unknown")
+            expect_redis_tracking
+            expect_snowplow_tracking(nil, additional_properties, extra: {})
+          end
+        end
+
+        context 'in dev or test' do
+          it 'reports an InvalidPropertyError' do
+            track_event
+
+            expect(Gitlab::ErrorTracking).to have_received(:track_and_raise_for_dev_exception)
+              .with(an_instance_of(Gitlab::Tracking::EventValidator::InvalidPropertyError), anything)
+          end
+        end
+      end
     end
   end
 

@@ -35,6 +35,19 @@ RSpec.describe Groups::Settings::MergeRequestsController, feature_category: :cod
 
       it { is_expected.to redirect_to(edit_group_path(group, anchor: 'js-merge-requests-settings')) }
 
+      context 'when only update_merge_request_setting is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :update_merge_request_setting, group).and_return(false)
+        end
+
+        it 'responds with not found' do
+          update_group_mr_settings
+
+          expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
+
       context 'when service execution went wrong' do
         before do
           allow_next_instance_of(Groups::UpdateService) do |service|

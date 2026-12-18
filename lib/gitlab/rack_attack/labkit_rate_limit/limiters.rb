@@ -75,7 +75,8 @@ module Gitlab
       # Alertmanager-only incident throttle). See
       # gitlab-com/gl-infra/production-engineering#29320 and #29563.
       #
-      # All four are :skip: they terminate evaluation while permitting, so the
+      # All four are :skip and run as the limiter's guard rules, which no
+      # override can replace: they terminate evaluation while permitting, so the
       # throttle rules below never run, and they perform no Redis write (the
       # bypass volume made these counters the majority of the shadow's Redis
       # load; see gitlab-com/gl-infra/production-engineering#29052). The
@@ -83,53 +84,116 @@ module Gitlab
       #
       # The limiters are memoized: the rule set is fixed, and the only per-request
       # variation (the limit/period values, the matched facts) is read live inside
-      # the check. In phase 2 this is replaced by config loaded through labkit.
+      # the check. On GitLab.com with rate_limit_rules_from_file on, the general
+      # limiter takes its plan rules from the contract (see #build).
       module Limiters
         BYPASS_RULE_NAME = 'bypass_header'
         RUNNER_RULE_NAME = 'runner_jobs'
         ALLOWLIST_RULE_NAME = 'user_allowlist'
 
+        # The cost-mode limiters: peeked on the way in and charged a measurement of
+        # each request once it finishes (see Gitlab::RateLimit::CostRules), keyed
+        # to the measurement each one charges. One per limiter until labkit has
+        # per-rule cost. No rack_ prefix: Sidekiq costs share these counters only
+        # under the same limiter and rule names.
+        COST_BUDGET = 'cost_budget'
+        COST_MODE = { COST_BUDGET => :duration_s }.freeze
+
         class << self
           # Every limiter, keyed by name, with the full ordered rule set built.
-          # Memoized: the rule set does not vary by request. Names come from the
-          # registry (ThrottleRegistry.by_limiter), so EE-added limiters are served
-          # unchanged.
+          # Both sets stay built, so the flag applies on the next request.
           def all
-            @all ||= ThrottleRegistry.by_limiter.to_h do |limiter_name, entries|
-              [limiter_name, build(limiter_name, entries)]
-            end
+            rules_from_file? ? file_limiters : code_limiters
+          end
+
+          # @param limiter_name [String]
+          # @return [Boolean]
+          def cost_mode?(limiter_name)
+            COST_MODE.key?(limiter_name)
+          end
+
+          # @param limiter_name [String]
+          # @return [Symbol] the measurement the limiter charges
+          def cost_measurement(limiter_name)
+            COST_MODE.fetch(limiter_name)
           end
 
           # Test hook: limiters are captured at first build, so specs that change
           # the registry or the limiter shape must clear the memo.
           def reset!
-            @all = nil
+            @code_limiters = @file_limiters = nil
           end
 
           private
 
-          def build(limiter_name, entries)
+          # Names come from the registry (ThrottleRegistry.by_limiter), so EE-added
+          # limiters are served unchanged, followed by the cost-mode limiters.
+          def limiter_names
+            ThrottleRegistry.by_limiter.keys + COST_MODE.keys
+          end
+
+          def code_limiters
+            @code_limiters ||= limiter_names.index_with { |limiter_name| build(limiter_name, nil) }
+          end
+
+          # Not memoized without a document, or a request before the initializer
+          # would pin the process to the code rules. Overrides resolve at build
+          # time, so the rule store must rebuild this set.
+          def file_limiters
+            document = ::Labkit::RateLimit.config.rule_document
+            return code_limiters if document.nil?
+
+            @file_limiters ||= limiter_names.index_with { |limiter_name| build(limiter_name, document) }
+          end
+
+          def build(limiter_name, document)
+            entries = ThrottleRegistry.by_limiter.fetch(limiter_name, [])
+            plan_rules = ::Gitlab::RateLimit::PlanRules.for_limiter(limiter_name)
+            file_names = document ? document.default_rules(limiter_name).map(&:name) : []
+            from_file = plan_rules.any? && file_names == plan_rules.map(&:name)
+            contract_usable = file_names.empty? || from_file
+
+            # A contract that drifted from PlanRules::RULES keeps the code rules.
+            if plan_rules.any? && file_names.any? && !from_file
+              ::Gitlab::AppLogger.error(
+                message: 'rate_limit_contract_rules_mismatch', limiter: limiter_name, contract_rules: file_names
+              )
+            end
+
             # A registry rule's claim ends evaluation, so a plan rule placed after
             # one would silently count zero instead of failing loudly.
-            rules = synthetic_rules(limiter_name) +
-              ::Gitlab::RateLimit::PlanRules.for_limiter(limiter_name) +
+            rules = (from_file ? [::Labkit::RateLimit::Limiter::CONTRACT] : plan_rules) +
+              ::Gitlab::RateLimit::CostRules.for_limiter(limiter_name) +
               entries.flat_map { |entry| build_rules(entry) }
 
+            # labkit appends contract defaults even without a marker, so a limiter
+            # with defaults it does not run gets no document.
             ::Labkit::RateLimit::Limiter.new(
               name: limiter_name,
+              guard_rules: synthetic_rules(limiter_name),
               rules: rules,
+              document: contract_usable ? document : nil,
               redis: ::Gitlab::Redis::RateLimiting,
               logger: ::Gitlab::AppLogger
             )
           end
 
+          # The key SupportedRateLimits uses, so a request reads one flag value
+          # in the Rack layer and in the application limiters.
+          def rules_from_file?
+            ::Gitlab::SafeRequestStore.fetch(:rate_limit_rules_from_file) do
+              ::Feature.enabled?(:rate_limit_rules_from_file, :instance)
+            end
+          end
+
           # The terminating :skip rules ahead of the throttle rules. bypass and
           # user_allowlist are on every limiter (the safelist and the allowlist
           # skip all throttles); skip is on the limiters whose unauthenticated
-          # throttles exclude should_be_skipped? paths; the runner-jobs rule is on
-          # the general limiter, whose authenticated API throttle excludes runner-
-          # and job-token-authenticated requests on the runner-jobs path (the
-          # runner_jobs fact).
+          # throttles exclude should_be_skipped? paths, and on the cost budget; the
+          # runner-jobs rule is on the general limiter only, whose authenticated API
+          # throttle excludes runner- and job-token-authenticated requests on the
+          # runner-jobs path (the runner_jobs fact). So the cost budget still charges
+          # CI job traffic to the job's user.
           #
           # GIT_PROJECT takes the skips because its rules shadow GENERAL's git
           # rules: a request GENERAL skips must not be blocked by the stricter
@@ -139,7 +203,8 @@ module Gitlab
           def synthetic_rules(limiter_name)
             rules = [skip_rule(BYPASS_RULE_NAME, { bypass: true }), user_allowlist_rule].compact
 
-            if [ThrottleRegistry::GENERAL, ThrottleRegistry::PROTECTED, ThrottleRegistry::GIT_PROJECT].include?(limiter_name)
+            if [ThrottleRegistry::GENERAL, ThrottleRegistry::PROTECTED, ThrottleRegistry::GIT_PROJECT, COST_BUDGET]
+                .include?(limiter_name)
               ThrottleRegistry.skip_matches.each do |name, match|
                 rules << skip_rule(name, match)
               end

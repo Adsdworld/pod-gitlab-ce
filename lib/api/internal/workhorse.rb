@@ -58,7 +58,11 @@ module API
               'application identified by client_id. See gitlab-org/gitlab#594504. ' \
               'A missing or unknown client_id returns "iam" only when the ' \
               'route_unknown_oauth_clients_to_iam feature flag is enabled, because dynamic ' \
-              'clients exist only there. See https://gitlab.com/gitlab-org/gitlab/-/work_items/623577.'
+              'clients exist only there. See https://gitlab.com/gitlab-org/gitlab/-/work_items/623577. ' \
+              'An https:// client_id is a Client ID Metadata Document URL, which only ' \
+              'Rails resolves, so it returns "rails" while oauth_client_id_metadata_documents ' \
+              'is enabled. The uid of a CIMD application, which the consent form posts, ' \
+              'always returns "rails".'
             success code: 200, message: 'Routing decision: "iam" or "rails"'
             tags %w[internal]
           end
@@ -69,15 +73,20 @@ module API
           route_setting :authorization, skip_granular_token_authorization: :workhorse_verification_auth
           post 'oauth_routing', feature_category: :system_access do
             application = ::Authn::OauthApplication.by_uid(params[:client_id])
-            route_to_iam =
-              if application
-                application.iam_routing_enabled?
+            destination =
+              # IAM does not know CIMD applications yet, so they stay in Rails even with the flag off.
+              if application&.cimd? ||
+                  (Feature.enabled?(:oauth_client_id_metadata_documents, :instance) &&
+                    params[:client_id].to_s.start_with?('https://'))
+                'rails'
+              elsif application
+                application.iam_routing_enabled? ? 'iam' : 'rails'
               else
-                Feature.enabled?(:route_unknown_oauth_clients_to_iam, :instance)
+                Feature.enabled?(:route_unknown_oauth_clients_to_iam, :instance) ? 'iam' : 'rails'
               end
 
             status 200
-            { destination: route_to_iam ? 'iam' : 'rails' }
+            { destination: destination }
           end
 
           desc 'OAuth dynamic client registration routing decision for Workhorse' do

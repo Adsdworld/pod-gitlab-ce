@@ -9,6 +9,7 @@ module Types
         'The image field reflects the design as of the associated version'
 
       authorize :read_design
+      authorize_granular_token permissions: :read_design, boundary: :project, boundary_type: :project
 
       delegate :design, :version, to: :object
       delegate :issue, :filename, :full_path, :diff_refs, to: :design

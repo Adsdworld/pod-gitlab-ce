@@ -28,6 +28,24 @@ RSpec.describe Organizations::ActivateWorker, feature_category: :organization do
     use_event
   end
 
+  context 'when the event is a ConfirmedCloudEvent' do
+    let(:event) { Organizations::ConfirmedCloudEvent.build(organization: organization) }
+
+    it_behaves_like 'subscribes to event'
+
+    it 'calls Organizations::ActivateService with the confirmed_by_user and organization_id' do
+      expect_next_instance_of(
+        Organizations::ActivateService,
+        user,
+        { organization_id: organization.id }
+      ) do |service|
+        expect(service).to receive(:execute).and_return(ServiceResponse.success)
+      end
+
+      use_event
+    end
+  end
+
   context 'when the organization no longer exists' do
     let(:event) do
       Organizations::ConfirmedEvent.new(data: { organization_id: non_existing_record_id })

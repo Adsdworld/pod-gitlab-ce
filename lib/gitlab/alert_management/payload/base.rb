@@ -46,7 +46,7 @@ module Gitlab
 
         # Define expected API for a payload
         EXPECTED_PAYLOAD_ATTRIBUTES.each do |key|
-          define_method(key) {}
+          define_method(key) { nil }
         end
 
         SEVERITY_MAPPING = {

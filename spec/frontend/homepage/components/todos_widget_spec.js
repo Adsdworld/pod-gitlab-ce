@@ -166,12 +166,16 @@ describe('TodosWidget', () => {
   });
 
   describe('empty state', () => {
-    it('shows empty state when there are no todos', async () => {
-      createComponent({ todosQueryHandler: jest.fn().mockResolvedValue(emptyTodosResponse) });
-      await waitForPromises();
+    describe('when there are no todos', () => {
+      beforeEach(async () => {
+        createComponent({ todosQueryHandler: jest.fn().mockResolvedValue(emptyTodosResponse) });
+        await waitForPromises();
+      });
 
-      expect(findEmptyState().exists()).toBe(true);
-      expect(findTodoItems()).toHaveLength(0);
+      it('shows empty state', () => {
+        expect(findEmptyState().exists()).toBe(true);
+        expect(findTodoItems()).toHaveLength(0);
+      });
     });
 
     describe('when the query resolves without a current user', () => {
@@ -190,18 +194,26 @@ describe('TodosWidget', () => {
       });
     });
 
-    it('does not show empty state when loading', () => {
-      createComponent();
+    describe('when loading', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findEmptyState().exists()).toBe(false);
+      it('does not show empty state', () => {
+        expect(findEmptyState().exists()).toBe(false);
+      });
     });
 
-    it('does not show empty state when there are todos', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when there are todos', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findEmptyState().exists()).toBe(false);
-      expect(findTodoItems().length).toBeGreaterThan(0);
+      it('does not show empty state', () => {
+        expect(findEmptyState().exists()).toBe(false);
+        expect(findTodoItems().length).toBeGreaterThan(0);
+      });
     });
   });
 
@@ -216,25 +228,26 @@ describe('TodosWidget', () => {
       });
     });
 
-    it('updates component data when query resolves', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when query resolves', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(wrapper.vm.currentUserId).toBe(todosResponse.data.currentUser.id);
-      expect(wrapper.vm.todos).toHaveLength(todosResponse.data.currentUser.todos.nodes.length);
+      it('updates component data', () => {
+        expect(wrapper.vm.currentUserId).toBe(todosResponse.data.currentUser.id);
+        expect(wrapper.vm.todos).toHaveLength(todosResponse.data.currentUser.todos.nodes.length);
+      });
+
+      it('marks the widget as loaded', () => {
+        expect(markHomepageWidgetLoaded).toHaveBeenCalledWith('homepage-todos-loaded');
+      });
     });
 
     it('does not mark the widget as loaded before the query resolves', () => {
       createComponent();
 
       expect(markHomepageWidgetLoaded).not.toHaveBeenCalled();
-    });
-
-    it('marks the widget as loaded when the query resolves', async () => {
-      createComponent();
-      await waitForPromises();
-
-      expect(markHomepageWidgetLoaded).toHaveBeenCalledWith('homepage-todos-loaded');
     });
 
     it('handles empty todos response gracefully', async () => {
@@ -251,11 +264,11 @@ describe('TodosWidget', () => {
         return waitForPromises();
       });
 
-      it('captures error with Sentry when query fails', () => {
+      it('captures error with Sentry', () => {
         expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));
       });
 
-      it('shows an error and hides the tabs when query fails', () => {
+      it('shows an error and hides the tabs', () => {
         expect(findTabs().exists()).toBe(false);
         expect(findErrorMessage().exists()).toBe(true);
       });
@@ -321,16 +334,20 @@ describe('TodosWidget', () => {
       });
     });
 
-    it('keeps the list usable when only the counts query fails', async () => {
-      createComponent({
-        countsQueryHandler: jest.fn().mockRejectedValue(new Error('GraphQL Error')),
+    describe('when only the counts query fails', () => {
+      beforeEach(async () => {
+        createComponent({
+          countsQueryHandler: jest.fn().mockRejectedValue(new Error('GraphQL Error')),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));
-      expect(findTabCounts()).toHaveLength(0);
-      expect(findErrorMessage().exists()).toBe(false);
-      expect(findTodoItems().length).toBeGreaterThan(0);
+      it('keeps the list usable', () => {
+        expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));
+        expect(findTabCounts()).toHaveLength(0);
+        expect(findErrorMessage().exists()).toBe(false);
+        expect(findTodoItems().length).toBeGreaterThan(0);
+      });
     });
   });
 
@@ -350,18 +367,24 @@ describe('TodosWidget', () => {
       );
     });
 
-    it('refetches todos and counts when a todo item changes', async () => {
-      todosQuerySuccessHandler.mockClear();
-      countsQuerySuccessHandler.mockClear();
+    describe('with a rendered todo item', () => {
+      let firstTodoItem;
 
-      const firstTodoItem = findFirstTodoItem();
-      expect(firstTodoItem.exists()).toBe(true);
+      beforeEach(() => {
+        todosQuerySuccessHandler.mockClear();
+        countsQuerySuccessHandler.mockClear();
+        firstTodoItem = findFirstTodoItem();
+      });
 
-      firstTodoItem.vm.$emit('change');
-      await waitForPromises();
+      it('refetches todos and counts on change', async () => {
+        expect(firstTodoItem.exists()).toBe(true);
 
-      expect(todosQuerySuccessHandler).toHaveBeenCalledTimes(1);
-      expect(countsQuerySuccessHandler).toHaveBeenCalledTimes(1);
+        firstTodoItem.vm.$emit('change');
+        await waitForPromises();
+
+        expect(todosQuerySuccessHandler).toHaveBeenCalledTimes(1);
+        expect(countsQuerySuccessHandler).toHaveBeenCalledTimes(1);
+      });
     });
   });
 
@@ -369,27 +392,34 @@ describe('TodosWidget', () => {
     const findFilteredEmptyState = () =>
       wrapper.findByText('Sorry, your filter produced no results');
 
-    it('queries without action parameter when no filter is set', () => {
-      createComponent();
+    describe('when no filter is set', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(todosQuerySuccessHandler).toHaveBeenCalledWith({
-        first: 15,
-        state: ['pending'],
-        action: null,
+      it('queries without action parameter', () => {
+        expect(todosQuerySuccessHandler).toHaveBeenCalledWith({
+          first: 15,
+          state: ['pending'],
+          action: null,
+        });
       });
     });
 
-    it('queries with action parameter when a tab is selected', async () => {
-      createComponent();
-      todosQuerySuccessHandler.mockClear();
+    describe('when a tab is selected', () => {
+      beforeEach(async () => {
+        createComponent();
+        todosQuerySuccessHandler.mockClear();
+        await selectTab(TAB_ASSIGNED);
+        await waitForPromises();
+      });
 
-      await selectTab(TAB_ASSIGNED);
-      await waitForPromises();
-
-      expect(todosQuerySuccessHandler).toHaveBeenCalledWith({
-        first: 15,
-        state: ['pending'],
-        action: ['assigned'],
+      it('queries with action parameter', () => {
+        expect(todosQuerySuccessHandler).toHaveBeenCalledWith({
+          first: 15,
+          state: ['pending'],
+          action: ['assigned'],
+        });
       });
     });
 
@@ -443,18 +473,21 @@ describe('TodosWidget', () => {
       expect(todosQuerySuccessHandler).not.toHaveBeenCalled();
     });
 
-    it('shows filtered empty state when no todos match filter', async () => {
-      const queryHandler = jest.fn((variables) =>
-        variables.action ? emptyTodosResponse : todosResponse,
-      );
-      createComponent({ todosQueryHandler: queryHandler });
-      await waitForPromises();
+    describe('when no todos match filter', () => {
+      beforeEach(async () => {
+        const queryHandler = jest.fn((variables) =>
+          variables.action ? emptyTodosResponse : todosResponse,
+        );
+        createComponent({ todosQueryHandler: queryHandler });
+        await waitForPromises();
+        await selectTab(TAB_BUILD_FAILED);
+        await waitForPromises();
+      });
 
-      await selectTab(TAB_BUILD_FAILED);
-      await waitForPromises();
-
-      expect(findFilteredEmptyState().exists()).toBe(true);
-      expect(findEmptyState().exists()).toBe(false);
+      it('shows filtered empty state', () => {
+        expect(findFilteredEmptyState().exists()).toBe(true);
+        expect(findEmptyState().exists()).toBe(false);
+      });
     });
   });
 
@@ -500,116 +533,127 @@ describe('TodosWidget', () => {
   });
 
   describe('display behavior', () => {
-    it('displays only first 5 todos when more than 5 are fetched', async () => {
-      const manyTodosResponse = {
-        ...todosResponse,
-        data: {
-          ...todosResponse.data,
-          currentUser: {
-            ...todosResponse.data.currentUser,
-            todos: {
-              ...todosResponse.data.currentUser.todos,
-              nodes: Array.from({ length: 8 }, (_, i) => ({
-                ...todosResponse.data.currentUser.todos.nodes[0],
-                id: `gid://gitlab/Todo/${i + 1}`,
-                targetUrl: `http://example.com/issue/${i + 1}`,
-              })),
-            },
-          },
-        },
-      };
+    describe('when more than 5 are fetched', () => {
+      let manyTodosQueryHandler;
 
-      const manyTodosQueryHandler = jest.fn().mockResolvedValue(manyTodosResponse);
-      createComponent({ todosQueryHandler: manyTodosQueryHandler });
-      await waitForPromises();
-
-      expect(manyTodosQueryHandler).toHaveBeenCalledWith({
-        first: 15,
-        state: ['pending'],
-        action: null,
-      });
-
-      expect(wrapper.vm.todos).toHaveLength(8);
-      expect(findTodoItems()).toHaveLength(5);
-      expect(wrapper.vm.displayedTodos).toHaveLength(5);
-      expect(wrapper.vm.displayedTodos[0].id).toBe('gid://gitlab/Todo/1');
-      expect(wrapper.vm.displayedTodos[4].id).toBe('gid://gitlab/Todo/5');
-    });
-
-    it('displays all todos when fewer than 5 are available', async () => {
-      const fewTodosResponse = {
-        ...todosResponse,
-        data: {
-          ...todosResponse.data,
-          currentUser: {
-            ...todosResponse.data.currentUser,
-            todos: {
-              ...todosResponse.data.currentUser.todos,
-              nodes: Array.from({ length: 3 }, (_, i) => ({
-                ...todosResponse.data.currentUser.todos.nodes[0],
-                id: `gid://gitlab/Todo/${i + 1}`,
-                targetUrl: `http://example.com/issue/${i + 1}`,
-              })),
-            },
-          },
-        },
-      };
-
-      const fewTodosQueryHandler = jest.fn().mockResolvedValue(fewTodosResponse);
-      createComponent({ todosQueryHandler: fewTodosQueryHandler });
-      await waitForPromises();
-
-      expect(wrapper.vm.todos).toHaveLength(3);
-      expect(findTodoItems()).toHaveLength(3);
-      expect(wrapper.vm.displayedTodos).toHaveLength(3);
-    });
-
-    it('handles SAML-blocked todos correctly when mixed with accessible todos', async () => {
-      const mixedTodosResponse = {
-        ...todosResponse,
-        data: {
-          ...todosResponse.data,
-          currentUser: {
-            ...todosResponse.data.currentUser,
-            todos: {
-              ...todosResponse.data.currentUser.todos,
-              nodes: [
-                {
+      beforeEach(async () => {
+        const manyTodosResponse = {
+          ...todosResponse,
+          data: {
+            ...todosResponse.data,
+            currentUser: {
+              ...todosResponse.data.currentUser,
+              todos: {
+                ...todosResponse.data.currentUser.todos,
+                nodes: Array.from({ length: 8 }, (_, i) => ({
                   ...todosResponse.data.currentUser.todos.nodes[0],
-                  id: 'gid://gitlab/Todo/1',
-                },
-                {
-                  ...todosResponse.data.currentUser.todos.nodes[0],
-                  id: 'gid://gitlab/Todo/2',
-                  targetUrl: 'http://example.com/saml-auth-url',
-                  targetEntity: null,
-                  project: null,
-                },
-                {
-                  ...todosResponse.data.currentUser.todos.nodes[1],
-                  id: 'gid://gitlab/Todo/3',
-                },
-              ],
-              pageInfo: {
-                ...todosResponse.data.currentUser.todos.pageInfo,
-                hasNextPage: true,
+                  id: `gid://gitlab/Todo/${i + 1}`,
+                  targetUrl: `http://example.com/issue/${i + 1}`,
+                })),
               },
             },
           },
-        },
-      };
+        };
+        manyTodosQueryHandler = jest.fn().mockResolvedValue(manyTodosResponse);
+        createComponent({ todosQueryHandler: manyTodosQueryHandler });
+        await waitForPromises();
+      });
 
-      const mixedTodosQueryHandler = jest.fn().mockResolvedValue(mixedTodosResponse);
-      createComponent({ todosQueryHandler: mixedTodosQueryHandler });
-      await waitForPromises();
+      it('displays only first 5 todos', () => {
+        expect(manyTodosQueryHandler).toHaveBeenCalledWith({
+          first: 15,
+          state: ['pending'],
+          action: null,
+        });
 
-      expect(findTodoItems()).toHaveLength(3);
+        expect(wrapper.vm.todos).toHaveLength(8);
+        expect(findTodoItems()).toHaveLength(5);
+        expect(wrapper.vm.displayedTodos).toHaveLength(5);
+        expect(wrapper.vm.displayedTodos[0].id).toBe('gid://gitlab/Todo/1');
+        expect(wrapper.vm.displayedTodos[4].id).toBe('gid://gitlab/Todo/5');
+      });
+    });
 
-      const todoItems = findTodoItems();
-      expect(todoItems.at(0).props('todo').targetEntity).not.toBeNull();
-      expect(todoItems.at(1).props('todo').targetEntity).toBeNull();
-      expect(todoItems.at(2).props('todo').targetEntity).not.toBeNull();
-      expect(todoItems.at(1).props('todo').targetUrl).toBe('http://example.com/saml-auth-url');
+    describe('when fewer than 5 are available', () => {
+      beforeEach(async () => {
+        const fewTodosResponse = {
+          ...todosResponse,
+          data: {
+            ...todosResponse.data,
+            currentUser: {
+              ...todosResponse.data.currentUser,
+              todos: {
+                ...todosResponse.data.currentUser.todos,
+                nodes: Array.from({ length: 3 }, (_, i) => ({
+                  ...todosResponse.data.currentUser.todos.nodes[0],
+                  id: `gid://gitlab/Todo/${i + 1}`,
+                  targetUrl: `http://example.com/issue/${i + 1}`,
+                })),
+              },
+            },
+          },
+        };
+        const fewTodosQueryHandler = jest.fn().mockResolvedValue(fewTodosResponse);
+        createComponent({ todosQueryHandler: fewTodosQueryHandler });
+        await waitForPromises();
+      });
+
+      it('displays all todos', () => {
+        expect(wrapper.vm.todos).toHaveLength(3);
+        expect(findTodoItems()).toHaveLength(3);
+        expect(wrapper.vm.displayedTodos).toHaveLength(3);
+      });
+    });
+
+    describe('when mixed with accessible todos', () => {
+      beforeEach(async () => {
+        const mixedTodosResponse = {
+          ...todosResponse,
+          data: {
+            ...todosResponse.data,
+            currentUser: {
+              ...todosResponse.data.currentUser,
+              todos: {
+                ...todosResponse.data.currentUser.todos,
+                nodes: [
+                  {
+                    ...todosResponse.data.currentUser.todos.nodes[0],
+                    id: 'gid://gitlab/Todo/1',
+                  },
+                  {
+                    ...todosResponse.data.currentUser.todos.nodes[0],
+                    id: 'gid://gitlab/Todo/2',
+                    targetUrl: 'http://example.com/saml-auth-url',
+                    targetEntity: null,
+                    project: null,
+                  },
+                  {
+                    ...todosResponse.data.currentUser.todos.nodes[1],
+                    id: 'gid://gitlab/Todo/3',
+                  },
+                ],
+                pageInfo: {
+                  ...todosResponse.data.currentUser.todos.pageInfo,
+                  hasNextPage: true,
+                },
+              },
+            },
+          },
+        };
+        const mixedTodosQueryHandler = jest.fn().mockResolvedValue(mixedTodosResponse);
+        createComponent({ todosQueryHandler: mixedTodosQueryHandler });
+        await waitForPromises();
+      });
+
+      it('handles SAML-blocked todos correctly', () => {
+        expect(findTodoItems()).toHaveLength(3);
+
+        const todoItems = findTodoItems();
+        expect(todoItems.at(0).props('todo').targetEntity).not.toBeNull();
+        expect(todoItems.at(1).props('todo').targetEntity).toBeNull();
+        expect(todoItems.at(2).props('todo').targetEntity).not.toBeNull();
+        expect(todoItems.at(1).props('todo').targetUrl).toBe('http://example.com/saml-auth-url');
+      });
     });
   });
 
@@ -706,11 +750,15 @@ describe('TodosWidget', () => {
       });
     });
 
-    it('uses dashboard path when gon.relative_url_root is undefined', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when gon.relative_url_root is undefined', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findAllTodosLink().attributes('href')).toBe('/dashboard/todos');
+      it('uses dashboard path', () => {
+        expect(findAllTodosLink().attributes('href')).toBe('/dashboard/todos');
+      });
     });
   });
 });

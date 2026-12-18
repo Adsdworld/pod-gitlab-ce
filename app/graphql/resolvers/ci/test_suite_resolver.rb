@@ -8,6 +8,7 @@ module Resolvers
       type ::Types::Ci::TestSuiteType, null: true
       authorize :read_build
       authorizes_object!
+      authorize_granular_token permissions: :read_pipeline_test_report, boundary: :project, boundary_type: :project
 
       alias_method :pipeline, :object
 

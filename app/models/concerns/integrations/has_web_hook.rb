@@ -30,7 +30,8 @@ module Integrations
 
     # Create or update the webhook, raising an exception if it cannot be saved.
     def update_web_hook!
-      hook = service_hook || build_service_hook
+      hook = service_hook ||
+        build_service_hook(log_successful_deliveries: ::WebHooks::Hook::NEW_HOOK_LOG_SUCCESSFUL_DELIVERIES)
 
       # Avoid reencryption
       hook.url = hook_url if hook.url != hook_url

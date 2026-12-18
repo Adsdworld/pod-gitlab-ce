@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe MergeRequests::HandleAssigneesChangeWorker, feature_category: :code_review_workflow do
   include AfterNextHelpers
 
-  let_it_be(:merge_request) { create(:merge_request) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation) }
   let_it_be(:user) { create(:user) }
   let_it_be(:old_assignees) { create_list(:user, 3) }
 

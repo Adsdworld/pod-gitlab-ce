@@ -31,13 +31,13 @@ module Gitlab
       def aborted(branch_name)
         logger.puts "Skipping change as it is marked aborted."
         logger.puts "Modified files have been committed to branch " \
-                    "#{AmazingPrint::Colors.yellowish(branch_name)}, but will not be pushed."
+          "#{AmazingPrint::Colors.yellowish(branch_name)}, but will not be pushed."
         logger.puts
       end
 
       def change_details(change, branch_name, diff)
         base_message = "Merge request URL: #{change.mr_web_url || '(known after create)'}, on branch #{branch_name}. " \
-                       "Squash commits enabled."
+          "Squash commits enabled."
         base_message << " CI skipped." if change.push_options.ci_skip
 
         logger.puts AmazingPrint::Colors.yellowish(base_message)

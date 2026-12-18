@@ -10,7 +10,6 @@ describe('~/vue_merge_request_widget/components/widget/dynamic_content.vue', () 
   const createComponent = ({ propsData } = {}) => {
     wrapper = shallowMountExtended(DynamicContent, {
       propsData: {
-        widgetName: 'MyWidget',
         ...propsData,
       },
       stubs: {
@@ -69,7 +68,6 @@ describe('~/vue_merge_request_widget/components/widget/dynamic_content.vue', () 
 
     expect(tooltip.value).toMatchObject({
       title: 'Tooltip text',
-      boundary: 'viewport',
     });
   });
 });

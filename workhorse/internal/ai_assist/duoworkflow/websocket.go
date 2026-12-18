@@ -21,6 +21,12 @@ import (
 
 const wsWriteDeadline = 60 * time.Second
 const wsCloseTimeout = 5 * time.Second
+
+// wsTimeoutCloseDeadline is how long a ping-timeout close frame may take
+// to write. It is shorter than wsCloseTimeout so a dead peer cannot delay
+// the stop request by the full five-second close budget.
+const wsTimeoutCloseDeadline = time.Second
+
 const wsStopWorkflowTimeout = 10 * time.Second
 
 // wsStartDeadline is how long a WebSocket client has to send its start
@@ -40,11 +46,8 @@ const closeReasonStartDeadline = "start deadline exceeded"
 // default is 30s for HTTP/1.1 upgrades).
 const wsPingInterval = 20 * time.Second
 
-// wsPongTimeout is the read deadline set after each pong (or at startup before
-// the first ping). If no pong arrives within this window, ReadMessage returns a
-// timeout error and the connection is treated as dead. It is longer than
-// wsPingInterval to tolerate one missed pong before declaring the connection
-// broken.
+// wsPongTimeout is the 30-second WebSocket read deadline window. It starts
+// fresh at transport startup, on a pong, and before the runner reads again.
 const wsPongTimeout = wsPingInterval + 10*time.Second
 
 // Start small and let MarshalAppend grow the buffer to the action's actual
@@ -95,7 +98,11 @@ func releaseMarshalBuf(bufp *[]byte) {
 	marshalBufPool.Put(bufp)
 }
 
-var normalClosureErrCodes = []int{websocket.CloseGoingAway, websocket.CloseNormalClosure}
+var normalClosureErrCodes = []int{
+	websocket.CloseGoingAway,
+	websocket.CloseNormalClosure,
+	websocket.CloseNoStatusReceived,
+}
 
 var marshaler = protojson.MarshalOptions{
 	UseProtoNames:   true,
@@ -131,6 +138,9 @@ const (
 	capabilityReadFileImage        capability = "read_file_image"
 	capabilityAutoMode             capability = "auto_mode"
 	capabilityIdleStatus           capability = "idle_status"
+	// The client enforces its own file access policy, so Duo Workflow Service skips its path checks.
+	// A client capability that needs a Rails grant: see clientCapabilitiesRequiringGrant.
+	capabilityFileAccessPolicy capability = "file_access_policy"
 
 	// Server capabilities
 	capabilityAdvancedSearch          capability = "advanced_search"
@@ -143,6 +153,11 @@ const (
 	capabilityIncrementalCheckpointsOnly capability = "incremental_checkpoints_only"
 	// The instance accepts the idle status event for a session that is done for now.
 	capabilityIdleStatusEvent capability = "idle_status_event"
+	// The session can pull its AI Catalog items. Rails grants it when it serves the workspace agents, as for a CI
+	// job; a local client offers it when it serves its own.
+	capabilityPullAiCatalogItems capability = "pull_ai_catalog_items"
+	// The session's user messages are mailbox rows, which Duo Workflow Service reads.
+	capabilityMailbox capability = "mailbox"
 )
 
 // ClientCapabilities is how gitlab-lsp -> workhorse -> Duo Workflow Service communicates
@@ -165,6 +180,8 @@ var ClientCapabilities = []capability{
 	capabilityReadFileImage,
 	capabilityAutoMode,
 	capabilityIdleStatus,
+	capabilityPullAiCatalogItems,
+	capabilityFileAccessPolicy,
 }
 
 // ServerCapabilities defines the list of allowed server capabilities that
@@ -175,6 +192,10 @@ var ClientCapabilities = []capability{
 // 1. Add a constant above (e.g., capabilityNewFeature capability = "new_feature")
 // 2. Add it to this ServerCapabilities list
 // 3. Update compute_server_capabilities in ee/lib/api/ai/duo_workflows/workflows.rb
+//
+// Never add a capability from clientCapabilitiesRequiringGrant here: Rails lists those as grants,
+// and forwarding one as a server capability would enable it for every executor, including CI
+// and remote ones that don't implement it.
 var ServerCapabilities = []capability{
 	capabilityAdvancedSearch,
 	capabilityToolCallApproval,
@@ -183,20 +204,39 @@ var ServerCapabilities = []capability{
 	capabilityIncrementalCheckpoints,
 	capabilityIncrementalCheckpointsOnly,
 	capabilityIdleStatusEvent,
+	capabilityPullAiCatalogItems,
+	capabilityMailbox,
+	capabilityWebSearch,
 }
 
-// intersectClientCapabilities returns the intersection of what gitlab-lsp passed in and what workhorse
-// supports.
-func intersectClientCapabilities(fromClient []string) []string {
-	result := []string{}
+// clientCapabilitiesRequiringGrant are client capabilities Workhorse forwards only when Rails also
+// lists them in the run's ServerCapabilities, so the instance, not the client, decides whether a
+// user gets them. The Rails entry is a grant only: see ServerCapabilities.
+var clientCapabilitiesRequiringGrant = []capability{
+	capabilityFileAccessPolicy,
+}
+
+// intersectClientCapabilities returns what gitlab-lsp passed in that workhorse supports and, for
+// clientCapabilitiesRequiringGrant, Rails granted in fromServer. withheld lists the capabilities
+// dropped for lack of a grant.
+func intersectClientCapabilities(fromClient, fromServer []string) (result, withheld []string) {
+	result = []string{}
 
 	for _, cap := range ClientCapabilities {
-		if slices.Contains(fromClient, string(cap)) {
-			result = append(result, string(cap))
+		if !slices.Contains(fromClient, string(cap)) {
+			continue
 		}
+
+		if slices.Contains(clientCapabilitiesRequiringGrant, cap) && !slices.Contains(fromServer, string(cap)) {
+			withheld = append(withheld, string(cap))
+
+			continue
+		}
+
+		result = append(result, string(cap))
 	}
 
-	return result
+	return result, withheld
 }
 
 // intersectServerCapabilities returns the intersection of what is passed from server and what workhorse
@@ -226,24 +266,60 @@ type wsManager struct {
 	skipLogged atomic.Bool
 
 	traffic *clientTraffic
+
+	// createdAt is when the manager was constructed. It is the baseline for
+	// seconds_since_last_client_frame when no data frame has arrived.
+	createdAt time.Time
+	// lastClientFrame is the Unix nano time of the last complete inbound
+	// data frame (a successful ReadMessage). Zero means no data frame yet.
+	lastClientFrame atomic.Int64
 }
 
 func newWsManager(conn websocketConn) *wsManager {
-	return &wsManager{conn: conn, traffic: newClientTraffic(transportWebSocket)}
+	return &wsManager{conn: conn, traffic: newClientTraffic(transportWebSocket), createdAt: time.Now()}
 }
 
-// Start registers the pong callback and arms the initial read deadline. The
-// callback resets the deadline on every pong, so a missing pong eventually
-// causes ReadClientEvent to time out and terminate the read loop.
-//
-// In gorilla/websocket pong frames are dispatched inside ReadMessage, so the
-// handler has to be in place before the first read.
+func (w *wsManager) noteClientFrame() {
+	w.lastClientFrame.Store(time.Now().UnixNano())
+}
+
+// secondsSinceLastClientFrame is the age of the last complete inbound data
+// frame. If the client has not sent one, it is the age of the manager, so a
+// pong-only client still has a measurable value.
+func (w *wsManager) secondsSinceLastClientFrame() (float64, bool) {
+	if ns := w.lastClientFrame.Load(); ns != 0 {
+		return time.Since(time.Unix(0, ns)).Seconds(), true
+	}
+	if w.createdAt.IsZero() {
+		return 0, false
+	}
+	return time.Since(w.createdAt).Seconds(), true
+}
+
+func isReadTimeout(err error) bool {
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+// Start arms the read deadline and registers the pong callback before the
+// first read because gorilla/websocket dispatches pongs inside ReadMessage.
 func (w *wsManager) Start() error {
 	w.conn.SetPongHandler(func(string) error {
-		return w.conn.SetReadDeadline(time.Now().Add(wsPongTimeout))
+		return w.rearmReadDeadline()
 	})
 
-	return w.conn.SetReadDeadline(time.Now().Add(wsPongTimeout))
+	return w.rearmReadDeadline()
+}
+
+// rearmReadDeadline refreshes the liveness window. A failure leaves the
+// socket unusable, same as a failed read, so later writes must see the
+// connection as closed.
+func (w *wsManager) rearmReadDeadline() error {
+	if err := w.conn.SetReadDeadline(time.Now().Add(wsPongTimeout)); err != nil {
+		w.closed.Store(true)
+		return err
+	}
+	return nil
 }
 
 // KeepaliveInterval returns how often Keepalive should send a ping frame.
@@ -268,8 +344,14 @@ func (w *wsManager) ReadClientEvent() (*pb.ClientEvent, error) {
 	_, message, err := w.conn.ReadMessage()
 	if err != nil {
 		w.closed.Store(true)
+		// A ping timeout is not closed here. The web client treats 1001 as
+		// retryable, and the workflow lock is still held until the runner
+		// finishes StopWorkflow. The runner releases that lock, then calls
+		// closeForClientPingTimeout.
 		return nil, err
 	}
+
+	w.noteClientFrame()
 
 	event := &pb.ClientEvent{}
 	if err := unmarshaler.Unmarshal(message, event); err != nil {
@@ -340,8 +422,7 @@ func (w *wsManager) ReadError(err error) (reason string, ok bool) {
 		return fmt.Sprintf("%s%d", reasonClosePrefix, e.Code), true
 	}
 
-	var netErr net.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
+	if isReadTimeout(err) {
 		return reasonPongTimeout, true
 	}
 
@@ -353,7 +434,18 @@ func (w *wsManager) ReadError(err error) (reason string, ok bool) {
 const (
 	closeReasonWorkhorseShutdown = "server shutdown"
 	closeReasonDWSUnavailable    = "duo workflow service unavailable"
+	closeReasonClientPingTimeout = "client ping timeout"
 )
+
+// closeForClientPingTimeout writes the 1001 client-ping-timeout frame.
+// Call it only after the workflow lock is released. The deadline is the
+// short close-write budget so a dead peer cannot hold the stop path.
+func (w *wsManager) closeForClientPingTimeout() error {
+	if err := w.sendCloseWithDeadline(websocket.CloseGoingAway, closeReasonClientPingTimeout, wsTimeoutCloseDeadline); err != nil {
+		return fmt.Errorf("timeout close attempt failed: %w", err)
+	}
+	return nil
+}
 
 // SendGoingAway sends a CloseGoingAway (1001) frame with the given reason to
 // signal the client to reconnect, and marks the connection as closed on success.
@@ -365,7 +457,11 @@ func (w *wsManager) SendGoingAway(reason string) error {
 // connection as closed on success. It uses WriteControl, which unlike
 // WriteMessage is safe to call while another goroutine is writing an action.
 func (w *wsManager) SendClose(code int, reason string) error {
-	deadline := time.Now().Add(wsCloseTimeout)
+	return w.sendCloseWithDeadline(code, reason, wsCloseTimeout)
+}
+
+func (w *wsManager) sendCloseWithDeadline(code int, reason string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
 	closeMsg := websocket.FormatCloseMessage(code, truncateCloseReason(reason))
 	if err := w.conn.WriteControl(websocket.CloseMessage, closeMsg, deadline); err != nil {
 		return err

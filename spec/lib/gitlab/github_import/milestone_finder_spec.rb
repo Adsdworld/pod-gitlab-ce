@@ -76,4 +76,30 @@ RSpec.describe Gitlab::GithubImport::MilestoneFinder, :clean_gitlab_redis_shared
         .to eq("github-import/milestone-finder/#{project.id}/10")
     end
   end
+
+  describe '#mark_seen_from_provider! and #seen_from_provider?' do
+    it 'is false for an IID that was never marked seen' do
+      expect(finder.seen_from_provider?(7)).to be(false)
+    end
+
+    it 'is true for an IID marked seen from the provider' do
+      finder.mark_seen_from_provider!(7)
+
+      expect(finder.seen_from_provider?(7)).to be(true)
+    end
+
+    it 'does not share state with the id_for/build_cache lookup cache' do
+      finder.mark_seen_from_provider!(999)
+
+      expect(finder.id_for(double(:issuable, milestone_number: 999))).to be_nil
+    end
+  end
+
+  describe '#seen_from_provider_cache_key_for' do
+    it 'returns a cache key distinct from cache_key_for' do
+      expect(finder.seen_from_provider_cache_key_for(10))
+        .to eq("github-import/milestone-finder/seen-from-provider/#{project.id}/10")
+      expect(finder.seen_from_provider_cache_key_for(10)).not_to eq(finder.cache_key_for(10))
+    end
+  end
 end

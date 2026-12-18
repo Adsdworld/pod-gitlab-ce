@@ -27,13 +27,17 @@ export default {
         return '';
       }
 
-      return sprintf(this.$options.i18n.title, { tokenName: this.token.name }, false);
+      return sprintf(
+        s__("AccessTokens|Duplicate '%{tokenName}'?"),
+        { tokenName: this.token.name },
+        false,
+      );
     },
     actionPrimary() {
-      return { text: this.$options.i18n.duplicate, attributes: { variant: 'confirm' } };
+      return { text: s__('AccessTokens|Duplicate'), attributes: { variant: 'confirm' } };
     },
     actionCancel() {
-      return { text: this.$options.i18n.cancel };
+      return { text: __('Cancel') };
     },
   },
   methods: {
@@ -44,14 +48,6 @@ export default {
     handleCancel() {
       this.$emit('cancel');
     },
-  },
-  i18n: {
-    title: s__("AccessTokens|Duplicate '%{tokenName}'?"),
-    description: s__(
-      'AccessTokens|A new fine-grained token form will open with the resource and permissions from %{tokenName} pre-filled. %{tokenName} will not be affected.',
-    ),
-    duplicate: s__('AccessTokens|Duplicate'),
-    cancel: __('Cancel'),
   },
 };
 </script>
@@ -67,7 +63,13 @@ export default {
     @hidden="handleCancel"
   >
     <p v-if="token">
-      <gl-sprintf :message="$options.i18n.description">
+      <gl-sprintf
+        :message="
+          s__(
+            'AccessTokens|A new fine-grained token form will open with the resource and permissions from %{tokenName} pre-filled. %{tokenName} will not be affected.',
+          )
+        "
+      >
         <template #tokenName>
           <b>{{ token.name }}</b>
         </template>

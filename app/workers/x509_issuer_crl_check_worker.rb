@@ -7,7 +7,7 @@ class X509IssuerCrlCheckWorker
 
   include CronjobQueue
 
-  feature_category :source_code_management
+  feature_category :repository_services
   urgency :low
 
   idempotent!

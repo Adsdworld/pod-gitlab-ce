@@ -163,6 +163,7 @@ export default {
 <template>
   <div
     class="gl-border gl-mt-4 gl-flex gl-flex-col @lg/panel:gl-mt-0 @lg/panel:gl-flex-row @lg/panel:gl-border-x-0 @lg/panel:gl-border-t-0"
+    data-testid="environment-item"
   >
     <div
       class="gl-border-b gl-flex gl-shrink-0 gl-items-baseline gl-p-4 @lg/panel:gl-w-1/5 @lg/panel:gl-border-b-0"
@@ -171,7 +172,13 @@ export default {
         class="gl-block gl-w-1/3 gl-flex-shrink-0 gl-pr-4 @md/panel:gl-w-1/4 @lg/panel:gl-hidden"
         >{{ s__('Environments|Name') }}</strong
       >
-      <gl-link v-gl-tooltip :href="environment.environmentPath" class="gl-truncate" :title="name">
+      <gl-link
+        v-gl-tooltip
+        :href="environment.environmentPath"
+        class="gl-truncate"
+        :title="name"
+        data-testid="environment-name-link"
+      >
         {{ displayName }}
       </gl-link>
       <gl-badge

@@ -10,8 +10,7 @@ module SystemCheck
   # @attr_reader [Array<BaseCheck>] checks classes of corresponding checks to be executed in the same order
   # @attr_reader [String] component name of the component relative to the checks being executed
   class SimpleExecutor
-    attr_reader :checks
-    attr_reader :component
+    attr_reader :checks, :component
 
     # @param [String] component name of the component relative to the checks being executed
     def initialize(component)

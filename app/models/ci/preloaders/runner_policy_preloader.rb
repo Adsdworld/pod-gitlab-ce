@@ -3,6 +3,10 @@
 module Ci
   module Preloaders
     class RunnerPolicyPreloader
+      # Each project policy statement stays under 100 ms warm at this size, and the group links
+      # lookup keeps its project_id index plan.
+      POLICY_PRELOAD_SLICE_SIZE = 2_500
+
       attr_reader :runners, :current_user
 
       def initialize(runners, current_user)
@@ -14,14 +18,19 @@ module Ci
         ActiveRecord::Associations::Preloader.new(
           records: runners,
           associations: [
-            groups: [:route],
-            projects: [:route],
-            owner_runner_project: [project: [:route, :project_namespace]],
-            owner_runner_namespace: [namespace: [:route, :namespace_settings_with_ancestors_inherited_settings]]
+            {
+              groups: [:route],
+              projects: [:route],
+              owner_runner_project: [{ project: [:route, :project_namespace] }],
+              owner_runner_namespace: [{ namespace: [:route, :namespace_settings_with_ancestors_inherited_settings] }]
+            }
           ]
         ).call
 
-        ::Preloaders::ProjectPolicyPreloader.new(projects, current_user).execute
+        projects.each_slice(POLICY_PRELOAD_SLICE_SIZE) do |slice|
+          ::Preloaders::ProjectPolicyPreloader.new(slice, current_user).execute
+        end
+
         ::Preloaders::GroupPolicyPreloader.new(groups, current_user).execute
 
         # `Ci::RunnerPolicy#can_admin_runner` authorizes via `runner.owner`, which is loaded

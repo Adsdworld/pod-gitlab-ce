@@ -36,16 +36,16 @@ repositories:
 1. In GitHub, create a token:
    1. Open <https://github.com/settings/tokens/new>.
    1. Create a personal access token.
-   1. Enter a **Token description** and update the scope to allow
+   1. Enter a {{< external-ui text="Token description" >}} and update the scope to allow
       `repo` and `admin:repo_hook` so that GitLab can access your project,
       update commit statuses, and create a web hook to notify GitLab of new commits.
 1. In GitLab, create a project:
-   1. In the upper-right corner, select **Create new** ({{< icon name="plus" >}}) and **New project/repository**.
-   1. Select **Run CI/CD for external repository**.
+   1. In the upper-right corner, select {{< ui text="Create new" >}} ({{< icon name="plus" >}}) and {{< ui text="New project/repository" >}}.
+   1. Select {{< ui text="ProjectsNew|Run CI/CD for external repository" >}}.
    1. Select **GitHub**.
-   1. For **Personal access token**, paste the token.
-   1. Select **List Repositories**.
-   1. Select **Connect** to select the repository.
+   1. For {{< ui text="Personal access token" >}}, paste the token.
+   1. Select {{< ui text="Authenticate" >}}.
+   1. Select {{< ui text="Connect" >}} to select the repository.
 1. In GitHub, add a `.gitlab-ci.yml` to [configure GitLab CI/CD](../quick_start/_index.md).
 
 GitLab:
@@ -64,22 +64,22 @@ To manually enable GitLab CI/CD for your repository:
 1. In GitHub, create a token:
    1. Open <https://github.com/settings/tokens/new>.
    1. Create a personal access token.
-   1. Enter a **Token description** and update the scope to allow
+   1. Enter a {{< external-ui text="Token description" >}} and update the scope to allow
       `repo` so that GitLab can access your project and update commit statuses.
 1. In GitLab, create a project:
-   1. In the upper-right corner, select **Create new** ({{< icon name="plus" >}}) and **New project/repository**.
-   1. Select **Run CI/CD for external repository** and **Repository by URL**.
-   1. In the **Git repository URL** field, enter the HTTPS URL for your GitHub repository.
+   1. In the upper-right corner, select {{< ui text="Create new" >}} ({{< icon name="plus" >}}) and {{< ui text="New project/repository" >}}.
+   1. Select {{< ui text="ProjectsNew|Run CI/CD for external repository" >}} and {{< ui text="Repository by URL" >}}.
+   1. In the {{< ui text="Git repository URL" >}} field, enter the HTTPS URL for your GitHub repository.
       If your project is private, use the personal access token you just created for authentication.
-   1. Fill in all the other fields and select **Create project**.
+   1. Fill in all the other fields and select {{< ui text="Create project" >}}.
       GitLab automatically configures polling-based pull mirroring.
 1. In GitLab, enable [GitHub project integration](../../user/project/integrations/github.md):
-   1. In the left sidebar, select **Settings** > **Integrations**.
-   1. Select the **Active** checkbox.
-   1. Paste your personal access token and HTTPS repository URL into the form and select **Save**.
+   1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
+   1. Select the {{< ui text="Active" >}} checkbox.
+   1. Paste your personal access token and HTTPS repository URL into the form and select {{< ui text="Save changes" >}}.
 1. In GitLab, create a personal access token with `API` scope to
    authenticate the GitHub web hook notifying GitLab of new commits.
-1. In GitHub, from **Settings** > **Webhooks**, create a web hook to notify GitLab of
+1. In GitHub, from {{< external-ui text="Settings" >}} > {{< external-ui text="Webhooks" >}}, create a web hook to notify GitLab of
    new commits.
 
    The web hook URL should be set to the GitLab API to
@@ -90,6 +90,6 @@ To manually enable GitLab CI/CD for your repository:
    https://gitlab.com/api/v4/projects/<NAMESPACE>%2F<PROJECT>/mirror/pull?private_token=<PERSONAL_ACCESS_TOKEN>
    ```
 
-   Select the **Let me select individual events** option, then check the **Pull requests** and **Pushes** checkboxes. These settings are needed for [pipelines for external pull requests](_index.md#pipelines-for-external-pull-requests).
+   Select the {{< external-ui text="Let me select individual events" >}} option, then check the {{< external-ui text="Pull requests" >}} and {{< external-ui text="Pushes" >}} checkboxes. These settings are needed for [pipelines for external pull requests](_index.md#pipelines-for-external-pull-requests).
 
 1. In GitHub, add a `.gitlab-ci.yml` to configure GitLab CI/CD.

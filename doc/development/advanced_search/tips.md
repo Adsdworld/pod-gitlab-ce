@@ -114,9 +114,12 @@ search migration has completed (such as a migration that added the necessary fie
 
 ## Testing
 
-> [!warning]
-> Elasticsearch tests do not run on every merge request. Add `~pipeline:run-search-tests` or `~group::global search` labels to the merge
-> request to run tests with the production versions of Elasticsearch and PostgreSQL.
+> [!note]
+> Specs with [Elasticsearch metadata](../testing_guide/best_practices.md#elasticsearch-specs) run against Elasticsearch 9
+> in the `rspec-ee * es9` jobs whenever the full EE test suite runs. Pipelines that select tests run only the selected
+> Elasticsearch specs. To run all of them, add the `~pipeline:run-search-tests` or `~group::global search` label to a
+> merge request that changes search backend files. For more information, see
+> [Elasticsearch and OpenSearch versions testing](../pipelines/_index.md#elasticsearch-and-opensearch-versions-testing).
 
 ### Advanced search migrations
 

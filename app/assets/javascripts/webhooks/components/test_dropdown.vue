@@ -1,6 +1,5 @@
 <script>
 import { GlDisclosureDropdown } from '@gitlab/ui';
-import { __ } from '~/locale';
 
 export default {
   name: 'HookTestDropdown',
@@ -29,12 +28,9 @@ export default {
       }));
     },
   },
-  i18n: {
-    test: __('Test'),
-  },
 };
 </script>
 
 <template>
-  <gl-disclosure-dropdown :toggle-text="$options.i18n.test" :items="webhookTriggers" :size="size" />
+  <gl-disclosure-dropdown :toggle-text="__('Test')" :items="webhookTriggers" :size="size" />
 </template>

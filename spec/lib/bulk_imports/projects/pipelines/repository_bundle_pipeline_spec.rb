@@ -105,10 +105,87 @@ RSpec.describe BulkImports::Projects::Pipelines::RepositoryBundlePipeline, featu
 
     it 'creates repository from bundle' do
       expect(portable.repository).to receive(:create_from_bundle).with(bundle_path).and_call_original
+      expect(portable).not_to receive(:default_branch=)
 
       pipeline.load(context, bundle_path)
 
       expect(portable.repository.exists?).to be(true)
+    end
+
+    context 'when a default branch is stored in import metadata' do
+      let(:source) do
+        create(:project, :small_repo).tap do |project|
+          project.repository.add_branch(project.creator, 'alpha', project.default_branch)
+          project.repository.add_branch(project.creator, 'zeta', project.default_branch)
+          project.repository.change_head('alpha')
+        end
+      end
+
+      let(:bulk_import) { create(:bulk_import) }
+      let(:entity) do
+        create(:bulk_import_entity, :project_entity, project: portable, bulk_import: bulk_import, source_xid: nil)
+      end
+
+      let(:import_data) { { 'default_branch' => source.default_branch } }
+
+      before do
+        portable.build_or_assign_import_data(data: import_data)
+        portable.save!
+        portable.reload
+      end
+
+      it 'restores the source default branch after importing the bundle' do
+        pipeline.load(context, bundle_path)
+
+        expect(Project.find(portable.id).default_branch).to eq('alpha')
+      end
+
+      context 'when importing offline' do
+        let(:bulk_import) { create(:bulk_import, :with_offline_configuration) }
+
+        it 'restores the source default branch after importing the bundle' do
+          pipeline.load(context, bundle_path)
+
+          expect(Project.find(portable.id).default_branch).to eq('alpha')
+        end
+      end
+
+      context 'when the import metadata has no default branch' do
+        let(:import_data) { {} }
+
+        it 'imports the repository with an existing branch as the default' do
+          expect(portable).not_to receive(:default_branch=)
+
+          pipeline.load(context, bundle_path)
+
+          expect(portable.repository.branch_exists?(portable.default_branch)).to be(true)
+        end
+      end
+
+      context 'when there is no import metadata' do
+        before do
+          portable.import_data.destroy!
+          portable.reload
+        end
+
+        it 'imports the repository with an existing branch as the default' do
+          expect(portable).not_to receive(:default_branch=)
+
+          pipeline.load(context, bundle_path)
+
+          expect(portable.repository.branch_exists?(portable.default_branch)).to be(true)
+        end
+      end
+
+      context 'when the source default branch is missing from the bundle' do
+        let(:import_data) { { 'default_branch' => 'missing' } }
+
+        it 'keeps an existing branch as the default' do
+          pipeline.load(context, bundle_path)
+
+          expect(portable.repository.branch_exists?(portable.default_branch)).to be(true)
+        end
+      end
     end
 
     context 'when file does not exist' do

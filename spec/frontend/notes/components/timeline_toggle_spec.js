@@ -25,7 +25,7 @@ describe('Timeline toggle', () => {
     jest.spyOn(Tracking, 'event').mockImplementation();
 
     wrapper = mount(TimelineToggle, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

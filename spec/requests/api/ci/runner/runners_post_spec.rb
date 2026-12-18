@@ -182,7 +182,7 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
           end
 
           context 'with number of tags above limit' do
-            let(:tag_list) { (1..::Ci::Runner::TAG_LIST_MAX_LENGTH + 1).map { |i| "tag#{i}" } }
+            let(:tag_list) { (1..(::Ci::Runner::TAG_LIST_MAX_LENGTH + 1)).map { |i| "tag#{i}" } }
 
             it 'uses tag_list value in registration and returns error' do
               expect_next_instance_of(
@@ -232,6 +232,78 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
             post api('/runners'), params: { token: registration_token }
 
             expect(response).to have_gitlab_http_status(:gone)
+          end
+        end
+      end
+
+      context 'with a group or project registration token', feature_category: :runner_core do
+        include ::TokenAuthenticatableMatchers
+
+        let_it_be_with_reload(:group) { create(:group, :allow_runner_registration_token) }
+        let_it_be_with_reload(:project) { create(:project, :allow_runner_registration_token) }
+
+        let(:registered_runner) { ::Ci::Runner.find(json_response['id']) }
+
+        before do
+          stub_config_cell({ enabled: true, id: 1 })
+          # Keep factory-built records from claiming against a Topology Service that isn't running.
+          allow(Cells::TransactionRecord).to receive(:current_transaction).and_return(nil)
+        end
+
+        # Expects a `token_format` matcher
+        shared_examples 'registering a runner with a registration token' do
+          it 'registers a group runner with the group token', :aggregate_failures do
+            expect(group.runners_token).to token_format
+
+            post api('/runners'), params: { token: group.runners_token }
+
+            expect(response).to have_gitlab_http_status(:created)
+            expect(registered_runner).to be_group_type
+            expect(registered_runner.groups).to contain_exactly(group)
+          end
+
+          it 'registers a project runner with the project token', :aggregate_failures do
+            expect(project.runners_token).to token_format
+
+            post api('/runners'), params: { token: project.runners_token }
+
+            expect(response).to have_gitlab_http_status(:created)
+            expect(registered_runner).to be_project_type
+            expect(registered_runner.projects).to contain_exactly(project)
+          end
+        end
+
+        context 'when the tokens are in the routable format' do
+          before do
+            group.reset_runners_token!
+            project.reset_runners_token!
+          end
+
+          it_behaves_like 'registering a runner with a registration token' do
+            let(:token_format) { be_a_routable_token }
+          end
+
+          context 'when the routable_runner_registration_token feature flag is disabled afterwards' do
+            before do
+              stub_feature_flags(routable_runner_registration_token: false)
+            end
+
+            it_behaves_like 'registering a runner with a registration token' do
+              let(:token_format) { be_a_routable_token }
+            end
+          end
+        end
+
+        context 'when the tokens were minted before the routable_runner_registration_token feature flag was enabled' do
+          before do
+            stub_feature_flags(routable_runner_registration_token: false)
+            group.reset_runners_token!
+            project.reset_runners_token!
+            stub_feature_flags(routable_runner_registration_token: true)
+          end
+
+          it_behaves_like 'registering a runner with a registration token' do
+            let(:token_format) { match(/\AGR1348941[\w-]{20}\z/) }
           end
         end
       end

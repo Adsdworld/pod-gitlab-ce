@@ -96,24 +96,32 @@ describe('TokenPermissions component', () => {
       expect(createAlert).not.toHaveBeenCalled();
     });
 
-    it('renders checked checkbox when data returns true', async () => {
-      mockQuery.mockResolvedValue(
-        mockPermissionsQueryResponse({ pushRepositoryForJobTokenAllowed: true }),
-      );
-      createComponent();
-      await waitForPromises();
+    describe('when data returns true', () => {
+      beforeEach(async () => {
+        mockQuery.mockResolvedValue(
+          mockPermissionsQueryResponse({ pushRepositoryForJobTokenAllowed: true }),
+        );
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findCheckbox().attributes('checked')).toBeDefined();
+      it('renders checked checkbox', () => {
+        expect(findCheckbox().attributes('checked')).toBeDefined();
+      });
     });
 
-    it('renders unchecked checkbox when data returns false', async () => {
-      mockQuery.mockResolvedValue(
-        mockPermissionsQueryResponse({ pushRepositoryForJobTokenAllowed: false }),
-      );
-      createComponent();
-      await waitForPromises();
+    describe('when data returns false', () => {
+      beforeEach(async () => {
+        mockQuery.mockResolvedValue(
+          mockPermissionsQueryResponse({ pushRepositoryForJobTokenAllowed: false }),
+        );
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findCheckbox().attributes('checked')).toBeUndefined();
+      it('renders unchecked checkbox', () => {
+        expect(findCheckbox().attributes('checked')).toBeUndefined();
+      });
     });
   });
 
@@ -136,23 +144,29 @@ describe('TokenPermissions component', () => {
       expect(findButton().props('loading')).toBe(false);
     });
 
-    it('renders alert message when mutation has errors', async () => {
-      mockMutation.mockResolvedValue(
-        mockPermissionsMutationResponse({ errors: ['Something went wrong.'] }),
-      );
+    describe('when mutation has errors', () => {
+      beforeEach(async () => {
+        mockMutation.mockResolvedValue(
+          mockPermissionsMutationResponse({ errors: ['Something went wrong.'] }),
+        );
 
-      updateCheckbox(true);
-      await waitForPromises();
+        updateCheckbox(true);
+        await waitForPromises();
+      });
 
-      expect(createAlert).toHaveBeenCalledWith({ message: 'Something went wrong.' });
-      expect(mockToastShow).not.toHaveBeenCalled();
+      it('renders alert message', () => {
+        expect(createAlert).toHaveBeenCalledWith({ message: 'Something went wrong.' });
+        expect(mockToastShow).not.toHaveBeenCalled();
+      });
     });
 
     describe('when mutation is successful', () => {
-      it('mutation is called with the correct variables', async () => {
+      beforeEach(async () => {
         updateCheckbox(true);
         await waitForPromises();
+      });
 
+      it('mutation is called with the correct variables', () => {
         expect(mockMutation).toHaveBeenCalledWith({
           input: {
             fullPath,
@@ -162,10 +176,7 @@ describe('TokenPermissions component', () => {
         });
       });
 
-      it('renders toast message', async () => {
-        updateCheckbox(true);
-        await waitForPromises();
-
+      it('renders toast message', () => {
         expect(createAlert).not.toHaveBeenCalled();
         expect(mockToastShow).toHaveBeenCalledWith(
           `CI/CD job token permissions for 'ops' were successfully updated.`,
@@ -180,28 +191,36 @@ describe('TokenPermissions component', () => {
       await waitForPromises();
     });
 
-    it('is disabled when push to repo is not allowed', () => {
+    it('is disabled by default', () => {
       expect(findCrossProjectCheckbox().attributes('disabled')).toBeDefined();
     });
 
-    it('is enabled when push to repo is allowed', async () => {
-      findCheckbox().vm.$emit('input', true);
-      await nextTick();
+    describe('when push to repo is allowed', () => {
+      beforeEach(async () => {
+        findCheckbox().vm.$emit('input', true);
+        await nextTick();
+      });
 
-      expect(findCrossProjectCheckbox().attributes('disabled')).toBeUndefined();
+      it('is enabled', () => {
+        expect(findCrossProjectCheckbox().attributes('disabled')).toBeUndefined();
+      });
     });
 
-    it('is cleared when push to repo is unchecked', async () => {
-      findCheckbox().vm.$emit('input', true);
-      await nextTick();
+    describe('when push to repo is unchecked', () => {
+      beforeEach(async () => {
+        findCheckbox().vm.$emit('input', true);
+        await nextTick();
 
-      findCrossProjectCheckbox().vm.$emit('input', true);
-      await nextTick();
+        findCrossProjectCheckbox().vm.$emit('input', true);
+        await nextTick();
 
-      findCheckbox().vm.$emit('input', false);
-      await nextTick();
+        findCheckbox().vm.$emit('input', false);
+        await nextTick();
+      });
 
-      expect(findCrossProjectCheckbox().attributes('checked')).toBeUndefined();
+      it('is cleared', () => {
+        expect(findCrossProjectCheckbox().attributes('checked')).toBeUndefined();
+      });
     });
   });
 });

@@ -225,11 +225,8 @@ that are scoped to a single [configuration keyword](../../ci/yaml/_index.md#job-
 | `.yarn-cache` | Allows a job to use a default `cache` definition suitable for frontend jobs that do a `yarn install`. |
 | `.assets-compile-cache` | Allows a job to use a default `cache` definition suitable for frontend jobs that compile assets. |
 | `.use-pg16` | Allows a job to use the `postgres` 16, `redis`, and `rediscluster` services (see [`.gitlab/ci/global.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/global.gitlab-ci.yml) for the specific versions of the services). |
-| `.use-pg16-ee` | Same as `.use-pg16` but also use an `elasticsearch` service (see [`.gitlab/ci/global.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/global.gitlab-ci.yml) for the specific version of the service). |
 | `.use-pg17` | Allows a job to use the `postgres` 17, `redis`, and `rediscluster` services (see [`.gitlab/ci/global.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/global.gitlab-ci.yml) for the specific versions of the services). |
-| `.use-pg17-ee` | Same as `.use-pg17` but also use an `elasticsearch` service (see [`.gitlab/ci/global.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/global.gitlab-ci.yml) for the specific version of the service). |
 | `.use-pg18` | Allows a job to use the `postgres` 18, `redis`, and `rediscluster` services (see [`.gitlab/ci/global.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/global.gitlab-ci.yml) for the specific versions of the services). |
-| `.use-pg18-ee` | Same as `.use-pg18` but also use an `elasticsearch` service (see [`.gitlab/ci/global.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/global.gitlab-ci.yml) for the specific version of the service). |
 | `.use-buildx` | Allows a job to use the `docker buildx` tool to build Docker images. |
 | `.as-if-foss` | Simulate the FOSS project by setting the `FOSS_ONLY='1'` CI/CD variable. |
 | `.use-docker-in-docker` | Allows a job to use Docker in Docker. For more details, see the [handbook about CI/CD configuration](https://handbook.gitlab.com/handbook/engineering/gitlab-repositories/#cicd-configuration). |
@@ -308,6 +305,7 @@ and the allowed failures in `allow_failure:exit_codes` of the jobs that use them
 | 139       | `SIGSEGV` (`128 + 11`) from the Ruby VM, most often `parallel_rspec`. The process crashed, so no spec results were written and the in-job spec retry cannot run. Root cause tracked in [work item 753](https://gitlab.com/gitlab-org/quality/analytics/team/-/work_items/753). | [`.gitlab/ci/rails/shared.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/rails/shared.gitlab-ci.yml) (`.rspec-base`) |
 | 201       | low disk space | [`.gitlab/ci/global.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/global.gitlab-ci.yml) (`.default-retry`), restated in `.rspec-base` and `.fast-no-clone-job` |
 | 202       | Not retried, allowed to fail: the undercoverage check found changes without coverage in a merge request pipeline where it doesn't block the pipeline. | [`.gitlab/ci/rails.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/rails.gitlab-ci.yml) (`rspec:coverage`) |
+| 202       | Not retried, allowed to fail: memory used on boot is notably higher than on the default branch. | [`.gitlab/ci/memory.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/memory.gitlab-ci.yml) (`memory-on-boot`) |
 
 This list can be expanded as new failure patterns emerge.
 To avoid conflicts, use exit codes in the range 201-255.

@@ -27,7 +27,11 @@ describe('MultilineCommentForm', () => {
       commentLineOptions: [{ text: '1' }],
       ...props,
     };
-    wrapper = shallowMount(MultilineCommentForm, { propsData, pinia, stubs: { GlSprintf } });
+    wrapper = shallowMount(MultilineCommentForm, {
+      propsData,
+      global: { plugins: [pinia] },
+      stubs: { GlSprintf },
+    });
   };
 
   beforeEach(() => {
@@ -56,7 +60,7 @@ describe('MultilineCommentForm', () => {
     });
   });
 
-  describe('destroyed', () => {
+  describe('unmounted', () => {
     it('calls setSelectedCommentPosition', () => {
       createWrapper();
       wrapper.destroy();

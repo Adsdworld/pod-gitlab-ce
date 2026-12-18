@@ -9,21 +9,43 @@ RSpec.describe Observability::PipelinesSinceSetupExist, feature_category: :obser
     create(:observability_group_o11y_setting, group: group, created_at: 2.days.ago)
   end
 
-  subject(:result) { described_class.new(group).execute }
+  subject(:result) { described_class.new(group, o11y_setting).execute }
 
   context 'when group has no observability setting' do
     let_it_be(:group_without_setting) { create(:group) }
 
-    it { expect(described_class.new(group_without_setting).execute).to be(false) }
+    it { expect(described_class.new(group_without_setting, nil).execute).to be(false) }
+  end
+
+  context "when a subgroup is covered by its parent's setting" do
+    let_it_be(:subgroup) { create(:group, parent: group) }
+    let_it_be(:subgroup_project) { create(:project, group: subgroup) }
+
+    subject(:result) { described_class.new(subgroup, o11y_setting).execute }
+
+    it "is true for a subgroup pipeline finished after the parent's setup" do
+      create(:ci_pipeline, :success, project: subgroup_project, finished_at: 1.day.ago)
+
+      expect(result).to be(true)
+    end
+
+    it "is false for a subgroup pipeline created before the parent's setup" do
+      create(:ci_pipeline, :success, project: subgroup_project, created_at: 3.days.ago, finished_at: 1.day.ago)
+
+      expect(result).to be(false)
+    end
+
+    it 'ignores pipelines in parent projects outside the subgroup' do
+      create(:ci_pipeline, :success, project: project, finished_at: 1.day.ago)
+
+      expect(result).to be(false)
+    end
   end
 
   context 'when group has no projects' do
     let_it_be(:empty_group) { create(:group) }
     let(:group) { empty_group }
-
-    before do
-      create(:observability_group_o11y_setting, group: empty_group, created_at: 2.days.ago)
-    end
+    let(:o11y_setting) { create(:observability_group_o11y_setting, group: empty_group, created_at: 2.days.ago) }
 
     it { is_expected.to be(false) }
   end
@@ -88,7 +110,7 @@ RSpec.describe Observability::PipelinesSinceSetupExist, feature_category: :obser
       create(:observability_group_o11y_setting, group: user_namespace, created_at: 2.days.ago)
     end
 
-    subject(:result) { described_class.new(user_namespace).execute }
+    subject(:result) { described_class.new(user_namespace, personal_setting).execute }
 
     context 'when no matching pipelines exist' do
       it { is_expected.to be(false) }
@@ -105,11 +127,11 @@ RSpec.describe Observability::PipelinesSinceSetupExist, feature_category: :obser
     context 'when namespace has no projects' do
       let_it_be(:empty_namespace) { create(:namespace) }
 
-      before do
+      let_it_be(:empty_setting) do
         create(:observability_group_o11y_setting, group: empty_namespace, created_at: 2.days.ago)
       end
 
-      it { expect(described_class.new(empty_namespace).execute).to be(false) }
+      it { expect(described_class.new(empty_namespace, empty_setting).execute).to be(false) }
     end
   end
 end

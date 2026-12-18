@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :package_build_info, class: 'Packages::BuildInfo' do
-    package { association(:generic_package) }
+    package { association(:generic_package, **@overrides.slice(:project).compact) }
 
     trait :with_pipeline do
       pipeline { association(:ci_pipeline, :with_job, project: package.project) }

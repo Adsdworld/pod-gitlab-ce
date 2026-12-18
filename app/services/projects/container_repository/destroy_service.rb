@@ -46,7 +46,7 @@ module Projects
       def can_destroy?
         return true if skip_permission_check?
 
-        can?(current_user, :destroy_container_image, project)
+        Ability.allowed?(current_user, :delete_container_image, project)
       end
 
       def error_message(container_repository, message)

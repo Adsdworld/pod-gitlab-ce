@@ -1,5 +1,5 @@
-import Vue from 'vue';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import ActivityCalendar from '~/profile/components/activity_calendar.vue';
 
 export const initVueActivityCalendar = () => {
@@ -21,7 +21,7 @@ export const initVueActivityCalendar = () => {
     utcOffset,
   } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'VueActivityCalendarRoot',
     provide: {
@@ -35,8 +35,6 @@ export const initVueActivityCalendar = () => {
       exploreGroupsPath,
       utcOffset,
     },
-    render(createElement) {
-      return createElement(ActivityCalendar);
-    },
+    component: ActivityCalendar,
   });
 };

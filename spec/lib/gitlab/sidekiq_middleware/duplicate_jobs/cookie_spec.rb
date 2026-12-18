@@ -76,6 +76,25 @@ RSpec.describe Gitlab::SidekiqMiddleware::DuplicateJobs::Cookie,
     end
   end
 
+  describe '.read_and_delete!' do
+    subject(:read_and_delete) { described_class.read_and_delete!(key) }
+
+    context 'when the cookie exists' do
+      before do
+        with_redis { |r| r.set(key, { 'jid' => '123', 'wal_locations' => [] }.to_msgpack, ex: 5.minutes) }
+      end
+
+      it 'returns the validated cookie and deletes it' do
+        expect(read_and_delete).to eq({ 'jid' => '123', 'wal_locations' => {} })
+        expect(with_redis { |r| r.exists?(key) }).to be(false)
+      end
+    end
+
+    context 'when the cookie does not exist' do
+      it { is_expected.to eq({}) }
+    end
+  end
+
   describe '.delete!' do
     subject(:delete) { described_class.delete!(key) }
 

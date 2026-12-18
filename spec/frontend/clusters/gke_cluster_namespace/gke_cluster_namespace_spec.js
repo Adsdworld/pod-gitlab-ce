@@ -41,26 +41,34 @@ describe('GKE cluster namespace', () => {
       expect(hasDisabledInput(selfManaged)).toEqual(true);
     });
 
-    it('displays the self-managed label and input when the Gitlab-managed checkbox is unchecked', () => {
-      glManagedCheckbox.checked = false;
-      glManagedCheckbox.dispatchEvent(changeEvent);
+    describe('when the Gitlab-managed checkbox is unchecked', () => {
+      beforeEach(() => {
+        glManagedCheckbox.checked = false;
+        glManagedCheckbox.dispatchEvent(changeEvent);
+      });
 
-      expect(isHidden(glManaged)).toEqual(true);
-      expect(hasDisabledInput(glManaged)).toEqual(true);
+      it('displays the self-managed label and input', () => {
+        expect(isHidden(glManaged)).toEqual(true);
+        expect(hasDisabledInput(glManaged)).toEqual(true);
 
-      expect(isHidden(selfManaged)).toEqual(false);
-      expect(hasDisabledInput(selfManaged)).toEqual(false);
+        expect(isHidden(selfManaged)).toEqual(false);
+        expect(hasDisabledInput(selfManaged)).toEqual(false);
+      });
     });
 
-    it('displays the GitLab-managed label and input when the Gitlab-managed checkbox is checked', () => {
-      glManagedCheckbox.checked = true;
-      glManagedCheckbox.dispatchEvent(changeEvent);
+    describe('when the Gitlab-managed checkbox is checked', () => {
+      beforeEach(() => {
+        glManagedCheckbox.checked = true;
+        glManagedCheckbox.dispatchEvent(changeEvent);
+      });
 
-      expect(isHidden(glManaged)).toEqual(false);
-      expect(hasDisabledInput(glManaged)).toEqual(false);
+      it('displays the GitLab-managed label and input', () => {
+        expect(isHidden(glManaged)).toEqual(false);
+        expect(hasDisabledInput(glManaged)).toEqual(false);
 
-      expect(isHidden(selfManaged)).toEqual(true);
-      expect(hasDisabledInput(selfManaged)).toEqual(true);
+        expect(isHidden(selfManaged)).toEqual(true);
+        expect(hasDisabledInput(selfManaged)).toEqual(true);
+      });
     });
   });
 });

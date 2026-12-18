@@ -24,7 +24,7 @@ describe('CommitDiffFileOptionsDropdown', () => {
         newPath: 'file.js',
         ...props,
       },
-      pinia,
+      global: { plugins: [pinia] },
       provide: { store },
     });
   };

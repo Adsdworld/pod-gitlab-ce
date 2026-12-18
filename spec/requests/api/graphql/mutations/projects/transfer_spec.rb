@@ -31,6 +31,36 @@ RSpec.describe 'ProjectTransfer', feature_category: :groups_and_projects do
     end
   end
 
+  it_behaves_like 'rate limited endpoint', rate_limit_key: :project_transfer, graphql: true do
+    def request
+      post_graphql_mutation(mutation, current_user: current_user)
+    end
+
+    def request_with_second_scope
+      post_graphql_mutation(mutation, current_user: create(:user, owner_of: project))
+    end
+  end
+
+  context 'when the namespace_transfer_rate_limit feature flag is disabled' do
+    before do
+      stub_feature_flags(namespace_transfer_rate_limit: false)
+    end
+
+    it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+      rate_limit_state = []
+      allow(Gitlab::Instrumentation::RateLimitState)
+        .to receive(:track).and_wrap_original do |original, *args|
+        original.call(*args)
+        rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+      end
+
+      post_graphql_mutation(mutation, current_user: current_user)
+
+      expect(rate_limit_state)
+        .to include('applimiter_project_transfer:limit_project_transfers_by_user_log:allow')
+    end
+  end
+
   describe 'observable state' do
     it 'transitions the project namespace to transfer_scheduled state', :aggregate_failures do
       post_graphql_mutation(mutation, current_user: current_user)

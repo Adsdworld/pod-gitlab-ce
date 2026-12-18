@@ -575,6 +575,10 @@ RSpec.describe Oauth::AuthorizationsController, :with_current_organization, feat
       end
     end
 
+    def consent_screen_for(app)
+      get Gitlab::Routing.url_helpers.oauth_authorization_url(params.merge(client_id: app.uid))
+    end
+
     describe 'GET #new' do
       it 'forces the granular scope on the consent screen without recording a grant', :aggregate_failures do
         get oauth_authorization_path, params: params
@@ -591,6 +595,106 @@ RSpec.describe Oauth::AuthorizationsController, :with_current_organization, feat
 
         expect(response.body).to include('value="granular"')
         expect(response.body).not_to include('value="mcp"')
+      end
+
+      it 'lists the declared set under the granular scope', :aggregate_failures do
+        get oauth_authorization_path, params: params
+
+        expect(response.body).to have_testid('granular-scopes', text: group.full_path)
+        expect(response.body).to have_testid('granular-scopes', text: 'Group: Read')
+        expect(response.body).not_to have_testid('hidden-granular-scopes')
+      end
+
+      it 'hides the declared groups and projects the user cannot view', :aggregate_failures do
+        private_group = create(:group, :private)
+
+        consent_screen_for(create(:oauth_application, :granular, redirect_uri: application.redirect_uri,
+          boundary: Authz::Boundary.for(private_group), permissions: :read_group))
+
+        expect(response.body).not_to include(private_group.full_path)
+        expect(response.body).to have_testid('hidden-granular-scopes', text: 'Group: Read')
+      end
+
+      it 'lists no declared set for a legacy application', :aggregate_failures do
+        consent_screen_for(create(:oauth_application, scopes: 'api', redirect_uri: application.redirect_uri))
+
+        expect(response).to render_template('doorkeeper/authorizations/new')
+        expect(response.body).not_to have_testid('granular-scopes')
+      end
+
+      context 'with several declared scopes' do
+        let_it_be(:subgroup) { create(:group, :private, parent: group, developers: user) }
+        let_it_be(:project) { create(:project, group: subgroup) }
+        let_it_be(:other_project) { create(:project, group: subgroup) }
+
+        # The same group in both: declared projects share one visibility query, but each declared group runs its own
+        # policy check, so a second group would add queries
+        let_it_be(:control_application) do
+          create(:oauth_application, :granular, redirect_uri: 'http://example.com',
+            boundary: Authz::Boundary.for(project), permissions: :read_group).tap do |app|
+            add_granular_scope(app, Authz::Boundary.for(subgroup), :read_group)
+          end
+        end
+
+        let_it_be(:multi_scope_application) do
+          create(:oauth_application, :granular, redirect_uri: 'http://example.com',
+            boundary: Authz::Boundary.for(project), permissions: :read_group).tap do |app|
+            add_granular_scope(app, Authz::Boundary.for(other_project), :read_group)
+            add_granular_scope(app, Authz::Boundary.for(subgroup), :read_group)
+            add_granular_scope(app, Authz::Boundary.for(:user), :execute_mcp_tool)
+          end
+        end
+
+        def add_granular_scope(app, boundary, permission)
+          create(:oauth_application_granular_scope, application: app,
+            granular_scope: create(:granular_scope, boundary: boundary, permissions: [permission]))
+        end
+
+        it 'lists every declared scope without a query per scope', :aggregate_failures do
+          # Warm up the caches a first request fills regardless of the application
+          consent_screen_for(control_application)
+
+          control = ActiveRecord::QueryRecorder.new { consent_screen_for(control_application) }
+
+          expect { consent_screen_for(multi_scope_application) }
+            .to issue_same_number_of_queries_as(control).ignoring_cached_queries
+
+          expect(response.body).to have_testid('granular-scopes', text: project.full_path)
+          expect(response.body).to have_testid('granular-scopes', text: other_project.full_path)
+          expect(response.body).to have_testid('granular-scopes', text: 'MCP tool: Execute')
+          expect(response.body).not_to have_testid('hidden-granular-scopes')
+        end
+
+        def application_declaring(groups)
+          create(:oauth_application, :granular, redirect_uri: 'http://example.com',
+            boundary: Authz::Boundary.for(groups.first), permissions: :read_group).tap do |app|
+            groups.drop(1).each { |declared| add_granular_scope(app, Authz::Boundary.for(declared), :read_group) }
+          end
+        end
+
+        def queries_per_declared_group(visibility)
+          applications = (1..3).map { |count| application_declaring(create_list(:group, count, visibility)) }
+          # Warm up the caches a first request fills regardless of the application
+          consent_screen_for(applications.first)
+
+          counts = applications.map do |app|
+            ActiveRecord::QueryRecorder.new { consent_screen_for(app) }.count
+          end
+
+          counts.each_cons(2).map { |fewer, more| more - fewer }
+        end
+
+        # EE reads the SAML provider of every group. For a private group the user cannot view, the policy
+        # also reads their access to its hierarchy and whether they can view a project in it.
+        { private: 3, public: 1 }.each do |visibility, max_queries|
+          it "checks each declared #{visibility} group with the same number of queries, at most #{max_queries}",
+            :aggregate_failures do
+            queries_per_group = queries_per_declared_group(visibility)
+
+            expect(queries_per_group.uniq.size).to eq(1)
+            expect(queries_per_group.first).to be <= max_queries
+          end
+        end
       end
 
       context 'when the application is trusted' do
@@ -658,6 +762,7 @@ RSpec.describe Oauth::AuthorizationsController, :with_current_organization, feat
           expect(response).to render_template('doorkeeper/authorizations/new')
           expect(response.body).to include('value="api"')
           expect(response.body).not_to include('value="granular"')
+          expect(response.body).not_to have_testid('granular-scopes')
         end
       end
     end

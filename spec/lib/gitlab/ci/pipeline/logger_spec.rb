@@ -105,6 +105,31 @@ RSpec.describe ::Gitlab::Ci::Pipeline::Logger, feature_category: :continuous_int
           .to match_array(['expensive_operation_duration_s'])
       end
     end
+
+    context 'with a database transaction' do
+      let(:operation) do
+        -> { Ci::ApplicationRecord.transaction(requires_new: true) { Ci::Pipeline.count } }
+      end
+
+      it 'includes transaction count and duration but excludes txn_max_duration_s', :aggregate_failures do
+        database_name = Ci::ApplicationRecord.connection.pool.db_config.name
+
+        instrument_once_with_sql
+
+        expect(logger.observations_hash).to match(
+          a_hash_including(
+            expected_data.merge(
+              "expensive_operation_db_#{database_name}_txn_count" => 1,
+              "expensive_operation_db_#{database_name}_txn_duration_s" => a_kind_of(Numeric)
+            )
+          )
+        )
+        expect(logger.observations_hash).not_to include(
+          'expensive_operation_db_txn_max_duration_s',
+          "expensive_operation_db_#{database_name}_txn_max_duration_s"
+        )
+      end
+    end
   end
 
   describe '#observe' do

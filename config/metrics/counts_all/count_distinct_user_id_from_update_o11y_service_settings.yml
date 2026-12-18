@@ -1,7 +1,7 @@
 ---
 key_path: redis_hll_counters.count_distinct_user_id_from_update_o11y_service_settings
 description: Count of unique users who successfully saved changes to the group Observability service settings.
-product_group: platform_insights
+product_group: embody_team
 product_categories:
 - observability
 performance_indicator_type: []

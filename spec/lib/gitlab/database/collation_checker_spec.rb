@@ -349,7 +349,7 @@ RSpec.describe Gitlab::Database::CollationChecker, feature_category: :database d
         allow(checker).to receive(:check_collation_mismatches) do
           # Create a modified query to simulate actual version being different
           modified_query = described_class::COLLATION_VERSION_MISMATCH_QUERY
-            .gsub('collversion', "'123.456'")
+            .gsub(/\bcollversion\b/, "'123.456'")
             .gsub('pg_collation_actual_version(oid)', "'987.654.321'")
 
           connection.select_all(modified_query).to_a
@@ -401,6 +401,42 @@ RSpec.describe Gitlab::Database::CollationChecker, feature_category: :database d
             }
           )
         end
+      end
+    end
+  end
+
+  describe 'COLLATION_VERSION_MISMATCH_QUERY' do
+    let(:connection) { ActiveRecord::Base.connection }
+
+    it 'does not report the default collation when the database version matches the library' do
+      result = connection.select_all(described_class::COLLATION_VERSION_MISMATCH_QUERY).to_a
+
+      expect(result.pluck('collation_name')).not_to include('default')
+    end
+
+    it 'reports the default collation when the database records a different version' do
+      query = described_class::COLLATION_VERSION_MISMATCH_QUERY.gsub(/\bdatcollversion\b/, "'0.0'")
+
+      rows = connection.select_all(query).to_a
+
+      expect(rows.count { |row| row['collation_name'] == 'default' }).to eq(1)
+      expect(rows).to include(hash_including('provider' => 'd', 'stored_version' => '0.0'))
+    end
+
+    context 'when a libc collation records a different version' do
+      let(:query) { described_class::COLLATION_VERSION_MISMATCH_QUERY.gsub(/\bcollversion\b/, "'0.0'") }
+
+      it 'does not report it when no index uses it' do
+        expect(connection.select_all(query).to_a.pluck('collation_name')).not_to include('POSIX')
+      end
+
+      it 'reports it when an index uses it' do
+        connection.execute(<<~SQL)
+          CREATE TABLE _test_posix_collation (name text COLLATE "POSIX");
+          CREATE INDEX _test_posix_collation_index ON _test_posix_collation (name);
+        SQL
+
+        expect(connection.select_all(query).to_a.pluck('collation_name')).to include('POSIX')
       end
     end
   end

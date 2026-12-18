@@ -24,11 +24,9 @@ module Ci
 
         Ci::BulkInsertableTags.with_bulk_insert_tags do
           Ci::Runner.transaction do
-            if runner.save
-              Gitlab::Ci::Tags::BulkInsert.bulk_insert_tags!([runner])
-            else
-              raise ActiveRecord::Rollback
-            end
+            raise ActiveRecord::Rollback unless runner.save
+
+            Gitlab::Ci::Tags::BulkInsert.bulk_insert_tags!([runner])
           end
         end
 
@@ -108,15 +106,15 @@ module Ci
           }
         )
 
-        if attributes[:maintenance_note].present?
-          track_internal_event(
-            'set_runner_maintenance_note',
-            **kwargs,
-            additional_properties: {
-              label: runner.runner_type
-            }
-          )
-        end
+        return unless attributes[:maintenance_note].present?
+
+        track_internal_event(
+          'set_runner_maintenance_note',
+          **kwargs,
+          additional_properties: {
+            label: runner.runner_type
+          }
+        )
       end
     end
   end

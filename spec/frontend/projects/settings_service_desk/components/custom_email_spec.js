@@ -19,8 +19,6 @@ describe('CustomEmail', () => {
     smtpAddress: 'smtp.example.com',
     verificationState: 'started',
     verificationError: null,
-    enabled: false,
-    submitting: false,
   };
 
   const findButton = () => wrapper.findComponent(GlButton);

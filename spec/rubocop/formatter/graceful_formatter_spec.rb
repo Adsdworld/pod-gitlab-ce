@@ -108,6 +108,51 @@ RSpec.describe RuboCop::Formatter::GracefulFormatter, :isolated_environment, fea
 
       it_behaves_like 'summary reporting', inspected: 2, offenses: 2, silenced: 3
     end
+
+    context 'with silenced offenses in files listed in RUBOCOP_STRICT_FILES' do
+      before do
+        todo_dir.write('Cop1', <<~YAML)
+        ---
+        Cop1:
+          Details: grace period
+        YAML
+
+        # Space-separated, as scripts/utils.sh select_existing_files writes it.
+        File.write('strict_files.txt', "a.rb b.rb\n")
+        stub_env('RUBOCOP_STRICT_FILES', 'strict_files.txt')
+
+        formatter.started(%w[a.rb b.rb c.rb])
+        formatter.file_finished('a.rb', [offense1])
+        formatter.file_finished('b.rb', [offense1])
+        formatter.file_finished('c.rb', [offense1, offense1])
+        formatter.finished(%w[a.rb b.rb c.rb])
+      end
+
+      it_behaves_like 'summary reporting', inspected: 3, offenses: 2, silenced: 2
+
+      it 'counts the offenses in all listed files as active' do
+        expect(described_class.active_offenses).to eq(2)
+      end
+    end
+
+    context 'when RUBOCOP_STRICT_FILES points to a missing file' do
+      before do
+        todo_dir.write('Cop1', <<~YAML)
+        ---
+        Cop1:
+          Details: grace period
+        YAML
+
+        stub_env('RUBOCOP_STRICT_FILES', 'missing.txt')
+
+        formatter.started(%w[a.rb b.rb])
+        formatter.file_finished('a.rb', [offense1])
+        formatter.file_finished('b.rb', [offense1])
+        formatter.finished(%w[a.rb b.rb])
+      end
+
+      it_behaves_like 'summary reporting', inspected: 2, silenced: 2
+    end
   end
 
   context 'without offenses' do
@@ -222,6 +267,7 @@ RSpec.describe RuboCop::Formatter::GracefulFormatter, :isolated_environment, fea
       cop_name: cop_name,
       corrected?: false,
       correctable?: false,
+      disabled?: false,
       severity: double(:severity, name: :convention, code: :C),
       line: 5,
       column: 23,

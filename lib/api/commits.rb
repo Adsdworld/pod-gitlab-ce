@@ -17,6 +17,10 @@ module API
     feature_category :source_code_management
 
     ALL_REFS_RATE_LIMIT_COST = 3
+    COMMIT_ATTRS = %i[
+      branch commit_message actions start_branch start_sha start_project author_email author_name stats force
+    ].freeze
+    COMMIT_ACTION_ATTRS = %i[action file_path previous_path content encoding last_commit_id execute_filemode].freeze
 
     before do
       require_repository_enabled!
@@ -156,6 +160,26 @@ module API
         filter_commits_attrs!(attrs)
       end
 
+      # @note A lookup failure (e.g. Gitaly is down) re-raises the original ListCommits error.
+      # @param ref [String] the requested ref_name, which may be a revision range
+      # @param original_error [Gitlab::Git::BaseError] the ListCommits error to re-raise if the lookup fails
+      # @return [Boolean] true when every revision in ref resolves to a commit
+      def commit_ref_resolvable?(ref, original_error)
+        ref = ref.delete_prefix('^') unless ref.include?('..')
+        revisions = ref.split(/\.{2,3}/).reject(&:empty?)
+
+        return false unless revisions.size.between?(1, 2)
+        return false unless revisions.all? { |rev| Gitlab::Git::Commit.valid?(rev) && !rev.start_with?('^') }
+
+        raw_repository = user_project.repository.raw_repository
+        # find_commit can't parse rev-list-only suffixes (^@, ^!, ^-N), so check the base commit.
+        revisions.all? do |rev|
+          Gitlab::Git::Commit.find_commit(raw_repository, rev.sub(/\^(?:[@!]|-\d*)\z/, '')).present?
+        end
+      rescue Gitlab::Git::BaseError, ArgumentError
+        raise original_error
+      end
+
       def validate_actions_allow_empty!(attrs)
         actions_missing = !attrs.key?(:actions)
         actions_empty = attrs[:actions].is_a?(Array) && attrs[:actions].empty?
@@ -201,29 +225,10 @@ module API
       end
 
       def filter_commits_attrs!(attrs)
-        attrs.slice!(
-          :branch,
-          :commit_message,
-          :actions,
-          :start_branch,
-          :start_sha,
-          :start_project,
-          :author_email,
-          :author_name,
-          :stats,
-          :force
-        )
+        attrs.slice!(*COMMIT_ATTRS)
 
         attrs[:actions].each do |action|
-          action.slice!(
-            :action,
-            :file_path,
-            :previous_path,
-            :content,
-            :encoding,
-            :last_commit_id,
-            :execute_filemode
-          )
+          action.slice!(*COMMIT_ACTION_ATTRS)
         end
       end
     end
@@ -233,7 +238,12 @@ module API
     end
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS, urgency: :low do
       desc 'List all repository commits' do
-        detail 'Lists all commits for a specified project repository.'
+        detail 'Lists all commits for a specified project repository. Requests that use the `with_stats` or `all` ' \
+          'parameter are rate-limited for each user, or for each IP address for unauthenticated requests. A ' \
+          'request with `with_stats` counts as the number of commits returned, and a request that uses `all` ' \
+          'counts as `3` more. The default limit is 5,000 every minute, set by the ' \
+          '`project_repository_commits_api_limit` application setting. A limit of `0` disables it. This rate ' \
+          'limit is behind a feature flag named `rate_limit_project_repository_commits_api`, disabled by default.'
         success code: 200, model: Entities::Commit
         tags %w[commits]
         is_array true
@@ -303,7 +313,20 @@ module API
         # behavior - keyset params are simply ignored.
         if params[:pagination] == 'keyset' && Feature.enabled?(:commits_keyset_pagination, user_project)
           finder = ::Repositories::CommitsFinder.new(user_project, declared_params(include_missing: false))
-          commits = Gitlab::Pagination::GitalyKeysetPager.new(self, user_project).paginate(finder)
+          begin
+            commits = Gitlab::Pagination::GitalyKeysetPager.new(self, user_project).paginate(finder)
+          rescue Gitlab::Git::Repository::CommitNotFound
+            raise if params[:all]
+
+            commits = []
+          rescue Gitlab::Git::CommandError => e
+            # ListCommits fails with a bare Internal error for an unknown revision, while offset
+            # returns []. Match offset only when the ref really doesn't resolve.
+            ref = params[:ref_name].presence || user_project.default_branch
+            raise if params[:all] || commit_ref_resolvable?(ref, e)
+
+            commits = []
+          end
 
           serializer = params[:with_stats] ? Entities::CommitWithStats : Entities::Commit
 
@@ -332,6 +355,9 @@ module API
           first_parent = params[:first_parent]
           order = params[:order]
           author = params[:author]
+          # With a path filter git only counts that path's changes, so keep CommitStats there.
+          include_shortstat = with_stats && path.blank? &&
+            Feature.enabled?(:commits_api_find_commits_shortstat, user_project)
 
           commits = user_project.repository.commits(ref,
             path: path,
@@ -344,7 +370,8 @@ module API
             order: order,
             author: author,
             trailers: params[:trailers],
-            follow: params[:follow])
+            follow: params[:follow],
+            include_shortstat: include_shortstat)
 
           serializer = with_stats ? Entities::CommitWithStats : Entities::Commit
 
@@ -397,9 +424,79 @@ module API
           { code: 403, message: 'Forbidden' },
           { code: 404, message: 'Not found' }
         ]
+        # Documentation only: Workhorse stores the body in `file`, so Grape cannot validate these fields.
+        params(
+          'branch' => {
+            type: 'String', required: true,
+            desc: 'Name of the branch to commit into. To create a new branch, also provide either `start_branch` ' \
+              'or `start_sha`, and optionally `start_project`.'
+          },
+          'commit_message' => { type: 'String', required: true, desc: 'Commit message.' },
+          'actions' => {
+            type: 'Array', required: false,
+            desc: 'Actions to commit as a batch. Required unless `allow_empty` is `true`.'
+          },
+          'actions[action]' => {
+            type: 'String', required: true, values: %w[create delete move update chmod], desc: 'Action to perform.'
+          },
+          'actions[file_path]' => {
+            type: 'String', required: true, desc: 'Full path to the file, for example `lib/class.rb`.'
+          },
+          'actions[content]' => {
+            type: 'String', required: false,
+            desc: 'File content. Required for `update`. A `create` without `content` creates an empty file. ' \
+              'A `move` without `content` keeps the existing content.'
+          },
+          'actions[encoding]' => {
+            type: 'String', required: false, values: %w[text base64], default: 'text', desc: 'Encoding of `content`.'
+          },
+          'actions[execute_filemode]' => {
+            type: 'Boolean', required: false,
+            desc: 'If `true`, enables the execute flag on the file. If `false`, disables it. ' \
+              'Required for `chmod`. For `create`, `true` creates an executable file.'
+          },
+          'actions[last_commit_id]' => {
+            type: 'String', required: false,
+            desc: 'Last known file commit ID. Only used by `update`, `move`, `delete`, and `chmod`.'
+          },
+          'actions[previous_path]' => {
+            type: 'String', required: false,
+            desc: 'Original full path of the file being moved, for example `lib/class1.rb`. Required for `move`.'
+          },
+          'allow_empty' => {
+            type: 'Boolean', required: false, default: false,
+            desc: 'If `true`, creates an empty commit when no actions are given.'
+          },
+          'author_email' => { type: 'String', required: false, desc: 'Email address of the commit author.' },
+          'author_name' => { type: 'String', required: false, desc: 'Name of the commit author.' },
+          'force' => {
+            type: 'Boolean', required: false, default: false,
+            desc: 'If `true`, overwrites `branch` with a new commit based on `start_branch` or `start_sha`, ' \
+              'replacing its existing history.'
+          },
+          'start_branch' => {
+            type: 'String', required: false,
+            desc: 'Name of the branch to use as the parent of the new commit. Defaults to `branch` when ' \
+              '`start_sha` is not given. Mutually exclusive with `start_sha`.'
+          },
+          'start_project' => {
+            type: '[String, Integer]', required: false,
+            desc: 'ID or URL-encoded path of the project to use as the source of `start_branch` or `start_sha`. ' \
+              'Defaults to `id`.'
+          },
+          'start_sha' => {
+            type: 'String', required: false,
+            desc: 'Full 40-character SHA of the commit to use as the parent of the new commit. ' \
+              'Mutually exclusive with `start_branch`.'
+          },
+          'stats' => {
+            type: 'Boolean', required: false, default: true,
+            desc: 'If `true`, includes commit statistics in the response.'
+          }
+        )
       end
       params do
-        requires :file, type: ::API::Validations::Types::WorkhorseFile, desc: 'The commit content to be created (generated by Multipart middleware)', documentation: { type: 'file' }
+        requires :file, type: ::API::Validations::Types::WorkhorseFile, desc: 'The commit content to be created (generated by Multipart middleware)', documentation: { type: 'file', hidden: true }
       end
       route_setting :authorization, permissions: :create_commit, boundary_type: :project
       post ':id/repository/commits' do
@@ -734,7 +831,7 @@ module API
         given :path do
           requires :line,
             type: Integer,
-            desc: 'Line number where the comment should be placed. Required if `path` is provided.',
+            desc: 'Line number where the comment should be placed.',
             documentation: { example: 11 }
           requires :line_type, type: String, values: %w[new old], default: 'new', desc: 'Line type.'
         end
@@ -784,7 +881,12 @@ module API
       end
 
       desc 'List all merge requests associated with a commit' do
-        detail 'Lists all merge requests associated with a specified commit.'
+        detail 'Lists all merge requests associated with a specified commit. A merge request is associated with ' \
+          'a commit when the commit is in the latest diff version of the merge request, when the commit is the ' \
+          'merge commit or squash commit of the merge request, or when GitLab created the commit by rebasing ' \
+          'the merge request before the merge. The response can include more than one merge request and does ' \
+          'not identify which one first introduced the commit. To return only merged merge requests, set ' \
+          '`state` to `merged`.'
         success code: 200, model: Entities::MergeRequestBasic
         tags %w[commits]
         is_array true

@@ -10,7 +10,6 @@ module Search
         @params = params
       end
 
-      # Overwritten in ee/lib/ee/search/advanced_finders/work_items_finder.rb
       def use_elasticsearch_finder?
         false
       end

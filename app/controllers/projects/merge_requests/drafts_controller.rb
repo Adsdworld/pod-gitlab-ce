@@ -70,19 +70,20 @@ class Projects::MergeRequests::DraftsController < Projects::MergeRequests::Appli
     # is visible in the app, submit_and_notify_mr_review_ui keeps running until the
     # todos and notifications have been delivered in ProcessDraftNotePublishedWorker.
     submit_experience = Labkit::UserExperienceSli.start(:submit_mr_review_ui)
-
-    # Before publishing: the review_submitted to-do items record the state only once it took effect.
-    reviewer_state_error = update_reviewer_state if reviewer_state_params[:reviewer_state]
-
     submit_and_notify_experience = start_submit_and_notify_experience
 
-    result = publish_service.execute(draft: draft_note(allow_nil: true))
-
-    if create_note_params[:note]
-      ::Notes::CreateService.new(@project, current_user, create_note_params).execute unless summary_note_in_review?
-
-      merge_request_activity_counter.track_submit_review_comment(user: current_user)
+    if ordered_review_decisions?
+      result = submit_review
+      reviewer_state_error = result.dig(:decision, :message)
+    else
+      result = publish_service.execute(draft: draft_note(allow_nil: true))
     end
+
+    merge_request_activity_counter.track_submit_review_comment(user: current_user) if create_note_params[:note]
+
+    # After publishing: auto-merge acts on an approval at once, so the threads of the review must exist by then.
+    # The published event is built before this, so it does not carry the reviewer state.
+    reviewer_state_error = update_reviewer_state if !ordered_review_decisions? && reviewer_state_params[:reviewer_state]
 
     if result[:status] == :success
       submit_experience.complete
@@ -153,7 +154,7 @@ class Projects::MergeRequests::DraftsController < Projects::MergeRequests::Appli
   def selected_draft_notes
     ids = publish_params[:ids]
 
-    ids.present? ? draft_notes.id_in(ids) : draft_notes
+    ids.nil? ? draft_notes : draft_notes.id_in(ids)
   end
 
   def publish_service
@@ -165,7 +166,7 @@ class Projects::MergeRequests::DraftsController < Projects::MergeRequests::Appli
   # Completed by ProcessDraftNotePublishedWorker, which only runs when draft notes are published.
   def start_submit_and_notify_experience
     return if publish_params[:defer_notifications]
-    return unless publish_service.publishes_draft_notes?(draft: draft_note(allow_nil: true))
+    return unless publishes_draft_notes?
 
     Labkit::UserExperienceSli.start(:submit_and_notify_mr_review_ui)
   end
@@ -208,13 +209,9 @@ class Projects::MergeRequests::DraftsController < Projects::MergeRequests::Appli
     params.permit(:review_id, :defer_notifications, ids: []).tap do |permitted|
       permitted[:ids] = permitted[:ids]&.map(&:to_i) if permitted[:ids].present?
       permitted[:defer_notifications] = Gitlab::Utils.to_boolean(permitted[:defer_notifications])
-      permitted[:summary_note] = create_note_params if summary_note_in_review?
+      permitted[:summary_note] = create_note_params if create_note_params[:note].present?
       permitted[:reviewer_state] = @applied_reviewer_state if @applied_reviewer_state
     end
-  end
-
-  def summary_note_in_review?
-    create_note_params[:note].present? && Feature.enabled?(:improved_review_email, @project)
   end
 
   def approve_params
@@ -311,6 +308,40 @@ class Projects::MergeRequests::DraftsController < Projects::MergeRequests::Appli
       @applied_reviewer_state = result[:state]
       result[:warning]
     end
+  end
+
+  def submit_review
+    result = submit_review_service.execute(merge_request, draft: draft_note(allow_nil: true))
+
+    if result.dig(:decision, :state) == 'approved'
+      merge_request_activity_counter.track_submit_review_approve(user: current_user)
+    end
+
+    result
+  end
+
+  def submit_review_service
+    ::MergeRequests::SubmitReviewService.new(
+      project: @project,
+      current_user: current_user,
+      params: {
+        reviewer_state: reviewer_state_params[:reviewer_state],
+        approval_params: approve_params,
+        publish_params: publish_params
+      }
+    )
+  end
+  strong_memoize_attr :submit_review_service
+
+  def publishes_draft_notes?
+    draft = draft_note(allow_nil: true)
+    return submit_review_service.publishes_draft_notes?(merge_request, draft: draft) if ordered_review_decisions?
+
+    publish_service.publishes_draft_notes?(draft: draft)
+  end
+
+  def ordered_review_decisions?
+    Feature.enabled?(:ordered_review_decisions, @project)
   end
 
   def submit_review_as_reviewed

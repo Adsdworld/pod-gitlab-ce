@@ -10,13 +10,14 @@ describe('WorkItemDisplaySettingsButton', () => {
     wrapper = shallowMountExtended(WorkItemDisplaySettingsButton, { propsData: props });
   };
 
-  it('renders an icon-only button with a tooltip', () => {
+  it('renders a tertiary icon-only button with a tooltip', () => {
     createComponent();
 
     expect(findIconButton().props('icon')).toBe('preferences');
+    expect(findIconButton().props('category')).toBe('tertiary');
     expect(findIconButton().text()).toBe('');
-    expect(findIconButton().attributes('title')).toBe('Display');
-    expect(findIconButton().attributes('aria-label')).toBe('Display');
+    expect(findIconButton().attributes('title')).toBe('Display options');
+    expect(findIconButton().attributes('aria-label')).toBe('Display options');
   });
 
   it.each([true, false])('passes selected=%s to the button', (selected) => {

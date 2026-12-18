@@ -4,6 +4,7 @@ module Mutations
   module Members
     class BulkUpdateBase < BaseMutation
       include ::API::Helpers::MembersHelpers
+      include Mutations::RateLimitable
 
       argument :user_ids,
         [::Types::GlobalIDType[::User]],
@@ -27,6 +28,8 @@ module Mutations
 
       def resolve(**args)
         source = authorized_find!(source_id: args[source_id_param_name])
+
+        verify_rate_limit!(source)
 
         result = ::Members::UpdateService
                    .new(current_user, args.except(:user_ids, source_id_param_name).merge({ source: source }))
@@ -55,6 +58,14 @@ module Mutations
         end
 
         super
+      end
+
+      def verify_rate_limit!(source)
+        raise_if_rate_limited!(
+          :member_add_update,
+          scope: Gitlab::ApplicationRateLimiter.parent_scope(source).merge(user: current_user),
+          cost: member_add_update_rate_limit_cost(@updatable_members.size)
+        )
       end
 
       def find_object(source_id:)
@@ -87,7 +98,7 @@ module Mutations
       end
 
       def source_type
-        raise NotImplementedError
+        raise Gitlab::AbstractMethodError
       end
     end
   end

@@ -4,28 +4,26 @@
 # those with a merge request open referencing the current issue.
 module Issues
   class RelatedBranchesService < Issues::BaseService
-    def execute(issue)
-      return [] unless can?(current_user, :read_code, project)
+    def execute(issue, with_pipeline_status: true)
+      return [] unless Ability.allowed?(current_user, :read_code, project)
 
       branch_names_with_mrs = branches_with_merge_request_for(issue)
       branches = branches_with_iid_of(issue).reject { |b| branch_names_with_mrs.include?(b[:name]) }
 
-      branches.map { |branch| branch_data(branch) }
+      branches.map { |branch| branch_data(branch, with_pipeline_status: with_pipeline_status) }
     end
 
     private
 
-    def branch_data(branch)
-      {
-        name: branch[:name],
-        pipeline_status: pipeline_status(branch),
-        compare_path: branch_path(branch)
-      }
+    def branch_data(branch, with_pipeline_status:)
+      data = { name: branch[:name], target: branch[:target], compare_path: branch_path(branch) }
+      data[:pipeline_status] = pipeline_status(branch) if with_pipeline_status
+      data
     end
 
     def pipeline_status(branch)
       pipeline = project.latest_pipeline(branch[:name], branch[:target])
-      pipeline.detailed_status(current_user) if can?(current_user, :read_pipeline, pipeline)
+      pipeline.detailed_status(current_user) if Ability.allowed?(current_user, :read_pipeline, pipeline)
     end
 
     def branches_with_merge_request_for(issue)

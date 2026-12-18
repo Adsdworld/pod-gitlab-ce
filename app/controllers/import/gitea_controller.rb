@@ -57,13 +57,6 @@ class Import::GiteaController < Import::GithubController
     session[host_key]
   end
 
-  # Gitea is not yet an OAuth provider
-  # See https://github.com/go-gitea/gitea/issues/27
-  override :logged_in_with_provider?
-  def logged_in_with_provider?
-    false
-  end
-
   override :provider_auth
   def provider_auth
     if session[access_token_key].blank? || provider_url.blank?

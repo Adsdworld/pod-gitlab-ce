@@ -23,6 +23,16 @@ RSpec.shared_examples 'a base layout component' do
 
         expect(page).to have_css('[data-testid="page-heading"]', text: 'Custom Heading')
       end
+
+      it 'renders heading_wrapper slot instead of the heading element' do
+        render_inline described_class.new(heading: heading) do |c|
+          c.with_heading_wrapper { 'Custom wrapper' }
+        end
+
+        expect(page).to have_css('header', text: 'Custom wrapper')
+        expect(page).not_to have_css('h1')
+        expect(page).not_to have_css('[data-testid="page-heading"]')
+      end
     end
 
     describe 'description' do
@@ -148,6 +158,15 @@ RSpec.shared_examples 'a base layout component' do
         expect(page).not_to have_css(description_skeleton)
         expect(page).to have_css('[data-testid="page-heading"]', text: 'Custom Heading')
         expect(page).to have_css('[data-testid="page-heading-description"]', text: 'Custom description')
+      end
+
+      it 'keeps the heading_wrapper slot' do
+        render_inline described_class.new(loading: true) do |c|
+          c.with_heading_wrapper { 'Custom wrapper' }
+        end
+
+        expect(page).not_to have_css(heading_skeleton)
+        expect(page).to have_css('header', text: 'Custom wrapper')
       end
 
       it 'renders heading and description slots when not loading' do

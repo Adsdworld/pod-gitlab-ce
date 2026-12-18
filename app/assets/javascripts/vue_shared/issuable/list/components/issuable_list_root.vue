@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import { GlAlert, GlBadge, GlKeysetPagination, GlPagination } from '@gitlab/ui';
 import EmptyResult from '~/vue_shared/components/empty_result.vue';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
@@ -15,7 +16,9 @@ import IssuableBulkEditSidebar from './issuable_bulk_edit_sidebar.vue';
 import IssuableItem from './issuable_item.vue';
 import IssuableTabs from './issuable_tabs.vue';
 
-const VueDraggable = () => import('~/lib/utils/vue3compat/draggable_compat.vue');
+const VueDraggable = defineAsyncComponent(
+  () => import('~/lib/utils/vue3compat/draggable_compat.vue'),
+);
 
 export default {
   name: 'IssuableListRoot',
@@ -197,6 +200,12 @@ export default {
       required: false,
       default: false,
     },
+    // Left undefined so the filtered search bar falls back to its own default label.
+    searchTextOptionLabel: {
+      type: String,
+      required: false,
+      default: undefined,
+    },
     showPageSizeSelector: {
       type: Boolean,
       required: false,
@@ -363,7 +372,7 @@ export default {
         @click="$emit('click-tab', $event)"
       >
         <template v-if="glSlots()['nav-actions']" #nav-actions>
-          <slot name="nav-actions"></slot>
+          <slot name="nav-actions" />
         </template>
       </issuable-tabs>
     </slot>
@@ -379,6 +388,7 @@ export default {
       :show-checkbox="showBulkEditSidebar"
       :checkbox-checked="allIssuablesChecked"
       :show-friendly-text="showFilteredSearchFriendlyText"
+      :search-text-option-label="searchTextOptionLabel"
       terms-as-tokens
       class="gl-border-b gl-top-0 gl-z-3 gl-grow gl-bg-default gl-px-0 gl-py-3 @sm/panel:gl-flex @md/panel:gl-sticky"
       data-testid="issuable-search-container"
@@ -387,7 +397,7 @@ export default {
       @on-sort="$emit('sort', $event)"
     >
       <template v-if="glSlots()['user-preference']" #user-preference>
-        <slot name="user-preference"></slot>
+        <slot name="user-preference" />
       </template>
     </filtered-search-bar>
     <gl-alert
@@ -401,10 +411,10 @@ export default {
     </gl-alert>
     <issuable-bulk-edit-sidebar :expanded="showBulkEditSidebar">
       <template v-if="glSlots()['bulk-edit-actions']" #bulk-edit-actions>
-        <slot name="bulk-edit-actions" :checked-issuables="checkedIssuables"></slot>
+        <slot name="bulk-edit-actions" :checked-issuables="checkedIssuables" />
       </template>
       <template v-if="glSlots()['sidebar-items']" #sidebar-items>
-        <slot name="sidebar-items" :checked-issuables="checkedIssuables"></slot>
+        <slot name="sidebar-items" :checked-issuables="checkedIssuables" />
       </template>
     </issuable-bulk-edit-sidebar>
     <resource-lists-loading-state-list
@@ -445,49 +455,49 @@ export default {
           @select-issuable="$emit('select-issuable', $event)"
         >
           <template v-if="glSlots().reference" #reference>
-            <slot name="reference" :issuable="issuable"></slot>
+            <slot name="reference" :issuable="issuable" />
           </template>
           <template v-if="glSlots().author" #author>
-            <slot name="author" :author="issuable.author"></slot>
+            <slot name="author" :author="issuable.author" />
           </template>
           <template v-if="glSlots().timeframe" #timeframe>
-            <slot name="timeframe" :issuable="issuable"></slot>
+            <slot name="timeframe" :issuable="issuable" />
           </template>
           <template v-if="glSlots()['target-branch']" #target-branch>
-            <slot name="target-branch" :issuable="issuable"></slot>
+            <slot name="target-branch" :issuable="issuable" />
           </template>
           <template v-if="glSlots().status" #status>
-            <slot name="status" :issuable="issuable"></slot>
+            <slot name="status" :issuable="issuable" />
           </template>
           <template v-if="glSlots().statistics" #statistics>
-            <slot name="statistics" :issuable="issuable"></slot>
+            <slot name="statistics" :issuable="issuable" />
           </template>
           <template v-if="glSlots()['approval-status']" #approval-status>
-            <slot name="approval-status" :issuable="issuable"></slot>
+            <slot name="approval-status" :issuable="issuable" />
           </template>
           <template v-if="glSlots()['pipeline-status']" #pipeline-status>
-            <slot name="pipeline-status" :issuable="issuable"></slot>
+            <slot name="pipeline-status" :issuable="issuable" />
           </template>
           <template v-if="glSlots().reviewers" #reviewers>
-            <slot name="reviewers" :issuable="issuable"></slot>
+            <slot name="reviewers" :issuable="issuable" />
           </template>
           <template v-if="glSlots()['title-icons']" #title-icons>
-            <slot name="title-icons" :issuable="issuable"></slot>
+            <slot name="title-icons" :issuable="issuable" />
           </template>
           <template v-if="glSlots().discussions" #discussions>
-            <slot name="discussions" :issuable="issuable"></slot>
+            <slot name="discussions" :issuable="issuable" />
           </template>
           <template v-if="glSlots()['health-status']" #health-status>
-            <slot name="health-status" :issuable="issuable"></slot>
+            <slot name="health-status" :issuable="issuable" />
           </template>
           <template v-if="glSlots()['custom-status']" #custom-status>
-            <slot name="custom-status" :issuable="issuable"></slot>
+            <slot name="custom-status" :issuable="issuable" />
           </template>
         </issuable-item>
       </component>
       <empty-result v-else-if="!alwaysAllowCustomEmptyState && initialFilterValue.length > 0" />
-      <slot v-else-if="searchTimeout" name="search-timeout"></slot>
-      <slot v-else-if="!error" name="empty-state"></slot>
+      <slot v-else-if="searchTimeout" name="search-timeout" />
+      <slot v-else-if="!error" name="empty-state" />
     </template>
 
     <div

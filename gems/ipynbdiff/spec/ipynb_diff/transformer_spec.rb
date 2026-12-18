@@ -12,7 +12,7 @@ describe IpynbDiff::Transformer do
     let(:notebook) { test_case[:input] || FROM_IPYNB }
     let(:config) { {} }
 
-    subject { described_class.new(**default_config.merge(config)).transform(notebook) }
+    subject(:transformed_notebook) { described_class.new(**default_config.merge(config)).transform(notebook) }
 
     where(:ctx, :test_case_name, :config) do
       'renders metadata' | 'no_cells' | { include_frontmatter: true }
@@ -28,8 +28,8 @@ describe IpynbDiff::Transformer do
       'ignores html output' | 'ignore_html_output' | {}
       'extracts png output along with text' | 'text_png_output' | {}
       'embeds svg as image' | 'svg' | {}
-      'extracts latex output' | 'latex_output'  | {}
-      'extracts error output' | 'error_output'  | {}
+      'extracts latex output' | 'latex_output' | {}
+      'extracts error output' | 'error_output' | {}
       'does not fetch tags if there is no cell metadata' | 'no_metadata_on_cell' | {}
       'generates :percent decorator' | 'percent_decorator' | {}
       'parses stream output' | 'stream_text' | {}
@@ -44,11 +44,11 @@ describe IpynbDiff::Transformer do
 
     with_them do
       it 'generates the expected markdown' do
-        expect(subject.as_text).to eq test_case[:expected_markdown]
+        expect(transformed_notebook.as_text).to eq test_case[:expected_markdown]
       end
 
       it 'marks the lines correctly' do
-        blocks = subject.blocks.map { |b| b[:source_symbol] }.join("\n")
+        blocks = transformed_notebook.blocks.map { |b| b[:source_symbol] }.join("\n")
 
         expect(blocks).to eq test_case[:expected_symbols]
       end
@@ -64,7 +64,7 @@ describe IpynbDiff::Transformer do
 
       with_them do
         it 'generates the correct transformed to source line map' do
-          line_numbers = subject.blocks.map { |b| b[:source_line] }.join("\n")
+          line_numbers = transformed_notebook.blocks.map { |b| b[:source_line] }.join("\n")
 
           expect(line_numbers).to eq test_case[:expected_line_numbers]
         end
@@ -114,7 +114,7 @@ describe IpynbDiff::Transformer do
       let(:notebook) { 'a' }
 
       it 'raises error' do
-        expect { subject }.to raise_error(IpynbDiff::InvalidNotebookError)
+        expect { transformed_notebook }.to raise_error(IpynbDiff::InvalidNotebookError)
       end
     end
 
@@ -122,7 +122,7 @@ describe IpynbDiff::Transformer do
       let(:notebook) { '{"metadata":[]}' }
 
       it 'raises error' do
-        expect { subject }.to raise_error(IpynbDiff::InvalidNotebookError)
+        expect { transformed_notebook }.to raise_error(IpynbDiff::InvalidNotebookError)
       end
     end
 
@@ -138,7 +138,7 @@ describe IpynbDiff::Transformer do
 
       with_them do
         it 'raises error' do
-          expect { subject }.to raise_error(IpynbDiff::InvalidNotebookError)
+          expect { transformed_notebook }.to raise_error(IpynbDiff::InvalidNotebookError)
         end
       end
     end
@@ -147,7 +147,7 @@ describe IpynbDiff::Transformer do
       let(:notebook) { '[]' }
 
       it 'raises error' do
-        expect { subject }.to raise_error(IpynbDiff::InvalidNotebookError)
+        expect { transformed_notebook }.to raise_error(IpynbDiff::InvalidNotebookError)
       end
     end
 
@@ -159,7 +159,7 @@ describe IpynbDiff::Transformer do
       end
 
       it 'raises error' do
-        expect { subject }.to raise_error(IpynbDiff::InvalidNotebookError)
+        expect { transformed_notebook }.to raise_error(IpynbDiff::InvalidNotebookError)
       end
     end
   end

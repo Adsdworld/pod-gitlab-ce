@@ -19,6 +19,7 @@ require 'banzai/all'
 require 'gitlab/diff/all'
 require 'gitlab/platform/core/all'
 require 'gitlab/platform/database/all'
+require 'gitlab_ci_config'
 require 'gitlab/email_handler'
 
 require_relative 'freeze_gems'
@@ -51,20 +52,24 @@ module Gitlab
     config.action_view.sanitizer_vendor = Rails::HTML4::Sanitizer # New default is `Rails::HTML5::Sanitizer`
     config.add_autoload_paths_to_load_path = true # New default is `false`
     config.active_record.generate_secure_token_on = :create # New default is `:initialize`
-    config.active_record.marshalling_format_version = 6.1 # New default is `7.1`
     config.active_record.belongs_to_required_validates_foreign_key = true # New default is `false`
     config.active_support.raise_on_invalid_cache_expiration_time = false # New default is `true`
     config.active_record.encryption.support_sha1_for_non_deterministic_encryption = true # New default is `false`
     config.active_record.encryption.hash_digest_class = OpenSSL::Digest::SHA1 # rubocop:disable Fips/SHA1 -- New default is `SHA-256` needed for backwards compatibility
 
     # Rails 7.0
-    # Rails 8.1 deprecates raise_on_open_redirects; `:log` is the equivalent of setting it to false.
+    # Rails 8.1 deprecates raise_on_open_redirects. Unlike `false`, `:log` writes the full
+    # location of every redirect to another host to the Rails log, including signed object
+    # storage URLs, so use `:notify`, which only publishes an `open_redirect.action_controller` event.
     # The new option does not exist before 8.1, so it cannot be set unconditionally.
     if Rails.gem_version >= Gem::Version.new('8.1')
-      config.action_controller.action_on_open_redirect = :log
+      config.action_controller.action_on_open_redirect = :notify
     else
       config.action_controller.raise_on_open_redirects = false
     end
+
+    # Opt into the Rails 8.1 timezone preservation behavior.
+    config.active_support.to_time_preserves_timezone = :zone if Rails.gem_version < Gem::Version.new('8.1')
 
     config.action_dispatch.return_only_request_media_type_on_content_type = true
     config.action_mailer.smtp_timeout = nil # New default is 5
@@ -105,40 +110,41 @@ module Gitlab
 
     config.action_controller.live_streaming_excluded_keys = [:gitlab_markdown_cache_refresh_batch]
 
-    require_dependency Rails.root.join('lib/gitlab')
-    require_dependency Rails.root.join('lib/gitlab/action_cable/config')
-    require_dependency Rails.root.join('lib/gitlab/redis/wrapper')
-    require_dependency Rails.root.join('lib/gitlab/redis/multi_store_wrapper')
-    require_dependency Rails.root.join('lib/gitlab/redis/cache')
-    require_dependency Rails.root.join('lib/gitlab/redis/queues')
-    require_dependency Rails.root.join('lib/gitlab/redis/shared_state')
-    require_dependency Rails.root.join('lib/gitlab/redis/concurrency_limit')
-    require_dependency Rails.root.join('lib/gitlab/redis/trace_chunks')
-    require_dependency Rails.root.join('lib/gitlab/redis/rate_limiting')
-    require_dependency Rails.root.join('lib/gitlab/redis/sessions')
-    require_dependency Rails.root.join('lib/gitlab/redis/repository_cache')
-    require_dependency Rails.root.join('lib/gitlab/redis/db_load_balancing')
-    require_dependency Rails.root.join('lib/gitlab/current_settings')
-    require_dependency Rails.root.join('lib/gitlab/middleware/read_only')
-    require_dependency Rails.root.join('lib/gitlab/middleware/compressed_json')
-    require_dependency Rails.root.join('lib/gitlab/middleware/basic_health_check')
-    require_dependency Rails.root.join('lib/gitlab/middleware/same_site_cookies')
-    require_dependency Rails.root.join('lib/gitlab/middleware/handle_ip_spoof_attack_error')
-    require_dependency Rails.root.join('lib/gitlab/middleware/handle_malformed_strings')
-    require_dependency Rails.root.join('lib/gitlab/middleware/json_validation')
-    require_dependency Rails.root.join('lib/gitlab/middleware/path_traversal_check')
-    require_dependency Rails.root.join('lib/gitlab/middleware/path_depth_check')
-    require_dependency Rails.root.join('lib/gitlab/middleware/rack_multipart_tempfile_factory')
-    require_dependency Rails.root.join('lib/gitlab/middleware/rack_attack_headers')
-    require_dependency Rails.root.join('lib/gitlab/middleware/labkit_rack_rate_limit')
-    require_dependency Rails.root.join('lib/gitlab/middleware/ip_address')
-    require_dependency Rails.root.join('lib/gitlab/middleware/secure_headers')
-    require_dependency Rails.root.join('lib/gitlab/middleware/static_assets_authorization')
-    require_dependency Rails.root.join('lib/gitlab/runtime')
-    require_dependency Rails.root.join('lib/gitlab/patch/database_config')
-    require_dependency Rails.root.join('lib/gitlab/patch/redis_cache_store')
-    require_dependency Rails.root.join('lib/gitlab/pdf')
-    require_dependency Rails.root.join('lib/gitlab/exceptions_app')
+    require Rails.root.join('lib/gitlab')
+    require Rails.root.join('lib/gitlab/action_cable/config')
+    require Rails.root.join('lib/gitlab/redis/wrapper')
+    require Rails.root.join('lib/gitlab/redis/multi_store_wrapper')
+    require Rails.root.join('lib/gitlab/redis/cache')
+    require Rails.root.join('lib/gitlab/redis/queues')
+    require Rails.root.join('lib/gitlab/redis/shared_state')
+    require Rails.root.join('lib/gitlab/redis/concurrency_limit')
+    require Rails.root.join('lib/gitlab/redis/trace_chunks')
+    require Rails.root.join('lib/gitlab/redis/rate_limiting')
+    require Rails.root.join('lib/gitlab/redis/sessions')
+    require Rails.root.join('lib/gitlab/redis/repository_cache')
+    require Rails.root.join('lib/gitlab/redis/db_load_balancing')
+    require Rails.root.join('lib/gitlab/current_settings')
+    require Rails.root.join('lib/gitlab/middleware/read_only')
+    require Rails.root.join('lib/gitlab/middleware/compressed_json')
+    require Rails.root.join('lib/gitlab/middleware/basic_health_check')
+    require Rails.root.join('lib/gitlab/middleware/same_site_cookies')
+    require Rails.root.join('lib/gitlab/middleware/handle_ip_spoof_attack_error')
+    require Rails.root.join('lib/gitlab/middleware/handle_malformed_strings')
+    require Rails.root.join('lib/gitlab/middleware/json_validation')
+    require Rails.root.join('lib/gitlab/middleware/path_traversal_check')
+    require Rails.root.join('lib/gitlab/middleware/path_depth_check')
+    require Rails.root.join('lib/gitlab/middleware/rack_multipart_tempfile_factory')
+    require Rails.root.join('lib/gitlab/middleware/public_cache_check')
+    require Rails.root.join('lib/gitlab/middleware/rack_attack_headers')
+    require Rails.root.join('lib/gitlab/middleware/labkit_rack_rate_limit')
+    require Rails.root.join('lib/gitlab/middleware/ip_address')
+    require Rails.root.join('lib/gitlab/middleware/secure_headers')
+    require Rails.root.join('lib/gitlab/middleware/static_assets_authorization')
+    require Rails.root.join('lib/gitlab/runtime')
+    require Rails.root.join('lib/gitlab/patch/database_config')
+    require Rails.root.join('lib/gitlab/patch/redis_cache_store')
+    require Rails.root.join('lib/gitlab/pdf')
+    require Rails.root.join('lib/gitlab/exceptions_app')
 
     config.exceptions_app = Gitlab::ExceptionsApp.new(Gitlab.jh? ? Rails.root.join('jh/public') : Rails.public_path)
 
@@ -340,152 +346,35 @@ module Gitlab
     config.assets.paths << TanukiEmoji.images_path
     config.assets.paths << "#{config.root}/vendor/assets/fonts"
 
-    config.assets.precompile << "application_dark.css"
-    config.assets.precompile << "tailwind.css"
-
-    config.assets.precompile << "print.css"
     config.assets.precompile << "mailers/blob_embed.css"
     config.assets.precompile << "mailers/highlighted_diff_email.css"
     config.assets.precompile << "mailers/mailer.css"
     config.assets.precompile << "mailers/mailer_client_specific.css"
     config.assets.precompile << "mailers/notify_enhanced.css"
-    config.assets.precompile << "page_bundles/_mixins_and_variables_and_functions.css"
-    config.assets.precompile << "page_bundles/admin/elasticsearch_form.css"
-    config.assets.precompile << "page_bundles/admin/geo_replicable.css"
-    config.assets.precompile << "page_bundles/admin/geo_sites.css"
-    config.assets.precompile << "page_bundles/alert_management_details.css"
-    config.assets.precompile << "page_bundles/alert_management_settings.css"
-    config.assets.precompile << "page_bundles/analytics_dashboards.css"
-    config.assets.precompile << "page_bundles/billings.css"
-    config.assets.precompile << "page_bundles/boards.css"
-    config.assets.precompile << "page_bundles/branches.css"
-    config.assets.precompile << "page_bundles/build.css"
-    config.assets.precompile << "page_bundles/ci_status.css"
-    config.assets.precompile << "page_bundles/cluster_agents.css"
-    config.assets.precompile << "page_bundles/clusters.css"
-    config.assets.precompile << "page_bundles/commit_description.css"
-    config.assets.precompile << "page_bundles/commit_rapid_diffs.css"
-    config.assets.precompile << "page_bundles/commits.css"
-    config.assets.precompile << "page_bundles/compare_rapid_diffs.css"
-    config.assets.precompile << "page_bundles/continuous_deployment.css"
-    config.assets.precompile << "page_bundles/cycle_analytics.css"
-    config.assets.precompile << "page_bundles/dashboard_projects.css"
-    config.assets.precompile << "page_bundles/design_management.css"
-    config.assets.precompile << "page_bundles/dev_ops_reports.css"
-    config.assets.precompile << "page_bundles/editor.css"
-    config.assets.precompile << "page_bundles/environments.css"
-    config.assets.precompile << "page_bundles/error_tracking_details.css"
-    config.assets.precompile << "page_bundles/escalation_policies.css"
-    config.assets.precompile << "page_bundles/explore_analytics_dashboards.css"
-    config.assets.precompile << "page_bundles/graphql_explorer.css"
-    config.assets.precompile << "page_bundles/group_edit.css"
-    config.assets.precompile << "page_bundles/group.css"
-    config.assets.precompile << "page_bundles/ide.css"
-    config.assets.precompile << "page_bundles/import.css"
-    config.assets.precompile << "page_bundles/incidents.css"
-    config.assets.precompile << "page_bundles/issuable.css"
-    config.assets.precompile << "page_bundles/issuable_list.css"
-    config.assets.precompile << "page_bundles/issues_analytics.css"
-    config.assets.precompile << "page_bundles/issues_list.css"
-    config.assets.precompile << "page_bundles/issues_show.css"
-    config.assets.precompile << "page_bundles/jira_connect.css"
-    config.assets.precompile << "page_bundles/labels.css"
-    config.assets.precompile << "page_bundles/log_viewer.css"
-    config.assets.precompile << "page_bundles/login.css"
-    config.assets.precompile << "page_bundles/members.css"
-    config.assets.precompile << "page_bundles/merge_conflicts.css"
-    config.assets.precompile << "page_bundles/merge_request.css"
-    config.assets.precompile << "page_bundles/merge_request_analytics.css"
-    config.assets.precompile << "page_bundles/merge_request_rapid_diffs.css"
-    config.assets.precompile << "page_bundles/merge_requests.css"
-    config.assets.precompile << "page_bundles/merge_request_creation_rapid_diffs.css"
-    config.assets.precompile << "page_bundles/milestone.css"
-    config.assets.precompile << "page_bundles/ml_experiment_tracking.css"
-    config.assets.precompile << "page_bundles/new_namespace.css"
-    config.assets.precompile << "page_bundles/notes_shared.css"
-    config.assets.precompile << "page_bundles/observability.css"
-    config.assets.precompile << "page_bundles/oncall_schedules.css"
-    config.assets.precompile << "page_bundles/operations.css"
-    config.assets.precompile << "page_bundles/orbit.css"
-    config.assets.precompile << "page_bundles/organizations.css"
-    config.assets.precompile << "page_bundles/paginated_table.css"
-    config.assets.precompile << "page_bundles/personal_homepage.css"
-    config.assets.precompile << "page_bundles/pipeline.css"
-    config.assets.precompile << "page_bundles/pipeline_editor.css"
-    config.assets.precompile << "page_bundles/pipelines.css"
-    config.assets.precompile << "page_bundles/profile.css"
-    config.assets.precompile << "page_bundles/profile_two_factor_auth.css"
-    config.assets.precompile << "page_bundles/profiles/preferences.css"
-    config.assets.precompile << "page_bundles/project.css"
-    config.assets.precompile << "page_bundles/projects.css"
-    config.assets.precompile << "page_bundles/projects_edit.css"
-    config.assets.precompile << "page_bundles/promotions.css"
-    config.assets.precompile << "page_bundles/rapid_diffs.css"
-    config.assets.precompile << "page_bundles/registration_two_panel.css"
-    config.assets.precompile << "page_bundles/registrations.css"
-    config.assets.precompile << "page_bundles/releases.css"
-    config.assets.precompile << "page_bundles/remote_development.css"
-    config.assets.precompile << "page_bundles/reports.css"
-    config.assets.precompile << "page_bundles/requirements.css"
-    config.assets.precompile << "page_bundles/roadmap.css"
-    config.assets.precompile << "page_bundles/runners.css"
-    config.assets.precompile << "page_bundles/search.css"
-    config.assets.precompile << "page_bundles/security_dashboard.css"
-    config.assets.precompile << "page_bundles/settings.css"
-    config.assets.precompile << "page_bundles/signup.css"
-    config.assets.precompile << "page_bundles/terminal.css"
-    config.assets.precompile << "page_bundles/terms.css"
-    config.assets.precompile << "page_bundles/todos.css"
-    config.assets.precompile << "page_bundles/tree.css"
-    config.assets.precompile << "page_bundles/users.css"
-    config.assets.precompile << "page_bundles/web_ide_loader.css"
-    config.assets.precompile << "page_bundles/wiki.css"
-    config.assets.precompile << "page_bundles/work_items.css"
-    config.assets.precompile << "page_bundles/work_item_settings.css"
-    config.assets.precompile << "page_bundles/xterm.css"
-    config.assets.precompile << "page_bundles/zuora.css"
-    config.assets.precompile << "lazy_bundles/cropper.css"
-    config.assets.precompile << "performance_bar.css"
-    config.assets.precompile << "disable_animations.css"
-    config.assets.precompile << "test_environment.css"
-    config.assets.precompile << "snippets.css"
-    config.assets.precompile << "fonts.css"
-    config.assets.precompile << "locale/**/app.js"
-    config.assets.precompile << "emoji_sprites.css"
-    config.assets.precompile << "errors.css"
     config.assets.precompile << "jira_connect.js"
 
-    config.assets.precompile << "themes/*.css"
-
-    config.assets.precompile << "highlight/themes/*.css"
-    config.assets.precompile << "highlight/diff_custom_colors_addition.css"
-    config.assets.precompile << "highlight/diff_custom_colors_deletion.css"
+    # Wildcard/loose assets are declared via link_tree/link_directory in
+    # app/assets/config/manifest.js: locale/*/app.js, illustration SVGs/PNGs, and
+    # (per edition) ee/jh images. Sprockets 4 does not expand glob entries in
+    # config.assets.precompile, so only literal logical paths belong here.
 
     # Import woff2 for fonts
     config.assets.paths << "#{config.root}/node_modules/@gitlab/fonts/"
-    config.assets.precompile << "gitlab-sans/*.woff2"
-    config.assets.precompile << "gitlab-mono/*.woff2"
+    # Ruby links these directly, for font preloads and the Web IDE.
+    config.assets.precompile << "gitlab-sans/GitLabSans.woff2"
+    config.assets.precompile << "gitlab-sans/GitLabSans-Italic.woff2"
+    config.assets.precompile << "gitlab-mono/GitLabMono.woff2"
+    config.assets.precompile << "gitlab-mono/GitLabMono-Italic.woff2"
 
     # Import gitlab-svgs directly from vendored directory
     config.assets.paths << "#{config.root}/node_modules/@gitlab/svgs/dist"
     config.assets.paths << "#{config.root}/node_modules/@jihulab/svgs/dist" if Gitlab.jh?
-    config.assets.precompile << "illustrations/jh/*.svg" if Gitlab.jh?
     config.assets.precompile << "icons.svg"
     config.assets.precompile << "icons.json"
     config.assets.precompile << "file_icons/file_icons.svg"
     config.assets.precompile << "file_icons/file_icons.json"
     config.assets.precompile << "illustrations.svg"
     config.assets.precompile << "illustrations.json"
-    config.assets.precompile << "illustrations/*.svg"
-    config.assets.precompile << "illustrations/*.png"
-
-    # Import path for EE specific SCSS entry point
-    # In CE it will import a noop file, in EE a functioning file
-    # Order is important, so that the ee file takes precedence:
-    config.assets.paths << "#{config.root}/jh/app/assets/stylesheets/_jh" if Gitlab.jh?
-    config.assets.paths << "#{config.root}/ee/app/assets/stylesheets/_ee" if Gitlab.ee?
-    config.assets.paths << "#{config.root}/app/assets/stylesheets/_jh"
-    config.assets.paths << "#{config.root}/app/assets/stylesheets/_ee"
 
     config.assets.paths << "#{config.root}/vendor/assets/javascripts/"
 
@@ -521,7 +410,7 @@ module Gitlab
 
     config.middleware.insert_before ActionDispatch::Cookies, ::Gitlab::Middleware::SameSiteCookies
 
-    config.middleware.insert_before ActionDispatch::RemoteIp, ::Gitlab::Middleware::HandleIpSpoofAttackError
+    config.middleware.insert_after ActionDispatch::RemoteIp, ::Gitlab::Middleware::HandleIpSpoofAttackError
 
     config.middleware.insert_after ActionDispatch::ShowExceptions, ::Gitlab::Middleware::HandleMalformedStrings
 
@@ -542,7 +431,7 @@ module Gitlab
 
     # Allow access to GitLab API from other domains
     config.middleware.insert_before Warden::Manager, Rack::Cors do
-      headers_to_expose = %w[Link X-Total X-Total-Pages X-Per-Page X-Page X-Next-Page X-Prev-Page X-Gitlab-Blob-Id X-Gitlab-Commit-Id X-Gitlab-Content-Sha256 X-Gitlab-Encoding X-Gitlab-File-Name X-Gitlab-File-Path X-Gitlab-Last-Commit-Id X-Gitlab-Ref X-Gitlab-Size X-Request-Id ETag X-Streaming-Format]
+      headers_to_expose = %w[Link X-Total X-Total-Pages X-Per-Page X-Page X-Next-Page X-Next-Page-Token X-Prev-Page X-Gitlab-Blob-Id X-Gitlab-Commit-Id X-Gitlab-Content-Sha256 X-Gitlab-Encoding X-Gitlab-File-Name X-Gitlab-File-Path X-Gitlab-Last-Commit-Id X-Gitlab-Ref X-Gitlab-Size X-Request-Id ETag X-Streaming-Format]
 
       allow do
         origins Gitlab.config.gitlab.url
@@ -651,40 +540,20 @@ module Gitlab
       config.factory_bot.definition_file_paths << 'jh/spec/factories' if Gitlab.jh?
     end
 
-    # sprocket-rails adds some precompile assets we actually do not need.
-    #
-    # It copies all _non_ js and CSS files from the app/assets/ folder.
-    #
-    # In our case this copies for example: Vue, Markdown and Graphql, which we do not need
-    # for production.
-    #
-    # We remove this default behavior and then reimplement it in order to consider ee/ as well
-    # and remove those other files we do not need.
-    #
-    # For reference: https://github.com/rails/sprockets-rails/blob/v3.2.1/lib/sprockets/railtie.rb#L84-L87
+    # Sprockets 4 dropped support for Proc/Regexp entries in
+    # config.assets.precompile, so loose assets are now declared via
+    # link_tree/link_directory in app/assets/config/manifest.js. EE and JH ship
+    # their own asset trees under ee/ and jh/, which the shared manifest cannot
+    # reference (those paths are absent in FOSS), so each edition gets its own
+    # manifest that we register here only when that edition is present.
     initializer :correct_precompile_targets, after: :set_default_precompile do |app|
-      app.config.assets.precompile.reject! { |entry| entry == Sprockets::Railtie::LOOSE_APP_ASSETS }
+      Gitlab.extensions.each do |extension|
+        config_path = config.root.join(extension, "app/assets/config")
+        next unless config_path.exist?
 
-      # if two files in assets are named the same, it'll likely resolve to the normal app/assets version.
-      # See https://gitlab.com/gitlab-jh/gitlab/-/merge_requests/27#note_609101582 for more details
-      asset_roots = []
-
-      if Gitlab.jh?
-        asset_roots << config.root.join("jh/app/assets").to_s
+        app.config.assets.paths << config_path.to_s
+        app.config.assets.precompile << "#{extension}_manifest.js"
       end
-
-      asset_roots << config.root.join("app/assets").to_s
-
-      if Gitlab.ee?
-        asset_roots << config.root.join("ee/app/assets").to_s
-      end
-
-      LOOSE_APP_ASSETS = ->(logical_path, filename) do
-        filename.start_with?(*asset_roots) &&
-          ['.js', '.css', '.md', '.vue', '.graphql', ''].exclude?(File.extname(logical_path))
-      end
-
-      app.config.assets.precompile << LOOSE_APP_ASSETS
     end
 
     # This empty initializer forces the :setup_main_autoloader initializer to run before we load
@@ -692,6 +561,7 @@ module Gitlab
     # over is deprecated but our initializers do a lot of autoloading.
     # See https://gitlab.com/gitlab-org/gitlab/issues/197346 for more details
     initializer :move_initializers, before: :load_config_initializers, after: :setup_main_autoloader do
+      # Intentionally empty, see the comment above.
     end
 
     # We need this for initializers that need to be run before Zeitwerk is loaded
@@ -711,14 +581,17 @@ module Gitlab
     # The jh/ version will be preferred.
     initializer :prefer_specialized_assets, after: :append_assets_path, before: :build_middleware_stack do |app|
       Gitlab.extensions.each do |extension|
-        %w[images javascripts stylesheets].each do |path|
+        %w[images javascripts].each do |path|
           app.config.assets.paths.unshift("#{config.root}/#{extension}/app/assets/#{path}")
         end
       end
     end
 
-    # Add `app/assets/builds` as the highest precedence to find assets
+    # Add `app/assets/builds` as the highest precedence to find assets.
+    # Only the mailer stylesheets built there go through the asset pipeline. Without the SCSS
+    # sources on its paths, Sprockets can't fall back to compiling them itself.
     initializer :add_cssbundling_output_dir, after: :prefer_specialized_assets do |app|
+      app.config.assets.paths.delete("#{config.root}/app/assets/stylesheets")
       app.config.assets.paths.unshift("#{config.root}/app/assets/builds")
     end
 

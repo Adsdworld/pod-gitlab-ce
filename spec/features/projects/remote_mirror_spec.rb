@@ -37,8 +37,8 @@ RSpec.describe 'Project remote mirror', :feature, feature_category: :groups_and_
 
     def expect_mirror_to_have_error_and_timeago(timeago)
       row = first('.js-mirrors-table-body tr')
-      expect(row).to have_content('Error')
-      expect(row).to have_content(timeago)
+      expect(row).to have_text('Error')
+      expect(row).to have_text(timeago)
     end
   end
 end

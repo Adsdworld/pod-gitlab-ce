@@ -5,7 +5,7 @@ module MergeRequests
     def assignable_issues
       @assignable_issues ||= if current_user == merge_request.author
                                closes_issues.select do |issue|
-                                 !issue.is_a?(ExternalIssue) && !issue.assignees.present? && can?(current_user, :admin_issue, issue)
+                                 !issue.is_a?(ExternalIssue) && !issue.assignees.present? && Ability.allowed?(current_user, :admin_issue, issue)
                                end
                              else
                                []

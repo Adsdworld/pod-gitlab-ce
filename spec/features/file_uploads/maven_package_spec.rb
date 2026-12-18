@@ -27,17 +27,18 @@ RSpec.describe 'Upload a maven package', :api, :js, feature_category: :package_r
   end
 
   shared_examples 'for a maven sha1' do
-    let(:dummy_package) { double(Packages::Package) }
-    let(:api_path) { "/projects/#{project_id}/packages/maven/com/example/my-app/1.0/my-app-1.0-20180724.124855-1.jar.sha1" }
+    let(:dummy_package) { instance_double(::Packages::PackageFile) }
+    let(:api_path) do
+      "/projects/#{project_id}/packages/maven/com/example/my-app/1.0/my-app-1.0-20180724.124855-1.jar.sha1"
+    end
 
-    let_it_be(:existing_package) { create(:maven_package, project: project, name: 'com/example/my-app', version: '1.0') }
+    let_it_be(:existing_package) do
+      create(:maven_package, project: project, name: 'com/example/my-app', version: '1.0')
+    end
 
     before do
-      # The sha verification done by the maven api is between:
-      # - the sha256 set by workhorse
-      # - the sha256 of the sha1 of the uploaded package file
-      # We're going to send `file` for the sha1 and stub the sha1 of the package file so that
-      # both sha256 being the same
+      # The maven API compares the sha256 set by workhorse with the sha256 of the package file's
+      # sha1. Send `file` as the sha1 and stub the package file's sha1 so both sha256 match.
       expect(::Packages::PackageFileFinder).to receive(:new).and_return(double(execute!: dummy_package))
       expect(dummy_package).to receive(:file_sha1).and_return(File.read(file.path))
     end
@@ -46,7 +47,10 @@ RSpec.describe 'Upload a maven package', :api, :js, feature_category: :package_r
   end
 
   shared_examples 'for a maven md5' do
-    let(:api_path) { "/projects/#{project_id}/packages/maven/com/example/my-app/1.0/my-app-1.0-20180724.124855-1.jar.md5" }
+    let(:api_path) do
+      "/projects/#{project_id}/packages/maven/com/example/my-app/1.0/my-app-1.0-20180724.124855-1.jar.md5"
+    end
+
     let(:file) { StringIO.new('dummy_package') }
 
     it { expect(subject.code).to eq(200) }

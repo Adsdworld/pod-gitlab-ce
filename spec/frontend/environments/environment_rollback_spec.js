@@ -13,28 +13,36 @@ describe('Rollback Component', () => {
 
   const findDropdownItem = () => wrapper.findComponent(GlDisclosureDropdownItem);
 
-  it('Should render Re-deploy label when isLastDeployment is true', () => {
-    wrapper = shallowMount(RollbackComponent, {
-      propsData: {
-        retryUrl,
-        isLastDeployment: true,
-        environment: {},
-      },
+  describe('when isLastDeployment is true', () => {
+    beforeEach(() => {
+      wrapper = shallowMount(RollbackComponent, {
+        propsData: {
+          retryUrl,
+          isLastDeployment: true,
+          environment: {},
+        },
+      });
     });
 
-    expect(findDropdownItem().props('item').text).toBe('Re-deploy to environment');
+    it('Should render Re-deploy label', () => {
+      expect(findDropdownItem().props('item').text).toBe('Re-deploy to environment');
+    });
   });
 
-  it('Should render Rollback label when isLastDeployment is false', () => {
-    wrapper = shallowMount(RollbackComponent, {
-      propsData: {
-        retryUrl,
-        isLastDeployment: false,
-        environment: {},
-      },
+  describe('when isLastDeployment is false', () => {
+    beforeEach(() => {
+      wrapper = shallowMount(RollbackComponent, {
+        propsData: {
+          retryUrl,
+          isLastDeployment: false,
+          environment: {},
+        },
+      });
     });
 
-    expect(findDropdownItem().props('item').text).toBe('Rollback environment');
+    it('Should render Rollback label', () => {
+      expect(findDropdownItem().props('item').text).toBe('Rollback environment');
+    });
   });
 
   it('should trigger a graphql mutation', () => {

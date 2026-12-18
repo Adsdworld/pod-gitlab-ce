@@ -291,7 +291,9 @@ module QA
 
       def call_api(expected_response_code: 200)
         response = yield
-        raise "API call failed with response code: #{response.code} and body: #{response.body}" unless response.code == expected_response_code
+        unless response.code == expected_response_code
+          raise "API call failed with response code: #{response.code} and body: #{response.body}"
+        end
 
         response
       end

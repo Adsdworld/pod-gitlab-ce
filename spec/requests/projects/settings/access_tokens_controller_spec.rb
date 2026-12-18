@@ -124,6 +124,29 @@ RSpec.describe Projects::Settings::AccessTokensController, feature_category: :sy
     it_behaves_like 'PUT resource access tokens available'
   end
 
+  describe 'PUT /:namespace/:project/-/settings/access_tokens/:id/rotate' do
+    let(:resource_access_token) { create(:personal_access_token, user: access_token_user) }
+
+    subject(:rotate_token) do
+      put rotate_project_settings_access_token_path(resource, resource_access_token)
+      response
+    end
+
+    it 'rotates the token' do
+      expect(rotate_token).to have_gitlab_http_status(:ok)
+      expect(json_response['new_token']).to be_present
+    end
+
+    context 'when rotate_resource_access_token is denied' do
+      before do
+        allow(Ability).to receive(:allowed?).and_call_original
+        allow(Ability).to receive(:allowed?).with(user, :rotate_resource_access_token, resource).and_return(false)
+      end
+
+      it { expect(rotate_token).to have_gitlab_http_status(:not_found) }
+    end
+  end
+
   describe '#index' do
     let_it_be(:resource_access_tokens) { create_list(:personal_access_token, 3, user: access_token_user) }
 

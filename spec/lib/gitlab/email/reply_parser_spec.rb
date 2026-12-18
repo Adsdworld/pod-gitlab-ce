@@ -17,6 +17,14 @@ RSpec.describe Gitlab::Email::ReplyParser, feature_category: :team_planning do
       expect(test_parse_body("asdf" * 30)).to eq("")
     end
 
+    it "returns an empty string if the body contains a MIME trigger phrase" do
+      expect(test_parse_body("Subject: Hi\n\nContent-Type: broken")).to eq("")
+    end
+
+    it "returns an empty string if the charset cannot be decoded" do
+      expect(test_parse_body("Content-Type: text/plain; charset=bogus\n\nHello")).to eq("")
+    end
+
     it "returns an empty string if there is no reply content" do
       expect(test_parse_body(fixture_file("emails/no_content_reply.eml"))).to eq("")
     end
@@ -415,7 +423,7 @@ RSpec.describe Gitlab::Email::ReplyParser, feature_category: :team_planning do
 
       it "parses body under UTF-8 encoding" do
         expect(test_parse_body(raw_content, { trim_reply: false }))
-          .to eq(<<-BODY.strip_heredoc.chomp)
+          .to eq(<<~BODY.chomp)
             Body of encoding iso-8859-2 test: ťžščľžťťč\r\n\r\n
           BODY
       end

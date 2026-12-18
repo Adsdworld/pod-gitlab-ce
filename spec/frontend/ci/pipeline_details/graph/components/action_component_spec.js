@@ -36,7 +36,7 @@ describe('pipeline graph action component', () => {
     mock.restore();
   });
 
-  describe('render', () => {
+  describe('rendering', () => {
     beforeEach(() => {
       createComponent();
     });
@@ -45,11 +45,16 @@ describe('pipeline graph action component', () => {
       expect(findButton().attributes('title')).toBe('bar');
     });
 
-    it('should update bootstrap tooltip when title changes', async () => {
-      wrapper.setProps({ tooltipText: 'changed' });
+    describe('when title changes', () => {
+      beforeEach(async () => {
+        wrapper.setProps({ tooltipText: 'changed' });
 
-      await nextTick();
-      expect(findButton().attributes('title')).toBe('changed');
+        await nextTick();
+      });
+
+      it('should update bootstrap tooltip', () => {
+        expect(findButton().attributes('title')).toBe('changed');
+      });
     });
 
     it('should render an svg', () => {
@@ -57,10 +62,14 @@ describe('pipeline graph action component', () => {
       expect(wrapper.find('svg').exists()).toBe(true);
     });
 
-    it('emits `focus` when the button is focused', () => {
-      findButton().element.dispatchEvent(new FocusEvent('focus'));
+    describe('when the button is focused', () => {
+      beforeEach(() => {
+        findButton().element.dispatchEvent(new FocusEvent('focus'));
+      });
 
-      expect(wrapper.emitted('focus')).toHaveLength(1);
+      it('emits `focus`', () => {
+        expect(wrapper.emitted('focus')).toHaveLength(1);
+      });
     });
   });
 

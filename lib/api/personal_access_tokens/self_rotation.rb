@@ -16,7 +16,10 @@ module API
 
       resource :personal_access_tokens do
         desc 'Rotate a personal access token' do
-          detail 'Rotates a personal access token by passing it to the API in a header'
+          detail 'Rotates a personal access token by passing it to the API in a header. Rotates the personal ' \
+            'access token used to authenticate the request. The token must have the `api` or `self_rotate` scope. ' \
+            'The `granular_scopes` attribute was [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/632314) ' \
+            'in GitLab 19.5.'
           success code: 200, model: Entities::PersonalAccessTokenWithToken
           failure [
             { code: 400, message: 'Bad Request' },

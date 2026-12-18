@@ -11,21 +11,21 @@ module JiraConnectSubscriptions
     def execute
       if !params[:jira_user]
         return error(s_('JiraConnect|Could not fetch user information from Jira. ' \
-                        'Check the permissions in Jira and try again.'), 403)
+          'Check the permissions in Jira and try again.'), 403)
       elsif !can_administer_jira?
         return error(jira_not_an_admin_error_message, 403)
       end
 
       # Return 404 when the user cannot read the namespace (including when it does not exist) so that
       # we do not reveal the existence of private namespaces the user is not a member of.
-      unless namespace && can?(current_user, :read_namespace, namespace)
+      unless namespace && Ability.allowed?(current_user, :read_namespace, namespace)
         return error(s_('JiraConnect|Namespace not found. Check the group path and try again.'), 404)
       end
 
-      unless can?(current_user, :create_jira_connect_subscription, namespace)
+      unless Ability.allowed?(current_user, :create_jira_connect_subscription, namespace)
         return error(
           s_('JiraConnect|You do not have permission to link this namespace. ' \
-             'You must be a Maintainer or Owner of the group.'),
+            'You must be a Maintainer or Owner of the group.'),
           403
         )
       end
@@ -45,12 +45,12 @@ module JiraConnectSubscriptions
       if detailed_message
         format(
           s_('JiraConnect|%{detailed_message}. ' \
-             'Check the permissions in Jira and try again.'),
+            'Check the permissions in Jira and try again.'),
           detailed_message: detailed_message
         )
       else
         s_('JiraConnect|The Jira user is not a site or organization ' \
-           'administrator. Check the permissions in Jira and try again.')
+          'administrator. Check the permissions in Jira and try again.')
       end
     end
 
@@ -91,7 +91,8 @@ module JiraConnectSubscriptions
         integration.activate!
 
         Integration.descendants_from_self_or_ancestors_from(integration).each_batch(of: BATCH_SIZE) do |records|
-          records.update!(active: true)
+          Integration.id_in(records.select(:id)).by_active_flag(false)
+            .update_all(active: true, updated_at: Time.current)
         end
       end
 

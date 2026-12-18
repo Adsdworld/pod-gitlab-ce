@@ -98,7 +98,7 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
     shared_context 'with temp file setup' do
       let!(:file) do
         upload_path = ::Packages::PackageFileUploader.workhorse_local_upload_path
-        file_path = upload_path + '/' + file_name
+        file_path = "#{upload_path}/#{file_name}"
 
         FileUtils.mkdir_p(upload_path)
         File.write(file_path, 'content')
@@ -107,7 +107,9 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
       end
 
       before do
-        allow_any_instance_of(Packages::PackageFileUploader).to receive(:size).and_return(128)
+        allow_next_instance_of(Packages::PackageFileUploader) do |uploader|
+          allow(uploader).to receive(:size).and_return(128)
+        end
       end
     end
 
@@ -145,7 +147,7 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
       end
 
       let(:tmp_object) do
-        fog_connection.directories.new(key: 'packages').files.create( # rubocop:disable Rails/SaveBang
+        fog_connection.directories.new(key: 'packages').files.create( # rubocop:disable Rails/SaveBang -- fog's create is not ActiveRecord
           key: "tmp/uploads/#{file_name}",
           body: 'content'
         )
@@ -154,7 +156,9 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
       let(:file) { fog_to_uploaded_file(tmp_object) }
 
       before do
-        allow_any_instance_of(Packages::PackageFileUploader).to receive(:size).and_return(128)
+        allow_next_instance_of(Packages::PackageFileUploader) do |uploader|
+          allow(uploader).to receive(:size).and_return(128)
+        end
       end
 
       context 'with recipe file' do
@@ -168,7 +172,7 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
       end
     end
 
-    context 'file is missing' do
+    context 'when the file is missing' do
       let(:file) { nil }
 
       context 'with recipe_file' do
@@ -181,13 +185,13 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
         end
 
         it 'returns an error response' do
-          response = subject
+          expect { response }
+            .to not_change { Packages::PackageFile.count }
+            .and not_change { Packages::Conan::FileMetadatum.count }
 
           expect(response).to be_error
           expect(response.message).to eq('Validation failed: File can\'t be blank')
           expect(response.reason).to eq(:invalid_package_file)
-          expect { response }.not_to change { Packages::PackageFile.count }
-          expect { response }.not_to change { Packages::Conan::FileMetadatum.count }
         end
       end
 
@@ -203,15 +207,15 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
         end
 
         it 'returns an error response' do
-          response = subject
+          expect { response }
+            .to not_change { Packages::PackageFile.count }
+            .and not_change { Packages::Conan::FileMetadatum.count }
+            .and not_change { Packages::Conan::PackageReference.count }
+            .and not_change { Packages::Conan::PackageRevision.count }
 
           expect(response).to be_error
           expect(response.message).to eq('Validation failed: File can\'t be blank')
           expect(response.reason).to eq(:invalid_package_file)
-          expect { response }.not_to change { Packages::PackageFile.count }
-          expect { response }.not_to change { Packages::Conan::FileMetadatum.count }
-          expect { response }.not_to change { Packages::Conan::PackageReference.count }
-          expect { response }.not_to change { Packages::Conan::PackageRevision.count }
         end
       end
     end
@@ -234,19 +238,19 @@ RSpec.describe Packages::Conan::CreatePackageFileService, feature_category: :pac
       end
 
       it 'returns an error response and does not create a package file' do
-        response = subject
+        expect { response }
+          .to not_change { Packages::PackageFile.count }
+          .and not_change { Packages::Conan::FileMetadatum.count }
+          .and not_change { Packages::Conan::PackageReference.count }
+          .and not_change { Packages::Conan::PackageRevision.count }
 
         expect(response).to be_error
         expect(response.message).to include('Validation failed: Reference is invalid')
         expect(response.reason).to eq(:invalid_package_file)
-        expect { response }.not_to change { Packages::PackageFile.count }
-        expect { response }.not_to change { Packages::Conan::FileMetadatum.count }
-        expect { response }.not_to change { Packages::Conan::PackageReference.count }
-        expect { response }.not_to change { Packages::Conan::PackageRevision.count }
       end
     end
 
-    context 'queueing the conan package file processing worker' do
+    context 'when queueing the conan package file processing worker' do
       before do
         allow(::Packages::Conan::ProcessPackageFileWorker).to receive(:perform_async)
       end

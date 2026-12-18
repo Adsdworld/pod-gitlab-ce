@@ -1,5 +1,5 @@
 ---
-stage: Runtime
+stage: Tenant Scale
 group: Cells Infrastructure
 info: Any user with at least the Maintainer role can merge updates to this content. For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
 title: Test your changes against a cell
@@ -17,6 +17,101 @@ The rig runs each cell in its own local Kubernetes cluster and supports only mac
 
 If you use the GitLab Development Kit (GDK), see
 [setting up Cells in GDK](https://gitlab.com/gitlab-org/gitlab-development-kit/-/blob/main/doc/howto/cells.md).
+
+## Test on a staging cell
+
+GitLab team members can test their features manually on staging Cell 10.
+For example, test your feature there before you sign off its feature parity on Cells.
+All teams that test on Cell 10 share one administrator account.
+
+### Sign in to Cell 10
+
+Prerequisites:
+
+- Access to the Engineering vault in 1Password.
+  To request access, create an [access request](https://gitlab.com/gitlab-com/team-member-epics/access-requests/-/issues/new).
+
+To sign in to Cell 10:
+
+1. Open a private browser window.
+   When you close the window, you are signed out of the shared administrator account.
+1. Go to [Cell 10](https://cell-c01m6p7h9n82jcs3wz.gitlab-cells.dev/users/sign_in).
+1. Sign in with the credentials from the `root cell-10 gstg` item in the Engineering vault.
+
+### Create a test user
+
+An administrator bypasses most permission checks, so a test that you run as an administrator can hide bugs.
+Use the administrator account only to create and delete your own test users, and test as your test user.
+
+To create a test user:
+
+1. As the administrator, in the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+   If prompted, [turn on Admin Mode](../../administration/settings/sign_in_restrictions.md#turn-on-admin-mode-for-your-session)
+   with the same credentials.
+1. [Create a user in the Admin area](../../user/profile/account/create_accounts.md#create-a-user-in-the-admin-area) with:
+   - Username: `<your_username>-cell10`.
+     Do not start the username with `qa-` or `gitlab-qa`, because automated test cleanup can delete those users.
+   - Email: `<your_name>+cell10@gitlab.com`.
+     Usernames and email addresses are unique across all cells,
+     and your `staging.gitlab.com` account might already use your email address.
+
+   If the page shows `Request timed out. Please try again.`, wait six minutes, then try again.
+   Until then, the username and email address stay reserved,
+   and the page shows `username or email has already been taken`.
+   If the retry fails too, ask in the `#g_cells_infrastructure` Slack channel.
+1. On the page of the new user, select {{< ui text="Edit" >}}.
+1. Enter a password and select {{< ui text="Save changes" >}}.
+1. Sign out, then sign in as your test user.
+   Change the password when prompted.
+
+### Rules for the shared administrator account
+
+When you use the administrator account of Cell 10:
+
+- Do not change instance-wide settings, like the Admin area settings, feature flags, instance runners,
+  or instance integrations.
+  If your test requires a change, ask in the `#g_cells_infrastructure` Slack channel.
+- Do not change the administrator account itself, like its password, email address,
+  two-factor authentication, or access tokens.
+- Do not change data that you did not create.
+- Name the groups and projects that you create after your team.
+- When you finish, delete your groups, projects, and test users, and revoke the access tokens of your test users.
+- Do not store customer data or secrets on Cell 10.
+  Cell 10 can be rebuilt without notice.
+
+### What to test
+
+On Cell 10:
+
+- Test the main flows of your feature as your test user, in your own top-level group,
+  in the UI and through the API.
+- Check your feature for the assumptions in [write code and tests that work on a cell](#write-code-and-tests-that-work-on-a-cell).
+- If your feature shows data across groups or users, test organization isolation.
+  For more information, see [testing organization isolation](../organization/_index.md#testing-organization-isolation).
+  These tests require the `ui_for_organizations` and `org_stage_experimental` feature flags.
+  `ui_for_organizations` is enabled on Cell 10.
+  To have `org_stage_experimental` enabled, ask in the `#g_cells_infrastructure` Slack channel.
+
+Some features do not work on staging cells yet:
+
+| Feature                                             | Workaround |
+|-----------------------------------------------------|------------|
+| Git over SSH                                        | [Add an SSH key](../../user/ssh.md#add-an-ssh-key-to-your-gitlab-account) to your test user. Do not reuse a key from your `staging.gitlab.com` account, because [claimed values are unique across all cells](#claimed-values-are-unique-across-all-cells). In the SSH clone URL that the UI shows, replace `staging.gitlab.com` with `cell-c01m6p7h9n82jcs3wz.gitlab-cells.dev`. |
+| GitLab Duo                                          | None |
+| Instance runners                                    | Register a project runner and [disable instance runners for the project](../../ci/runners/runners_scope.md#disable-instance-runners-for-a-project). |
+| OAuth, including the Web IDE and OAuth applications | None |
+
+### Report a problem
+
+To report a problem:
+
+- For a bug in your feature, create an issue in the `gitlab-org/gitlab` project
+  with the `Protocells::Feature Parity` label.
+  Add the URL, the time in UTC, the steps to reproduce the bug,
+  and the correlation ID from the `X-Request-Id` response header.
+  You cannot read the logs of Cell 10, but Cells Infrastructure can find the request by its correlation ID.
+  If the bug can expose data, like data from another organization, make the issue confidential.
+- For a problem with Cell 10 itself, like a failed sign-in, ask in the `#g_cells_infrastructure` Slack channel.
 
 ## Run end-to-end tests against a cell
 
@@ -40,7 +135,8 @@ based on the Topology Service claims of the user:
   The cell then sets a `_gitlab_session` cookie with the prefix of the cell.
   The HTTP Router routes later browser requests by this prefix, also after the user signs out.
 - API: The HTTP Router routes requests by the prefix of the access token, which the cell issues.
-- Git over HTTP: The HTTP Router routes requests by the username in the HTTP Basic authentication header.
+- Git over HTTP: The HTTP Router routes requests by the access token in the HTTP Basic authentication header.
+  If the password is not an access token, the HTTP Router routes requests by the username.
 
 As a result, every user that the tests sign in with must exist on the target cell.
 Each QA user environment variable, like `GITLAB_USERNAME`, `GITLAB_ADMIN_USERNAME`, and

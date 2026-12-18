@@ -232,8 +232,9 @@ module SystemNotes
     # See cross_reference_note_content.
     #
     # @param mentioned_in [Mentionable]
+    # @param note_author [User, nil] stored as is, skipping composite identity resolution
     # @return [Note]
-    def cross_reference(mentioned_in)
+    def cross_reference(mentioned_in, note_author: nil)
       return if cross_reference_disallowed?(mentioned_in)
 
       from = noteable.project || noteable.try(:group) || noteable.try(:namespace)
@@ -253,7 +254,7 @@ module SystemNotes
         track_cross_reference_action
 
         created_at = mentioned_in.created_at if USE_COMMIT_DATE_FOR_CROSS_REFERENCE_NOTE && mentioned_in.is_a?(Commit)
-        note = create_note(NoteSummary.new(noteable, noteable.project, author, body, action: 'cross_reference', created_at: created_at), skip_touch_noteable: true)
+        note = create_note(NoteSummary.new(noteable, noteable.project, note_author || author, body, action: 'cross_reference', created_at: created_at), skip_touch_noteable: true)
         track_cross_reference(mentioned_in, note)
 
         note
@@ -313,9 +314,7 @@ module SystemNotes
     #
     # Returns the created Note object
     def noteable_moved(noteable_ref, direction)
-      unless [:to, :from].include?(direction)
-        raise ArgumentError, "Invalid direction `#{direction}`"
-      end
+      raise ArgumentError, "Invalid direction `#{direction}`" unless [:to, :from].include?(direction)
 
       cross_reference = noteable_ref.to_reference(container)
       body = "moved #{direction} #{cross_reference}"
@@ -335,9 +334,7 @@ module SystemNotes
     #
     # Returns the created Note object
     def noteable_cloned(noteable_ref, direction, created_at: nil)
-      unless [:to, :from].include?(direction)
-        raise ArgumentError, "Invalid direction `#{direction}`"
-      end
+      raise ArgumentError, "Invalid direction `#{direction}`" unless [:to, :from].include?(direction)
 
       cross_reference = noteable_ref.to_reference(container)
       body = "cloned #{direction} #{cross_reference}"
@@ -467,7 +464,12 @@ module SystemNotes
     end
 
     def move_child_to_new_parent(child, new_parent)
-      note_body = "moved child %{child_type} %{child_ref} to %{new_parent_ref}"
+      # Note bodies are persisted, so keep the text in the default locale
+      # regardless of the acting user's locale.
+      note_body = Gitlab::I18n.with_default_locale do
+        s_('IssuableEvents|moved child %{child_type} %{child_ref} to %{new_parent_ref}')
+      end
+
       child_ref, new_parent_ref = if child.namespace_id == new_parent.namespace_id
                                     [child.to_reference, new_parent.to_reference]
                                   else
@@ -475,7 +477,7 @@ module SystemNotes
                                   end
 
       note_body_params = {
-        child_type: child.issue_type.humanize(capitalize: false),
+        child_type: child.work_item_type_with_default.name,
         child_ref: child_ref,
         new_parent_ref: new_parent_ref
       }
@@ -619,9 +621,8 @@ module SystemNotes
     end
 
     # Task text is plain text, so a mention escaped in the description (like `@user`) is unescaped here.
-    # escape_commonmark_inline doesn't escape @, %, $ or ^, so escape them to stop new mentions or references.
     def escape_task_text(text)
-      ::GLFMMarkdown.escape_commonmark_inline(text).gsub(/[@%$^]/) { |char| "\\#{char}" }
+      Banzai::Filter::MarkdownEngines::GlfmMarkdown.escape_plain_text(text)
     end
   end
 end

@@ -194,14 +194,6 @@ RSpec.describe Users::CreditCardValidation, feature_category: :user_profile do
       end
 
       it { is_expected.to be(true) }
-
-      context 'when limit_phone_verification_by_card_fingerprint is disabled' do
-        before do
-          stub_feature_flags(limit_phone_verification_by_card_fingerprint: false)
-        end
-
-        it { is_expected.to be(false) }
-      end
     end
 
     context 'when a card with the same Stripe fingerprint is not associated to a banned user' do

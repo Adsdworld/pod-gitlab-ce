@@ -44,9 +44,7 @@ class ProjectTeam
 
     # If user is not in project members
     # we should check for group membership
-    if group && !member
-      member = group.members.find_by(user_id: user_id)
-    end
+    member = group.members.find_by(user_id: user_id) if group && !member
 
     member
   end
@@ -234,11 +232,9 @@ class ProjectTeam
   end
 
   # Shares the request cache with max_member_access_for_user_ids, so levels preloaded for many users are reused.
-  # Levels not cached yet come from memberships for users with resolve_project_access_from_memberships.
+  # Levels not cached yet come from memberships.
   def max_member_access(user_id)
     Gitlab::Instrumentation::Authz.measure do
-      next max_member_access_for_user_ids([user_id])[user_id] unless Authz::UserProjectGrants.enabled_for?(user_id)
-
       Gitlab::SafeRequestLoader.execute(
         resource_key: project.max_member_access_for_resource_key(User),
         resource_ids: [user_id],

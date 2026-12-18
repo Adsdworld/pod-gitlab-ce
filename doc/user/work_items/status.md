@@ -20,11 +20,14 @@ title: Status
 - Status for epics [introduced](https://gitlab.com/groups/gitlab-org/-/work_items/17709) in GitLab 19.5 [with a feature flag](../../administration/feature_flags/_index.md) named `work_item_status_for_epics`. Disabled by default.
 - Status for tickets [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/580398) in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named
   `work_item_ticket_migration`. Enabled by default.
+- Status for tickets [generally available](https://gitlab.com/groups/gitlab-org/-/work_items/10772) in GitLab 19.7.
+  Feature flag `work_item_ticket_migration` removed.
+- Status for epics [enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/632788) in GitLab 19.7.
 
 {{< /history >}}
 
 > [!flag]
-> The availability of status for epics and tickets is controlled by a feature flag.
+> The availability of status for epics is controlled by a feature flag.
 > For more information, see the history.
 
 <!-- Turn off the future tense test because of "won't do". -->
@@ -184,6 +187,9 @@ To change the lifecycle for a work item type:
 1. Optional. To choose a different replacement status, select it from the dropdown list.
 1. Select {{< ui text="Save" >}}.
 
+Existing work items of that type show their replacement status.
+The change does not add system notes to work items, and does not trigger webhooks or audit events.
+
 ## Custom statuses
 
 Custom statuses are statuses that you define for a top-level group.
@@ -191,8 +197,12 @@ When you edit a lifecycle, custom statuses replace the default statuses for all 
 
 Custom statuses have the following limits:
 
-- A maximum of 70 statuses for each top-level group
+- A maximum of 70 statuses for each top-level group. Statuses removed from a lifecycle but still used
+  by work items don't count toward this limit.
+- A maximum of 110 statuses for each top-level group, including statuses removed from a lifecycle
+  but still used by work items.
 - A maximum of 30 statuses for each lifecycle
+- A maximum of 50 lifecycles for each top-level group
 
 ### Status category changes
 

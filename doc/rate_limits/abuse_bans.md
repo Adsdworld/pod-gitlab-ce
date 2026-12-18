@@ -34,6 +34,12 @@ This limit:
 - Does not apply to JWT requests authenticated by `gitlab-ci-token`.
 - Is disabled by default.
 
+When [rate limits count IPv6 clients by network](_index.md#ipv6-clients),
+the ban counts an IPv6 client by its network.
+A ban then blocks every address in the network, including clients with valid credentials.
+A successful authentication from any address in the network resets the count for the whole network.
+An IPv6 address in the allowlist does not exempt the rest of its network.
+
 No response headers are provided.
 
 To avoid being rate limited, you can:
@@ -88,6 +94,11 @@ To remove a blocked IP:
    del cache:gitlab:rack::attack:allow2ban:ban:<ip>
    ```
 
+   When rate limits for IPv6 clients count by network,
+   replace `<ip>` with the network of an IPv6 address, not the address itself.
+   The `auth.log` file shows only the exact address.
+   For example, with the default prefix length of `64`, the network of `2001:db8:1:2:3:4:5:6` is `2001:db8:1:2::`.
+
 1. Confirm that the key with the IP no longer shows up:
 
    ```plaintext
@@ -98,3 +109,4 @@ To remove a blocked IP:
 
 1. Optionally, add [the IP to the allowlist](https://docs.gitlab.com/omnibus/settings/configuration/#configure-a-failed-authentication-ban)
    to prevent it being denylisted again.
+   To exempt a whole IPv6 network, add the network in Classless Inter-Domain Routing (CIDR) notation, for example `2001:db8:1:2::/64`.

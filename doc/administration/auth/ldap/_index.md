@@ -143,7 +143,7 @@ The file you edit differs depending on your GitLab setup:
        'active_directory' => false,
        'user_filter' => '(employeeType=developer)',
        'base' => 'dc=example,dc=com',
-       'lowercase_usernames' => 'false',
+       'lowercase_usernames' => false,
        'retry_empty_result_with_codes' => [80],
        'allow_username_or_email_login' => false,
        'block_auto_created_users' => false
@@ -232,7 +232,7 @@ For more information, see
                'active_directory' => false,
                'user_filter' => '(employeeType=developer)',
                'base' => 'dc=example,dc=com',
-               'lowercase_usernames' => 'false',
+               'lowercase_usernames' => false,
                'retry_empty_result_with_codes' => [80],
                'allow_username_or_email_login' => false,
                'block_auto_created_users' => false
@@ -1469,7 +1469,7 @@ You can find more details on the expected behavior of user updates in our [LDAP 
 
 ## Google Secure LDAP
 
-[Google Cloud Identity](https://cloud.google.com/identity/) provides a Secure
+[Google Cloud Identity](https://docs.cloud.google.com/identity/docs) provides a Secure
 LDAP service that can be configured with GitLab for authentication and group sync.
 See [Google Secure LDAP](google_secure_ldap.md) for detailed configuration instructions.
 

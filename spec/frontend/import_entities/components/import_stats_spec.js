@@ -48,10 +48,10 @@ describe('Import entities stats component', () => {
   const findGlIcon = (item) => item.findComponent(GlIcon);
 
   describe('template', () => {
-    it('renders items and hides stats with 0/0', () => {
+    it('renders collection and entity labels and hides stats with 0/0', () => {
       const expectedText = [
         {
-          item: 'Label',
+          item: 'Labels',
           stat: '9/10',
         },
         {
@@ -59,22 +59,33 @@ describe('Import entities stats component', () => {
           stat: '1/1',
         },
         {
-          item: 'Milestone',
+          item: 'Milestones',
           stat: '999/1000',
         },
         {
-          item: 'Issue',
+          item: 'Issues',
           stat: '0/1',
+        },
+        {
+          item: 'CI Pipelines',
+          stat: '2/2',
         },
       ];
 
-      createComponent();
+      createComponent({
+        props: {
+          stats: {
+            ...mockStats,
+            ci_pipelines: { fetched: 2, imported: 2 },
+          },
+        },
+      });
 
       const items = findAllStatItems();
-      expect(items).toHaveLength(4);
+      expect(items).toHaveLength(5);
 
       items.wrappers.forEach((item, index) => {
-        expect(item.text()).toContain(expectedText[index].item);
+        expect(item.find('span').text()).toBe(expectedText[index].item);
         expect(item.text()).toContain(expectedText[index].stat);
       });
     });

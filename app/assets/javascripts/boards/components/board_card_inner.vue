@@ -311,6 +311,7 @@ export default {
           class="js-no-trigger-title gl-text-default hover:gl-text-default"
           data-testid="board-card-title-link"
           aria-hidden="true"
+          tabindex="-1"
           @mousemove.stop
           @click.exact.prevent
         >
@@ -361,7 +362,6 @@ export default {
               v-if="showReferencePath"
               v-gl-tooltip
               :title="itemReferencePath"
-              data-placement="bottom"
               class="board-item-path gl-max-w-26 !gl-cursor-default gl-truncate gl-border-none gl-bg-transparent gl-p-0 gl-align-bottom gl-text-subtle focus-visible:gl-focus-inset"
             >
               {{ directNamespaceReference }}
@@ -443,7 +443,6 @@ export default {
             v-gl-tooltip
             :title="assigneeCounterTooltip"
             class="avatar-counter -gl-ml-3 gl-cursor-help gl-border-0 gl-bg-gray-100 gl-font-bold gl-leading-24 gl-text-default"
-            data-placement="bottom"
             >{{ assigneeCounterLabel }}</span
           >
         </div>

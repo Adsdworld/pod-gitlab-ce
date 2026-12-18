@@ -61,8 +61,8 @@ RSpec.describe Gitlab::Middleware::JsonValidation, feature_category: :api do
       middleware = described_class.new(app, custom_options)
 
       route_config_map = middleware.instance_variable_get(:@route_config_map)
-      # Should include default route configs (12) plus custom route limits (2)
-      expect(route_config_map.size).to eq(14)
+      # Should include default route configs (13) plus custom route limits (2)
+      expect(route_config_map.size).to eq(15)
       expect(route_config_map.first).to be_a(Hash)
       expect(route_config_map.first).to have_key(:regex)
       expect(route_config_map.first).to have_key(:methods)
@@ -761,6 +761,30 @@ RSpec.describe Gitlab::Middleware::JsonValidation, feature_category: :api do
           it 'rejects the payload' do
             expect(middleware.call(env)).to eq(
               [400, { "Content-Type" => "application/json" }, ['{"error":"Too many total parameters"}']]
+            )
+          end
+        end
+      end
+
+      context 'for AI agent tool call evaluations endpoint' do
+        let(:path_info) { '/api/v4/projects/123/ai_agent/tool_call_evaluations' }
+
+        context 'for a body under 1 megabyte' do
+          let(:body) { { command: { raw: 'a' * 900_000 } }.to_json }
+
+          it 'accepts the payload' do
+            expect(app).to receive(:call).with(env)
+
+            expect(middleware.call(env)).to eq([200, {}, ['OK']])
+          end
+        end
+
+        context 'for a body exceeding 1 megabyte' do
+          let(:body) { { command: { raw: 'a' * 1_100_000 } }.to_json }
+
+          it 'rejects the large payload' do
+            expect(middleware.call(env)).to eq(
+              [400, { "Content-Type" => "application/json" }, ['{"error":"JSON body too large"}']]
             )
           end
         end

@@ -50,7 +50,8 @@ RSpec.describe Tooling::DiffStatsExporter, feature_category: :tooling do
   before do
     stub_env(required_env)
 
-    allow(Open3).to receive(:capture2e).with("git", "fetch", "origin", "base123sha456", "--depth=1")
+    allow(Open3).to receive(:capture2e)
+      .with("git", "fetch", "origin", "base123sha456", "--depth=1", "--filter=blob:none")
       .and_return(["", instance_double(Process::Status, success?: true)])
 
     allow(Open3).to receive(:capture2e).with("git", "diff", "--numstat", "base123sha456..source123sha789")
@@ -167,7 +168,7 @@ RSpec.describe Tooling::DiffStatsExporter, feature_category: :tooling do
     end
 
     include_examples 'returns false on git failure', 'git fetch fails',
-      "git", "fetch", "origin", "base123sha456", "--depth=1"
+      "git", "fetch", "origin", "base123sha456", "--depth=1", "--filter=blob:none"
 
     include_examples 'returns false on git failure', 'git diff --numstat fails',
       "git", "diff", "--numstat", "base123sha456..source123sha789"
@@ -195,7 +196,8 @@ RSpec.describe Tooling::DiffStatsExporter, feature_category: :tooling do
           'CI_MERGE_REQUEST_SOURCE_BRANCH_SHA' => ''
         )
 
-        allow(Open3).to receive(:capture2e).with("git", "fetch", "origin", "base123sha456", "--depth=1")
+        allow(Open3).to receive(:capture2e)
+          .with("git", "fetch", "origin", "base123sha456", "--depth=1", "--filter=blob:none")
           .and_return(["", instance_double(Process::Status, success?: true)])
 
         allow(Open3).to receive(:capture2e).with("git", "diff", "--numstat", "base123sha456..abc123def456")

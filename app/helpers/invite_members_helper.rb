@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module InviteMembersHelper
-  include Gitlab::Utils::StrongMemoize
-
   def can_invite_members_for_project?(project)
     # Do not use the invite_member policy here due to structure of the view and how membership_locked?
     # is leveraged for inviting groups

@@ -9,6 +9,12 @@ module Gitlab
       CACHE_KEY = 'github-import/milestone-finder/%{project}/%{iid}'
       CACHE_OBJECT_NOT_FOUND = -1
 
+      # Separate from CACHE_KEY (a number -> GitLab id lookup rebuilt from project.milestones): this
+      # is a durable provenance marker RemoveDeletedMilestonesService relies on to tell a GitHub
+      # milestone apart from one GitLab created natively, so it must outlive a single sync pass.
+      SEEN_FROM_PROVIDER_CACHE_KEY = 'github-import/milestone-finder/seen-from-provider/%{project}/%{iid}'
+      SEEN_FROM_PROVIDER_TIMEOUT = Gitlab::Cache::Import::Caching::LONGER_TIMEOUT
+
       # project - An instance of `Project`
       def initialize(project)
         @project = project
@@ -48,6 +54,22 @@ module Gitlab
 
       def cache_key_for(iid)
         format(CACHE_KEY, project: project.id, iid: iid)
+      end
+
+      # Records that GitHub has reported this milestone number, so a later pass can tell a
+      # GitHub-known milestone apart from one created natively in GitLab.
+      def mark_seen_from_provider!(iid)
+        Gitlab::Cache::Import::Caching.write(
+          seen_from_provider_cache_key_for(iid), 1, timeout: SEEN_FROM_PROVIDER_TIMEOUT
+        )
+      end
+
+      def seen_from_provider?(iid)
+        Gitlab::Cache::Import::Caching.read(seen_from_provider_cache_key_for(iid), refresh: false).present?
+      end
+
+      def seen_from_provider_cache_key_for(iid)
+        format(SEEN_FROM_PROVIDER_CACHE_KEY, project: project.id, iid: iid)
       end
     end
   end

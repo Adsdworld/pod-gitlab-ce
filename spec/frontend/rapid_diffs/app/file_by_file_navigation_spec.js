@@ -21,9 +21,10 @@ describe('FileByFileNavigation', () => {
 
   const createComponent = ({ singleFileMode = true, currentFileIndex = 0 } = {}) => {
     pinia = createTestingPinia();
-    useDiffsView().$patch({ singleFileMode, currentFileIndex });
+    const { old: oldPath, new: newPath } = files[currentFileIndex].filePaths;
+    useDiffsView().$patch({ singleFileMode, currentFile: { oldPath, newPath } });
     useFileBrowser().tree = files;
-    wrapper = shallowMountExtended(FileByFileNavigation, { pinia });
+    wrapper = shallowMountExtended(FileByFileNavigation, { global: { plugins: [pinia] } });
   };
 
   const findPagination = () => wrapper.findComponent(GlKeysetPagination);
@@ -41,9 +42,9 @@ describe('FileByFileNavigation', () => {
 
   it('does not render when there is only one file', () => {
     pinia = createTestingPinia();
-    useDiffsView().$patch({ singleFileMode: true, currentFileIndex: 0 });
+    useDiffsView().$patch({ singleFileMode: true });
     useFileBrowser().tree = [files[0]];
-    wrapper = shallowMountExtended(FileByFileNavigation, { pinia });
+    wrapper = shallowMountExtended(FileByFileNavigation, { global: { plugins: [pinia] } });
     expect(findNavigation().exists()).toBe(false);
   });
 

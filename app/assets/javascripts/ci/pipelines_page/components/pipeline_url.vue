@@ -1,8 +1,10 @@
 <script>
 import { GlIcon, GlLink, GlTooltipDirective } from '@gitlab/ui';
+import { getIdFromGraphQLId } from '~/graphql_shared/utils';
+import { projectCommitsPath } from '~/lib/utils/path_helpers/repository';
+import { encodeUrlHash } from '~/lib/utils/url_utility';
 import { __ } from '~/locale';
 import Tracking from '~/tracking';
-import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import TooltipOnTruncateDirective from '~/vue_shared/directives/tooltip_on_truncate';
 import UserAvatarLink from '~/vue_shared/components/user_avatar/user_avatar_link.vue';
 import { ICONS, PIPELINE_ID_KEY, PIPELINE_IID_KEY, TRACKING_CATEGORIES } from '~/ci/constants';
@@ -39,58 +41,47 @@ export default {
   },
   computed: {
     mergeRequestRef() {
-      return this.pipeline?.merge_request || this.pipeline?.mergeRequest;
-    },
-    commitRef() {
-      return this.pipeline?.ref;
+      return this.pipeline?.mergeRequest;
     },
     commitTag() {
-      return this.commitRef?.tag || this.pipeline?.type === 'tag';
+      return this.pipeline?.type === 'tag';
     },
     commitUrl() {
-      return (
-        this.pipeline?.commit?.commit_path ||
-        this.pipeline?.commit?.webPath ||
-        this.pipeline?.commitPath
-      );
+      return this.pipeline?.commit?.webPath || this.pipeline?.commitPath;
     },
     commitShortSha() {
-      return this.pipeline?.commit?.short_id || this.pipeline?.commit?.shortId;
+      return this.pipeline?.commit?.shortId;
     },
     popoverTargetId() {
       return `pipeline-commit-popover-${this.commitShortSha}`;
     },
     refUrl() {
-      return this.commitRef?.ref_url || this.commitRef?.path || `commits/${this.pipeline?.ref}`;
+      const ref = this.pipeline?.ref;
+      const projectPath = this.pipeline?.project?.fullPath;
+
+      if (ref && projectPath) {
+        return encodeUrlHash(projectCommitsPath(projectPath, ref));
+      }
+
+      return `commits/${ref}`;
     },
     commitAuthor() {
-      const pipelineCommit = this.pipeline?.commit;
-      const pipelineCommitAuthor = pipelineCommit?.author;
+      const pipelineCommitAuthor = this.pipeline?.commit?.author;
 
-      // 1. The author is a GitLab user with an avatar
-      if (pipelineCommitAuthor?.avatar_url || pipelineCommitAuthor?.avatarUrl) {
-        return pipelineCommitAuthor;
-      }
-
-      // 2. The author is a GitLab user without an avatar; REST provides a Gravatar for the commit email
+      // The author is a GitLab user
       if (pipelineCommitAuthor) {
-        if (!pipelineCommit.author_gravatar_url) {
-          return null;
-        }
-
-        return { ...pipelineCommitAuthor, avatar_url: pipelineCommit.author_gravatar_url };
+        return pipelineCommitAuthor.avatarUrl ? pipelineCommitAuthor : null;
       }
 
-      // 3. The author is not a GitLab user, or `commit` is not readable: use the commit's author fields
-      const name = pipelineCommit?.author_name || this.pipeline?.commitAuthorName;
+      // The author is not a GitLab user, or `commit` is not readable: use the commit's author fields
+      const name = this.pipeline?.commitAuthorName;
 
       if (!name) {
         return null;
       }
 
       return {
-        avatar_url: pipelineCommit?.author_gravatar_url || this.pipeline?.commitAuthorGravatar,
-        path: pipelineCommit?.author_email && `mailto:${pipelineCommit.author_email}`,
+        avatarUrl: this.pipeline?.commitAuthorGravatar,
         username: name,
         name,
       };
@@ -125,12 +116,12 @@ export default {
       return this.pipeline?.name || '';
     },
     pipelineSecondaryLink() {
-      const pipelineSchedule = this.pipeline?.pipelineSchedule || this.pipeline?.pipeline_schedule;
+      const pipelineSchedule = this.pipeline?.pipelineSchedule;
 
       if (pipelineSchedule) {
         return {
           text: pipelineSchedule.description,
-          href: pipelineSchedule.editPath || pipelineSchedule.path,
+          href: pipelineSchedule.editPath,
         };
       }
 
@@ -199,7 +190,7 @@ export default {
         />
         <gl-link
           v-if="mergeRequestRef"
-          :href="mergeRequestRef.path || mergeRequestRef.webPath"
+          :href="mergeRequestRef.webPath"
           class="gl-font-monospace gl-text-sm gl-text-subtle hover:gl-text-subtle"
           data-testid="merge-request-ref"
           @click="trackClick('click_mr_ref')"
@@ -211,7 +202,7 @@ export default {
           class="gl-font-monospace gl-text-sm gl-text-subtle hover:gl-text-subtle"
           data-testid="commit-ref-name"
           @click="trackClick('click_commit_name')"
-          >{{ commitRef.name || pipeline.ref }}</gl-link
+          >{{ pipeline.ref }}</gl-link
         >
       </div>
 
@@ -243,8 +234,8 @@ export default {
 
       <user-avatar-link
         v-if="commitAuthor"
-        :link-href="commitAuthor.path || commitAuthor.webPath"
-        :img-src="commitAuthor.avatar_url || commitAuthor.avatarUrl"
+        :link-href="commitAuthor.webPath"
+        :img-src="commitAuthor.avatarUrl"
         :img-size="16"
         :img-alt="commitAuthor.name"
         :tooltip-text="commitAuthor.name"

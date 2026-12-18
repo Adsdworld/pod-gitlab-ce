@@ -3,7 +3,7 @@
 RSpec.shared_examples 'shared super sidebar context' do
   it 'returns sidebar values for logged-in users and logged-out users', :use_clean_rails_memory_store_caching do
     expect(subject).to include({
-      current_menu_items: nil,
+      current_menu_items: [],
       current_context_header: nil,
       support_path: helper.support_url,
       display_whats_new: helper.display_whats_new?,

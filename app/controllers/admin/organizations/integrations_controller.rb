@@ -18,15 +18,6 @@ module Admin
           .sort_by { |integration| integration.title.downcase }
       end
 
-      # Integrations::Actions#reset assumes the integration exists, which isn't the case for
-      # instance-only integrations.
-      override :reset
-      def reset
-        return render_404 unless integration
-
-        super
-      end
-
       private
 
       def authorize_update_integration!
@@ -41,8 +32,6 @@ module Admin
         ::Current.organization
       end
 
-      # Instance-only integrations (for example Beyond Identity) are still read from the
-      # first instance-level row by other code, so they can't be managed per organization yet.
       def instance_only_integration?(name)
         name.in?(Integration.instance_specific_integration_names)
       end

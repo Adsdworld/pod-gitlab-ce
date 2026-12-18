@@ -60,7 +60,7 @@ export default {
     <template #cell(creator)="{ item: { creator } }">
       <gl-avatar-link
         v-if="creator"
-        :href="creator.webUrl"
+        :href="creator.webPath"
         :title="creator.name"
         class="js-user-link !gl-text-subtle"
       >

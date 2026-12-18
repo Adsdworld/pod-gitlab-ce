@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Duo workflows
 ---
@@ -29,6 +29,8 @@ title: Duo workflows
 - `model` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/542) in GitLab 19.6.
 - `idle` status [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/573) in GitLab 19.6.
 - Feature flag `dap_impact_v1` [enabled by default](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268734) in GitLab 19.6.
+- `organization` scope [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/585) in GitLab 19.7.
+- `workforceUnit` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/592) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `workforce_unit_filter`. Disabled by default.
 
 {{< /history >}}
 
@@ -51,9 +53,9 @@ credits they used.
 |-----------|-------------|
 | `project` | Query GitLab Duo Agent Platform flows in a specific project. |
 | `group`   | Query GitLab Duo Agent Platform flows across all projects in a group, including subgroups. |
+| `organization` | Query GitLab Duo Agent Platform flows across an [organization](_index.md#organization). |
 
-To aggregate GitLab Duo workflows across multiple groups or projects, use a list with the `in` operator.
-For more information, see [multiple groups and projects](_index.md#multiple-groups-and-projects).
+To aggregate GitLab Duo workflows across [multiple groups and projects](_index.md#multiple-groups-and-projects), use a list with the `in` operator.
 
 ## Query filters
 
@@ -69,6 +71,7 @@ Use these fields in the `query` parameter to filter your results.
 | [Model](#model)                     | `model`                                       | `=`, `!=`, `in`, `not in` |
 | [Status](#status)                   | `status`                                      | `=`, `!=`, `in`, `not in` |
 | [User](#user)                       | `user`                                        | `=`, `!=`, `in`, `not in` |
+| [Workforce unit](#workforce-unit)   | `workforceUnit`                               | `=`, `in`                 |
 
 ### Active days
 
@@ -77,7 +80,7 @@ selected period. `activeDays = 1` matches users who were active on exactly one d
 
 **Allowed value types**: `Number`
 
-**Notes**:
+**Additional details**:
 
 - The count covers the whole selected period, per user.
 - You can combine two range operators for a window, for example
@@ -94,7 +97,7 @@ Use multiple `created` conditions to define a specified time period.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months), or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, GLQL considers the time range from 00:00 to 23:59 in the user's time zone.
 
@@ -107,7 +110,7 @@ Use multiple `created` conditions to define a specified time period.
 - `Enum`, one of `job_failed`, `no_status_reported`, `no_activity`, `workload_not_created`, `api_reported`, `preconditions_not_met`, `compute_minutes_used_up`, `could_not_prepare_session`, `start_failed`, `token_rejected`, or `tool_rules_unavailable`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - `no_activity` is the stuck-session cleanup, `no_status_reported` means the CI workload
   ended without a terminal status, `job_failed` is a CI job that did not succeed,
@@ -135,7 +138,7 @@ selected period. `flowTypesUsed >= 2` matches users who used two or more flow ty
 
 **Allowed value types**: `Number`
 
-**Notes**:
+**Additional details**:
 
 - The count covers the whole selected period, per user.
 - The same combination rule applies: use two range operators for a window, but not `=` with
@@ -151,7 +154,7 @@ For example, `claude-sonnet-4-5`.
 - `String`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - Use the model identifier that the flow reported, not the catalog name that the `model` dimension displays.
 - Flows with no model attribution have an empty identifier. Use `model != ""` to exclude them.
@@ -166,7 +169,7 @@ For example, `claude-sonnet-4-5`.
   `input_required`, `plan_approval_required`, `tool_call_approval_required`, or `idle`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - The three `*_required` statuses are flows waiting on the user, and are distinct from `paused`.
 - `idle` flows have finished their turn and accept a next message.
@@ -183,6 +186,37 @@ For example, `claude-sonnet-4-5`.
 
 > [!note]
 > Support for username filtering is being tracked in [issue 599750](https://gitlab.com/gitlab-org/gitlab/-/work_items/599750).
+
+### Workforce unit
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+> [!flag]
+> The availability of the `workforceUnit` filter is controlled by a feature flag.
+> For more information, see the history.
+> This filter is available for testing, but not ready for production use.
+
+**Description**: Filter results to the members of workforce units and their descendant units.
+
+**Allowed value types**:
+
+- `String` (a workforce unit global ID, for example `"gid://gitlab/Workforce::Unit/1"`)
+- `List` (use the `in` operator for multiple workforce unit global IDs)
+
+**Additional details**:
+
+- Workforce units are imported by the [Workday integration](../../../api/group_integrations.md#workday).
+  To find the global ID of a unit, use the GraphQL [`workforceHierarchies`](../../../api/graphql/reference/queries.md#workforcehierarchies) query.
+- Scope the query to a group, an organization, or a list of groups and projects with `in`.
+  A query scoped to a single project with `project =` returns an error.
+- A query can use `workforceUnit` only once.
+- The selected units and their descendant units can include at most 1,000 users.
+  A larger selection returns an error.
 
 ## Dimensions
 
@@ -242,11 +276,14 @@ For example, `claude-sonnet-4-5`.
 > [custom role](../../custom_roles/abilities.md) with the `read_agent_artifacts` permission.
 > For other users, these metrics are empty.
 
-**Notes**:
+**Additional details**:
 
 - The `returningUsersCount`, `joinedUsersCount`, `churnedUsersCount`, and `previousPeriodUsersCount`
   metrics compare each `created` bucket with the preceding one, so they are only valid when the
   `created` dimension is also selected. A `created` filter alone is not enough.
+  The preceding bucket is the latest earlier bucket that has flows, so empty buckets are skipped.
+  The query's filters apply to both buckets, and each combination of the other selected dimensions
+  is compared separately.
 - The `mergedMrCount`, `closedMrCount`, and `openMrCount` metrics count merge requests a flow created that
   were later merged, closed without merging, or are still open. They can lag behind the current state of
   those merge requests, so a merge request merged recently can still be counted as open.
@@ -406,5 +443,19 @@ information, see [analytics mode sorting](../_index.md#sorting).
   mode: analytics
   query: type = DuoWorkflow and group = "gitlab-org" and created > -30d
   metrics: totalCount as "Flows", usersCount as "Users", projectsCount as "Projects", creditsUsedQuantile(0.5) as "Median credits"
+  ```
+  ````
+
+- Flows by flow type across an organization:
+
+  ````yaml
+  ```glql
+  title: "Duo workflows by flow type across an organization (last 30 days)"
+  display: table
+  mode: analytics
+  query: type = DuoWorkflow and organization = "gid://gitlab/Organizations::Organization/1" and created > -30d
+  dimensions: flowType as "Flow"
+  metrics: totalCount as "Flows", usersCount as "Users", creditsUsedSum as "Credits"
+  sort: totalCount desc
   ```
   ````

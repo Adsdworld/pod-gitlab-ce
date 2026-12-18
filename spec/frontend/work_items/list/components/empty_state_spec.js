@@ -1,4 +1,5 @@
 import { GlEmptyState } from '@gitlab/ui';
+import { mockTracking } from 'helpers/tracking_helper';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import EmptyState from '~/work_items/list/components/empty_state.vue';
 import { isLoggedIn } from '~/lib/utils/common_utils';
@@ -53,12 +54,53 @@ describe('EmptyState component', () => {
         );
       });
 
+      describe('when the group has no epics and no projects', () => {
+        describe('when the user can create projects', () => {
+          beforeEach(() => {
+            mountComponent({
+              props: { hasProjects: false, hasEpicsFeature: false },
+              provide: { canCreateProjects: true },
+            });
+          });
+
+          it('renders a title explaining a project is needed first', () => {
+            expect(findGlEmptyState().props('title')).toBe(
+              'To create a work item, first create a project',
+            );
+            expect(findGlEmptyState().props('description')).toBe(
+              'Use work items (also known as tickets or stories on other platforms) to collaborate on ideas, solve problems, and plan your project.',
+            );
+          });
+        });
+
+        describe('when the user cannot create projects', () => {
+          beforeEach(() => {
+            mountComponent({
+              props: { hasProjects: false, hasEpicsFeature: false },
+              provide: { canCreateProjects: false },
+            });
+          });
+
+          it('renders the default title', () => {
+            expect(findGlEmptyState().props('title')).toBe(
+              'Track bugs, plan features, and organize your efforts with work items',
+            );
+          });
+        });
+      });
+
       describe('when the group has epics and no projects', () => {
         beforeEach(() => {
           mountComponent({
             props: { hasProjects: false, hasEpicsFeature: true },
             provide: { canCreateProjects: true },
           });
+        });
+
+        it('renders the default title', () => {
+          expect(findGlEmptyState().props('title')).toBe(
+            'Track bugs, plan features, and organize your efforts with work items',
+          );
         });
 
         it('renders a description about epics', () => {
@@ -150,6 +192,29 @@ describe('EmptyState component', () => {
 
       it('renders Jira integration docs link', () => {
         expect(findJiraDocsLink().attributes('href')).toBe('/help/integration/jira/_index');
+      });
+
+      describe('when the Jira docs link is clicked', () => {
+        it('does not track the click on a group', async () => {
+          const trackingSpy = mockTracking(undefined, wrapper.element, jest.spyOn);
+
+          await findJiraDocsLink().trigger('click');
+
+          expect(trackingSpy).not.toHaveBeenCalled();
+        });
+
+        it('tracks the click on a project', async () => {
+          mountComponent({ provide: { isGroup: false } });
+          const trackingSpy = mockTracking(undefined, wrapper.element, jest.spyOn);
+
+          await findJiraDocsLink().trigger('click');
+
+          expect(trackingSpy).toHaveBeenCalledWith(
+            undefined,
+            'click_jira_int_project_issues_empty_list_page',
+            { label: 'jira_int_project_issues_empty_list' },
+          );
+        });
       });
     });
   });

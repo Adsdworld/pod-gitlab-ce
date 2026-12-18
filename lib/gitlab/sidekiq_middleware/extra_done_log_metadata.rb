@@ -16,9 +16,7 @@ module Gitlab
         # done statement. As such the only way to do this is to pass the data
         # up in the `job` object. Since `job` is just a Hash we can add this
         # extra metadata there.
-        if worker.respond_to?(:logging_extras)
-          job.merge!(worker.logging_extras)
-        end
+        job.merge!(worker.logging_extras) if worker.respond_to?(:logging_extras)
       end
     end
   end

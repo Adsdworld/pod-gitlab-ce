@@ -90,8 +90,8 @@ If a newer version of Node.js is required, you must update Node.js:
 1. For instructions on updating to newer versions of Node.js, see
    [Node.js download instructions](https://nodejs.org/en/download).
 
-GitLab also requires Yarn `>= v1.10.0` to manage JavaScript dependencies. For more information, see the
-[Yarn website](https://classic.yarnpkg.com/en/docs/install).
+GitLab 19.7 and later require Yarn 4 to manage JavaScript dependencies. GitLab 19.6 and earlier
+require Yarn 1.22. For more information, see the [Yarn website](https://yarnpkg.com/getting-started/install).
 
 ### Update Go
 
@@ -311,7 +311,7 @@ To install libraries and run migrations:
    sudo -u git -H bundle exec rake db:migrate RAILS_ENV=production
 
    # Update node dependencies and recompile assets
-   sudo -u git -H bundle exec rake yarn:install gitlab:assets:clean gitlab:assets:compile RAILS_ENV=production NODE_ENV=production NODE_OPTIONS="--max_old_space_size=4096"
+   sudo -u git -H bundle exec rake yarn:install gitlab:assets:clean gitlab:assets:compile RAILS_ENV=production NODE_ENV=production
 
    # Clean up cache
    sudo -u git -H bundle exec rake cache:clear RAILS_ENV=production

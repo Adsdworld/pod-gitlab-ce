@@ -140,7 +140,7 @@ describe('SidebarDropdownWidget', () => {
                 __typename: 'Milestone',
                 id: null,
                 title: null,
-                webUrl: null,
+                webPath: null,
                 dueDate: null,
                 expired: false,
                 ...issuable.attribute,
@@ -202,7 +202,7 @@ describe('SidebarDropdownWidget', () => {
           attribute: {
             id: 'gid://gitlab/Milestone/1',
             title: 'title',
-            webUrl: 'webUrl',
+            webPath: '/groups/gitlab-org/-/milestones/1',
             dueDate: '2021-09-09',
           },
         },
@@ -213,8 +213,8 @@ describe('SidebarDropdownWidget', () => {
       expect(findSelectedAttribute().text()).toBe('title');
     });
 
-    it('links to the current attribute', () => {
-      expect(findGlLink().attributes().href).toBe('webUrl');
+    it('links to the current attribute path', () => {
+      expect(findGlLink().attributes().href).toBe('/groups/gitlab-org/-/milestones/1');
     });
 
     it('does not show a loading spinner next to the heading', () => {

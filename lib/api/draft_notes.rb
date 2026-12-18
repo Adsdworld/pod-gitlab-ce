@@ -43,9 +43,29 @@ module API
           .execute(draft: get_draft_note(params: params))
       end
 
+      # @note An explicit `ids` list, even an empty one, selects only those drafts.
+      # @param params [Hash]
+      # @return [ActiveRecord::Relation<DraftNote>]
+      def selected_draft_notes(params:)
+        drafts = load_draft_notes(params: params)
+        params[:ids].nil? ? drafts : drafts.id_in(params[:ids])
+      end
+
+      def submit_review(params:)
+        ::MergeRequests::SubmitReviewService.new(
+          project: user_project,
+          current_user: current_user,
+          params: {
+            reviewer_state: params[:reviewer_state],
+            clear_requested_changes: true,
+            publish_params: { scope_validator: scope_validator, ids: params[:ids] }
+          }
+        ).execute(merge_request(params: params))
+      end
+
       def publish_draft_notes(params:)
         ::DraftNotes::PublishService
-          .new(merge_request(params: params), current_user, scope_validator: scope_validator)
+          .new(merge_request(params: params), current_user, scope_validator: scope_validator, ids: params[:ids])
           .execute
       end
 
@@ -303,8 +323,8 @@ module API
       end
 
       desc 'Publish all pending draft notes' do
-        detail 'Publishes all pending draft notes for the current user on the specified merge request. ' \
-          'Optionally sets the reviewer state and posts a summary note.'
+        detail 'Publishes all pending draft notes for the current user on the specified merge request, ' \
+          'or only the ones in `ids`. Optionally sets the reviewer state and posts a summary note.'
         success code: 204
         failure [
           { code: 401, message: 'Unauthorized' },
@@ -322,13 +342,16 @@ module API
         optional :note, type: String, desc: 'Text of the summary note to add to the merge request.'
         optional :internal, type: Boolean, desc: 'If `true`, the summary note is internal.',
           default: false
+        optional :ids, type: Array[Integer],
+          desc: 'IDs of the draft notes to publish. If omitted, publishes all pending draft notes. ' \
+            'If empty, publishes none.'
       end
       route_setting :authorization, permissions: :publish_merge_request_draft_note, boundary_type: :project
       post(
         ":id/merge_requests/:merge_request_iid/draft_notes/bulk_publish",
         feature_category: :code_review_workflow) do
         summary_note_count = params[:note].present? ? 1 : 0
-        check_notes_create_rate_limit!(cost: load_draft_notes(params: params).count + summary_note_count)
+        check_notes_create_rate_limit!(cost: selected_draft_notes(params: params).count + summary_note_count)
 
         if params[:note].present?
           ::QuickActions::InterpretService
@@ -336,7 +359,8 @@ module API
             .check_quick_actions!(params[:note], merge_request(params: params))
         end
 
-        result = publish_draft_notes(params: params)
+        ordered_decision = Feature.enabled?(:ordered_review_decisions, user_project)
+        result = ordered_decision ? submit_review(params: params) : publish_draft_notes(params: params)
 
         render_api_error!(result[:message], :internal_server_error) unless result[:status] == :success
 
@@ -365,13 +389,16 @@ module API
           # (only `approved` does, via UpdateReviewerStateService), so a clean re-review would
           # leave the merge request blocked. Clear the caller's own requested changes here so a
           # `reviewed` re-review can unblock without recording a formal approval. No-op in CE.
-          clear_requested_changes_on_review(mr) if params[:reviewer_state] == 'reviewed'
+          unless ordered_decision
+            clear_requested_changes_on_review(mr) if params[:reviewer_state] == 'reviewed'
 
-          result = ::MergeRequests::UpdateReviewerStateService
-            .new(project: user_project, current_user: current_user, fall_back_to_reviewed: true)
-            .execute(mr, params[:reviewer_state])
+            result = ::MergeRequests::UpdateReviewerStateService
+              .new(project: user_project, current_user: current_user, fall_back_to_reviewed: true)
+              .execute(mr, params[:reviewer_state])
+          end
 
-          update_composite_identity_reviewer_state(mr, result[:state] || params[:reviewer_state])
+          applied_state = ordered_decision ? result.dig(:decision, :state) : result[:state]
+          update_composite_identity_reviewer_state(mr, applied_state || params[:reviewer_state])
         end
 
         status 204

@@ -3,18 +3,25 @@
 module IssueEmailParticipants
   class CreateService < BaseService
     include Gitlab::Utils::StrongMemoize
+    include ServiceDesk::ExternalParticipantsRestriction
 
     MAX_NUMBER_OF_RECORDS = 10
 
     def execute
       return error_underprivileged unless user_privileged?
+      return error_service_desk_disabled unless ::ServiceDesk.enabled?(project)
+
+      restriction_error = external_participants_error
+      return restriction_error if restriction_error
+
       return error_no_participants_added unless emails.present?
 
-      added_emails = add_participants(deduplicate_and_limit_emails)
+      added_emails = add_participants(emails_within_limit)
 
       if added_emails.any?
-        message = add_system_note(added_emails)
-        ServiceResponse.success(message: message.upcase_first << ".")
+        success(added_emails)
+      elsif limited_emails.any?
+        error_participant_limit_reached
       else
         error_no_participants_added
       end
@@ -22,52 +29,76 @@ module IssueEmailParticipants
 
     private
 
+    def add_participants(emails_to_add)
+      return [] if emails_to_add.empty?
+
+      # Charged with the emails we're about to add, so emails that are invalid,
+      # over the ticket's slots, or over the daily cap don't use budget. A failed
+      # create below still overcounts by one and leaves its slot unused (rare).
+      rate_limited = rate_limiter.rate_limit_batch!(emails_to_add.size)
+      added_participants = emails_to_add.map { |email| target.issue_email_participants.create(email: email) }
+        .select(&:persisted?)
+
+      if rate_limited
+        rate_limiter.post_suppression_notice(target) if added_participants.any?
+      else
+        added_participants.each { |participant| notify(participant) }
+      end
+
+      added_participants.map(&:email)
+    end
+
+    def emails_within_limit
+      emails_by_limit.first
+    end
+
+    def limited_emails
+      emails_by_limit.last
+    end
+
+    # @note Each check counts the email against the namespace's daily cap, so the
+    #   candidates are split only once.
+    # @return [Array(Array<String>, Array<String>)] emails within the cap, then emails over it
+    def emails_by_limit
+      candidate_emails.partition { |email| participant_limiter.allow?(email) }
+    end
+    strong_memoize_attr :emails_by_limit
+
+    # @note Checks only the format: deduplication already removed emails on the
+    #   ticket, and creating the participant still enforces uniqueness.
+    # @return [Array<String>] valid new emails that fit in the ticket's remaining slots
+    def candidate_emails
+      valid_emails = deduplicate_and_limit_emails.select { |email| IssueEmailParticipant.valid_email?(email) }
+
+      log_above_limit_count(valid_emails.size - free_slots) if valid_emails.size > free_slots
+
+      valid_emails.first(free_slots)
+    end
+
     def deduplicate_and_limit_emails
       # Compare downcase versions, but use the original email
-      emails.index_by { |email| [email.downcase, email] }.excluding(*existing_emails).each_value
+      emails.uniq(&:downcase).reject { |email| existing_emails.include?(email.downcase) }
         .first(MAX_NUMBER_OF_EMAILS)
     end
 
-    def add_participants(emails_to_add)
-      existing_emails_count = existing_emails.size
-      added_emails = []
+    def free_slots
+      [MAX_NUMBER_OF_RECORDS - existing_emails.size, 0].max
+    end
 
-      # Charge the limiter with the number of records that can actually be
-      # created under MAX_NUMBER_OF_RECORDS, not emails_to_add.size, so a
-      # request adding more addresses than remaining slots doesn't
-      # over-consume budget. A create failure inside the loop below can
-      # still overcount by one record (rare, errs toward over-throttling).
-      creatable_count = [emails_to_add.size, MAX_NUMBER_OF_RECORDS - existing_emails_count].min
-      rate_limited = rate_limiter.rate_limit_batch!(creatable_count) if creatable_count > 0
-
-      emails_to_add.each do |email|
-        if existing_emails_count >= MAX_NUMBER_OF_RECORDS
-          log_above_limit_count(emails_to_add.size - added_emails.size)
-
-          break
-        end
-
-        new_participant = target.issue_email_participants.create(email: email)
-        next unless new_participant.persisted?
-
-        added_emails << email
-        existing_emails_count += 1
-
-        next if rate_limited
-
-        Notify.service_desk_new_participant_email(target.id, new_participant).deliver_later
-        Gitlab::Metrics::BackgroundTransaction.current&.add_event(:service_desk_new_participant_email)
-      end
-
-      rate_limiter.post_suppression_notice(target) if rate_limited && added_emails.any?
-
-      added_emails
+    def notify(participant)
+      Notify.service_desk_new_participant_email(target.id, participant).deliver_later
+      Gitlab::Metrics::BackgroundTransaction.current&.add_event(:service_desk_new_participant_email)
     end
 
     def rate_limiter
       ::ServiceDesk::EmailRateLimiter.new(project)
     end
     strong_memoize_attr :rate_limiter
+
+    def participant_limiter
+      ::ServiceDesk::ExternalParticipantLimiter.new(project)
+    end
+    strong_memoize_attr :participant_limiter
 
     def existing_emails
       target.email_participants_emails_downcase
@@ -80,8 +111,35 @@ module IssueEmailParticipants
       end
     end
 
+    def success(added_emails)
+      message = add_system_note(added_emails).upcase_first << "."
+      message << " " << participant_limit_message if limited_emails.any?
+
+      ServiceResponse.success(message: message, payload: { limited_emails: limited_emails })
+    end
+
+    def error_participant_limit_reached
+      ServiceResponse.error(
+        message: participant_limit_message,
+        reason: :participant_limit_reached,
+        payload: { limited_emails: limited_emails }
+      )
+    end
+
+    def participant_limit_message
+      format(
+        _("Couldn't add %{emails} because the namespace reached its daily limit for new email participants. " \
+          "Try again later."),
+        emails: limited_emails.to_sentence
+      )
+    end
+
     def system_note_text
       _("added %{emails}")
+    end
+
+    def error_service_desk_disabled
+      error(s_("ServiceDesk|Cannot add email participants because Service Desk is disabled."))
     end
 
     def error_no_participants_added

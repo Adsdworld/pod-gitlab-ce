@@ -8,9 +8,6 @@ export default {
   name: 'WizardStepper',
   components: { GlIcon },
   mixins: [glListenersMixin],
-  i18n: {
-    defaultErrorMessage: s__('WizardStepper|Step has validation errors'),
-  },
   props: {
     steps: {
       type: Array,
@@ -59,7 +56,7 @@ export default {
       return `${this.uniqueIdPrefix}-error-${step.id}`;
     },
     errorMessageText(step) {
-      return step.errorMessage || this.$options.i18n.defaultErrorMessage;
+      return step.errorMessage || s__('WizardStepper|Step has validation errors');
     },
     labelClasses(step) {
       if (this.isError(step)) return ['gl-text-status-danger'];

@@ -12,7 +12,7 @@ describe('spec/helpers/fake_date', () => {
       expect(new FakeDate()).toMatchInlineSnapshot(`2020-07-06T00:00:00.000Z`);
     });
 
-    it('should use default args when called as a function', () => {
+    it('should use default args for a plain function call', () => {
       expect(FakeDate()).toMatchInlineSnapshot(
         `"Mon Jul 06 2020 00:00:00 GMT+0000 (Greenwich Mean Time)"`,
       );

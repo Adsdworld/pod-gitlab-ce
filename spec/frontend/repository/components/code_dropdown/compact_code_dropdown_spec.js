@@ -1,5 +1,5 @@
 import { GlDisclosureDropdown, GlDisclosureDropdownGroup } from '@gitlab/ui';
-import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import CompactCodeDropdown from '~/repository/components/code_dropdown/compact_code_dropdown.vue';
 import CodeDropdownCloneItem from '~/repository/components/code_dropdown/code_dropdown_clone_item.vue';
 import CodeDropdownDownloadItems from '~/repository/components/code_dropdown/code_dropdown_download_items.vue';
@@ -195,6 +195,32 @@ describe('Compact Code Dropdown component', () => {
         expect(findCodeDropdownCloneItems()).toHaveLength(1);
       });
 
+      it.each`
+        props                                              | index | copyButtonLabel
+        ${{}}                                              | ${0}  | ${'Copy SSH clone URL'}
+        ${{}}                                              | ${1}  | ${'Copy HTTP clone URL'}
+        ${{ httpUrl: httpsUrl }}                           | ${1}  | ${'Copy HTTPS clone URL'}
+        ${{ kerberosUrl: 'http://:@foo.bar/project.git' }} | ${2}  | ${'Copy KRB5 clone URL'}
+      `('names copy button $index "$copyButtonLabel"', ({ props, index, copyButtonLabel }) => {
+        createComponent(props);
+
+        expect(findCodeDropdownCloneItemAtIndex(index).props('copyButtonLabel')).toBe(
+          copyButtonLabel,
+        );
+      });
+
+      it('gives each clone URL field a unique input ID', () => {
+        createComponent({ kerberosUrl: 'http://:@foo.bar/project.git' });
+
+        const inputIds = findCodeDropdownCloneItems().wrappers.map((item) => item.props('inputId'));
+
+        expect(inputIds).toEqual([
+          'copy-ssh-url-input',
+          'copy-http-url-input',
+          'copy-kerberos-url-input',
+        ]);
+      });
+
       it('correctly calculates httpLabel for HTTPS protocol', () => {
         createComponent({ httpUrl: httpsUrl });
 
@@ -387,6 +413,65 @@ describe('Compact Code Dropdown component', () => {
       expect(findCodeDropdownIdeItemAtIndex(mockIdeItems.length).props('ideItem').text).toBe(
         'Tower',
       );
+    });
+  });
+
+  describe('keyboard navigation', () => {
+    const TABBABLE_SELECTOR = 'a[href], button, input, [tabindex]:not([tabindex="-1"])';
+
+    const accessibleName = (element) =>
+      (
+        element.getAttribute('aria-label') ||
+        element.labels?.[0]?.textContent ||
+        element.textContent
+      ).trim();
+
+    const getTabStops = () =>
+      Array.from(
+        wrapper.find('.gl-new-dropdown-contents').element.querySelectorAll(TABBABLE_SELECTOR),
+      ).filter((element) => element.getAttribute('tabindex') !== '-1');
+
+    beforeEach(() => {
+      wrapper = mountExtended(CompactCodeDropdown, {
+        propsData: { ...defaultPropsData, httpUrl: httpsUrl, gitpodUrl: undefined },
+      });
+    });
+
+    it('stops only on controls that act, each with a name that says what it does', () => {
+      expect(getTabStops().map((element) => accessibleName(element))).toEqual([
+        'Clone with SSH',
+        'Copy SSH clone URL',
+        'Clone with HTTPS',
+        'Copy HTTPS clone URL',
+        'Web IDE',
+        'SSH',
+        'HTTPS',
+        'SSH',
+        'HTTPS',
+        'Xcode',
+        'zip',
+        'tar.gz',
+        'tar.bz2',
+        'tar',
+      ]);
+    });
+
+    it('gives every focusable list item the content element to draw the focus ring on', () => {
+      // @gitlab/ui's new_dropdowns/dropdown_item.scss draws the ring on .gl-new-dropdown-item-content
+      getTabStops()
+        .filter((element) => element.tagName === 'LI')
+        .forEach((element) => {
+          expect(element.querySelector('.gl-new-dropdown-item-content')).not.toBeNull();
+        });
+    });
+
+    it('groups IDE protocol links under the IDE name', () => {
+      const groupNames = wrapper
+        .findAll('.gl-new-dropdown-contents [role="group"]')
+        .wrappers.map((group) => group.attributes('aria-label'))
+        .filter(Boolean);
+
+      expect(groupNames).toEqual(['Visual Studio Code', 'IntelliJ IDEA']);
     });
   });
 });

@@ -146,6 +146,12 @@ It will be resumed post migration in both source and the target cell.
 
 Since cell-local workers are created only from recurring cronjobs ([work_items/603423](https://gitlab.com/gitlab-org/gitlab/-/work_items/603423)), upcoming cronjobs will handle the unprocessed data in the target cell.
 
+`Database::DbKeyBaseReencryptionPlannerWorker` re-encrypts `db_key_base` columns and files.
+`Database::DbKeyBaseReencryptionCronWorker` starts it after a cell has seen a new rotation for 24 hours, and each cell keeps its own progress.
+Each table's verification passes start over from its first row, so they re-encrypt the rows of an organization moved into the cell before the table is done.
+The rows of an organization moved in after that stay on the old key, which still decrypts them, so the old key must stay until no row uses it.
+A table whose verification passes keep finding rows, or whose last pass only found rows the database rejects, ends `exhausted` and the planner logs `db_key_base_reencryption_verification_exhausted`, so the rotation stays incomplete until someone looks at it.
+
 #### Group transferring into an organization
 
 Org-specific background workers have to be handled while a group is [transferred](https://gitlab.com/groups/gitlab-org/-/work_items/19841) to an organization.
@@ -198,6 +204,41 @@ is logged. Operations in `finished` or `failed` status do not block new enqueues
 Background operation workers execute within Sidekiq. Jobs must be idempotent.
 Design your `perform` method so that re-processing the same rows produces
 the same outcome.
+
+### Record the outcome of an operation
+
+A worker partition is detached when a newer partition exists and none of its
+operations is queued, active, paused, or stopped. A newer partition is created
+about 14 days after the oldest operation of the current one, so an operation
+can be detached soon after it ends. To keep the outcome of an operation after
+its partition is detached, for example to ensure finished work is not enqueued
+again, define `.operation_completed` in the operation class:
+
+```ruby
+class MyOperation < BaseOperationWorker
+  def self.operation_completed(worker)
+    MyProgress.record(worker.table_name, worker.job_arguments, worker.status_name)
+  end
+end
+```
+
+The framework calls `.operation_completed` with the operation record each time
+the operation enters the `finished` or `failed` status from another status.
+An ended operation that runs again, for example after a retry from a console,
+calls the method again when it ends. The framework does not call the method
+for a rolled-back transition, or when an ended operation transitions to the
+same status.
+
+The framework calls the method after the commit, so an error in the method
+cannot roll back the status. The framework tracks the error and raises it only
+in development and test. If the method raises, or the process stops right
+after the commit, the framework does not call it again for that transition,
+so treat a missing outcome as work that is not done yet.
+
+Write the outcome to storage that is not partitioned with the operation, such
+as a table of its own, and keep the method fast and idempotent. `worker.jobs`
+returns only the jobs in attached partitions, so do not use the jobs to add up
+the rows of an operation that ran for longer than a partition.
 
 ### Throttling and isolation
 

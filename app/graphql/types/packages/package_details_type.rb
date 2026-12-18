@@ -75,9 +75,10 @@ module Types
       end
 
       def dependency_links
-        object.dependency_links.then do |links|
-          object.nuget? ? links.without_empty_nuget_dependencies : links
-        end
+        links = object.dependency_links
+        return links unless object.nuget?
+
+        links.without_empty_nuget_dependencies.preload_nuget_metadatum
       end
     end
   end

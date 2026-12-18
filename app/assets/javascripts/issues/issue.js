@@ -1,5 +1,4 @@
 import $ from 'jquery';
-import { joinPaths } from '~/lib/utils/url_utility';
 import { createAlert } from '~/alert';
 import { EVENT_ISSUABLE_VUE_APP_CHANGE } from '~/issuable/constants';
 import axios from '~/lib/utils/axios_utils';
@@ -9,10 +8,6 @@ import CreateMergeRequestDropdown from './create_merge_request_dropdown';
 
 export default class Issue {
   constructor() {
-    if ($('.js-alert-moved-from-service-desk-warning').length) {
-      Issue.initIssueMovedFromServiceDeskDismissHandler();
-    }
-
     if (document.querySelector('#related-branches')) {
       Issue.initRelatedBranches();
     }
@@ -69,27 +64,6 @@ export default class Issue {
         message: issueFailMessage,
       });
     }
-  }
-
-  static initIssueMovedFromServiceDeskDismissHandler() {
-    const alertMovedFromServiceDeskWarning = $('.js-alert-moved-from-service-desk-warning');
-
-    const trimmedPathname = window.location.pathname.slice(1);
-    const alertMovedFromServiceDeskDismissedKey = joinPaths(
-      trimmedPathname,
-      'alert-issue-moved-from-service-desk-dismissed',
-    );
-
-    if (!localStorage.getItem(alertMovedFromServiceDeskDismissedKey)) {
-      alertMovedFromServiceDeskWarning.show();
-    }
-
-    alertMovedFromServiceDeskWarning.on('click', '.js-close', (e) => {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      alertMovedFromServiceDeskWarning.remove();
-      localStorage.setItem(alertMovedFromServiceDeskDismissedKey, true);
-    });
   }
 
   static initRelatedBranches() {

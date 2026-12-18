@@ -1,6 +1,6 @@
 ---
 name: resume_duo_workflow
-description: Grants the ability to resume duo workflows that are awaiting user input
+description: Grants the ability to continue duo workflows that are awaiting user input or idle
 boundaries:
   - user
 available_for:

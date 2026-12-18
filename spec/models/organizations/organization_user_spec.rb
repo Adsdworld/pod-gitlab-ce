@@ -99,6 +99,8 @@ RSpec.describe Organizations::OrganizationUser, feature_category: :organization 
       end
 
       context 'when the user is not loaded' do
+        subject(:organization_user) { create(:organization_user, :without_common_organization, user: user) }
+
         it 'does not block the destroy' do
           organization_user.user = nil
 
@@ -175,6 +177,107 @@ RSpec.describe Organizations::OrganizationUser, feature_category: :organization 
       it { is_expected.to include(active_organization_user).and exclude(inactive_organization_user) }
     end
 
+    describe '.with_matching_users' do
+      let_it_be(:organization) { create(:organization) }
+      let_it_be(:matching_users) { create_list(:user, 2, organizations: [], name: 'Ann Matching') }
+      let_it_be(:outside_user) { create(:user, organizations: [], name: 'Cid Matching') }
+      let_it_be(:matching_organization_users) do
+        matching_users.map { |user| create(:organization_user, organization: organization, user: user) }
+      end
+
+      let(:users) { User.search('matching', use_minimum_char_limit: true).without_order }
+      let(:limit) { 10 }
+
+      before_all do
+        create(:organization_user, organization: organization)
+        create(:organization_user, user: outside_user)
+      end
+
+      subject(:scope) { described_class.in_organization(organization).with_matching_users(users, limit: limit) }
+
+      it { is_expected.to match_array(matching_organization_users) }
+
+      it 'does not order, so a large organization can start from the users trigram indexes' do
+        expect(scope.to_sql).not_to include('ORDER BY')
+      end
+
+      context 'when more members match than the limit' do
+        let(:limit) { 1 }
+
+        it { is_expected.to have_attributes(size: 1).and(all(be_in(matching_organization_users))) }
+      end
+    end
+
+    describe '.newest_first_among' do
+      let_it_be(:organization) { create(:organization) }
+      let_it_be(:users) { create_list(:user, 3, organizations: []) }
+      let_it_be(:organization_users) do
+        users.reverse.map { |user| create(:organization_user, organization: organization, user: user) }
+      end
+
+      let(:matches) { described_class.in_organization(organization).limit(10) }
+
+      subject(:scope) { described_class.newest_first_among(matches, organization) }
+
+      it 'returns the matches, newest user first' do
+        expect(scope).to eq(organization_users)
+      end
+
+      it 'pages on user_id outside the matches, so the cursor cannot change their plan', :aggregate_failures do
+        order = Gitlab::Pagination::Keyset::Order.extract_keyset_order_object(scope)
+        next_page = order.apply_cursor_conditions(scope, { 'user_id' => users.last.id })
+
+        expect(next_page.to_sql).to match(/LIMIT 10\) organization_users WHERE .*"user_id" < #{users.last.id}/)
+        expect(next_page).to eq(organization_users.last(2))
+      end
+
+      it 'works with .matched_users_after' do
+        expect(scope.matched_users_after(users.first.id)).to eq(organization_users.first(2).reverse)
+      end
+
+      it 'pages .matched_users_after on user_id without joining users' do
+        expect(scope.matched_users_after(users.first.id).to_sql)
+          .to include(%("organization_users"."user_id" > #{users.first.id}))
+          .and exclude('JOIN "users"')
+      end
+
+      context 'when the matches have no LIMIT' do
+        let(:matches) { described_class.in_organization(organization) }
+
+        it 'raises' do
+          expect { scope }.to raise_error(ArgumentError, 'matches must have a LIMIT')
+        end
+      end
+    end
+
+    describe '.matched_users_after' do
+      let_it_be(:organization) { create(:organization) }
+      let_it_be(:users) { create_list(:user, 3, organizations: []) }
+      let_it_be(:organization_users) do
+        users.reverse.map { |user| create(:organization_user, organization: organization, user: user) }
+      end
+
+      subject(:scope) do
+        described_class.in_organization(organization)
+          .with_matching_users_newest_first(User.all)
+          .matched_users_after(users.first.id)
+      end
+
+      it 'returns the records with a higher user id, oldest user first' do
+        expect(scope).to eq(organization_users.first(2).reverse)
+      end
+
+      it 'puts the cursor on users.id, so it is an index condition on users_pkey' do
+        expect(scope.to_sql).to include(%("users"."id" > #{users.first.id}))
+      end
+
+      it 'joins users itself, once', :aggregate_failures do
+        expect(described_class.in_organization(organization).matched_users_after(users.first.id))
+          .to eq(organization_users.first(2).reverse)
+        expect(scope.to_sql.scan('INNER JOIN "users"').size).to eq(1)
+      end
+    end
+
     describe '.by_user' do
       let_it_be_with_refind(:user) { create(:user, organizations: []) }
       let_it_be_with_reload(:another_user) { create(:user, organizations: []) }
@@ -188,6 +291,16 @@ RSpec.describe Organizations::OrganizationUser, feature_category: :organization 
         expect(scope_by_user.map(&:organization)).to contain_exactly(
           organization_1, organization_2
         )
+      end
+    end
+
+    describe '.preload_users' do
+      it 'preloads the users' do
+        organization_user = create(:organization_user)
+
+        record = described_class.preload_users.find(organization_user.id)
+
+        expect(record.association(:user)).to be_loaded
       end
     end
   end
@@ -207,7 +320,7 @@ RSpec.describe Organizations::OrganizationUser, feature_category: :organization 
     context 'when record does not exist yet' do
       it 'creates record with correct attributes' do
         expect { update_home_organization_record }.to change { described_class.count }.by(1)
-        expect(organization.user?(user)).to be(true)
+        expect(described_class.member?(organization, user)).to be(true)
       end
     end
 
@@ -224,11 +337,11 @@ RSpec.describe Organizations::OrganizationUser, feature_category: :organization 
         let(:user_is_admin) { true }
 
         it 'changes access_level on the existing record' do
-          expect(organization.owner?(user)).to be(false)
+          expect(described_class.owner?(organization, user)).to be(false)
 
           expect { update_home_organization_record }.not_to change { described_class.count }
 
-          expect(organization.owner?(user)).to be(true)
+          expect(described_class.owner?(organization, user)).to be(true)
         end
       end
     end
@@ -330,15 +443,15 @@ RSpec.describe Organizations::OrganizationUser, feature_category: :organization 
 
       it 'does not change the existing record access_level' do
         expect { create_organization_record }.not_to change { described_class.count }
-        expect(organization.owner?(user)).to be(true)
+        expect(described_class.owner?(organization, user)).to be(true)
       end
     end
 
     context 'when no existing record exists' do
       it 'creates a new record with default access_level' do
         expect { create_organization_record }.to change { described_class.count }.by(1)
-        expect(organization.user?(user)).to be(true)
-        expect(organization.owner?(user)).to be(false)
+        expect(described_class.member?(organization, user)).to be(true)
+        expect(described_class.owner?(organization, user)).to be(false)
       end
     end
   end
@@ -416,6 +529,184 @@ RSpec.describe Organizations::OrganizationUser, feature_category: :organization 
 
       expect { described_class.member_ids_among(organization, ids) }
         .not_to exceed_query_limit(1)
+    end
+  end
+
+  describe '.delete_for_organization' do
+    let_it_be(:organization) { create(:organization) }
+    let_it_be(:other_organization) { create(:organization) }
+    let_it_be(:other_membership) { create(:organization_user, organization: other_organization) }
+
+    before_all do
+      # Two full batches of 2 and a partial last batch of 1.
+      create_list(:organization_user, 5, organization: organization)
+    end
+
+    before do
+      stub_const("#{described_class}::DELETE_BATCH_SIZE", 2)
+    end
+
+    it 'deletes every membership of the organization across batches' do
+      expect { described_class.delete_for_organization(organization) }
+        .to change { described_class.in_organization(organization).count }.from(5).to(0)
+    end
+
+    it 'keeps memberships of other organizations' do
+      described_class.delete_for_organization(organization)
+
+      expect(described_class.exists?(other_membership.id)).to be(true)
+    end
+
+    it 'forgets the cached owner user ids', :request_store do
+      create(:organization_user, :owner, organization: organization)
+      described_class.owner_user_ids(organization)
+
+      described_class.delete_for_organization(organization)
+
+      expect(described_class.owner_user_ids(organization)).to be_empty
+    end
+  end
+
+  describe '.member?' do
+    let_it_be(:organization) { create(:organization) }
+    let_it_be(:user) { create(:user) }
+
+    subject { described_class.member?(organization, user) }
+
+    context 'when user is an organization user' do
+      before do
+        create :organization_user, organization: organization, user: user
+      end
+
+      it { is_expected.to be true }
+    end
+
+    context 'when user is not an organization user' do
+      it { is_expected.to be false }
+    end
+  end
+
+  describe '.owner?' do
+    let_it_be(:organization) { create(:organization) }
+    let_it_be_with_reload(:user) { create(:user) }
+
+    subject { described_class.owner?(organization, user) }
+
+    context 'when user is an owner' do
+      before do
+        create(:organization_user, :owner, organization: organization, user: user)
+      end
+
+      it { is_expected.to be true }
+    end
+
+    context 'when user is not an owner' do
+      before do
+        create(:organization_user, organization: organization, user: user)
+      end
+
+      it { is_expected.to be false }
+    end
+
+    context 'when user is not an organization user' do
+      it { is_expected.to be false }
+    end
+  end
+
+  describe '.owner_user_ids' do
+    let_it_be(:organization) { create(:organization) }
+    let_it_be(:other_organization) { create(:organization) }
+    let_it_be(:owners) { create_list(:organization_user, 3, :owner, organization: organization) }
+    let_it_be(:other_owner) { create(:organization_user, :owner, organization: other_organization) }
+
+    before_all do
+      create(:organization_user, organization: organization)
+    end
+
+    it 'returns the owner user ids' do
+      expect(described_class.owner_user_ids(organization)).to match_array(owners.map(&:user_id))
+    end
+
+    it 'caches the result in the request store', :request_store do
+      described_class.owner_user_ids(organization)
+
+      expect { described_class.owner_user_ids(organization) }.not_to exceed_query_limit(0)
+    end
+
+    it 'returns separate results for each organization', :request_store, :aggregate_failures do
+      expect(described_class.owner_user_ids(organization)).to match_array(owners.map(&:user_id))
+      expect(described_class.owner_user_ids(other_organization)).to contain_exactly(other_owner.user_id)
+    end
+
+    context 'when owners change in the same request', :request_store do
+      it 'includes a new owner' do
+        described_class.owner_user_ids(organization)
+        new_owner = create(:organization_user, :owner, organization: organization)
+
+        expect(described_class.owner_user_ids(organization)).to include(new_owner.user_id)
+      end
+
+      context 'with an existing owner' do
+        let!(:owner) do
+          create(:organization_user, :owner, organization: organization,
+            user: create(:user, organization: other_organization))
+        end
+
+        before do
+          described_class.owner_user_ids(organization)
+        end
+
+        it 'drops a demoted owner' do
+          owner.update!(access_level: :default)
+
+          expect(described_class.owner_user_ids(organization)).not_to include(owner.user_id)
+        end
+
+        it 'drops a removed owner' do
+          owner.destroy!
+
+          expect(described_class.owner_user_ids(organization)).not_to include(owner.user_id)
+        end
+      end
+    end
+  end
+
+  describe '.membership_for' do
+    let_it_be(:organization) { create(:organization) }
+    let_it_be(:user) { create(:user) }
+
+    subject { described_class.membership_for(organization, user) }
+
+    context 'when the user is a member of the organization' do
+      let_it_be(:organization_user) do
+        create(:organization_user, organization: organization, user: user)
+      end
+
+      it { is_expected.to eq(organization_user) }
+    end
+
+    context 'when the user is not a member of the organization' do
+      it { is_expected.to be_nil }
+    end
+  end
+
+  describe '.create_owner' do
+    let_it_be(:organization) { create(:organization) }
+    let_it_be_with_reload(:user) { create(:user) }
+
+    before_all do
+      described_class.create_owner(organization, user)
+    end
+
+    it 'adds user as an owner', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/463107' do
+      expect(described_class.owner?(organization, user)).to be(true)
+    end
+
+    it 'creates the record in the organization with the owner access level' do
+      expect(described_class.membership_for(organization, user)).to have_attributes(
+        organization_id: organization.id,
+        access_level: 'owner'
+      )
     end
   end
 end

@@ -7,7 +7,6 @@ EE::Group:
 - access_level_roles
 - active_compliance_frameworks?
 - active_project_tokens_of_root_ancestor
-- ai_review_merge_request_allowed?
 - allow_built_in_project_templates?
 - allow_group_items_in_project_autocompletion?
 - allow_personal_snippets_available?
@@ -26,7 +25,6 @@ EE::Group:
 - checked_file_template_project
 - clear_file_template_project_id
 - code_owner_approval_required_available?
-- count_within_namespaces
 - dependency_firewall_setting_available?
 - disable_personal_access_tokens?
 - disable_personal_access_tokens_available?
@@ -48,7 +46,6 @@ EE::Group:
 - execute_hooks
 - execute_subgroup_hooks
 - extended_grat_expiry_webhooks_execute?
-- first_non_empty_project
 - git_transfer_in_progress?
 - gitlab_credits_entitled?
 - gitlab_duo_eligible_user_ids
@@ -59,7 +56,6 @@ EE::Group:
 - has_active_hooks?
 - has_dependencies?
 - has_free_or_no_subscription?
-- human_ldap_access
 - ip_restriction_ranges
 - jira_issues_integration_available?
 - ldap_access
@@ -75,10 +71,8 @@ EE::Group:
 - minimal_member_access_level
 - multiple_approval_rules_available?
 - multiple_issue_boards_available?
-- next_traversal_ids
 - owner_of_email?
 - owners_emails
-- parent_epic_ids_in_ancestor_groups
 - policy_store_experiment_active?
 - policy_store_experiment_available?
 - post_create_hook
@@ -87,8 +81,6 @@ EE::Group:
 - prevent_enterprise_user_account_deletion?
 - prevent_enterprise_user_account_deletion_licensed?
 - prevent_forking_outside_group?
-- project_epics_enabled?
-- projects_for_group_and_its_subgroups_without_deleted
 - reached_project_access_token_limit?
 - reassign_protected_environment_approval_rules
 - reassigned_protected_environment_approval_rules

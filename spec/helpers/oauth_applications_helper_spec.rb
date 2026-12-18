@@ -20,12 +20,46 @@ RSpec.describe OauthApplicationsHelper, feature_category: :system_access do
     end
   end
 
+  describe '#granular_scopes_visible_to' do
+    # rubocop:disable RSpec/FactoryBot/AvoidCreate -- visibility is a database query
+    let_it_be(:user) { create(:user) }
+    let_it_be(:public_group) { create(:group, :public) }
+    let_it_be(:private_group) { create(:group, :private) }
+    let_it_be(:member_group) { create(:group, :private, developers: user) }
+    let_it_be(:member_project) { create(:project, :private, developers: user) }
+    let_it_be(:private_project) { create(:project, :private) }
+    # rubocop:enable RSpec/FactoryBot/AvoidCreate
+
+    let(:user_scope) { build_stubbed(:granular_scope, access: :user, namespace: nil) }
+
+    def membership_scope(namespace)
+      build_stubbed(:granular_scope, access: :selected_memberships, namespace: namespace)
+    end
+
+    it 'keeps the scopes without a namespace and those on namespaces the user can view' do
+      scopes = [public_group, private_group, member_group, member_project.project_namespace,
+        private_project.project_namespace].map { |namespace| membership_scope(namespace) } + [user_scope]
+
+      expect(helper.granular_scopes_visible_to(user, scopes).map(&:namespace))
+        .to eq([public_group, member_group, member_project.project_namespace, nil])
+    end
+
+    it 'returns scopes without a namespace without querying', :aggregate_failures do
+      scopes = [user_scope]
+
+      expect { helper.granular_scopes_visible_to(user, scopes) }.not_to exceed_query_limit(0)
+      expect(helper.granular_scopes_visible_to(user, scopes)).to eq(scopes)
+    end
+  end
+
   describe '#granular_scope_access_text' do
     using RSpec::Parameterized::TableSyntax
 
     where(:access, :text) do
+      :all_memberships      | 'All groups and projects I have access to, including future ones'
       :selected_memberships | 'Only specific groups or projects I have access to'
       :user                 | 'User permissions'
+      :instance             | 'Global permissions'
     end
 
     with_them do
@@ -37,15 +71,11 @@ RSpec.describe OauthApplicationsHelper, feature_category: :system_access do
     end
 
     context 'with an access level that has no label' do
-      where(:access) { %i[personal_projects all_memberships instance] }
+      it 'raises' do
+        scope = build_stubbed(:granular_scope, access: :personal_projects, namespace: nil)
 
-      with_them do
-        it 'raises' do
-          scope = build_stubbed(:granular_scope, access: access, namespace: nil)
-
-          expect { helper.granular_scope_access_text(scope) }
-            .to raise_error(ArgumentError, "Unsupported granular scope access: #{access}")
-        end
+        expect { helper.granular_scope_access_text(scope) }
+          .to raise_error(ArgumentError, 'Unsupported granular scope access: personal_projects')
       end
     end
   end
@@ -65,20 +95,73 @@ RSpec.describe OauthApplicationsHelper, feature_category: :system_access do
     end
   end
 
-  describe '#granular_permission_description' do
-    it 'returns the description of a known permission' do
-      expect(helper.granular_permission_description('execute_mcp_tool'))
-        .to eq('Grants the ability to execute tools through the MCP server')
+  describe '#granular_permissions_by_category' do
+    it 'groups the permissions by category and resource, with their actions' do
+      permissions = %w[
+        update_merge_request read_member_role execute_mcp_tool read_merge_request read_commit
+        read_ai_self_hosted_model read_ai_catalog_mcp_server renew_secret_oauth_application unknown_permission
+      ]
+
+      expect(helper.granular_permissions_by_category(permissions)).to eq([
+        { name: 'Duo', resources: [
+          { name: 'AI catalog MCP server', actions: ['Read'] },
+          { name: 'AI Self-Hosted Model', actions: ['Read'] },
+          { name: 'MCP tool', actions: ['Execute'] }
+        ] },
+        { name: 'Groups', resources: [{ name: 'Member Role', actions: ['Read'] }] },
+        { name: 'Repository', resources: [
+          { name: 'Commit', actions: ['Read'] },
+          { name: 'Merge Request', actions: %w[Read Update] }
+        ] },
+        { name: 'System Access', resources: [{ name: 'OAuth Application', actions: ['Renew secret'] }] }
+      ])
     end
 
-    it 'returns nil for an unknown permission' do
-      expect(helper.granular_permission_description('unknown_permission')).to be_nil
+    context 'with a deprecated permission' do
+      let(:deprecated) do
+        Authz::PermissionGroups::Assignable.new(
+          { name: 'legacy_merge_request', description: 'Renamed', permissions: %w[read_merge_request],
+            deprecated: true },
+          Rails.root.join(Authz::PermissionGroups::Assignable::BASE_PATH, 'repository/merge_request/legacy.yml').to_s
+        )
+      end
+
+      before do
+        allow(Authz::PermissionGroups::Assignable).to receive(:get).and_call_original
+        allow(Authz::PermissionGroups::Assignable).to receive(:get).with(deprecated.name).and_return(deprecated)
+      end
+
+      it 'keeps it' do
+        expect(helper.granular_permissions_by_category([deprecated.name])).to eq([
+          { name: 'Repository', resources: [{ name: 'Merge Request', actions: ['Legacy'] }] }
+        ])
+      end
+    end
+
+    it 'returns no categories without a known permission' do
+      expect(helper.granular_permissions_by_category(['unknown_permission'])).to eq([])
+    end
+  end
+
+  describe '#granular_permissions_without_definition' do
+    it 'returns the names that have no definition' do
+      permissions = %w[unknown_permission read_merge_request another_unknown_permission]
+
+      expect(helper.granular_permissions_without_definition(permissions))
+        .to eq(%w[another_unknown_permission unknown_permission])
     end
   end
 
   describe '#oauth_application_granular_scopes_picker_data' do
     let(:user) { build_stubbed(:user) }
     let(:group) { build_stubbed(:group, name: 'Acme', path: 'acme') }
+
+    # rubocop:disable RSpec/FactoryBot/AvoidCreate -- the hierarchy boundary is a database query
+    let_it_be(:owner) { create(:group) }
+    let_it_be(:subgroup) { create(:group, parent: owner, name: 'Widgets') }
+    let_it_be(:project) { create(:project, group: subgroup, name: 'Site') }
+    let_it_be(:outside_group) { create(:group) }
+    # rubocop:enable RSpec/FactoryBot/AvoidCreate
 
     before do
       allow(helper).to receive(:current_user).and_return(user)
@@ -101,21 +184,21 @@ RSpec.describe OauthApplicationsHelper, feature_category: :system_access do
       expect(helper.oauth_application_granular_scopes_picker_data(nil, nil)).to be_nil
     end
 
+    def picker_scopes(scope_inputs, application = nil)
+      picker_data = helper.oauth_application_granular_scopes_picker_data(owner, scope_inputs, application)
+
+      Gitlab::Json::SafeParser.parse(picker_data[:initial_scopes])
+    end
+
     context 'with posted inputs' do
       # rubocop:disable RSpec/FactoryBot/AvoidCreate -- the hierarchy boundary is a database query
-      let_it_be(:owner) { create(:group) }
-      let_it_be(:subgroup) { create(:group, parent: owner, name: 'Widgets') }
-      let_it_be(:project) { create(:project, group: subgroup, name: 'Site') }
-      let_it_be(:outside_group) { create(:group) }
       let_it_be(:outside_project) { create(:project) }
       let_it_be(:more_subgroups) { create_list(:group, 2, parent: owner) }
       let_it_be(:more_projects) { create_list(:project, 2, group: subgroup) }
       # rubocop:enable RSpec/FactoryBot/AvoidCreate
 
       def initial_scopes(inputs)
-        picker_data = helper.oauth_application_granular_scopes_picker_data(owner, inputs)
-
-        Gitlab::Json::SafeParser.parse(picker_data[:initial_scopes])
+        picker_scopes(inputs)
       end
 
       def selected_memberships_inputs(groups, projects)
@@ -163,6 +246,51 @@ RSpec.describe OauthApplicationsHelper, feature_category: :system_access do
 
         expect { initial_scopes(selected_memberships_inputs([subgroup, *more_subgroups], [project, *more_projects])) }
           .to issue_same_number_of_queries_as(control)
+      end
+    end
+
+    context 'with a declared set' do
+      # rubocop:disable RSpec/FactoryBot/AvoidCreate -- the declared set is read from the database
+      let_it_be(:application) { create(:oauth_application, owner: owner, owner_type: 'Namespace', scopes: 'api') }
+
+      before_all do
+        { Authz::Boundary.for(:user) => [:execute_mcp_tool], Authz::Boundary.for(subgroup) => [:read_avatar],
+          Authz::Boundary.for(project) => [:read_member_role],
+          Authz::Boundary.for(outside_group) => [:read_achievement] }
+          .each do |boundary, permissions|
+            create(:oauth_application_granular_scope, application: application,
+              granular_scope: create(:granular_scope, boundary: boundary, permissions: permissions))
+          end
+      end
+      # rubocop:enable RSpec/FactoryBot/AvoidCreate
+
+      it 'merges the group and project scopes into one entry inside the owning group' do
+        scopes = picker_scopes(nil, application)
+        selected_memberships = scopes.find { |scope| scope['access'] == 'SELECTED_MEMBERSHIPS' }
+
+        expect(scopes.pluck('access')).to contain_exactly('USER', 'SELECTED_MEMBERSHIPS')
+        expect(selected_memberships['permissions']).to contain_exactly('read_avatar', 'read_member_role')
+        expect(selected_memberships['namespaces']).to contain_exactly(
+          { 'id' => subgroup.to_global_id.to_s, '__typename' => 'Group', 'name' => 'Widgets',
+            'fullPath' => subgroup.full_path },
+          { 'id' => project.to_global_id.to_s, '__typename' => 'Project', 'name' => 'Site',
+            'fullPath' => project.full_path }
+        )
+      end
+
+      it 'leaves out the entry when every declared namespace is outside the owning group' do
+        # rubocop:disable RSpec/FactoryBot/AvoidCreate -- the declared set is read from the database
+        outside_only = create(:oauth_application, owner: owner, owner_type: 'Namespace', scopes: 'api')
+        create(:oauth_application_granular_scope, application: outside_only,
+          granular_scope: create(:granular_scope, boundary: Authz::Boundary.for(outside_group),
+            permissions: [:read_achievement]))
+        # rubocop:enable RSpec/FactoryBot/AvoidCreate
+
+        expect(picker_scopes(nil, outside_only)).to eq([])
+      end
+
+      it 'shows the posted set instead, even when the form cleared it' do
+        expect(picker_scopes([], application)).to eq([])
       end
     end
 

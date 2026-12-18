@@ -74,7 +74,7 @@ module API
           end
 
           desc 'Search experiments' do
-            success Entities::Ml::Mlflow::ListExperiment
+            success Entities::Ml::Mlflow::SearchExperiments
             detail 'https://www.mlflow.org/docs/2.19.0/rest-api.html#search-experiments'
             tags ['mlops']
           end
@@ -119,7 +119,11 @@ module API
           end
           params do
             requires :name, type: String, desc: 'Name of the experiment.'
-            optional :tags, type: Array, desc: 'Tags containing metadata about the experiment.'
+            optional :tags, type: Array, object_elements: true,
+              desc: 'Tags containing metadata about the experiment.' do
+              requires :key, type: String, not_empty: true, desc: 'Name of the tag.'
+              optional :value, type: String, desc: 'Value of the tag.'
+            end
             optional :artifact_location, type: String, desc: 'Ignored. Accepted for MLflow API compatibility.'
           end
           route_setting :authorization, permissions: :create_ml_experiment, boundary_type: :project
@@ -136,6 +140,7 @@ module API
 
           desc 'Sets a tag for an experiment.' do
             summary 'Sets a tag for an experiment. '
+            success code: 200
             tags ['mlops']
             detail 'https://www.mlflow.org/docs/2.19.0/rest-api.html#set-experiment-tag'
           end
@@ -154,6 +159,7 @@ module API
 
           desc 'Delete an experiment.' do
             summary 'Delete an experiment.'
+            success code: 200
             tags ['mlops']
             detail 'https://mlflow.org/docs/2.19.0/rest-api.html#delete-experiment'
           end

@@ -30,7 +30,9 @@ module Gitlab
         AGENT_PLAN_CREATE = 'work_item_agent_plan_create'
         AGENT_PLAN_DESTROY = 'work_item_agent_plan_destroy'
         AGENT_PLAN_READ = 'work_item_agent_plan_read'
+        AGENT_PLAN_SCORE_UPDATE = 'work_item_agent_plan_score_update'
         AGENT_PLAN_UPDATE = 'work_item_agent_plan_update'
+        AI_PLANNING_ENABLE = 'enable_work_item_ai_planning'
         ASSIGNEES_UPDATE = 'work_item_assignees_update'
         BLOCKED_BY_ITEM_ADD = 'work_item_blocked_by_item_add'
         BLOCKED_BY_ITEM_REMOVE = 'work_item_blocked_by_item_remove'
@@ -48,6 +50,7 @@ module Gitlab
         DECISION_ARCHIVE = 'work_item_decision_archive'
         DECISION_CREATE = 'work_item_decision_create'
         DECISION_DESTROY_UNRESOLVED = 'work_item_decision_destroy_unresolved'
+        DECISION_LIMIT_REACHED = 'work_item_decision_limit_reached'
         DECISION_RESOLVE = 'work_item_decision_resolve'
         DECISION_UPDATE = 'work_item_decision_update'
         DESCRIPTION_UPDATE = 'work_item_description_update'
@@ -77,20 +80,22 @@ module Gitlab
         SAVED_VIEW_SUBSCRIBE = 'saved_view_subscribe'
         SAVED_VIEW_UNSUBSCRIBE = 'saved_view_unsubscribe'
         SAVED_VIEW_UPDATE = 'saved_view_update'
-        SAVED_VIEW_VIEW = 'saved_view_view'
         START_DATE_UPDATE = 'work_item_start_date_update'
         TIME_ESTIMATE_UPDATE = 'work_item_time_estimate_update'
         TIME_SPENT_UPDATE = 'work_item_time_spent_update'
         TITLE_UPDATE = 'work_item_title_update'
         UNLOCK = 'work_item_unlock'
         WEIGHT_UPDATE = 'work_item_weight_update'
+        WORKPLAN_REQUEST_FAIL = 'work_item_workplan_request_fail'
         WORKPLAN_RESUME = 'work_item_workplan_resume'
 
         WORK_ITEM_EVENTS = [
           AGENT_PLAN_CREATE,
           AGENT_PLAN_DESTROY,
           AGENT_PLAN_READ,
+          AGENT_PLAN_SCORE_UPDATE,
           AGENT_PLAN_UPDATE,
+          AI_PLANNING_ENABLE,
           ASSIGNEES_UPDATE,
           BLOCKED_BY_ITEM_ADD,
           BLOCKED_BY_ITEM_REMOVE,
@@ -108,6 +113,7 @@ module Gitlab
           DECISION_ARCHIVE,
           DECISION_CREATE,
           DECISION_DESTROY_UNRESOLVED,
+          DECISION_LIMIT_REACHED,
           DECISION_RESOLVE,
           DECISION_UPDATE,
           DESCRIPTION_UPDATE,
@@ -138,6 +144,7 @@ module Gitlab
           TITLE_UPDATE,
           UNLOCK,
           WEIGHT_UPDATE,
+          WORKPLAN_REQUEST_FAIL,
           WORKPLAN_RESUME
         ].freeze
 

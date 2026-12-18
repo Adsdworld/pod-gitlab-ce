@@ -1,5 +1,4 @@
 import Ajv from 'ajv';
-import AjvFormats from 'ajv-formats';
 import CiSchema from '~/editor/schema/ci.json';
 
 // JSON POSITIVE TESTS (LEGACY)
@@ -15,6 +14,7 @@ import VariablesJson from './json_tests/positive_tests/variables.json';
 
 // JSON NEGATIVE TESTS (LEGACY)
 import DefaultNoAdditionalPropertiesJson from './json_tests/negative_tests/default_no_additional_properties.json';
+import EnvironmentUrlInvalidVariableJson from './json_tests/negative_tests/environment_url_invalid_variable.json';
 import InheritDefaultNoAdditionalPropertiesJson from './json_tests/negative_tests/inherit_default_no_additional_properties.json';
 import JobVariablesMustNotContainObjectsJson from './json_tests/negative_tests/job_variables_must_not_contain_objects.json';
 import ReleaseAssetsLinksJson from './json_tests/negative_tests/release_assets_links.json';
@@ -27,6 +27,7 @@ import ImageYaml from './yaml_tests/positive_tests/image.yml';
 import CacheYaml from './yaml_tests/positive_tests/cache.yml';
 import CacheFilesCommitsYaml from './yaml_tests/positive_tests/cache_files_commits.yml';
 import MultipleCachesYaml from './yaml_tests/positive_tests/cache_multiple.yml';
+import CacheReferenceYaml from './yaml_tests/positive_tests/cache_reference.yml';
 import FilterYaml from './yaml_tests/positive_tests/filter.yml';
 import IncludeYaml from './yaml_tests/positive_tests/include.yml';
 import RulesYaml from './yaml_tests/positive_tests/rules.yml';
@@ -109,10 +110,12 @@ const ajv = new Ajv({
   strictTypes: false,
   strictTuples: false,
   allowMatchingProperties: true,
+  // Declares the formats ci.json uses, without checking their values. Strict mode
+  // still throws on a misspelled or new format name.
+  formats: { uri: true, 'uri-reference': true, 'date-time': true, regex: true },
 });
 ajv.addKeyword('markdownDescription');
 
-AjvFormats(ajv);
 const ajvSchema = ajv.compile(CiSchema);
 
 describe('positive tests', () => {
@@ -135,6 +138,7 @@ describe('positive tests', () => {
       CacheYaml,
       CacheFilesCommitsYaml,
       MultipleCachesYaml,
+      CacheReferenceYaml,
       DastConfigurationYaml,
       FilterYaml,
       HooksYaml,
@@ -199,6 +203,7 @@ describe('negative tests', () => {
     Object.entries({
       // JSON
       DefaultNoAdditionalPropertiesJson,
+      EnvironmentUrlInvalidVariableJson,
       InheritDefaultNoAdditionalPropertiesJson,
       JobVariablesMustNotContainObjectsJson,
       ReleaseAssetsLinksJson,

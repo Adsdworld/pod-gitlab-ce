@@ -3,7 +3,8 @@
 FactoryBot.define do
   factory :conan_package_revision, class: 'Packages::Conan::PackageRevision' do
     package do
-      association(:conan_package, conan_package_revisions: [], without_package_files: true)
+      association(:conan_package, conan_package_revisions: [], without_package_files: true,
+        **@overrides.slice(:project).compact)
     end
 
     project { package.project }

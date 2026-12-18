@@ -29,8 +29,8 @@ module API
         authorize!(:create_package, subject)
       end
 
-      def authorize_destroy_package!(subject = user_project)
-        authorize!(:destroy_package, subject)
+      def authorize_delete_package!(subject = user_project)
+        authorize!(:delete_package, subject)
       end
 
       def authorize_packages_access!(subject = user_project, required_permission = :read_package)
@@ -58,14 +58,8 @@ module API
         authorize_upload!(subject)
         check_final_store_path_authorize_rate_limit! if use_final_store_path
 
-        params = { has_length: has_length, use_final_store_path: use_final_store_path }
-
-        if !has_length
-          params[:maximum_size] = maximum_size
-        elsif ::Feature.enabled?(:packages_workhorse_maximum_size_for_all_uploads, subject)
-          params[:maximum_size] = maximum_size
-          params[:maximum_size_response] = file_too_large_response(file_too_large_message)
-        end
+        params = { has_length: has_length, maximum_size: maximum_size, use_final_store_path: use_final_store_path }
+        params[:maximum_size_response] = file_too_large_response(file_too_large_message) if has_length
 
         params[:final_store_path_config] = { root_hash: subject.id } if use_final_store_path
 
@@ -120,7 +114,7 @@ module API
         )
         service.execute
 
-        category = args.delete(:category) || self.options[:for].name
+        category = args.delete(:category) || options[:for].name
         args[:user] = current_user if current_user.is_a?(User)
         event_name = "i_package_#{scope}_user"
         ::Gitlab::Tracking.event(

@@ -9,6 +9,23 @@ module API
 
       LIMIT_MANAGER = ::Gitlab::SidekiqMiddleware::ConcurrencyLimit::LimitManager
 
+      QUEUE_METADATA_DESCRIPTIONS = {
+        'user' => 'Username of the user who scheduled the jobs.',
+        'project' => 'Full path of the project where the jobs were scheduled from.',
+        'root_namespace' => 'Root namespace of the project.',
+        'subscription_plan' => 'Subscription plan of the root namespace. GitLab.com only.',
+        'caller_id' => 'Endpoint or background job that scheduled the job, for example ' \
+          '`ProjectsController#create`, `/api/:version/projects/:id`, or `PostReceive`.',
+        'feature_category' => 'Feature category of the background job, for example `team_planning` or ' \
+          '`code_review`.',
+        'client_type' => 'Kind of client whose request scheduled the jobs, for example `browser`, `ide`, or ' \
+          '`mobile`.',
+        'client_name' => 'Client whose request scheduled the jobs, for example `vscode` or `gitlab-mobile-ios`.',
+        'client_version' => 'Release of the client whose request scheduled the jobs, for example `6.21.0` or ' \
+          '`1.2.0`.',
+        'worker_class' => 'Class of the background job worker, for example `PostReceive` or `MergeWorker`.'
+      }.freeze
+
       helpers ::API::Helpers::SidekiqConcurrencyLimitsHelpers
 
       namespace 'admin' do
@@ -19,7 +36,8 @@ module API
           end
           namespace 'concurrency_limits/:worker_class' do
             desc 'Get a Sidekiq worker concurrency limit' do
-              detail 'Returns concurrency limits, override expiry and job counts.'
+              detail 'Returns concurrency limits, override expiry and job counts. Namespaced worker class names keep ' \
+                'the `::` separator in the path. This feature was introduced in GitLab 19.6.'
               success Entities::SidekiqConcurrencyLimit
               failure [{ code: 401, message: 'Unauthorized' },
                 { code: 403, message: 'Administrator access required' },
@@ -35,7 +53,17 @@ module API
             end
 
             desc 'Update a Sidekiq worker concurrency limit override' do
-              detail 'Overrides adaptive throttling until the TTL expires or the override is deleted.'
+              detail 'Sets or replaces a temporary concurrency override. ' \
+                'Overrides adaptive throttling until the TTL expires or the override is deleted. ' \
+                'Replacing an override restarts its TTL. Workers without a limit can receive a temporary cap. ' \
+                'A positive override takes precedence over adaptive throttling and the class default. Pausing ' \
+                'takes precedence over an override. Disabled concurrency middleware ignores overrides. When an ' \
+                'override expires or is cleared, the stored adaptive limit resumes if it remains valid. Otherwise, ' \
+                "the worker's runtime default applies. Lowering a limit does not terminate running jobs. The " \
+                'override is rejected if the worker is paused, the `sidekiq_concurrency_limit_middleware` feature ' \
+                "flag is disabled, the worker's `disable_sidekiq_concurrency_limit_middleware_<WorkerClass>` " \
+                'bypass flag is enabled, or the worker is `ConcurrencyLimit::ResumeWorker`, which resumes deferred ' \
+                'jobs and cannot be limited. This feature was introduced in GitLab 19.6.'
               success Entities::SidekiqConcurrencyLimit
               failure [{ code: 400, message: 'Invalid override' },
                 { code: 401, message: 'Unauthorized' },
@@ -62,7 +90,9 @@ module API
             end
 
             desc 'Delete a Sidekiq worker concurrency limit override' do
-              detail 'Restores the adaptive limit if present, otherwise the worker default.'
+              detail 'Clears the temporary override and returns the updated concurrency-limit status. ' \
+                'Restores the adaptive limit if present, otherwise the worker default. ' \
+                'This feature was introduced in GitLab 19.6.'
               success Entities::SidekiqConcurrencyLimit
               failure [{ code: 401, message: 'Unauthorized' },
                 { code: 403, message: 'Administrator access required' },
@@ -83,14 +113,24 @@ module API
 
           namespace 'queues' do
             desc 'Delete jobs from a Sidekiq queue' do
-              detail 'Deletes jobs from a Sidekiq queue that match the specified metadata.'
+              detail 'Deletes jobs from a Sidekiq queue that match the specified metadata. The response has three ' \
+                'fields: `deleted_jobs` is the number of jobs deleted by the request, `queue_size` is the remaining ' \
+                'size of the queue after the request, and `completed` is whether the request processed the entire ' \
+                'queue in time. If `completed` is `false`, retrying with the same parameters can delete more jobs, ' \
+                'including jobs added after the first request. Only available to administrators.'
+              success code: 200
+              failure [{ code: 400, message: 'Bad request' },
+                { code: 401, message: 'Unauthorized' },
+                { code: 403, message: 'Administrator access required' },
+                { code: 404, message: 'Queue not found' }]
               tags ['sidekiq']
             end
             params do
               requires :queue_name, type: String, desc: 'Name of the queue to delete jobs from.'
 
               Gitlab::SidekiqQueue::ALLOWED_KEYS.each do |key|
-                optional key, type: String, desc: 'Metadata key to match', allow_blank: false
+                optional key, type: String, desc: QUEUE_METADATA_DESCRIPTIONS.fetch(key, 'Metadata key to match'),
+                  allow_blank: false
               end
 
               at_least_one_of(*Gitlab::SidekiqQueue::ALLOWED_KEYS)

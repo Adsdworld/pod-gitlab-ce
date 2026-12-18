@@ -18,19 +18,6 @@ RSpec.describe Preloaders::UserMaxAccessLevelInProjectsPreloader, feature_catego
     project_2.add_developer(user)
   end
 
-  context 'without preloader' do
-    before do
-      stub_feature_flags(resolve_project_access_from_memberships: false)
-    end
-
-    it 'runs some queries', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/444712' do
-      # we have an existing N+1, one for each project for which user is not a member
-      # in this spec, project_3, project_4, project_5
-      # https://gitlab.com/gitlab-org/gitlab/-/issues/362890
-      expect { query }.to make_queries(projects.size + 3)
-    end
-  end
-
   describe '#execute', :request_store do
     let(:projects_arg) { projects }
 
@@ -99,14 +86,6 @@ RSpec.describe Preloaders::UserMaxAccessLevelInProjectsPreloader, feature_catego
     end
 
     it_behaves_like 'stores the access level of every project, whatever the input'
-
-    context 'when resolve_project_access_from_memberships is disabled' do
-      before do
-        stub_feature_flags(resolve_project_access_from_memberships: false)
-      end
-
-      it_behaves_like 'stores the access level of every project, whatever the input'
-    end
 
     context 'when user is not present' do
       before do

@@ -44,27 +44,11 @@ module Projects
 
       message = Projects::ImportErrorFilter.filter_message(e.message)
       error(
-        s_(
+        format(s_(
           "ImportProjects|Error importing repository %{project_safe_import_url} into %{project_full_path} - %{message}"
-        ) % {
-          project_safe_import_url: project.safe_import_url,
-          project_full_path: project.full_path,
-          message: message
-        },
+        ), project_safe_import_url: project.safe_import_url, project_full_path: project.full_path, message: message),
         pass_back: { import_source_disabled: e.is_a?(ImportSourceDisabledError) }
       )
-    end
-
-    protected
-
-    def extra_attributes_for_measurement
-      {
-        current_user: current_user&.name,
-        Labkit::Fields::GL_ORGANIZATION_ID => project&.organization_id,
-        project_full_path: project&.full_path,
-        import_type: project&.import_type,
-        file_path: project&.import_source
-      }
     end
 
     private
@@ -109,7 +93,7 @@ module Projects
         begin
           @resolved_address = get_resolved_address
         rescue Gitlab::HTTP_V2::UrlBlocker::BlockedUrlError => e
-          raise e, s_("ImportProjects|Blocked import URL: %{message}") % { message: e.message }
+          raise e, format(s_("ImportProjects|Blocked import URL: %{message}"), message: e.message)
         end
       end
 
@@ -126,9 +110,7 @@ module Projects
     end
 
     def create_repository
-      unless project.create_repository
-        raise Error, s_('ImportProjects|The repository could not be created.')
-      end
+      raise Error, s_('ImportProjects|The repository could not be created.') unless project.create_repository
     end
 
     def import_repository
@@ -136,7 +118,7 @@ module Projects
       import_url = project.unsafe_import_url
 
       if refmap
-        project.ensure_repository
+        project.ensure_repository(object_format: project.import_data&.data&.dig('repository_object_format'))
         project.repository.fetch_as_mirror(import_url, refmap: refmap, resolved_address: resolved_address)
       else
         project.repository.import_repository(import_url, resolved_address: resolved_address)
@@ -164,7 +146,11 @@ module Projects
       if result[:status] == :error
         # To avoid aborting the importing process, we silently fail
         # if any exception raises.
-        Gitlab::AppLogger.error("The Lfs import process failed. #{result[:message]}")
+        Gitlab::AppLogger.error(
+          message: "The Lfs import process failed",
+          Labkit::Fields::GL_PROJECT_ID => project.id,
+          error_message: result[:message]
+        )
       end
     end
 
@@ -173,9 +159,7 @@ module Projects
 
       project.repository.expire_content_cache unless project.gitlab_project_import?
 
-      unless importer.execute
-        raise Error, s_('ImportProjects|The remote data could not be imported.')
-      end
+      raise Error, s_('ImportProjects|The remote data could not be imported.') unless importer.execute
     end
 
     def importer_class

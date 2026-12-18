@@ -320,6 +320,152 @@ RSpec.describe MembersFinder, feature_category: :groups_and_projects do
         expect(members.map(&:user)).to include(user3)
       end
     end
+
+    # Regression: https://gitlab.com/gitlab-org/gitlab/-/issues/545196
+    # The `source`, `state` and `id` examples are the regression assertions;
+    # the single-row and access_level examples are guards.
+    context 'when a user has both an inherited group membership and an invited-group membership' do
+      let_it_be(:top_group) { create(:group) }
+      let_it_be(:invited_subgroup) { create(:group, parent: top_group) }
+      let_it_be(:member_project) { create(:project, namespace: top_group) }
+      let_it_be(:member_user) { create(:user) }
+
+      subject(:result) do
+        described_class.new(member_project, member_user)
+          .execute(include_relations: [:inherited, :direct, :invited_groups])
+      end
+
+      context 'when the invited-group link grants higher access than the inherited membership' do
+        # member_user: Guest via top_group (inherited), Developer via invited_subgroup (link: Developer)
+        # Expected: DISTINCT ON picks the invited-subgroup row (higher capped access_level)
+        before_all do
+          top_group.add_guest(member_user)
+          invited_subgroup.add_developer(member_user)
+          create(:project_group_link, project: member_project, group: invited_subgroup,
+            group_access: Gitlab::Access::DEVELOPER)
+        end
+
+        it 'returns a single row for the user' do
+          expect(result.map(&:user)).to contain_exactly(member_user)
+        end
+
+        it 'returns the invited-subgroup as the source' do
+          expect(result.find { |m| m.user == member_user }.source).to eq(invited_subgroup)
+        end
+
+        it 'returns the Developer access level' do
+          expect(result.find { |m| m.user == member_user }.access_level).to eq(Gitlab::Access::DEVELOPER)
+        end
+      end
+
+      context 'when the link group_access caps the invited-group access below the inherited membership' do
+        # member_user: Developer via top_group (inherited), Maintainer via invited_subgroup (link: Guest)
+        # Effective invited access = LEAST(Guest=10, Maintainer=40) = Guest=10 < Developer=30
+        # Expected: DISTINCT ON picks the inherited top_group row (higher capped access_level)
+        before_all do
+          top_group.add_developer(member_user)
+          invited_subgroup.add_maintainer(member_user)
+          create(:project_group_link, project: member_project, group: invited_subgroup,
+            group_access: Gitlab::Access::GUEST)
+        end
+
+        it 'returns a single row for the user' do
+          expect(result.map(&:user)).to contain_exactly(member_user)
+        end
+
+        it 'returns the top-level group as the source' do
+          expect(result.find { |m| m.user == member_user }.source).to eq(top_group)
+        end
+
+        it 'returns the Developer access level' do
+          expect(result.find { |m| m.user == member_user }.access_level).to eq(Gitlab::Access::DEVELOPER)
+        end
+      end
+
+      context 'when two invited groups grant equal access' do
+        let_it_be(:second_invited_subgroup) { create(:group, parent: top_group) }
+
+        # member_user: Developer via both invited_subgroup and second_invited_subgroup (link: Developer each)
+        # Expected: deterministic result - the row with the lower id is selected
+        before_all do
+          invited_subgroup.add_developer(member_user)
+          second_invited_subgroup.add_developer(member_user)
+          create(:project_group_link, project: member_project, group: invited_subgroup,
+            group_access: Gitlab::Access::DEVELOPER)
+          create(:project_group_link, project: member_project, group: second_invited_subgroup,
+            group_access: Gitlab::Access::DEVELOPER)
+        end
+
+        it 'returns a single row for the user' do
+          expect(result.map(&:user)).to contain_exactly(member_user)
+        end
+
+        it 'returns the member with the lower id (stable tie-break)' do
+          row = result.find { |m| m.user == member_user }
+          both_memberships = GroupMember.where(user: member_user,
+            source: [invited_subgroup, second_invited_subgroup])
+
+          expect(row.id).to eq(both_memberships.minimum(:id))
+        end
+      end
+
+      context 'when the same ancestor group is invited through several subgroups with different max roles' do
+        # Developer in shared_parent, invited via two subgroups (Maintainer and Guest links), Reporter in top_group.
+        # MAX picks the Maintainer link, so the capped shared_parent row (Developer) beats the inherited Reporter row;
+        # MIN would cap it to Guest and let the inherited row win.
+        let_it_be(:shared_parent) { create(:group) }
+        let_it_be(:high_link_group) { create(:group, parent: shared_parent) }
+        let_it_be(:low_link_group) { create(:group, parent: shared_parent) }
+
+        before_all do
+          shared_parent.add_developer(member_user)
+          top_group.add_reporter(member_user)
+          create(:project_group_link, project: member_project, group: high_link_group,
+            group_access: Gitlab::Access::MAINTAINER)
+          create(:project_group_link, project: member_project, group: low_link_group,
+            group_access: Gitlab::Access::GUEST)
+        end
+
+        it 'returns a single row for the user' do
+          expect(result.map(&:user)).to contain_exactly(member_user)
+        end
+
+        it 'returns the ancestor group (shared_parent) as the source' do
+          expect(result.find { |m| m.user == member_user }.source).to eq(shared_parent)
+        end
+
+        it 'returns the Developer access level' do
+          expect(result.find { |m| m.user == member_user }.access_level).to eq(Gitlab::Access::DEVELOPER)
+        end
+      end
+
+      context 'when the user also has an awaiting membership with higher access' do
+        # member_user: active Developer in top_group (inherited), awaiting Maintainer in invited_subgroup
+        # (link: Maintainer). Awaiting rows carry no project_authorizations, so the active row must win.
+        before_all do
+          top_group.add_developer(member_user)
+          create(:group_member, :awaiting, :maintainer, group: invited_subgroup, user: member_user)
+          create(:project_group_link, project: member_project, group: invited_subgroup,
+            group_access: Gitlab::Access::MAINTAINER)
+        end
+
+        it 'returns a single row for the user' do
+          expect(result.map(&:user)).to contain_exactly(member_user)
+        end
+
+        it 'returns the top-level group as the source (active membership wins over awaiting)' do
+          expect(result.find { |m| m.user == member_user }.source).to eq(top_group)
+        end
+
+        it 'returns an active state' do
+          expect(result.find { |m| m.user == member_user }.state).to eq(Member::STATE_ACTIVE)
+        end
+
+        it 'returns the Developer access level' do
+          expect(result.find { |m| m.user == member_user }.access_level).to eq(Gitlab::Access::DEVELOPER)
+        end
+      end
+    end
   end
 
   context 'when filtering by max role' do
@@ -537,6 +683,45 @@ RSpec.describe MembersFinder, feature_category: :groups_and_projects do
 
       it 'reports the stored access level' do
         expect(execute(resolve_effective_access_level: true).first.access_level).to eq(Gitlab::Access::GUEST)
+      end
+    end
+  end
+
+  describe 'members_finder_union_sql_literal feature flag' do
+    let_it_be(:linked_group) { create(:group, guests: [user1]) }
+
+    before_all do
+      group.add_maintainer(user2)
+      nested_group.add_developer(user3)
+      project.add_maintainer(user4)
+      create(:project_group_link, project: project, group: linked_group)
+    end
+
+    where(:include_relations, :resolve_effective_access_level) do
+      [
+        [%i[direct inherited], false],
+        [%i[inherited], false],
+        [%i[direct inherited descendants invited_groups shared_into_ancestors], false],
+        [%i[direct], true]
+      ]
+    end
+
+    with_them do
+      def execute(flag_enabled)
+        stub_feature_flags(members_finder_union_sql_literal: flag_enabled)
+
+        described_class.new(project, user2, params: { sort: 'id_desc' })
+          .execute(include_relations: include_relations, resolve_effective_access_level: resolve_effective_access_level)
+      end
+
+      it 'builds the same SQL and returns the same members with the flag enabled and disabled' do
+        enabled = execute(true)
+        disabled = execute(false)
+
+        expect(enabled.to_sql).to eq(disabled.to_sql)
+        expect(enabled.count(:all)).to eq(disabled.count(:all))
+        expect(enabled.map(&:attributes)).to eq(disabled.map(&:attributes))
+        expect(enabled.page(1).per(2).total_count).to eq(disabled.page(1).per(2).total_count)
       end
     end
   end

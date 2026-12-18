@@ -1,5 +1,5 @@
 ---
-name: CI catalog
+name: CI/CD catalog
 ---
 Use this API to publish a release of a component project to the
 [CI/CD catalog](../../../../doc/ci/components/_index.md).

@@ -223,7 +223,8 @@ RSpec.describe LooseForeignKeys::BatchCleanerService, feature_category: :databas
           event: :cleanup_worker_feature_category_override,
           table_name: '_test_loose_fk_child_table_1',
           feature_category: :ci_pipeline,
-          exception: exception
+          Labkit::Fields::ERROR_TYPE => exception.class.name,
+          Labkit::Fields::ERROR_MESSAGE => exception.message
         )
 
         expect(Gitlab::ErrorTracking).to receive(:track_exception).with(
@@ -471,8 +472,10 @@ RSpec.describe LooseForeignKeys::BatchCleanerService, feature_category: :databas
       end
 
       it 'logs error and skips the definition' do
-        expect(Sidekiq.logger).to receive(:error).with("Invalid on_delete argument: not_valid").twice
-        expect(Sidekiq.logger).to receive(:error).with("Invalid on_delete argument for definition: _test_loose_fk_child_table_2").twice
+        expect(Sidekiq.logger).to receive(:error)
+          .with(message: "Invalid on_delete argument", on_delete: "not_valid").twice
+        expect(Sidekiq.logger).to receive(:error)
+          .with(message: "Invalid on_delete argument for definition", table: "_test_loose_fk_child_table_2").twice
 
         described_class.new(
           parent_table: '_test_loose_fk_parent_table',

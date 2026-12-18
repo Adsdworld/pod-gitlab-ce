@@ -92,6 +92,7 @@
 - :line_number
 - :location
 - :lock_recorder
+- :log_feature_flag_states
 - :lsn_tagging
 - :lsn_tagging_context
 - :mailer

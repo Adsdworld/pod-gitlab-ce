@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ContainerRepositoriesFinder do
+RSpec.describe ContainerRepositoriesFinder, feature_category: :container_registry do
   let_it_be(:reporter) { create(:user) }
   let_it_be(:guest) { create(:user) }
 
@@ -65,7 +65,7 @@ RSpec.describe ContainerRepositoriesFinder do
 
   describe '#execute' do
     context 'with authorized user' do
-      subject { described_class.new(user: reporter, subject: subject_object, params: params).execute }
+      subject(:result) { described_class.new(user: reporter, subject: subject_object, params: params).execute }
 
       context 'when subject_type is group' do
         let(:subject_object) { group }
@@ -109,7 +109,7 @@ RSpec.describe ContainerRepositoriesFinder do
       context 'with invalid subject_type' do
         let(:subject_object) { "invalid type" }
 
-        it { expect { subject }.to raise_exception('invalid subject_type') }
+        it { expect { result }.to raise_exception('invalid subject_type') }
       end
     end
 

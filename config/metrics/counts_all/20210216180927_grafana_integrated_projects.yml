@@ -4,7 +4,7 @@ key_path: counts.grafana_integrated_projects
 description: Total Grafana integrations attached to projects
 product_group: platform_insights
 product_categories:
-- observability
+- incident_management
 value_type: number
 status: removed
 time_frame: all

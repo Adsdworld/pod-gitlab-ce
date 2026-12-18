@@ -1013,11 +1013,14 @@ RSpec.describe ProjectPresenter do
         let_it_be(:personal_project) { create(:project, :in_user_namespace) }
         let(:presenter) { described_class.new(personal_project, current_user: user) }
         let(:expected_link) { presenter.project_observability_setup_path(personal_project) }
+        let(:can_enable_observability) { true }
 
         before do
           stub_feature_flags(observability_saas_features_user_namespace: personal_project.root_namespace)
           allow(presenter).to receive(:can?).with(user, :read_observability_portal,
             personal_project).and_return(can_read_observability)
+          allow(presenter).to receive(:can?).with(user, :create_observability_access_request,
+            personal_project).and_return(can_enable_observability)
 
           allow(Observability::GroupO11ySetting).to receive(:observability_setting_for)
             .with(personal_project)
@@ -1025,6 +1028,23 @@ RSpec.describe ProjectPresenter do
         end
 
         it_behaves_like 'observability anchor data'
+
+        context 'when the user cannot enable observability' do
+          let(:can_enable_observability) { false }
+
+          it 'returns nil before observability is enabled' do
+            expect(presenter.observability_anchor_data).to be_nil
+          end
+
+          context 'when observability settings are present' do
+            let(:observability_setting) { instance_double(Observability::GroupO11ySetting) }
+
+            it 'returns anchor data with configuration label' do
+              expect(presenter.observability_anchor_data)
+                .to have_attributes(label: a_string_including('Observability configuration'))
+            end
+          end
+        end
       end
     end
   end

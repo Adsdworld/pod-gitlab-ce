@@ -80,14 +80,12 @@ RSpec.describe Slack::Manifest, feature_category: :integrations do
     context 'when duo_enabled is true' do
       subject(:manifest) { described_class.to_h(duo_enabled: true) }
 
-      it 'adds the Duo and agent app bot scopes' do
-        expect(manifest.dig(:oauth_config, :scopes, :bot))
-          .to eq(SlackIntegration::DUO_SCOPES + SlackIntegration::AGENT_APP_SCOPES)
+      it 'adds the Duo bot scopes' do
+        expect(manifest.dig(:oauth_config, :scopes, :bot)).to eq(SlackIntegration::DUO_SCOPES)
       end
 
-      it 'adds the Duo and agent app bot events' do
-        expect(manifest.dig(:settings, :event_subscriptions, :bot_events))
-          .to include(*described_class::DUO_BOT_EVENTS, *described_class::AGENT_APP_BOT_EVENTS)
+      it 'adds the Duo bot events' do
+        expect(manifest.dig(:settings, :event_subscriptions, :bot_events)).to include('app_mention', 'message.im')
       end
 
       it 'retains the base bot events' do
@@ -120,28 +118,6 @@ RSpec.describe Slack::Manifest, feature_category: :integrations do
 
       it 'does not change interactivity settings' do
         expect(manifest.dig(:settings, :interactivity)).to eq(base_manifest.dig(:settings, :interactivity))
-      end
-
-      context 'when the slack_duo_agent_app release flag is disabled' do
-        before do
-          stub_feature_flags(slack_duo_agent_app: false)
-        end
-
-        it 'adds only the Duo bot scopes' do
-          expect(manifest.dig(:oauth_config, :scopes, :bot)).to eq(SlackIntegration::DUO_SCOPES)
-        end
-
-        it 'adds only the Duo bot events', :aggregate_failures do
-          bot_events = manifest.dig(:settings, :event_subscriptions, :bot_events)
-
-          expect(bot_events).to include(*described_class::DUO_BOT_EVENTS)
-          expect(bot_events).not_to include(*described_class::AGENT_APP_BOT_EVENTS)
-        end
-
-        it 'does not enable the agent feature', :aggregate_failures do
-          expect(manifest.dig(:features, :agent_view)).to be_nil
-          expect(manifest.dig(:features, :app_home)).to eq(base_manifest.dig(:features, :app_home))
-        end
       end
 
       it 'does not add the MCP user scopes or setting', :aggregate_failures do

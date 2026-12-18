@@ -143,9 +143,7 @@ module Gitlab
               # Remove extra trailing lines
               lines = lines.first(CONTEXT_LINES)
 
-              if number_of_trailing_lines > CONTEXT_LINES
-                lines << create_match_line(lines.last)
-              end
+              lines << create_match_line(lines.last) if number_of_trailing_lines > CONTEXT_LINES
             end
           end
 

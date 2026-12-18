@@ -3,12 +3,15 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Sanitizers::Exif do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be(:project) { create(:project) }
 
   let(:sanitizer) { described_class.new }
   let(:mime_type) { 'image/jpeg' }
 
   before do
+    stub_feature_flags(sanitize_exif_with_gitlab_exif_strip: false)
     allow(Gitlab::Utils::MimeType).to receive(:from_string).and_return(mime_type)
   end
 
@@ -237,6 +240,110 @@ RSpec.describe Gitlab::Sanitizers::Exif do
         expect(sanitizer).not_to receive(:exec_remove_exif!)
 
         subject
+      end
+    end
+  end
+
+  context 'when sanitize_exif_with_gitlab_exif_strip is enabled' do
+    let(:testdata) { Rails.root.join('workhorse/internal/upload/exif/testdata') }
+    let(:tmp_file) { Tempfile.new('sample_exif') }
+
+    subject(:clean) { sanitizer.clean_existing_path(tmp_file.path) }
+
+    before do
+      stub_feature_flags(sanitize_exif_with_gitlab_exif_strip: true)
+      FileUtils.cp(testdata.join(fixture), tmp_file.path)
+    end
+
+    after do
+      tmp_file.close!
+    end
+
+    context 'when gitlab-exif-strip is in PATH' do
+      before do
+        stub_env('PATH', "#{TestEnv.workhorse_dir}#{File::PATH_SEPARATOR}#{ENV['PATH']}")
+      end
+
+      where(:fixture, :mime_type, :magic) do
+        'sample_exif.jpg'  | 'image/jpeg' | "\xFF\xD8".b
+        'sample_exif.tiff' | 'image/tiff' | 'II*'.b
+      end
+
+      with_them do
+        it 'strips the metadata in place without exiftool, so an already open handle reads the stripped image' do
+          original = File.binread(tmp_file.path)
+          expect(original).to include('GIMP')
+          expect(Gitlab::Popen).not_to receive(:popen)
+
+          File.open(tmp_file.path, 'rb') do |handle|
+            clean
+
+            stripped = handle.read
+            expect(stripped).to start_with(magic)
+            expect(stripped).not_to include('GIMP')
+            expect(stripped.bytesize).to be < original.bytesize
+          end
+
+          expect(Dir.glob("#{tmp_file.path}.*")).to be_empty
+        end
+      end
+
+      context 'when the binary path has spaces and shell characters' do
+        let(:fixture) { 'sample_exif.jpg' }
+        let(:tmp_dir) { Dir.mktmpdir }
+        let(:bin_dir) { File.join(tmp_dir, 'exif strip $(touch pwned)') }
+        let(:pwned_path) { File.join(Dir.pwd, 'pwned') }
+
+        before do
+          FileUtils.rm_f(pwned_path)
+          FileUtils.mkdir_p(bin_dir)
+          FileUtils.cp(File.join(TestEnv.workhorse_dir, 'gitlab-exif-strip'), bin_dir, preserve: true)
+          stub_env('PATH', "#{bin_dir}#{File::PATH_SEPARATOR}#{ENV['PATH']}")
+        end
+
+        after do
+          FileUtils.rm_rf(tmp_dir)
+          FileUtils.rm_f(pwned_path)
+        end
+
+        it 'runs the binary without a shell' do
+          expect(Gitlab::Popen).not_to receive(:popen)
+
+          clean
+
+          expect(File.binread(tmp_file.path)).not_to include('GIMP')
+          expect(File.exist?(pwned_path)).to be(false)
+        end
+      end
+
+      context 'when gitlab-exif-strip fails' do
+        let(:fixture) { 'sample_exif_invalid.jpg' }
+
+        it 'raises an error and leaves no temporary files' do
+          expect { clean }.to raise_error(RuntimeError, /gitlab-exif-strip failed with .*: .*fatal/)
+          expect(Dir.glob("#{tmp_file.path}.*")).to be_empty
+        end
+      end
+    end
+
+    context 'when gitlab-exif-strip is not in PATH' do
+      let(:fixture) { 'sample_exif.jpg' }
+
+      before do
+        allow(Gitlab::Utils).to receive(:which).and_call_original
+        allow(Gitlab::Utils).to receive(:which).with('gitlab-exif-strip').and_return(nil)
+      end
+
+      it 'falls back to exiftool and warns once per sanitizer' do
+        expect(sanitizer.logger).to receive(:warn).once
+          .with(Labkit::Fields::LOG_MESSAGE => 'gitlab-exif-strip not found in PATH, falling back to exiftool')
+        expect(Gitlab::Popen).to receive(:popen).exactly(4).times do |args|
+          File.write("#{args.last}_original", 'foo')
+
+          [args, 0]
+        end
+
+        2.times { sanitizer.clean_existing_path(tmp_file.path) }
       end
     end
   end

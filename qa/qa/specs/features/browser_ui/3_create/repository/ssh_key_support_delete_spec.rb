@@ -18,8 +18,8 @@ module QA
           ssh_keys.remove_key(key.title)
         end
 
-        expect(page).not_to have_content(key.title)
-        expect(page).not_to have_content(key.sha256_fingerprint)
+        expect(page).to have_no_text(key.title)
+        expect(page).to have_no_text(key.sha256_fingerprint)
       end
     end
   end

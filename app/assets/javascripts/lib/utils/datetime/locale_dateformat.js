@@ -4,6 +4,24 @@ import * as Sentry from '~/sentry/sentry_browser_wrapper';
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/; // yyyy-mm-dd format
 
 /**
+ * The {@link Intl.Locale.hourCycle} the user prefers, from their time format preference.
+ * Use it when you build your own `Intl.DateTimeFormat`, for example one that formats in UTC.
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/hourCycle
+ * @returns {undefined|'h12'|'h23'}
+ */
+export const getPreferredHourCycle = () => {
+  switch (window.gon?.time_display_format) {
+    case 1:
+      return 'h12';
+    case 2:
+      return 'h23';
+    default:
+      return undefined;
+  }
+};
+
+/**
  * Format a Date with the help of {@link DateTimeFormat.asDateTime}
  *
  * Note: In case you can use localeDateFormat.asDateTime directly, please do that.
@@ -442,21 +460,8 @@ class DateTimeFormat {
     return date;
   }
 
-  /**
-   * Internal method to determine the {@link Intl.Locale.hourCycle} a user prefers.
-   *
-   * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/hourCycle
-   * @returns {undefined|'h12'|'h23'}
-   */
   static get #hourCycle() {
-    switch (window.gon?.time_display_format) {
-      case 1:
-        return 'h12';
-      case 2:
-        return 'h23';
-      default:
-        return undefined;
-    }
+    return getPreferredHourCycle();
   }
 }
 

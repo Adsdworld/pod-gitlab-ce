@@ -126,6 +126,39 @@ RSpec.describe "Projects::Observability::AccessRequests", feature_category: :obs
         end
       end
 
+      context 'when the user is a Developer of the project' do
+        let_it_be(:developer) { create(:user) }
+
+        before_all do
+          project.add_developer(developer)
+        end
+
+        before do
+          sign_in(developer)
+        end
+
+        it 'returns 404 without calling the service' do
+          create_access_request
+
+          aggregate_failures do
+            expect(response).to have_gitlab_http_status(:not_found)
+            expect(::Observability::AccessRequestService).not_to have_received(:new)
+          end
+        end
+
+        context 'when observability is enabled' do
+          before do
+            create(:observability_group_o11y_setting, group: user_namespace)
+          end
+
+          it 'still returns 404' do
+            create_access_request
+
+            expect(response).to have_gitlab_http_status(:not_found)
+          end
+        end
+      end
+
       context 'without proper permissions' do
         let_it_be(:other_user) { create(:user) }
 

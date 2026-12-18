@@ -52,7 +52,7 @@ module Gitlab
         elsif os_x_version = run_command(%w[sw_vers -productVersion])
           "Mac OS X #{os_x_version}"
         elsif File.readable?('/etc/os-release')
-          File.read('/etc/os-release').match(/PRETTY_NAME=\"(.+)\"/)[1]
+          File.read('/etc/os-release').match(/PRETTY_NAME="(.+)"/)[1]
         end
 
       os_name.try(:squish)

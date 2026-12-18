@@ -94,7 +94,7 @@ module Gitlab
         delegate :execute, :quote, :quote_table_name, to: :conn, private: true
 
         def full_partition_name
-          "%s.%s" % [Gitlab::Database::DYNAMIC_PARTITIONS_SCHEMA, partition_name]
+          format("%s.%s", Gitlab::Database::DYNAMIC_PARTITIONS_SCHEMA, partition_name)
         end
 
         def fully_qualified_partition

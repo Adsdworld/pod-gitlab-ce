@@ -8,6 +8,8 @@ module Types
     field_class ::Types::BaseField
 
     definition_methods do
+      include Gitlab::Graphql::FeatureCategory
+
       def authorized?(object, context)
         resolve_type(object, context).authorized?(object, context)
       end

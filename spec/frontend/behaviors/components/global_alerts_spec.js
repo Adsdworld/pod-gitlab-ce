@@ -65,7 +65,7 @@ describe('GlobalAlerts', () => {
     });
   });
 
-  describe('beforeDestroy', () => {
+  describe('beforeUnmount', () => {
     beforeEach(() => {
       getGlobalAlerts.mockImplementationOnce(() => []);
 

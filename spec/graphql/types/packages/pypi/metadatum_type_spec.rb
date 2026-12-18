@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['PypiMetadata'] do
+RSpec.describe GitlabSchema.types['PypiMetadata'], feature_category: :package_registry do
   it 'includes pypi metadatum fields' do
     expected_fields = %w[
       author_email

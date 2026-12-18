@@ -87,13 +87,13 @@ describe('Sidebar mediator', () => {
     });
   });
 
-  it('passes the requested depth to the service', async () => {
+  it('passes the requested level to the service', async () => {
     const serviceSpy = jest
       .spyOn(mediator.service, 'requestReview')
       .mockResolvedValue({ data: { mergeRequestReviewerRereview: { errors: [] } } });
     const callback = jest.fn();
 
-    await mediator.requestReview({ userId: 1, depth: 'STANDARD', callback });
+    await mediator.requestReview({ userId: 1, level: 'STANDARD', callback });
 
     expect(serviceSpy).toHaveBeenCalledWith(1, 'STANDARD');
     expect(callback).toHaveBeenCalledWith(1, true);

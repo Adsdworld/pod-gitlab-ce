@@ -104,6 +104,19 @@ RSpec.describe Authn::IamReplication::OauthApplicationReplicator, feature_catego
       end
     end
 
+    context 'when the application was registered from a client metadata document' do
+      let(:application) do
+        create(:oauth_application, :without_owner, cimd_url: 'https://client.example.com/oauth/client.json',
+          confidential: false)
+      end
+
+      it 'sends the anonymous service label' do
+        replicator.upsert(application)
+
+        expect(client).to have_received(:upsert_oauth_application).with(hash_including(owner: 'An anonymous service'))
+      end
+    end
+
     context 'when the application is dynamic' do
       let(:application) { create(:oauth_application, :dynamic) }
 

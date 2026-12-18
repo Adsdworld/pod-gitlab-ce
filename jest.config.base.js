@@ -5,7 +5,6 @@ const isESLint = require('./config/helpers/is_eslint');
 const IS_JH = require('./config/helpers/is_jh_env');
 const { CONTEXT_ALIASES } = require('./config/vue3migration/aliases');
 const { isCustomElement } = require('./config/vue3migration/compilers/vue3_template');
-const { USE_VUE3: USE_VUE_3, USE_VUE3_COMPILER } = require('./config/vue3migration/version');
 
 const { TEST_HOST } = require('./spec/frontend/__helpers__/test_constants');
 
@@ -22,65 +21,48 @@ module.exports = (path, options = {}) => {
   } = options;
 
   const reporters = ['default'];
-  const VUE_JEST_TRANSFORMER = USE_VUE3_COMPILER
-    ? '@vue/vue3-jest'
-    : '<rootDir>/spec/frontend/__helpers__/vue2_jest_transformer.js';
-  const setupFilesAfterEnv = [`<rootDir>/${path}/test_setup.js`, 'jest-canvas-mock'];
+  const VUE_JEST_TRANSFORMER = './spec/frontend/__helpers__/vue_jest_transformer.js';
+  const setupFilesAfterEnv = [
+    '<rootDir>/spec/frontend/vue_compat_test_setup.js',
+    `<rootDir>/${path}/test_setup.js`,
+    'jest-canvas-mock',
+  ];
+
+  const contextAliasMappers = Object.fromEntries(
+    Object.entries(CONTEXT_ALIASES)
+      // Skip `@vue/compat`: CONTEXT_ALIASES points it at the ESM-bundler build. Forcing
+      // Jest to require() that file breaks (its export syntax isn't covered by
+      // transformIgnorePatterns). Jest never needed an entry for it,
+      // `vue3compat/vue.js` is its only importer.
+      .filter(([specifier]) => specifier !== '@vue/compat')
+
+      // Skip `vuedraggable`: its Vue 3 replacement (`@gitlab/vuedraggable-vue3`) itself
+      // imports `sortablejs` with raw ESM `import` syntax, which
+      // transformIgnorePatterns also doesn't cover.
+      .filter(([specifier]) => specifier !== 'vuedraggable')
+      .map(([specifier, target]) => [`^${specifier}$`, target]),
+  );
+
   const vueModuleNameMappers = {
-    // consume @gitlab-ui from source to allow us to compile in either Vue 2 or Vue 3
     '@gitlab/ui/dist/charts$': '@gitlab/ui/src/charts',
     '@gitlab/ui$': '@gitlab/ui/src',
+    ...contextAliasMappers,
+    // Jest-only: not part of the Vite/webpack build, so not in CONTEXT_ALIASES.
+    '^@vue/test-utils$': '@vue/test-utils-vue3',
   };
-  const globals = {};
-
-  if (USE_VUE_3) {
-    setupFilesAfterEnv.unshift('<rootDir>/spec/frontend/vue_compat_test_setup.js');
-
-    const contextAliasMappers = Object.fromEntries(
-      Object.entries(CONTEXT_ALIASES)
-        // Skip `@vue/compat`: CONTEXT_ALIASES points it at the ESM-bundler build. Forcing
-        // Jest to require() that file breaks (its export syntax isn't covered by
-        // transformIgnorePatterns). Jest never needed an entry for it,
-        // `vue3compat/vue.js` is its only importer.
-        .filter(([specifier]) => specifier !== '@vue/compat')
-
-        // Skip `vuedraggable`: its Vue 3 replacement (`@gitlab/vuedraggable-vue3`) itself
-        // imports `sortablejs` with raw ESM `import` syntax, which
-        // transformIgnorePatterns also doesn't cover.
-        .filter(([specifier]) => specifier !== 'vuedraggable')
-        .map(([specifier, target]) => [`^${specifier}$`, target]),
-    );
-
-    Object.assign(vueModuleNameMappers, {
-      ...contextAliasMappers,
-      // Jest-only: not part of the Vite/webpack build, so not in CONTEXT_ALIASES.
-      '^@vue/test-utils$': '@vue/test-utils-vue3',
-    });
-    if (USE_VUE3_COMPILER) {
-      Object.assign(globals, {
-        'vue-jest': {
-          experimentalCSSCompile: false,
-          compiler: require.resolve('./config/vue3migration/compilers/vue3_template'),
-          compilerOptions: {
-            whitespace: 'preserve',
-            compatConfig: {
-              MODE: 2,
-            },
-            isCustomElement,
-          },
+  const globals = {
+    'vue-jest': {
+      experimentalCSSCompile: false,
+      compiler: require.resolve('./config/vue3migration/compilers/vue3_template'),
+      compilerOptions: {
+        whitespace: 'preserve',
+        compatConfig: {
+          MODE: 2,
         },
-      });
-    } else {
-      Object.assign(globals, {
-        'vue-jest': {
-          experimentalCSSCompile: false,
-          compiler: require.resolve('./config/vue3migration/compilers/vue2_template'),
-        },
-      });
-    }
-  } else {
-    setupFilesAfterEnv.unshift('<rootDir>/spec/frontend/__helpers__/vtu1_dom_find_parity.js');
-  }
+        isCustomElement,
+      },
+    },
+  };
 
   // To have consistent date time parsing both in local and CI environments we set
   // the timezone of the Node process. https://gitlab.com/gitlab-org/gitlab-foss/merge_requests/27738
@@ -148,6 +130,7 @@ module.exports = (path, options = {}) => {
     '^helpers(/.*)$': '<rootDir>/spec/frontend/__helpers__$1',
     '^vendor(/.*)$': '<rootDir>/vendor/assets/javascripts$1',
     '^public(/.*)$': '<rootDir>/public$1',
+    '^scripts(/.*)$': '<rootDir>/scripts$1',
     'emojis(/.*).json': '<rootDir>/fixtures/emojis$1.json',
     '^spec/test_constants$': '<rootDir>/spec/frontend/__helpers__/test_constants',
     '^jest/(.*)$': '<rootDir>/spec/frontend/$1',
@@ -231,6 +214,7 @@ module.exports = (path, options = {}) => {
     'monaco-marker-data-provider',
     'monaco-worker-manager',
     'fast-mersenne-twister',
+    'uuid',
     'pdfjs-dist',
     'prosemirror-markdown',
     'marked',
@@ -281,6 +265,10 @@ module.exports = (path, options = {}) => {
     resolver: './jest_resolver.js',
     setupFilesAfterEnv,
     restoreMocks: true,
+    // Jest restarts a worker between test files when its heap is above this limit.
+    // Keep the limit plus the largest growth in one file (about 1 GB) below the
+    // smallest per-process `--max-old-space-size` in CI (3072 MB in jest-integration).
+    workerIdleMemoryLimit: '1536MB',
     // actual test timeouts
     // Increased from 10000 to 15000 for CI to accommodate gVisor's syscall overhead
     // gVisor's system call interception adds ~10-20% latency which can cause

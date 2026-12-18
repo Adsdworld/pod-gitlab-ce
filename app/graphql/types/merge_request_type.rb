@@ -66,6 +66,10 @@ module Types
       scopes: [:api, :read_api, :ai_workflows]
     field :iid, GraphQL::Types::String, null: false,
       description: 'Internal ID of the merge request.'
+    field :lock_version, GraphQL::Types::Int, null: false,
+      experiment: { milestone: '19.7' },
+      description: 'Version of the title and description of the merge request, incremented when either changes. ' \
+        'Pass it as `lockVersion` when updating the merge request to detect concurrent edits.'
     field :merge_when_pipeline_succeeds, GraphQL::Types::Boolean, null: true,
       description: 'Indicates if the merge has been set to auto-merge.',
       deprecated: { reason: :renamed, replacement: 'MergeRequest.autoMergeEnabled', milestone: '17.11' }
@@ -95,6 +99,9 @@ module Types
       description: 'Target project of the merge request.'
     field :target_project_id, GraphQL::Types::Int, null: false,
       description: 'ID of the merge request target project.'
+    field :time_to_merge, GraphQL::Types::Int, null: true, complexity: 5,
+      description: 'Time in seconds from creation to merge. ' \
+        'Null if the merge request is not merged or its merge time was not recorded.'
     field :title, GraphQL::Types::String, null: false,
       description: 'Title of the merge request.',
       scopes: [:api, :read_api, :ai_workflows]
@@ -109,6 +116,10 @@ module Types
       description: 'Default squash commit message of the merge request.'
     field :diff_stats_summary, Types::DiffStatsSummaryType, null: true, calls_gitaly: true,
       description: 'Summary of which files were changed in the merge request.'
+    field :diffs_overflow, GraphQL::Types::Boolean, null: false,
+      experiment: { milestone: '19.7' },
+      description: 'Indicates the latest diff of the merge request exceeded the diff size limits when it was ' \
+        'saved. Changed files past the limits are not stored and are absent from `diffs`.'
     field :diverged_from_target_branch, GraphQL::Types::Boolean,
       null: false, calls_gitaly: true,
       method: :diverged_from_target_branch?,
@@ -209,9 +220,22 @@ module Types
 
     field :head_pipeline, Types::Ci::PipelineType, null: true, method: :diff_head_pipeline,
       description: 'Pipeline running on the branch HEAD of the merge request.'
+    field :merge_pipeline, Types::Ci::PipelineType, null: true,
+      experiment: { milestone: '19.7' },
+      description: 'First pipeline created on the target branch for the merged commit, ' \
+        'excluding scheduled pipelines. Pipelines created later for the same commit do not replace it. ' \
+        'Null unless the merge request is merged. Can be requested for one merge request per request.' do
+      extension ::Gitlab::Graphql::Limit::FieldCallCount, limit: 1
+    end
     field :pipeline_creation_requests, [Types::Ci::PipelineCreation::RequestType],
       null: false,
-      description: 'Pipeline creation requests for the merge request.'
+      directives: granular_scope_directive(
+        permissions: [:read_merge_request, :read_pipeline], boundary: :project, boundary_type: :project
+      ),
+      # Non-nullable: return [] rather than null the parent MergeRequest
+      if_unauthorized: [].freeze,
+      description: 'Pipeline creation requests for the merge request. ' \
+        'Empty for a fine-grained token that cannot read the project pipelines.'
     field :pipelines,
       null: true,
       description: 'Pipelines for the merge request. Note: for performance reasons, ' \
@@ -282,8 +306,9 @@ module Types
       null: true,
       complexity: 15,
       description: 'Participants in the merge request. This includes the author, ' \
-        'assignees, reviewers, and users mentioned in notes.',
-      resolver: Resolvers::Users::ParticipantsResolver
+        "assignees, reviewers, and users mentioned in notes. #{::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit::DESCRIPTION}",
+      resolver: Resolvers::Users::ParticipantsResolver,
+      extensions: [::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit]
     field :reference, GraphQL::Types::String, null: false, method: :to_reference,
       description: 'Internal reference of the merge request. Returned in shortened format by default.' do
       argument :full, GraphQL::Types::Boolean, required: false, default_value: false,
@@ -296,11 +321,14 @@ module Types
       max_page_size: ::Issuable::MAX_NUMBER_OF_ASSIGNEES_OR_REVIEWERS,
       description: 'Users from whom a review has been requested.'
     field :subscribed, GraphQL::Types::Boolean, method: :subscribed?, null: false, complexity: 5,
-      description: 'Indicates if the currently logged in user is subscribed to the merge request.'
+      description: "Indicates if the currently logged in user is subscribed to the merge request. #{::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit::DESCRIPTION}",
+      extensions: [::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit]
     field :supports_lock_on_merge, GraphQL::Types::Boolean, null: false, method: :supports_lock_on_merge?,
       description: 'Indicates if the merge request supports locked labels.'
     field :task_completion_status, Types::TaskCompletionStatus, null: false,
-      description: Types::TaskCompletionStatus.description
+      description: Types::TaskCompletionStatus.description,
+      directives: granular_scope_directive(permissions: :read_merge_request, boundary: :project,
+        boundary_type: :project)
     field :time_estimate, GraphQL::Types::Int, null: false,
       description: 'Time estimate of the merge request.'
     field :total_time_spent, GraphQL::Types::Int, null: false,
@@ -436,6 +464,10 @@ module Types
       BatchLoaders::MergeRequestDiffSummaryBatchLoader.load_for(object)
     end
 
+    def diffs_overflow
+      object.merge_request_diff.overflow?
+    end
+
     def source_branch_protected
       object.source_project.present? && ProtectedBranch.protected?(object.source_project, object.source_branch)
     end
@@ -464,6 +496,19 @@ module Types
 
     def closed_at
       object.metrics&.latest_closed_at
+    end
+
+    # Matches the `time_to_merge` measurement of `Analytics::AggregationEngines::MergeRequests`.
+    # Reads the metrics row because `MergeRequest#merged_at` falls back to events and notes per row.
+    #
+    # @return [Integer, nil]
+    def time_to_merge
+      return unless object.merged?
+
+      merged_at = object.metrics&.merged_at
+      return unless merged_at
+
+      (merged_at - object.created_at).ceil
     end
 
     def commits_without_merge_commits

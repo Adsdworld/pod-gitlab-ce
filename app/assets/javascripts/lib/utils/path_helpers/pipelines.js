@@ -3,7 +3,7 @@
 // To regenerate, run: bin/rake gitlab:js:routes
 
 import { __jsr } from '~/lib/utils/path_helpers/core';
-import { splitProjectFullPath } from '~/lib/utils/path_helpers/utils';
+import { withProjectFullPath } from '~/lib/utils/path_helpers/utils';
 
 
 /**
@@ -18,13 +18,9 @@ import { splitProjectFullPath } from '~/lib/utils/path_helpers/utils';
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectPipelinesSettingsPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectPipelinesSettingsPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[6,"settings"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPipelinesSettingsPath(namespacePath, projectPath, ...args);
-};
+export const projectPipelinesSettingsPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[6,"settings"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -38,13 +34,9 @@ export const projectPipelinesSettingsPath = /*#__PURE__*/ (projectFullPath, ...a
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const chartsProjectPipelinesPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _chartsNamespaceProjectPipelinesPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[6,"charts"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _chartsNamespaceProjectPipelinesPath(namespacePath, projectPath, ...args);
-};
+export const chartsProjectPipelinesPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[6,"charts"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -58,13 +50,9 @@ export const chartsProjectPipelinesPath = /*#__PURE__*/ (projectFullPath, ...arg
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const latestProjectPipelinesPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _latestNamespaceProjectPipelinesPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"ref":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[1,[2,[7,"/"],[5,[3,"ref"]]]],[2,[7,"/"],[2,[6,"latest"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _latestNamespaceProjectPipelinesPath(namespacePath, projectPath, ...args);
-};
+export const latestProjectPipelinesPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"ref":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[1,[2,[7,"/"],[5,[3,"ref"]]]],[2,[7,"/"],[2,[6,"latest"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -79,13 +67,9 @@ export const latestProjectPipelinesPath = /*#__PURE__*/ (projectFullPath, ...arg
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const stageProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _stageNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"stage"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _stageNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const stageProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"stage"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -100,13 +84,9 @@ export const stageProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args)
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const cancelProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _cancelNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"cancel"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _cancelNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const cancelProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"cancel"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -121,13 +101,9 @@ export const cancelProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const retryProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _retryNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"retry"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _retryNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const retryProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"retry"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -142,13 +118,9 @@ export const retryProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args)
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const buildsProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _buildsNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"builds"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _buildsNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const buildsProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"builds"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -163,34 +135,9 @@ export const buildsProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const failuresProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _failuresNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"failures"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _failuresNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
-
-/**
- * Generates the Rails route:
- *
- * - href: `/:project_full_path/-/pipelines/:id/status(.:format)`
- * - Path helper: `status_project_pipeline_path`
- * - URL helper: `status_project_pipeline_url`
- * - controller#action: `projects/pipelines#status`
- *
- * @param {string} projectFullPath
- * @param {any} id
- * @param {object | undefined} options
- * @returns {string} route path
- */
-export const statusProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _statusNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"status"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _statusNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const failuresProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"failures"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -205,13 +152,9 @@ export const statusProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const testReportProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _testReportNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"test_report"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _testReportNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const testReportProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"test_report"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -226,13 +169,9 @@ export const testReportProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const manualVariablesProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _manualVariablesNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"manual_variables"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _manualVariablesNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const manualVariablesProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"manual_variables"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -247,13 +186,9 @@ export const manualVariablesProjectPipelinePath = /*#__PURE__*/ (projectFullPath
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const downloadableArtifactsProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _downloadableArtifactsNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"downloadable_artifacts"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _downloadableArtifactsNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const downloadableArtifactsProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"downloadable_artifacts"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -269,13 +204,9 @@ export const downloadableArtifactsProjectPipelinePath = /*#__PURE__*/ (projectFu
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectPipelineStagePlayManualPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectPipelineStagePlayManualPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"pipeline_id":{"r":true},"stage_name":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"pipeline_id"],[2,[7,"/"],[2,[6,"stages"],[2,[7,"/"],[2,[3,"stage_name"],[2,[7,"/"],[2,[6,"play_manual"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPipelineStagePlayManualPath(namespacePath, projectPath, ...args);
-};
+export const projectPipelineStagePlayManualPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"pipeline_id":{"r":true},"stage_name":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"pipeline_id"],[2,[7,"/"],[2,[6,"stages"],[2,[7,"/"],[2,[3,"stage_name"],[2,[7,"/"],[2,[6,"play_manual"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -290,13 +221,9 @@ export const projectPipelineStagePlayManualPath = /*#__PURE__*/ (projectFullPath
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const summaryProjectPipelineTestsPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _summaryNamespaceProjectPipelineTestsPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"pipeline_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"pipeline_id"],[2,[7,"/"],[2,[6,"tests"],[2,[7,"/"],[2,[6,"summary"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _summaryNamespaceProjectPipelineTestsPath(namespacePath, projectPath, ...args);
-};
+export const summaryProjectPipelineTestsPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"pipeline_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"pipeline_id"],[2,[7,"/"],[2,[6,"tests"],[2,[7,"/"],[2,[6,"summary"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -312,13 +239,9 @@ export const summaryProjectPipelineTestsPath = /*#__PURE__*/ (projectFullPath, .
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectPipelineTestPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectPipelineTestPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"pipeline_id":{"r":true},"suite_name":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"pipeline_id"],[2,[7,"/"],[2,[6,"tests"],[2,[7,"/"],[2,[3,"suite_name"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPipelineTestPath(namespacePath, projectPath, ...args);
-};
+export const projectPipelineTestPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"pipeline_id":{"r":true},"suite_name":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"pipeline_id"],[2,[7,"/"],[2,[6,"tests"],[2,[7,"/"],[2,[3,"suite_name"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -332,13 +255,9 @@ export const projectPipelineTestPath = /*#__PURE__*/ (projectFullPath, ...args) 
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectPipelinesPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectPipelinesPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPipelinesPath(namespacePath, projectPath, ...args);
-};
+export const projectPipelinesPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -352,13 +271,9 @@ export const projectPipelinesPath = /*#__PURE__*/ (projectFullPath, ...args) => 
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const newProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _newNamespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[6,"new"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _newNamespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
+export const newProjectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[6,"new"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -373,55 +288,9 @@ export const newProjectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) =
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectPipelinePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectPipelinePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPipelinePath(namespacePath, projectPath, ...args);
-};
-
-/**
- * Generates the Rails route:
- *
- * - href: `/:project_full_path/-/pipeline_schedules/:id/play(.:format)`
- * - Path helper: `play_project_pipeline_schedule_path`
- * - URL helper: `play_project_pipeline_schedule_url`
- * - controller#action: `projects/pipeline_schedules#play`
- *
- * @param {string} projectFullPath
- * @param {any} id
- * @param {object | undefined} options
- * @returns {string} route path
- */
-export const playProjectPipelineSchedulePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _playNamespaceProjectPipelineSchedulePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"play"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _playNamespaceProjectPipelineSchedulePath(namespacePath, projectPath, ...args);
-};
-
-/**
- * Generates the Rails route:
- *
- * - href: `/:project_full_path/-/pipeline_schedules/:id/take_ownership(.:format)`
- * - Path helper: `take_ownership_project_pipeline_schedule_path`
- * - URL helper: `take_ownership_project_pipeline_schedule_url`
- * - controller#action: `projects/pipeline_schedules#take_ownership`
- *
- * @param {string} projectFullPath
- * @param {any} id
- * @param {object | undefined} options
- * @returns {string} route path
- */
-export const takeOwnershipProjectPipelineSchedulePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _takeOwnershipNamespaceProjectPipelineSchedulePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"take_ownership"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _takeOwnershipNamespaceProjectPipelineSchedulePath(namespacePath, projectPath, ...args);
-};
+export const projectPipelinePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipelines"],[2,[7,"/"],[2,[3,"id"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -435,13 +304,9 @@ export const takeOwnershipProjectPipelineSchedulePath = /*#__PURE__*/ (projectFu
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectPipelineSchedulesPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectPipelineSchedulesPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPipelineSchedulesPath(namespacePath, projectPath, ...args);
-};
+export const projectPipelineSchedulesPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -455,13 +320,9 @@ export const projectPipelineSchedulesPath = /*#__PURE__*/ (projectFullPath, ...a
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const newProjectPipelineSchedulePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _newNamespaceProjectPipelineSchedulePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[6,"new"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _newNamespaceProjectPipelineSchedulePath(namespacePath, projectPath, ...args);
-};
+export const newProjectPipelineSchedulePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[6,"new"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -476,13 +337,9 @@ export const newProjectPipelineSchedulePath = /*#__PURE__*/ (projectFullPath, ..
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const editProjectPipelineSchedulePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _editNamespaceProjectPipelineSchedulePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"edit"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _editNamespaceProjectPipelineSchedulePath(namespacePath, projectPath, ...args);
-};
+export const editProjectPipelineSchedulePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"edit"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -497,11 +354,7 @@ export const editProjectPipelineSchedulePath = /*#__PURE__*/ (projectFullPath, .
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectPipelineSchedulePath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectPipelineSchedulePath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[3,"id"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectPipelineSchedulePath(namespacePath, projectPath, ...args);
-};
+export const projectPipelineSchedulePath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[7,"/"],[2,[3,"id"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 

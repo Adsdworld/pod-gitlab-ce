@@ -24,10 +24,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(admin_user) }
 
       it 'allows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_allowed(:read_snippet)
-        is_expected.to be_allowed(:create_note)
-        is_expected.to be_allowed(:award_emoji)
-        is_expected.to be_allowed(*author_permissions)
+        expect_allowed(:read_snippet)
+        expect_allowed(:create_note)
+        expect_allowed(:award_emoji)
+        expect_allowed(*author_permissions)
       end
     end
   end
@@ -39,11 +39,11 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(nil) }
 
       it 'allows reading and caching the blob but not creating notes, awarding emoji, or author permissions' do
-        is_expected.to be_allowed(:read_snippet)
-        is_expected.to be_allowed(:cache_blob)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_allowed(:read_snippet)
+        expect_allowed(:cache_blob)
+        expect_disallowed(:create_note)
+        expect_disallowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -51,10 +51,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(regular_user) }
 
       it 'allows reading, creating notes, and awarding emoji but not author permissions' do
-        is_expected.to be_allowed(:read_snippet)
-        is_expected.to be_allowed(:create_note)
-        is_expected.to be_allowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_allowed(:read_snippet)
+        expect_allowed(:create_note)
+        expect_allowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -62,10 +62,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(snippet.author) }
 
       it 'allows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_allowed(:read_snippet)
-        is_expected.to be_allowed(:create_note)
-        is_expected.to be_allowed(:award_emoji)
-        is_expected.to be_allowed(*author_permissions)
+        expect_allowed(:read_snippet)
+        expect_allowed(:create_note)
+        expect_allowed(:award_emoji)
+        expect_allowed(*author_permissions)
       end
     end
 
@@ -79,10 +79,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(nil) }
 
       it 'disallows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:create_note)
+        expect_disallowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -90,10 +90,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(regular_user) }
 
       it 'allows reading, creating notes, and awarding emoji but not author permissions' do
-        is_expected.to be_allowed(:read_snippet)
-        is_expected.to be_allowed(:create_note)
-        is_expected.to be_allowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_allowed(:read_snippet)
+        expect_allowed(:create_note)
+        expect_allowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -101,10 +101,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(external_user) }
 
       it 'disallows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:create_note)
+        expect_disallowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -112,10 +112,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(snippet.author) }
 
       it 'allows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_allowed(:read_snippet)
-        is_expected.to be_allowed(:create_note)
-        is_expected.to be_allowed(:award_emoji)
-        is_expected.to be_allowed(*author_permissions)
+        expect_allowed(:read_snippet)
+        expect_allowed(:create_note)
+        expect_allowed(:award_emoji)
+        expect_allowed(*author_permissions)
       end
     end
 
@@ -129,11 +129,11 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(nil) }
 
       it 'disallows reading, caching the blob, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(:award_emoji)
-        is_expected.to be_disallowed(:cache_blob)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:create_note)
+        expect_disallowed(:award_emoji)
+        expect_disallowed(:cache_blob)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -141,10 +141,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(regular_user) }
 
       it 'disallows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:create_note)
+        expect_disallowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -152,10 +152,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(external_user) }
 
       it 'disallows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:create_note)
+        expect_disallowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -163,10 +163,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(snippet.author) }
 
       it 'allows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_allowed(:read_snippet)
-        is_expected.to be_allowed(:create_note)
-        is_expected.to be_allowed(:award_emoji)
-        is_expected.to be_allowed(*author_permissions)
+        expect_allowed(:read_snippet)
+        expect_allowed(:create_note)
+        expect_allowed(:award_emoji)
+        expect_allowed(*author_permissions)
       end
     end
 
@@ -181,10 +181,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(nil) }
 
       it 'disallows reading, creating notes, awarding emoji, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(:award_emoji)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:create_note)
+        expect_disallowed(:award_emoji)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -192,10 +192,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(regular_user) }
 
       it 'disallows reading the snippet and its notes, creating notes, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:read_note)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:read_note)
+        expect_disallowed(:create_note)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -203,10 +203,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(external_user) }
 
       it 'disallows reading the snippet and its notes, creating notes, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:read_note)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:read_note)
+        expect_disallowed(:create_note)
+        expect_disallowed(*author_permissions)
       end
     end
 
@@ -214,10 +214,10 @@ RSpec.describe PersonalSnippetPolicy do
       subject { permissions(snippet.author) }
 
       it 'disallows reading the snippet and its notes, creating notes, and author permissions' do
-        is_expected.to be_disallowed(:read_snippet)
-        is_expected.to be_disallowed(:read_note)
-        is_expected.to be_disallowed(:create_note)
-        is_expected.to be_disallowed(*author_permissions)
+        expect_disallowed(:read_snippet)
+        expect_disallowed(:read_note)
+        expect_disallowed(:create_note)
+        expect_disallowed(*author_permissions)
       end
     end
 

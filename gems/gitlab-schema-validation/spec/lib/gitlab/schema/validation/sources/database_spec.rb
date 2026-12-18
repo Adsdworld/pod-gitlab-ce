@@ -9,11 +9,10 @@ RSpec.describe Gitlab::Schema::Validation::Sources::Database, feature_category: 
   let(:scs_statement) { 'SET LOCAL standard_conforming_strings TO on' }
   let(:query_result) { Struct.new(:rows).new(index_rows) }
 
-  # rubocop:disable RSpec/VerifiedDoubleReference -- The gem does not depend on ActiveRecord, so the connection class cannot be referenced
+  # rubocop:disable-next RSpec/VerifiedDoubleReference -- The gem does not depend on ActiveRecord, so the connection class cannot be referenced
   let(:connection) do
     instance_double('connection', class: connection_class, current_schema: 'public')
   end
-  # rubocop:enable RSpec/VerifiedDoubleReference
 
   let(:index_rows) do
     [

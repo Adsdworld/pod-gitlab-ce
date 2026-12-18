@@ -57,7 +57,7 @@ RSpec.describe WorkItems::ParentLink, feature_category: :portfolio_management do
           link = build(:parent_link, work_item_parent: task, work_item: issue)
 
           expect(link).not_to be_valid
-          expect(link.errors[:work_item]).to include("it's not allowed to add this type of parent item")
+          expect(link.errors[:work_item]).to include("Task items cannot have Issue items as children")
         end
       end
 

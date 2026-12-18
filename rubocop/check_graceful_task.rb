@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'formatter/graceful_formatter'
-require_relative '../lib/gitlab/popen'
+require 'gitlab/popen'
 
 module RuboCop
   class CheckGracefulTask

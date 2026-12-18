@@ -16,7 +16,6 @@ Gitlab/EeOnlyClass:
     - 'ee/app/serializers/ee/merge_request_ai_entity.rb'
     - 'ee/app/services/ee/allowed_email_domains/update_service.rb'
     - 'ee/app/services/ee/ip_restrictions/update_service.rb'
-    - 'ee/app/services/ee/null_notification_service.rb'
     - 'ee/app/services/ee/projects/remove_paid_features_service.rb'
     - 'ee/app/services/ee/protected_branches/base_policy_check.rb'
     - 'ee/app/services/ee/resource_events/synthetic_iteration_notes_builder_service.rb'

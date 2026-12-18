@@ -57,16 +57,22 @@ To export your license usage file:
 
 ## Usage report
 
+{{< details >}}
+
+- Status: Beta
+
+{{< /details >}}
+
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/258909) in GitLab 19.6 [with a feature flag](feature_flags/_index.md) named `billable_usage_export`. Disabled by default.
+- [Enabled on GitLab Self-Managed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272049) and changed to [beta](../policy/development_stages_support.md#beta) in GitLab 19.7.
 
 {{< /history >}}
 
 > [!flag]
 > The availability of this feature is controlled by a feature flag.
 > For more information, see the history.
-> This feature is available for testing, but not ready for production use.
 
 If your instance is in an offline environment, it cannot send usage data to GitLab.
 You should export a usage report instead, and upload it to Customers Portal
@@ -92,6 +98,8 @@ GitLab records each day once, so days you've already uploaded are not counted tw
 When the usage report is available, **Export usage report** replaces
 **Export license usage file** on the **Subscription** page.
 
+The export page shows only the report period and seat usage.
+
 ### Export a usage report
 
 Prerequisites:
@@ -106,8 +114,12 @@ To export a usage report:
 1. In the upper-right corner, select **Export usage report**.
 1. Optional. If your subscription has renewed, from the **Subscription term** dropdown list,
    select the term to export. Export the previous term if you did not upload its last month.
-1. Review the report contents, then select **Export JSON**.
+1. Review the report period and seat usage, then select **Export JSON**.
 1. Upload the downloaded file to the Customers Portal.
+
+Before you move the instance to an online license, export and upload a final usage report.
+After the move, you cannot export a usage report.
+You cannot upload usage from days that you did not export.
 
 ## Upload a usage report
 
@@ -122,5 +134,6 @@ To upload a usage report:
 1. Add the license usage CSV file or the usage report JSON file.
 1. Select **Submit report**.
 
-After you upload a usage report, the **Usage reported** table shows the summary on monthly splits,
-even though the uploaded file covers multiple or partial months.
+After you upload a usage report, the subscription shows that the report was received,
+with the file name and the period the file covers.
+The subscription does not show seat or consumption feature usage totals.

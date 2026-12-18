@@ -22,28 +22,6 @@ export default {
   directives: {
     GlTooltip: GlTooltipDirective,
   },
-  i18n: {
-    deleteError: s__(
-      'Pages|An error occurred while deleting the deployment. Check your connection and try again.',
-    ),
-    restoreError: s__(
-      'Pages|Restoring the deployment failed. The deployment might be permanently deleted.',
-    ),
-    error: s__('Pages|Has error'),
-    activeState: s__('Pages|Active'),
-    stoppedState: s__('Pages|Stopped'),
-    createdLabel: s__('Pages|Created'),
-    deployJobLabel: s__('Pages|Deploy job'),
-    rootDirLabel: s__('Pages|Root directory'),
-    filesLabel: s__('Pages|Files'),
-    sizeLabel: s__('Pages|Size'),
-    lastUpdatedLabel: s__('Pages|Last updated'),
-    deleteScheduledAtLabel: s__('Pages|Scheduled for deletion at'),
-    deleteBtnLabel: s__('Pages|Delete'),
-    restoreBtnLabel: s__('Pages|Restore'),
-    expiresAtLabel: s__('Pages|Expires at'),
-    neverExpires: s__('Pages|Never expires'),
-  },
   static: {
     SHORT_DATE_FORMAT_WITH_TIME,
   },
@@ -92,7 +70,9 @@ export default {
         this.hasError = true;
         this.$emit('error', {
           id: this.deployment.id,
-          message: this.$options.i18n.deleteError,
+          message: s__(
+            'Pages|An error occurred while deleting the deployment. Check your connection and try again.',
+          ),
         });
       } finally {
         this.deleteInProgress = false;
@@ -112,7 +92,12 @@ export default {
         });
       } catch (e) {
         this.hasError = true;
-        this.$emit('error', { id: this.deployment.id, message: this.$options.i18n.restoreError });
+        this.$emit('error', {
+          id: this.deployment.id,
+          message: s__(
+            'Pages|Restoring the deployment failed. The deployment might be permanently deleted.',
+          ),
+        });
       } finally {
         this.restoreInProgress = false;
         await this.$nextTick();
@@ -139,7 +124,7 @@ export default {
         icon-size="sm"
         data-testid="error-badge"
       >
-        {{ $options.i18n.error }}
+        {{ s__('Pages|Has error') }}
       </gl-badge>
       <gl-badge
         v-if="deployment.active"
@@ -148,10 +133,10 @@ export default {
         icon="check-circle-filled"
         icon-size="sm"
       >
-        {{ $options.i18n.activeState }}
+        {{ s__('Pages|Active') }}
       </gl-badge>
       <gl-badge v-else variant="neutral" size="sm" icon="status-stopped" icon-size="sm">
-        {{ $options.i18n.stoppedState }}
+        {{ s__('Pages|Stopped') }}
       </gl-badge>
     </div>
 
@@ -175,7 +160,7 @@ export default {
 
       <p v-if="deployment.ciBuildId" class="gl-mb-0" data-testid="deployment-ci-build-id">
         <gl-icon name="deployments" />
-        <span class="gl-text-subtle">{{ $options.i18n.deployJobLabel }}:</span>
+        <span class="gl-text-subtle">{{ s__('Pages|Deploy job') }}:</span>
         <a :href="ciBuildUrl" class="!gl-text-link" @click.stop>
           {{ deployment.ciBuildId }}
         </a>
@@ -185,14 +170,14 @@ export default {
         <gl-icon name="folder" />
         <span
           v-gl-tooltip
-          :title="$options.i18n.rootDirLabel"
+          :title="s__('Pages|Root directory')"
           data-testid="deployment-root-directory"
           >{{ formattedRootDirectory }}</span
         >
         <span aria-hidden="true">·</span>
 
         <span data-testid="deployment-file-count"
-          >{{ deployment.fileCount }} {{ $options.i18n.filesLabel }}</span
+          >{{ deployment.fileCount }} {{ s__('Pages|Files') }}</span
         >
         <span aria-hidden="true">·</span>
 
@@ -207,14 +192,14 @@ export default {
       class="gl-col-start-1 gl-row-start-3 gl-mt-3 gl-flex gl-flex-col gl-gap-2 @md/panel:gl-col-start-2 @md/panel:gl-flex-row @md/panel:gl-items-center"
     >
       <p class="gl-mb-0 gl-text-sm gl-text-subtle" data-testid="deployment-created-at">
-        {{ $options.i18n.createdLabel }}
+        {{ s__('Pages|Created') }}
         <time-ago :time="deployment.createdAt" />
       </p>
 
       <template v-if="deployment.updatedAt">
         <span class="gl-hidden @md/panel:gl-inline" aria-hidden="true">·</span>
         <p class="gl-mb-0 gl-text-sm gl-text-subtle" data-testid="deployment-updated-at">
-          {{ $options.i18n.lastUpdatedLabel }}
+          {{ s__('Pages|Last updated') }}
           <time-ago :time="deployment.updatedAt" />
         </p>
       </template>
@@ -229,7 +214,7 @@ export default {
         v-gl-tooltip
         icon="remove"
         category="tertiary"
-        :title="$options.i18n.deleteBtnLabel"
+        :title="s__('Pages|Delete')"
         :loading="deleteInProgress"
         data-testid="deployment-delete"
         @click.stop="deleteDeployment"
@@ -239,7 +224,7 @@ export default {
         v-gl-tooltip
         icon="redo"
         category="tertiary"
-        :title="$options.i18n.restoreBtnLabel"
+        :title="s__('Pages|Restore')"
         :loading="restoreInProgress"
         data-testid="deployment-restore"
         @click.stop="restoreDeployment"
@@ -251,7 +236,7 @@ export default {
     >
       <template v-if="!deployment.active">
         <p class="gl-mb-0 gl-text-sm gl-text-danger">
-          {{ $options.i18n.deleteScheduledAtLabel }}
+          {{ s__('Pages|Scheduled for deletion at') }}
           <user-date
             :date="deployment.deletedAt"
             :date-format="$options.static.SHORT_DATE_FORMAT_WITH_TIME"
@@ -260,13 +245,13 @@ export default {
       </template>
       <p v-else class="gl-mb-0 gl-text-sm gl-text-subtle" data-testid="deployment-expires-at">
         <template v-if="deployment.expiresAt">
-          {{ $options.i18n.expiresAtLabel }}
+          {{ s__('Pages|Expires at') }}
           <user-date
             :date="deployment.expiresAt"
             :date-format="$options.static.SHORT_DATE_FORMAT_WITH_TIME"
           />
         </template>
-        <template v-else>{{ $options.i18n.neverExpires }}</template>
+        <template v-else>{{ s__('Pages|Never expires') }}</template>
       </p>
     </div>
   </li>

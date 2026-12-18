@@ -5,7 +5,7 @@ module Projects
     class TagsController < ::Projects::Registry::ApplicationController
       include PackagesHelper
 
-      before_action :authorize_destroy_container_image_tag!, only: [:destroy]
+      before_action :authorize_delete_container_repository_tag!, only: [:destroy]
 
       LIMIT = 15
 

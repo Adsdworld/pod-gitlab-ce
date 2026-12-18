@@ -11,7 +11,7 @@ RSpec.describe Mutations::AlertManagement::Alerts::Todo::Create, feature_categor
   let(:current_user) { project.first_owner }
   let(:args) { { project_path: project.full_path, iid: alert.iid } }
 
-  specify { expect(described_class).to require_graphql_authorizations(:update_alert_management_alert) }
+  specify { expect(described_class).to require_graphql_authorizations(:update_alert) }
 
   subject(:mutation) { described_class.new(object: project, context: query_context, field: nil) }
 

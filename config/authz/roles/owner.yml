@@ -26,12 +26,12 @@ project:
   - create_group_link
   - create_observability_access_request
   - create_security_policy
+  - delete_agent_transcript
   - delete_cluster_agent_mapping
   - delete_group_link
-  - destroy_issue
-  - destroy_merge_request
-  - destroy_pipeline
-  - destroy_requirement
+  - delete_merge_request
+  - delete_pipeline
+  - delete_requirement
   - grant_protected_ref_access
   - link_forked_project
   - manage_owners
@@ -43,6 +43,7 @@ project:
   - read_compliance_dashboard
   - read_compliance_violations_report
   - read_project_import
+  - read_secrets_manager_settings
   - remove_fork_project
   - remove_project
   - rewrite_repository_history
@@ -68,14 +69,10 @@ group:
   - admin_cicd_variables
   - admin_compliance_framework
   - admin_dependency_proxy
-  - admin_duo_workflow
   - admin_external_audit_events
   - admin_group
   - admin_group_member
   - admin_group_model_selection
-  - admin_group_saml
-  - admin_integrations
-  - admin_licensed_seat
   - admin_member_access_request
   - admin_member_role
   - admin_namespace
@@ -84,7 +81,6 @@ group:
   - admin_saml_group_links
   - admin_service_account_member
   - admin_service_accounts
-  - admin_setting_to_allow_resource_access_token_creation
   - admin_virtual_registry
   - archive_group
   - assign_runner
@@ -103,6 +99,7 @@ group:
   - create_deploy_token
   - create_govern_policy
   - create_group_link
+  - create_group_member
   - create_ldap_group_link
   - create_oauth_application
   - create_placeholder_reassignment
@@ -110,39 +107,38 @@ group:
   - create_secrets_manager_enrollment
   - create_security_policy
   - create_service_account
+  - create_service_account_personal_access_token
   - create_virtual_registry_cleanup_policy
   - create_webhook
+  - create_workforce_sync
   - delete_add_on_assignment
   - delete_anthropic_compliance_integration
   - delete_approval_rule
+  - delete_deploy_token
   - delete_enterprise_user
+  - delete_epic
   - delete_govern_policy
   - delete_group_link
+  - delete_group_member
   - delete_integration
   - delete_ldap_group_link
   - delete_oauth_application
+  - delete_resource_access_token
   - delete_runner
   - delete_secrets_manager_enrollment
   - delete_secrets_permission
   - delete_service_account
+  - delete_user_achievement
   - delete_virtual_registry_cleanup_policy
   - delete_webhook
   - delete_webhook_custom_header
   - delete_webhook_url_variable
   - deprovision_secrets_manager
-  - destroy_deploy_token
-  - destroy_epic
-  - destroy_group_member
-  - destroy_issue
-  - destroy_resource_access_tokens
-  - destroy_user_achievement
   - disable_two_factor_enterprise_user
   - edit_billing
   - enable_secrets_manager_add_on
   - export_group_memberships
   - invite_group_members
-  - manage_deploy_tokens
-  - manage_merge_request_settings
   - modify_security_policy
   - override_group_member
   - provision_secrets_manager
@@ -154,36 +150,43 @@ group:
   - read_any_audit_event
   - read_approval_rule
   - read_billable_member
-  - read_billing
   - read_compliance_adherence_report
   - read_compliance_dashboard
   - read_compliance_framework
   - read_compliance_pipeline_configuration
   - read_compliance_violations_report
   - read_compute_minutes
+  - read_dependency_proxy_setting
   - read_email_enterprise_user
   - read_enterprise_user
   - read_gitlab_subscription
   - read_govern_policy
   - read_group_credentials_inventory
+  - read_group_member_invite
   - read_group_saml_identity
   - read_group_scim_identity
+  - read_integration
   - read_ldap_group_link
   - read_member_access_request
+  - read_member_approval
   - read_merge_request_approval_setting
+  - read_model_boundary
   - read_model_selection_allowlist
   - read_oauth_application
   - read_orbit_setting
   - read_orbit_trial
   - read_placeholder_reassignment
-  - read_resource_access_tokens
+  - read_resource_access_token
   - read_runner
   - read_runner_job
   - read_runners
   - read_runners_registration_token
+  - read_saml_sso_setting
   - read_saml_user
   - read_secrets_manager_enrollment
+  - read_secrets_manager_settings
   - read_service_account
+  - read_service_account_personal_access_token
   - read_statistics
   - read_subscription_usage
   - read_two_factor_member
@@ -192,10 +195,16 @@ group:
   - read_virtual_registry_setting
   - read_webhook
   - read_webhook_event
+  - read_workforce_sync
+  - read_workforce_sync_defect
   - register_group_runners
   - remove_group
   - resend_webhook_event
+  - reset_scim_token
   - revoke_personal_access_token
+  - revoke_service_account_personal_access_token
+  - revoke_user_credential
+  - rotate_service_account_personal_access_token
   - set_emails_disabled
   - set_epic_created_at
   - set_epic_updated_at
@@ -216,23 +225,32 @@ group:
   - update_compliance_violations_report
   - update_default_branch_protection
   - update_duo_in_slack
+  - update_duo_setting
+  - update_duo_workflow_setting
   - update_enterprise_user
   - update_git_access_protocol
+  - update_gitlab_subscription_seats
   - update_govern_policy
   - update_group
   - update_group_link
   - update_group_member
   - update_group_organization
+  - update_integration
   - update_knowledge_graph_setting
   - update_member_invitation_setting
   - update_merge_request_approval_setting
+  - update_merge_request_setting
   - update_model_selection_allowlist
   - update_oauth_application
+  - update_resource_access_token_setting
   - update_runner
   - update_runners_registration_token
   - update_runners_setting
+  - update_saml_sso_setting
   - update_secrets_permission
   - update_security_orchestration_policy_project
+  - update_service_account
+  - update_service_account_setting
   - update_storage_ai_audit_events
   - update_subscription_usage_cap
   - update_virtual_registry_cleanup_policy

@@ -26,7 +26,6 @@ export default {
     <gl-tooltip
       v-if="badge.tooltipText"
       placement="top"
-      boundary="window"
       :title="badge.tooltipText"
       :target="() => $refs.badge"
     />

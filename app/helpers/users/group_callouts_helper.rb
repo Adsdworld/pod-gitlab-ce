@@ -11,6 +11,7 @@ module Users
       return false unless current_user
       return false unless current_page?(group_path(group))
       return false if user_dismissed_for_group(ORGANIZATIONS_AVAILABLE_ALERT, group)
+      return false if link_group_to_new_organization?(group)
 
       can_create_organization_from_group_settings?(group)
     end

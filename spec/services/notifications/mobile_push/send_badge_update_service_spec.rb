@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Notifications::MobilePush::SendBadgeUpdateService, feature_category: :notifications do
+RSpec.describe Notifications::MobilePush::SendBadgeUpdateService, feature_category: :mobile do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project) }
 

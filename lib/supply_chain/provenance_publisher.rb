@@ -111,7 +111,6 @@ module SupplyChain
         base_command = [
           'cosign',
           'attest-blob',
-          '--new-bundle-format',
           '--predicate', '-',
           '--type', 'slsaprovenance1',
           '--hash', hash,
@@ -139,7 +138,7 @@ module SupplyChain
     end
 
     def sigstore_arguments
-      ['--identity-token', id_token, '--oidc-issuer', ci_server_url, '--use-signing-config=false']
+      ['--identity-token', id_token, '--use-signing-config=false']
     end
 
     def local_ca_arguments(material)
@@ -151,8 +150,6 @@ module SupplyChain
       ]
     end
 
-    # cosign also reads flags from COSIGN_<FLAG> variables it inherits, and rejects service URLs next to
-    # --signing-config, so the Sigstore URLs used by #optional_arguments must not reach it.
     def local_ca_env(material)
       { 'COSIGN_PASSWORD' => material.password, 'COSIGN_FULCIO_URL' => nil, 'COSIGN_REKOR_URL' => nil }
     end
@@ -284,7 +281,7 @@ module SupplyChain
     def validate_blob_name!(blob_name)
       Gitlab::PathTraversal.check_path_traversal!(blob_name)
 
-      raise InvalidInput unless /\A[a-zA-Z0-9\.\-\_]+\z/.match?(blob_name)
+      raise InvalidInput unless /\A[a-zA-Z0-9.\-_]+\z/.match?(blob_name)
     end
 
     def validate_key_dir!(dir)

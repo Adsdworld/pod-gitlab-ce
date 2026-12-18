@@ -18,7 +18,7 @@ export default {
   mounted() {
     this.observeScroll();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.scrollObserver?.disconnect();
   },
 

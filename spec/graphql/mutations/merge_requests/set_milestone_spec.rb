@@ -7,7 +7,10 @@ RSpec.describe Mutations::MergeRequests::SetMilestone, feature_category: :api do
 
   let(:user) { create(:user) }
   let(:project) { create(:project, :private) }
-  let(:merge_request) { create(:merge_request, source_project: project, target_project: project, assignees: [user]) }
+  let(:merge_request) do
+    create(:merge_request, :skip_diff_creation, source_project: project, target_project: project, assignees: [user])
+  end
+
   let(:query) { GraphQL::Query.new(empty_schema, document: nil, context: {}, variables: {}) }
   let(:context) { GraphQL::Query::Context.new(query: query, values: { current_user: user }) }
   let(:mutation) { described_class.new(object: nil, context: context, field: nil) }

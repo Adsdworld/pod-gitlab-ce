@@ -1,16 +1,18 @@
 - wiki_page_title @page
 - page_history = @page&.persisted? ? wiki_page_path(@wiki, @page, action: :history) : ''
+- page_diff = @page&.persisted? ? wiki_page_path(@wiki, @page, action: :diff) : ''
 - @noteable_type = 'Wiki'
-- @no_container = true
+- @force_show_panel_header = true
 - templates = @templates.map { |t| wiki_page_basic_info(t) }
 - page_version = @page.persisted? ? (@page.historical? ? @page.version.commit : @page.last_version) : nil
 
-= render 'shared/wikis/layout' do
+= render 'shared/wikis/layout', content_inset: false, limit_width: false, readable_width: true do
   = form_errors(@page, truncate: :title)
 
   #js-vue-wiki-app{ data: {
       testid: 'wiki-app',
       error: @error,
+      page_changed: @page_changed.to_s,
       container_id: @wiki.container.id,
       container_type: @wiki.container.is_a?(Project) ? 'project' : 'group',
       container_name: @wiki.container.name,
@@ -31,7 +33,10 @@
       wiki_url: wiki_page_path(@wiki, @page),
       new_url: @page.template? ? wiki_page_path(@wiki, "#{Wiki::TEMPLATES_DIR}/#{SecureRandom.uuid}", view: 'create', random_title: true) : wiki_path(@wiki, action: :new),
       author_url: page_version ? wiki_page_version_author_url(page_version) : '',
+      author_avatar_url: page_version ? avatar_icon_for(page_version.author, page_version.author_email, 16) : '',
+      author_id: page_version&.author&.id,
       history_url: page_history,
+      diff_url: page_diff,
       templates_url: wiki_page_path(@wiki, Wiki::TEMPLATES_DIR),
       create_from_template_url: @page.template? ? wiki_path(@wiki, action: :new, selected_template_slug: @page.slug) : nil,
       format_options: wiki_markup_hash_by_name_id.to_json,

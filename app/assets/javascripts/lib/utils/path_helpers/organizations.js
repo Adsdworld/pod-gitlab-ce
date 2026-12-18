@@ -90,65 +90,6 @@ export const usersOrganizationPath = /*#__PURE__*/ __jsr.r({"organization_path":
 /**
  * Generates the Rails route:
  *
- * - href: `/o/:organization_path/-/groups/new(.:format)`
- * - Path helper: `new_groups_organization_path`
- * - URL helper: `new_groups_organization_url`
- * - controller#action: `organizations/groups#new`
- *
- * @param {any} organizationPath
- * @param {object | undefined} options
- * @returns {string} route path
- */
-export const newGroupsOrganizationPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"groups"],[2,[7,"/"],[2,[6,"new"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-/**
- * Generates the Rails route:
- *
- * - href: `/o/:organization_path/-/groups(.:format)`
- * - Path helper: `groups_organization_path`
- * - URL helper: `groups_organization_url`
- * - controller#action: `organizations/groups#create`
- *
- * @param {any} organizationPath
- * @param {object | undefined} options
- * @returns {string} route path
- */
-export const groupsOrganizationPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"groups"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]);
-
-/**
- * Generates the Rails route:
- *
- * - href: `/o/:organization_path/-/groups/*id/edit(.:format)`
- * - Path helper: `edit_groups_organization_path`
- * - URL helper: `edit_groups_organization_url`
- * - controller#action: `organizations/groups#edit`
- *
- * @param {any} organizationPath
- * @param {any} id
- * @param {object | undefined} options
- * @returns {string} route path
- */
-export const editGroupsOrganizationPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"groups"],[2,[7,"/"],[2,[5,[3,"id"]],[2,[7,"/"],[2,[6,"edit"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]);
-
-/**
- * Generates the Rails route:
- *
- * - href: `/o/:organization_path/-/projects/*namespace_id/:id/edit(.:format)`
- * - Path helper: `edit_namespace_projects_organization_path`
- * - URL helper: `edit_namespace_projects_organization_url`
- * - controller#action: `organizations/projects#edit`
- *
- * @param {any} organizationPath
- * @param {any} namespaceId
- * @param {any} id
- * @param {object | undefined} options
- * @returns {string} route path
- */
-export const editNamespaceProjectsOrganizationPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"namespace_id":{"r":true},"id":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"projects"],[2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[2,[6,"edit"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]]]]]);
-
-/**
- * Generates the Rails route:
- *
  * - href: `/o/new(.:format)`
  * - Path helper: `new_organization_path`
  * - URL helper: `new_organization_url`

@@ -6,6 +6,8 @@ module Types
       graphql_name 'SecurityConfiguration'
       description 'Security configuration data for a project.'
 
+      authorize_granular_token parent_authorizes: :read_security_setting
+
       # rubocop:disable GraphQL/ExtractType -- should match legacy structure
       field :auto_devops_enabled,
         GraphQL::Types::Boolean,

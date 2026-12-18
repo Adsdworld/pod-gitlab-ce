@@ -838,10 +838,10 @@ describe('buildStackedByMetric', () => {
 });
 
 describe('tooltipContentFromParams', () => {
-  it('returns an empty object when params is missing', () => {
-    expect(tooltipContentFromParams(null)).toEqual({});
-    expect(tooltipContentFromParams(undefined)).toEqual({});
-    expect(tooltipContentFromParams({})).toEqual({});
+  it('returns an empty map when params is missing', () => {
+    expect(tooltipContentFromParams(null)).toEqual(new Map());
+    expect(tooltipContentFromParams(undefined)).toEqual(new Map());
+    expect(tooltipContentFromParams({})).toEqual(new Map());
   });
 
   it('extracts the numeric value from [label, num] tuples (column chart shape)', () => {
@@ -852,10 +852,12 @@ describe('tooltipContentFromParams', () => {
       ],
     };
 
-    expect(tooltipContentFromParams(params)).toEqual({
-      'Success rate': { value: 0.819, color: '#aaa' },
-      'Duration quantile': { value: 5380, color: '#bbb' },
-    });
+    expect(tooltipContentFromParams(params)).toEqual(
+      new Map([
+        ['Success rate', { value: 0.819, color: '#aaa' }],
+        ['Duration quantile', { value: 5380, color: '#bbb' }],
+      ]),
+    );
   });
 
   it('extracts the numeric value from [num, label] tuples when displayType is barChart', () => {
@@ -866,10 +868,12 @@ describe('tooltipContentFromParams', () => {
       ],
     };
 
-    expect(tooltipContentFromParams(params, DISPLAY_TYPES.BAR_CHART)).toEqual({
-      'Success rate': { value: 0.819, color: '#aaa' },
-      'Duration quantile': { value: 5380, color: '#bbb' },
-    });
+    expect(tooltipContentFromParams(params, DISPLAY_TYPES.BAR_CHART)).toEqual(
+      new Map([
+        ['Success rate', { value: 0.819, color: '#aaa' }],
+        ['Duration quantile', { value: 5380, color: '#bbb' }],
+      ]),
+    );
   });
 
   it('defaults to the [label, num] shape for other display types', () => {
@@ -877,9 +881,9 @@ describe('tooltipContentFromParams', () => {
       seriesData: [{ seriesName: 'Total count', value: ['ruby', 21], color: '#aaa' }],
     };
 
-    expect(tooltipContentFromParams(params, DISPLAY_TYPES.LINE_CHART)).toEqual({
-      'Total count': { value: 21, color: '#aaa' },
-    });
+    expect(tooltipContentFromParams(params, DISPLAY_TYPES.LINE_CHART)).toEqual(
+      new Map([['Total count', { value: 21, color: '#aaa' }]]),
+    );
   });
 
   it('passes scalar values through unchanged (stacked chart shape)', () => {
@@ -891,11 +895,13 @@ describe('tooltipContentFromParams', () => {
       ],
     };
 
-    expect(tooltipContentFromParams(params)).toEqual({
-      'Success rate': { value: 0.819, color: '#aaa' },
-      'Duration quantile': { value: 5380, color: '#bbb' },
-      'Total count': { value: 2568670, color: '#ccc' },
-    });
+    expect(tooltipContentFromParams(params)).toEqual(
+      new Map([
+        ['Success rate', { value: 0.819, color: '#aaa' }],
+        ['Duration quantile', { value: 5380, color: '#bbb' }],
+        ['Total count', { value: 2568670, color: '#ccc' }],
+      ]),
+    );
   });
 
   it('prefers borderColor over color when both are present', () => {
@@ -903,7 +909,7 @@ describe('tooltipContentFromParams', () => {
       seriesData: [{ seriesName: 'A', value: 1, color: '#aaa', borderColor: '#bbb' }],
     };
 
-    expect(tooltipContentFromParams(params).A.color).toBe('#bbb');
+    expect(tooltipContentFromParams(params).get('A').color).toBe('#bbb');
   });
 
   it('coerces missing values to 0 to avoid NaN in formatted output', () => {
@@ -915,11 +921,13 @@ describe('tooltipContentFromParams', () => {
       ],
     };
 
-    expect(tooltipContentFromParams(params)).toEqual({
-      'scalar undefined': { value: 0, color: '#aaa' },
-      'scalar null': { value: 0, color: '#bbb' },
-      'tuple missing num': { value: 0, color: '#ccc' },
-    });
+    expect(tooltipContentFromParams(params)).toEqual(
+      new Map([
+        ['scalar undefined', { value: 0, color: '#aaa' }],
+        ['scalar null', { value: 0, color: '#bbb' }],
+        ['tuple missing num', { value: 0, color: '#ccc' }],
+      ]),
+    );
   });
 
   describe('row order', () => {
@@ -932,14 +940,26 @@ describe('tooltipContentFromParams', () => {
     it('lists stacked series from the largest value down', () => {
       const content = tooltipContentFromParams({ seriesData: mockStackedSeriesData });
 
-      expect(Object.keys(content)).toEqual(['middle', 'bottom', 'top']);
+      expect([...content.keys()]).toEqual(['middle', 'bottom', 'top']);
+    });
+
+    it('preserves value order for series with number-like names', () => {
+      const content = tooltipContentFromParams({
+        seriesData: [
+          { seriesName: 'main', seriesIndex: 0, value: 2, stack: 'total' },
+          { seriesName: '100', seriesIndex: 1, value: 9, stack: 'total' },
+          { seriesName: '7', seriesIndex: 2, value: 5, stack: 'total' },
+        ],
+      });
+
+      expect([...content.keys()]).toEqual(['100', '7', 'main']);
     });
 
     it('keeps series order for unstacked series', () => {
       const seriesData = mockStackedSeriesData.map(({ stack, ...series }) => series);
       const content = tooltipContentFromParams({ seriesData });
 
-      expect(Object.keys(content)).toEqual(['bottom', 'middle', 'top']);
+      expect([...content.keys()]).toEqual(['bottom', 'middle', 'top']);
     });
 
     it('keeps unstacked series in place between stacked ones', () => {
@@ -950,7 +970,7 @@ describe('tooltipContentFromParams', () => {
       ];
       const content = tooltipContentFromParams({ seriesData });
 
-      expect(Object.keys(content)).toEqual(['stacked large', 'stacked small', 'unstacked']);
+      expect([...content.keys()]).toEqual(['stacked large', 'stacked small', 'unstacked']);
     });
 
     it('keeps series order for bar charts', () => {
@@ -959,7 +979,7 @@ describe('tooltipContentFromParams', () => {
         DISPLAY_TYPES.BAR_CHART,
       );
 
-      expect(Object.keys(content)).toEqual(['bottom', 'middle', 'top']);
+      expect([...content.keys()]).toEqual(['bottom', 'middle', 'top']);
     });
   });
 });

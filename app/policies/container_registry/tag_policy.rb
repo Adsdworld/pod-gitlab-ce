@@ -7,7 +7,7 @@ module ContainerRegistry
     condition(:protected_for_delete) { @subject.protected_for_delete?(@user) }
 
     rule { protected_for_delete }.policy do
-      prevent :destroy_container_image_tag
+      prevent :delete_container_repository_tag
     end
   end
 end

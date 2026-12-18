@@ -443,11 +443,7 @@ RSpec.describe API::Deployments, feature_category: :continuous_delivery do
     end
 
     context 'as a developer' do
-      let(:developer) { create(:user) }
-
-      before do
-        project.add_developer(developer)
-      end
+      let(:developer) { create(:user, developer_of: project) }
 
       it 'creates a new deployment' do
         post(
@@ -634,11 +630,7 @@ RSpec.describe API::Deployments, feature_category: :continuous_delivery do
     end
 
     context 'as a developer' do
-      let(:developer) { create(:user) }
-
-      before do
-        project.add_developer(developer)
-      end
+      let(:developer) { create(:user, developer_of: project) }
 
       it 'returns a 403 when updating a deployment with a build' do
         deploy.update!(deployable: build)
@@ -740,11 +732,7 @@ RSpec.describe API::Deployments, feature_category: :continuous_delivery do
     end
 
     context 'as a developer' do
-      let(:developer) { create(:user) }
-
-      before do
-        project.add_developer(developer)
-      end
+      let(:developer) { create(:user, developer_of: project) }
 
       it 'is forbidden' do
         delete api("/projects/#{project.id}/deployments/#{deploy.id}", developer)

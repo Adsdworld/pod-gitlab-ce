@@ -46,6 +46,34 @@ RSpec.shared_examples 'quick actions that change work item type' do
       it_behaves_like 'quick command error', 'You have insufficient permissions'
     end
 
+    context 'when user cannot update the work item' do
+      before do
+        allow(Ability).to receive(:allowed?).with(current_user, :update_work_item, work_item).and_return(false)
+      end
+
+      it 'does not change the type', :aggregate_failures do
+        _, updates, message = service.execute(command, work_item)
+
+        expect(updates).to be_empty
+        expect(message).to eq(_('Could not apply type command.'))
+      end
+    end
+
+    context 'when the work item is not persisted yet' do
+      let(:work_item) { build(:work_item, project: project) }
+
+      before do
+        allow(Ability).to receive(:allowed?).with(current_user, :update_work_item, work_item).and_return(false)
+      end
+
+      it 'changes the type without the update permission', :aggregate_failures do
+        _, updates, message = service.execute(command, work_item)
+
+        expect(message).to eq(_('Type changed successfully.'))
+        expect(updates).to eq(work_item_type: build(:work_item_system_defined_type, :task))
+      end
+    end
+
     context 'when new type is ticket' do
       let(:new_type) { 'Ticket' }
 

@@ -55,7 +55,7 @@ class NamespaceStatistics < ApplicationRecord # rubocop:disable Gitlab/Namespace
     return unless group_namespace?
 
     run_after_commit do
-      Namespaces::ScheduleAggregationWorker.perform_async(namespace.id)
+      Namespaces::ScheduleAggregationWorker.schedule_for(namespace)
     end
   end
 end

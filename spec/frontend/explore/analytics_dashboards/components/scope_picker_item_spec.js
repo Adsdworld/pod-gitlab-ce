@@ -5,7 +5,7 @@ import {
   SCOPE_PICKER_ITEM_TYPE_GROUP,
   SCOPE_PICKER_ITEM_TYPE_PROJECT,
   SCOPE_PICKER_ITEM_TYPE_LOAD_MORE,
-  SCOPE_PICKER_SELECTED_ITEM_SUFFIX,
+  SELECTED_ITEM_SUFFIX,
 } from '~/explore/analytics_dashboards/components/constants';
 import ScopePickerItem from '~/explore/analytics_dashboards/components/scope_picker_item.vue';
 
@@ -275,7 +275,7 @@ describe('ScopePickerItem', () => {
       createWrapper({
         itemType: SCOPE_PICKER_ITEM_TYPE_PROJECT,
         parentName: 'Tools',
-        value: `gitlab-org/tools/design${SCOPE_PICKER_SELECTED_ITEM_SUFFIX}`,
+        value: `gitlab-org/tools/design${SELECTED_ITEM_SUFFIX}`,
       });
 
       expect(findParentName().attributes('title')).toBe('gitlab-org/tools/design');

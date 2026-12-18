@@ -90,22 +90,26 @@ describe('WarningModal', () => {
     });
   });
 
-  it('emits `confirm` event when primary button is emitted', () => {
-    findModal().vm.$emit('primary', { preventDefault: jest.fn() });
+  describe('when the primary event is emitted', () => {
+    beforeEach(() => {
+      findModal().vm.$emit('primary', { preventDefault: jest.fn() });
+    });
 
-    expect(wrapper.emitted('confirm')).toEqual([[]]);
+    it('emits `confirm` event', () => {
+      expect(wrapper.emitted('confirm')).toEqual([[]]);
+    });
   });
 
-  describe('modal visibility handling', () => {
-    it('resets userInput when modal is shown', async () => {
+  describe('when the modal is shown again after the confirm phrase was entered', () => {
+    beforeEach(async () => {
       findFormInput().vm.$emit('input', defaultPropsData.confirmPhrase);
       await nextTick();
 
-      expect(findModal().props('actionPrimary').attributes.disabled).toBe(false);
-
       findModal().vm.$emit('show');
       await nextTick();
+    });
 
+    it('resets userInput and disables the primary action', () => {
       expect(findModal().props('actionPrimary').attributes.disabled).toBe(true);
     });
   });

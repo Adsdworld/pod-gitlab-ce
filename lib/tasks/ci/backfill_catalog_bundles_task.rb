@@ -14,7 +14,7 @@ module Tasks
         backfill_digests
 
         puts "#{@succeeded} succeeded, #{@rejected} rejected, #{@errored} errored"
-        abort 'Collection or digest backfill raised for some rows. Rerun the task to retry them.' if @errored > 0
+        abort 'Collection or digest backfill raised for some rows. Rerun the task to retry them.' if @errored > 0 # rubocop:disable Rails/Exit -- used only in rake tasks
       end
 
       private

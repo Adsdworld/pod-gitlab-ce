@@ -21,7 +21,7 @@ describe('Merge requests sticky header component', () => {
 
   const createComponent = ({ provide = {}, props = {} } = {}) => {
     wrapper = shallowMountExtended(StickyHeader, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         glFeatures: {},
         ...provide,

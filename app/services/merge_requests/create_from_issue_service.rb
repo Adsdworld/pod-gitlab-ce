@@ -53,7 +53,7 @@ module MergeRequests
     private
 
     def can_create_merge_request?
-      can?(current_user, :create_merge_request_from, target_project)
+      Ability.allowed?(current_user, :create_merge_request_from, target_project)
     end
 
     # rubocop: disable CodeReuse/ActiveRecord

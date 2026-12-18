@@ -1,5 +1,6 @@
 <script>
 import Vue from 'vue';
+import { isEqual } from 'lodash-es';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import { createAlert } from '~/alert';
 import { __ } from '~/locale';
@@ -65,8 +66,12 @@ export default {
     };
   },
   watch: {
-    suggestions() {
-      this.reset();
+    suggestions(newSuggestions, oldSuggestions) {
+      // An in-place change (push, splice) passes the same array twice and always renders
+      // again; an equal copy from a real-time note update keeps the open dropdown.
+      if (newSuggestions === oldSuggestions || !isEqual(newSuggestions, oldSuggestions)) {
+        this.reset();
+      }
     },
     noteHtml() {
       this.reset();

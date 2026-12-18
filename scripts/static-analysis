@@ -3,7 +3,8 @@
 
 # We don't have auto-loading here
 require_relative '../lib/gitlab'
-require_relative '../lib/gitlab/popen'
+$LOAD_PATH.unshift(File.expand_path('../gems/gitlab-platform-core/lib', __dir__))
+require 'gitlab/popen'
 require_relative '../lib/gitlab/popen/runner'
 
 class StaticAnalysis
@@ -33,6 +34,17 @@ class StaticAnalysis
     end
   end
 
+  # @note Formatting does not depend on other files, so a merged results pipeline checks only the changed files.
+  #   Only there does `HEAD~..HEAD` hold the whole merge request diff.
+  #   The CI rules set RUN_ALL_PRETTIER when the Prettier configuration changes.
+  def self.prettier_task
+    if ENV['CI_MERGE_REQUEST_EVENT_TYPE'] == 'merged_result' && ENV['RUN_ALL_PRETTIER'] != 'true'
+      Task.new(%w[tooling/ci/changed_files.rb prettier], 10)
+    else
+      Task.new(%w[yarn run lint:prettier], 380)
+    end
+  end
+
   def self.project_path
     project_root = File.expand_path('..', __dir__)
 
@@ -49,25 +61,27 @@ class StaticAnalysis
   # contain values that a FOSS installation won't find. To work
   # around this we will only enable these tasks on EE installations.
   TASKS_WITH_DURATIONS_SECONDS = [
-    Task.new(%w[yarn run lint:prettier], 270),
-    EEOnlyTask.new(%w[bundle exec keela --type all,partials], 160),
-    Task.new(%w[bin/rake gettext:lint], 120),
-    Task.new(%W[scripts/license-check.sh #{project_path}], 80),
-    EEOnlyTask.new(%w[bin/rake gettext:updated_check], 60),
-    EEOnlyTask.new(%w[bin/rake gitlab:js:routes:updated_check], 60),
-    Task.new(%w[bin/rake lint:static_verification], 45),
+    prettier_task,
+    EEOnlyTask.new(%w[bundle exec keela --type all,partials], 185),
+    Task.new(%w[bin/rake gettext:lint], 160),
+    Task.new(%W[scripts/license-check.sh #{project_path}], 135),
+    EEOnlyTask.new(%w[bin/rake gettext:updated_check], 45),
+    EEOnlyTask.new(%w[bin/rake gitlab:js:routes:updated_check], 35),
+    Task.new(%w[bin/rake lint:static_verification], 55),
     Task.new(%w[bin/rake gitlab:sidekiq:all_queues_yml:check], 30),
-    EEOnlyTask.new(%w[bin/rake gitlab:sidekiq:sidekiq_queues_yml:check], 25),
-    Task.new(%w[bin/rake config_lint], 10),
-    Task.new(%w[yarn run internal:stylelint], 10),
-    Task.new(%w[scripts/lint-conflicts.sh], 10),
-    Task.new(%w[scripts/lint-vendored-gems.sh], 10),
+    EEOnlyTask.new(%w[bin/rake gitlab:sidekiq:sidekiq_queues_yml:check], 30),
+    Task.new(%w[bin/rake config_lint], 5),
+    Task.new(%w[yarn run internal:stylelint], 5),
+    Task.new(%w[scripts/lint-conflicts.sh], 5),
+    Task.new(%w[scripts/lint-vendored-gems.sh], 5),
     Task.new(%w[scripts/lint/gitaly_version.rb], 1),
-    Task.new(%w[scripts/gemfile_lock_changed.sh], 1),
-    Task.new(%w[yarn run deps:check:all --no-cache], 60),
-    EEOnlyTask.new(%w[yarn run lint:unused-spec-code], 85),
-    EEOnlyTask.new(%w[bin/rake gitlab:openapi:v3:check_docs], 30),
-    EEOnlyTask.new(%w[bin/rake gitlab:openapi:v3:validate_tag_docs], 30)
+    Task.new(%w[scripts/gemfile_lock_changed.sh], 15),
+    Task.new(%w[yarn run deps:check:all --no-cache], 50),
+    EEOnlyTask.new(%w[node scripts/frontend/check_vue_shared_allowlist.mjs], 1),
+    Task.new(%w[yarn constraints], 1),
+    EEOnlyTask.new(%w[yarn run lint:unused-spec-code], 75),
+    EEOnlyTask.new(%w[bin/rake gitlab:openapi:v3:check_docs], 40),
+    EEOnlyTask.new(%w[bin/rake gitlab:openapi:v3:validate_tag_docs], 65)
   ].select(&:enabled?).freeze
 
   def run_tasks!(options = {})
@@ -153,12 +167,12 @@ class StaticAnalysis
     puts "\nAssigning tasks optimally."
     distribute_tasks(tasks_by_duration_desc, nodes, ideal_time_per_node: ideal_time_per_node)
 
-    # Distribute remaining tasks, ordered by ascending duration
+    # Give each remaining task to whichever node is least loaded at that point
     leftover_tasks = tasks_by_duration_desc - nodes.flat_map(&:tasks)
 
     if leftover_tasks.any?
       puts "\n\nAssigning remaining tasks: #{leftover_tasks.flat_map(&:cmd)}"
-      distribute_tasks(leftover_tasks, nodes.sort_by(&:total_duration))
+      leftover_tasks.each { |task| assign_task_to_node(leftover_tasks, nodes.min_by(&:total_duration), task) }
     end
 
     nodes.each do |node|
@@ -169,17 +183,10 @@ class StaticAnalysis
     nodes
   end
 
-  def distribute_tasks(tasks, nodes, ideal_time_per_node: nil)
-    condition =
-      if ideal_time_per_node
-        ->(task, node, ideal_time_per_node) { (task.duration + node.total_duration) <= ideal_time_per_node }
-      else
-        ->(*) { true }
-      end
-
+  def distribute_tasks(tasks, nodes, ideal_time_per_node:)
     tasks.each do |task|
       nodes.each do |node|
-        if condition.call(task, node, ideal_time_per_node)
+        if (task.duration + node.total_duration) <= ideal_time_per_node
           assign_task_to_node(tasks, node, task)
           break
         end
@@ -196,9 +203,7 @@ end
 if $PROGRAM_NAME == __FILE__
   options = {}
 
-  if ARGV.include?('--dry-run')
-    options[:dry_run] = true
-  end
+  options[:dry_run] = true if ARGV.include?('--dry-run')
 
   StaticAnalysis.new.run_tasks!(options)
 end

@@ -54,16 +54,20 @@ describe('GL Style Field Errors', () => {
     expect(errorsShown).toHaveLength(0);
   });
 
-  it('should show errors when input valid is submitted', () => {
-    testContext.$form.find('.email').val('not-a-valid-email').trigger('input');
-    testContext.$form.find('.required-text').val('').trigger('input');
-    testContext.$form.find('.alphanumberic').val('?---*').trigger('input');
+  describe('when the form is submitted with invalid input', () => {
+    beforeEach(() => {
+      testContext.$form.find('.email').val('not-a-valid-email').trigger('input');
+      testContext.$form.find('.required-text').val('').trigger('input');
+      testContext.$form.find('.alphanumberic').val('?---*').trigger('input');
 
-    testContext.$form.submit();
+      testContext.$form.submit();
+    });
 
-    const errorsShown = testContext.$form.find('.gl-field-error-outline');
+    it('should show errors', () => {
+      const errorsShown = testContext.$form.find('.gl-field-error-outline');
 
-    expect(errorsShown).toHaveLength(5);
+      expect(errorsShown).toHaveLength(5);
+    });
   });
 
   it('should properly track validity state on input after invalid submission attempt', () => {

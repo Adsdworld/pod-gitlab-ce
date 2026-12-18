@@ -47,22 +47,26 @@ describe('RefSearchForm', () => {
       expect(findCollapsibleListbox().props('selected')).toBe(0);
     });
 
-    it('sets selectedOptionIndex to 1 when filter_ref is in URL', () => {
-      setWindowLocation('?filter_ref=1');
+    describe('when filter_ref is in URL', () => {
+      beforeEach(() => {
+        setWindowLocation('?filter_ref=1');
+        wrapper = createComponent();
+      });
 
-      // Re-create component to pick up the new URL params
-      wrapper = createComponent();
-
-      expect(findCollapsibleListbox().props('selected')).toBe(1);
+      it('sets selectedOptionIndex to 1', () => {
+        expect(findCollapsibleListbox().props('selected')).toBe(1);
+      });
     });
 
-    it('sets searchSha input to given value when extended_sha1 is in URL', () => {
-      setWindowLocation('?extended_sha1=123');
+    describe('when extended_sha1 is in URL', () => {
+      beforeEach(() => {
+        setWindowLocation('?extended_sha1=123');
+        wrapper = createComponent();
+      });
 
-      // Re-create component to pick up the new URL params
-      wrapper = createComponent();
-
-      expect(findInput().props('value')).toBe('123');
+      it('sets searchSha input to given value', () => {
+        expect(findInput().props('value')).toBe('123');
+      });
     });
   });
 
@@ -80,32 +84,40 @@ describe('RefSearchForm', () => {
       );
     });
 
-    it('sets filter_ref parameter when Display up to revision is selected', async () => {
-      const submitFormSpy = jest.spyOn(wrapper.vm, 'submitForm');
+    describe('when Display up to revision is selected', () => {
+      beforeEach(async () => {
+        await findInput().vm.$emit('input', 'test123');
+        await findCollapsibleListbox().vm.$emit('select', 1);
+      });
 
-      await findInput().vm.$emit('input', 'test123');
-      await findCollapsibleListbox().vm.$emit('select', 1);
+      it('sets filter_ref parameter', async () => {
+        const submitFormSpy = jest.spyOn(wrapper.vm, 'submitForm');
 
-      await findForm().trigger('submit');
+        await findForm().trigger('submit');
 
-      expect(submitFormSpy).toHaveBeenCalled();
-      expect(urlUtility.visitUrl).toHaveBeenLastCalledWith(
-        'http://test.host/namespace/project/-/network/main?extended_sha1=test123&filter_ref=1',
-      );
+        expect(submitFormSpy).toHaveBeenCalled();
+        expect(urlUtility.visitUrl).toHaveBeenLastCalledWith(
+          'http://test.host/namespace/project/-/network/main?extended_sha1=test123&filter_ref=1',
+        );
+      });
     });
 
-    it('does not set filter_ref parameter when Display full history is selected', async () => {
-      const submitFormSpy = jest.spyOn(wrapper.vm, 'submitForm');
+    describe('when Display full history is selected', () => {
+      beforeEach(async () => {
+        await findInput().vm.$emit('input', 'test456');
+        await findCollapsibleListbox().vm.$emit('select', 0);
+      });
 
-      await findInput().vm.$emit('input', 'test456');
-      await findCollapsibleListbox().vm.$emit('select', 0);
+      it('does not set filter_ref parameter', async () => {
+        const submitFormSpy = jest.spyOn(wrapper.vm, 'submitForm');
 
-      await findForm().trigger('submit');
+        await findForm().trigger('submit');
 
-      expect(submitFormSpy).toHaveBeenCalled();
-      expect(urlUtility.visitUrl).toHaveBeenLastCalledWith(
-        'http://test.host/namespace/project/-/network/main?extended_sha1=test456',
-      );
+        expect(submitFormSpy).toHaveBeenCalled();
+        expect(urlUtility.visitUrl).toHaveBeenLastCalledWith(
+          'http://test.host/namespace/project/-/network/main?extended_sha1=test456',
+        );
+      });
     });
   });
 });

@@ -130,7 +130,7 @@ RSpec.describe MetricsServer, feature_category: :durability_metrics do
       end
 
       it 'ensures that metrics directory exists in correct mode (0700)' do
-        expect(FileUtils).to receive(:mkdir_p).with(metrics_dir, mode: 0700)
+        expect(FileUtils).to receive(:mkdir_p).with(metrics_dir, mode: 0o700)
 
         metrics_server.start
       end

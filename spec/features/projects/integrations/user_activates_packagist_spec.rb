@@ -16,6 +16,6 @@ RSpec.describe 'User activates Packagist', feature_category: :package_registry d
 
     click_test_then_save_integration
 
-    expect(page).to have_content('Packagist settings saved and active.')
+    expect(page).to have_text('Packagist settings saved and active.')
   end
 end

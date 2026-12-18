@@ -182,6 +182,32 @@ RSpec.describe Gitlab::GitalyClient::OperationService, feature_category: :source
     end
   end
 
+  describe '#rm_tag' do
+    let(:tag_name) { 'v1.0.0' }
+    let(:request) do
+      Gitaly::UserDeleteTagRequest.new(
+        repository: repository.gitaly_repository,
+        tag_name: tag_name,
+        user: gitaly_user
+      )
+    end
+
+    subject { client.rm_tag(tag_name, user) }
+
+    context 'when pre_receive_error is present' do
+      let(:response) { Gitaly::UserDeleteTagResponse.new(pre_receive_error: "GitLab: something failed") }
+
+      it 'raises a PreReceiveError' do
+        expect(Gitlab::GitalyClient).to receive(:call)
+          .with(repository.storage, :operation_service, :user_delete_tag, request,
+            timeout: Gitlab::GitalyClient.long_timeout)
+          .and_return(response)
+
+        expect { subject }.to raise_error(Gitlab::Git::PreReceiveError, "something failed")
+      end
+    end
+  end
+
   describe '#user_merge_to_ref' do
     let(:first_parent_ref) { 'refs/heads/my-branch' }
     let(:source_sha) { 'cfe32cf61b73a0d5e9f13e774abde7ff789b1660' }

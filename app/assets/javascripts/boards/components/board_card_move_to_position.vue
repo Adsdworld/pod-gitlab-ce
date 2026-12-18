@@ -100,7 +100,6 @@ export default {
     :key="itemIdentifier"
     v-gl-tooltip.hover.focus.top="{
       title: $options.i18n.moveCardText,
-      boundary: 'viewport',
     }"
     class="move-to-position js-no-trigger gl-absolute gl-right-3 gl-top-3 gl-block"
     size="small"

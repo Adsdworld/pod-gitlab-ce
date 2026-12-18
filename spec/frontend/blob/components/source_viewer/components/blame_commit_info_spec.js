@@ -1,3 +1,5 @@
+import { GlLink, GlPopover } from '@gitlab/ui';
+import { useFakeDate } from 'helpers/fake_date';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import BlameCommitInfo from '~/blob/components/source_viewer/components/blame_commit_info.vue';
 import CommitPopover from '~/vue_shared/components/commit_popover.vue';
@@ -36,17 +38,27 @@ describe('BlameCommitInfo component', () => {
     props: ['sessionUrls'],
     template: '<div></div>',
   };
+  const CommitPopoverContentStub = {
+    name: 'CommitPopoverContent',
+    props: ['commit', 'projectPath', 'trackingLabel'],
+    template: '<div></div>',
+  };
 
-  const createComponent = (props = {}, { blameAgentSessions = true } = {}) => {
+  const createComponent = (
+    props = {},
+    { blameAgentSessions = true, commitAgentSessions = false, stubs = {} } = {},
+  ) => {
     wrapper = shallowMountExtended(BlameCommitInfo, {
       propsData: {
         commit: defaultCommit,
         ...props,
       },
-      provide: { glFeatures: { blameAgentSessions } },
+      provide: { glFeatures: { blameAgentSessions, commitAgentSessions } },
       stubs: {
         AgentSessionLink: AgentSessionLinkStub,
         AgentSessionPopover: AgentSessionPopoverStub,
+        CommitPopoverContent: CommitPopoverContentStub,
+        ...stubs,
       },
     });
   };
@@ -59,6 +71,8 @@ describe('BlameCommitInfo component', () => {
   const findCommitPopover = () => wrapper.findComponent(CommitPopover);
   const findAgentSessionLink = () => wrapper.findComponent(AgentSessionLinkStub);
   const findAgentSessionPopover = () => wrapper.findComponent(AgentSessionPopoverStub);
+  const findAgentSessionsPopover = () => wrapper.findComponent(GlPopover);
+  const findCommitPopoverContent = () => wrapper.findComponent(CommitPopoverContentStub);
 
   describe('commit information display', () => {
     beforeEach(() => createComponent());
@@ -73,6 +87,44 @@ describe('BlameCommitInfo component', () => {
 
     it('renders commit link with correct href', () => {
       expect(findCommitLink().attributes('href')).toBe(defaultCommit.webPath);
+    });
+  });
+
+  describe('commit time format', () => {
+    useFakeDate(2026, 4, 30);
+
+    const authoredDate = '2026-05-20T14:43:00Z';
+
+    afterEach(() => {
+      window.gon = {};
+    });
+
+    describe.each`
+      timeDisplayRelative | expected
+      ${true}             | ${'1 week ago'}
+      ${false}            | ${'2026-05-20'}
+    `('when time_display_relative is $timeDisplayRelative', ({ timeDisplayRelative, expected }) => {
+      beforeEach(() => {
+        window.gon = { time_display_relative: timeDisplayRelative };
+        createComponent(
+          { commit: { ...defaultCommit, authoredDate } },
+          { stubs: { TimeagoTooltip } },
+        );
+      });
+
+      it(`renders ${expected}`, () => {
+        expect(findTimeagoTooltip().text()).toBe(expected);
+      });
+    });
+
+    it('renders the raw value of an unparsable date with absolute dates', () => {
+      window.gon = { time_display_relative: false };
+      createComponent(
+        { commit: { ...defaultCommit, authoredDate: 'not-a-date' } },
+        { stubs: { TimeagoTooltip } },
+      );
+
+      expect(findTimeagoTooltip().text()).toBe('not-a-date');
     });
   });
 
@@ -119,6 +171,88 @@ describe('BlameCommitInfo component', () => {
     });
   });
 
+  describe('commit title link', () => {
+    // jsdom has no PointerEvent, and a plain Event lets the test set pointerType and detail.
+    const dispatch = (type, props) => {
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), props);
+      findCommitLink().element.dispatchEvent(event);
+      return event;
+    };
+
+    const tap = () => {
+      dispatch('pointerdown', { pointerType: 'touch' });
+      return dispatch('click', { detail: 1 });
+    };
+
+    describe.each`
+      popover                     | commitAgentSessions
+      ${'commit popover'}         | ${false}
+      ${'agent sessions popover'} | ${true}
+    `('with the $popover', ({ commitAgentSessions }) => {
+      beforeEach(() => {
+        createComponent({}, { commitAgentSessions, stubs: { GlLink, CommitPopover } });
+      });
+
+      it('stays on the page on a touch tap', () => {
+        expect(tap().defaultPrevented).toBe(true);
+      });
+
+      describe('when a tap has opened the popover', () => {
+        beforeEach(() => {
+          tap();
+          wrapper.findComponent(GlPopover).vm.$emit('shown');
+        });
+
+        it('stays on the page on the next touch tap', () => {
+          expect(tap().defaultPrevented).toBe(true);
+        });
+      });
+    });
+
+    describe('with other inputs', () => {
+      beforeEach(() => createComponent({}, { stubs: { GlLink } }));
+
+      it.each`
+        description                                                         | pointerType | detail
+        ${'navigates on a mouse click'}                                     | ${'mouse'}  | ${1}
+        ${'navigates on a pen tap'}                                         | ${'pen'}    | ${1}
+        ${'navigates on Enter or a screen reader activation after a touch'} | ${'touch'}  | ${0}
+      `('$description', ({ pointerType, detail }) => {
+        dispatch('pointerdown', { pointerType });
+
+        expect(dispatch('click', { detail }).defaultPrevented).toBe(false);
+      });
+
+      it('navigates on a later click that has no pointerdown', () => {
+        tap();
+
+        expect(dispatch('click', { detail: 1 }).defaultPrevented).toBe(false);
+      });
+    });
+  });
+
+  describe('when the commitAgentSessions feature flag is enabled', () => {
+    beforeEach(() => {
+      createComponent({ projectPath: 'group/project' }, { commitAgentSessions: true });
+    });
+
+    it('opens the popover from the commit title', () => {
+      expect(findAgentSessionsPopover().props('target')).toBe(findCommitLink().attributes('id'));
+    });
+
+    it('renders the commit, project path and tracking label in the popover', () => {
+      expect(findCommitPopoverContent().props()).toEqual({
+        commit: defaultCommit,
+        projectPath: 'group/project',
+        trackingLabel: 'blame',
+      });
+    });
+
+    it('does not render the previous commit popover', () => {
+      expect(findCommitPopover().exists()).toBe(false);
+    });
+  });
+
   describe('agent session link', () => {
     const sessionUrl = `${window.location.origin}/group/project/-/automate/agent-sessions/42`;
 
@@ -154,6 +288,15 @@ describe('BlameCommitInfo component', () => {
       });
     });
 
+    describe('when the commitAgentSessions feature flag is enabled', () => {
+      beforeEach(() => createComponent({ commit: agentCommit }, { commitAgentSessions: true }));
+
+      it('does not render the link or the popover', () => {
+        expect(findAgentSessionLink().exists()).toBe(false);
+        expect(findAgentSessionPopover().exists()).toBe(false);
+      });
+    });
+
     describe('when the blameAgentSessions feature flag is disabled', () => {
       beforeEach(() => createComponent({ commit: agentCommit }, { blameAgentSessions: false }));
 
@@ -165,55 +308,71 @@ describe('BlameCommitInfo component', () => {
   });
 
   describe('avatar fallbacks', () => {
-    it.each([
+    describe.each([
       ['authorGravatar', { authorGravatar: 'gravatar-url' }, 'gravatar-url'],
       ['avatarUrl', { avatarUrl: 'avatar-url' }, 'avatar-url'],
-    ])('uses %s when available', (_, commitOverrides, expectedUrl) => {
-      createComponent({ commit: { ...defaultCommit, authorGravatar: null, ...commitOverrides } });
+    ])('when %s is available', (_, commitOverrides, expectedUrl) => {
+      beforeEach(() => {
+        createComponent({ commit: { ...defaultCommit, authorGravatar: null, ...commitOverrides } });
+      });
 
-      expect(findUserAvatar().props('imgSrc')).toContain(expectedUrl);
+      it('uses it for the avatar', () => {
+        expect(findUserAvatar().props('imgSrc')).toContain(expectedUrl);
+      });
     });
   });
 
   describe('commit URL fallbacks', () => {
-    it.each([
+    describe.each([
       ['webPath', { webPath: '/web/path' }, '/web/path'],
       ['commitUrl', { webPath: null, commitUrl: '/commit/url' }, '/commit/url'],
-    ])('uses %s when available', (_, commitOverrides, expectedUrl) => {
-      createComponent({ commit: { ...defaultCommit, ...commitOverrides } });
+    ])('when %s is available', (_, commitOverrides, expectedUrl) => {
+      beforeEach(() => createComponent({ commit: { ...defaultCommit, ...commitOverrides } }));
 
-      expect(findCommitLink().attributes('href')).toBe(expectedUrl);
+      it('uses it for the commit link', () => {
+        expect(findCommitLink().attributes('href')).toBe(expectedUrl);
+      });
     });
   });
 
   describe('empty commit message styling', () => {
-    it('applies italic class when commit has no message or title', () => {
-      createComponent({ commit: { ...defaultCommit, message: null, title: null } });
+    describe('when commit has no message or title', () => {
+      beforeEach(() => {
+        createComponent({ commit: { ...defaultCommit, message: null, title: null } });
+      });
 
-      expect(findCommitLink().classes()).toContain('gl-italic');
+      it('applies italic class', () => {
+        expect(findCommitLink().classes()).toContain('gl-italic');
+      });
     });
 
-    it('does not apply italic class when commit has message', () => {
-      createComponent();
+    describe('when commit has message', () => {
+      beforeEach(() => createComponent());
 
-      expect(findCommitLink().classes()).not.toContain('gl-italic');
+      it('does not apply italic class', () => {
+        expect(findCommitLink().classes()).not.toContain('gl-italic');
+      });
     });
   });
 
   describe('previous blame button', () => {
     const previousBlamePath = '/gitlab/gitlab-org/gitlab/-/blob/parent123/old/file.js?blame=1';
 
-    it('is visible and uses the server-built path when previousBlamePath is provided', () => {
-      createComponent({ previousBlamePath });
+    describe('when previousBlamePath is provided', () => {
+      beforeEach(() => createComponent({ previousBlamePath }));
 
-      expect(findPreviousBlameButton().classes()).not.toContain('gl-invisible');
-      expect(findPreviousBlameButton().attributes('href')).toBe(previousBlamePath);
+      it('is visible and uses the server-built path', () => {
+        expect(findPreviousBlameButton().classes()).not.toContain('gl-invisible');
+        expect(findPreviousBlameButton().attributes('href')).toBe(previousBlamePath);
+      });
     });
 
-    it('is hidden when previousBlamePath is missing', () => {
-      createComponent();
+    describe('when previousBlamePath is missing', () => {
+      beforeEach(() => createComponent());
 
-      expect(findPreviousBlameButton().classes()).toContain('gl-invisible');
+      it('is hidden', () => {
+        expect(findPreviousBlameButton().classes()).toContain('gl-invisible');
+      });
     });
   });
 });

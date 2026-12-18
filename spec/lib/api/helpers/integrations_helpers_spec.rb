@@ -29,6 +29,13 @@ RSpec.describe API::Helpers::IntegrationsHelpers, feature_category: :integration
     end
   end
 
+  describe '.after_disable' do
+    # EE records an audit event here. See ee/spec/requests/api/integrations_spec.rb.
+    it 'does nothing', unless: Gitlab.ee? do
+      expect(described_class.after_disable(build(:asana_integration), build(:user))).to be_nil
+    end
+  end
+
   describe '.inheritance_field' do
     it 'returns correct field' do
       expect(described_class.inheritance_field).to eq(

@@ -14,6 +14,7 @@ import {
   CREATION_STATE_FINISHED,
   EXECUTORS_HELP_URL,
   SERVICE_COMMANDS_HELP_URL,
+  INSTALL_HELP_URL,
   RUNNER_REGISTRATION_POLLING_INTERVAL_MS,
   I18N_FETCH_ERROR,
   GOOGLE_CLOUD_PLATFORM,
@@ -164,7 +165,7 @@ export default {
   created() {
     window.addEventListener('beforeunload', this.onBeforeunload);
   },
-  destroyed() {
+  unmounted() {
     window.removeEventListener('beforeunload', this.onBeforeunload);
   },
   methods: {
@@ -173,6 +174,15 @@ export default {
     },
     onToggleDrawer(val = !this.isDrawerOpen) {
       this.isDrawerOpen = val;
+    },
+    onHowToInstallClick(event) {
+      // Modified and middle clicks follow the link, so the docs can open in a new tab
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+
+      event.preventDefault();
+      this.onToggleDrawer();
     },
     onBeforeunload(event) {
       if (this.isRunnerRegistered) {
@@ -188,6 +198,7 @@ export default {
   },
   EXECUTORS_HELP_URL,
   SERVICE_COMMANDS_HELP_URL,
+  INSTALL_HELP_URL,
 };
 </script>
 <template>
@@ -235,9 +246,12 @@ export default {
           "
         >
           <template #link="{ content }">
-            <gl-link data-testid="how-to-install-btn" @click="onToggleDrawer()">{{
-              content
-            }}</gl-link>
+            <gl-link
+              data-testid="how-to-install-btn"
+              :href="$options.INSTALL_HELP_URL"
+              @click="onHowToInstallClick"
+              >{{ content }}</gl-link
+            >
           </template>
         </gl-sprintf>
       </p>
@@ -328,7 +342,7 @@ export default {
       <p class="gl-pl-6">
         <gl-sprintf :message="s__('Runners|To view the runner, go to %{runnerListName}.')">
           <template #runnerListName>
-            <span class="gl-font-bold"><slot name="runner-list-name"></slot></span>
+            <span class="gl-font-bold"><slot name="runner-list-name" /></span>
           </template>
         </gl-sprintf>
       </p>

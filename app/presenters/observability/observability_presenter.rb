@@ -143,10 +143,11 @@ module Observability
       PATH_PATTERNS.any? { |pattern| pattern.match?(path) }
     end
 
-    def initialize(group, path, query_params: {})
+    def initialize(group, path, query_params: {}, include_auth_tokens: true)
       @group        = group
       @path         = path
       @query_params = query_params
+      @include_auth_tokens = include_auth_tokens
     end
 
     # Required by ReactiveCaching to generate cache keys
@@ -194,17 +195,14 @@ module Observability
     end
 
     def to_h
-      {
+      hash = {
         o11y_url: observability_setting&.o11y_service_url,
         path: path,
-        auth_tokens: auth_tokens,
         title: title,
         query_params: @query_params
       }
-    end
-
-    def provisioning?
-      auth_tokens&.dig('status') == :provisioning
+      hash[:auth_tokens] = auth_tokens if @include_auth_tokens
+      hash
     end
 
     private

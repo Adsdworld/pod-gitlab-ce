@@ -138,7 +138,7 @@ RSpec.describe Gitlab::JwtAuthenticatable, feature_category: :system_access do
   describe '.write_secret' do
     context 'without an input' do
       it 'uses mode 0600' do
-        expect(File.stat(test_class.secret_path).mode & 0777).to eq(0600)
+        expect(File.stat(test_class.secret_path).mode & 0o777).to eq(0o600)
       end
 
       it 'writes base64 data' do
@@ -160,7 +160,7 @@ RSpec.describe Gitlab::JwtAuthenticatable, feature_category: :system_access do
 
       it 'uses mode 0600' do
         test_class.write_secret(another_path)
-        expect(File.stat(another_path).mode & 0777).to eq(0600)
+        expect(File.stat(another_path).mode & 0o777).to eq(0o600)
       end
 
       it 'writes base64 data' do

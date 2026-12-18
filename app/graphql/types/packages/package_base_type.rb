@@ -56,7 +56,7 @@ module Types
       # type: `Types::Packages::MetadataType`.
       #
       # `Types::Packages::MetadataType.resolve_type(metadata, ctx)` must never raise.
-      # rubocop: disable GraphQL/ResolverMethodLength
+      # rubocop: disable GraphQL/ResolverMethodLength -- One branch per package type keeps the method in sync with the metadata union type
       def metadata
         case object.package_type
         when 'composer'

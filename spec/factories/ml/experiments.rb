@@ -24,7 +24,7 @@ FactoryBot.define do
     end
 
     trait :with_model do
-      association :model, factory: :ml_models
+      model { association(:ml_models, project: project) }
     end
   end
 end

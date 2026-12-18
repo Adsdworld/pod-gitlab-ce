@@ -341,11 +341,21 @@ RSpec.describe Mcp::Tools::Jobs::SavePipelineJobService, feature_category: :mcp_
         let(:token_boundary) { ::Authz::Boundary.for(project) }
         let(:token_permissions) { [:run_job] }
 
-        it 'plays the job but cannot return its details #security', :aggregate_failures do
-          expect(execute_service[:isError]).to be(true)
-          expect(execute_service[:content].first[:text]).to include('Operation returned no job data')
+        before do
+          project.update!(visibility_level: Gitlab::VisibilityLevel::PRIVATE)
+        end
+
+        it 'reports success when the token cannot read the played job #security', :aggregate_failures do
+          expect { execute_service }.to change { job.reload.status }.from('manual').to('pending')
+
+          expect(execute_service[:isError]).to be(false)
+          expect(execute_service[:content].first[:text]).to include(
+            'Operation completed successfully.',
+            'The token needs these permissions to read the result:',
+            'Job: Read'
+          )
+          expect(execute_service[:content].first[:text]).not_to include('Do not repeat', 'Access denied')
           expect(execute_service[:structuredContent]).to be_empty
-          expect(job.reload).to be_pending
         end
 
         context 'with the response read permissions' do
@@ -418,6 +428,10 @@ RSpec.describe Mcp::Tools::Jobs::SavePipelineJobService, feature_category: :mcp_
       arguments = { url: Gitlab::Routing.url_helpers.project_job_url(project, job) }.with_indifferent_access
 
       expect(service.governed_containers(arguments).containers).to eq([project])
+    end
+
+    it 'governs by the project holding the job' do
+      expect(service.governed_containers(arguments.with_indifferent_access).containers).to contain_exactly(project)
     end
   end
 end

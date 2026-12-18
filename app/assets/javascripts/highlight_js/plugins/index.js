@@ -7,10 +7,11 @@ const HLJS_ON_AFTER_HIGHLIGHT = 'after:highlight';
 
 // Registers our plugins for Highlight.js
 // Plugin API: https://github.com/highlightjs/highlight.js/blob/main/docs/plugin-api.rst
-export const highlightPlugins = (fileType, rawContent, shouldWrapLines) => {
+// eslint-disable-next-line max-params
+export const highlightPlugins = (fileType, rawContent, shouldWrapLines, bidiTooltip) => {
   const plugins = [
     wrapChildNodes,
-    wrapBidiChars,
+    (result) => wrapBidiChars(result, bidiTooltip),
     (result) => linkDependencies(result, fileType, rawContent),
   ];
   if (shouldWrapLines) {

@@ -2,8 +2,6 @@
 
 module MergeRequests
   class ReloadDiffsService
-    include Gitlab::Utils::StrongMemoize
-
     def initialize(merge_request, current_user)
       @merge_request = merge_request
       @current_user = current_user

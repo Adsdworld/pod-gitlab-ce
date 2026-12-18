@@ -26,7 +26,7 @@ module Projects
 
       def show
         @entity = :project
-        @variable_limit = ::GitlabSubscriptions::SystemDefined::Plan.default.actual_limits.project_ci_variables
+        @variable_limit = ::Ci::Variable.max_variable_count_for(@project)
 
         triggers = ::Ci::TriggerSerializer.new.represent(
           @project.triggers.with_last_used, current_user: current_user, project: @project
@@ -51,7 +51,7 @@ module Projects
 
             redirect_to project_settings_ci_cd_path(@project)
           else
-            redirect_to project_settings_ci_cd_path(@project), alert: result[:message]
+            redirect_to project_settings_ci_cd_path(@project), alert: update_failure_alert(result)
           end
         end
       end
@@ -133,7 +133,7 @@ module Projects
       end
 
       def authorize_show_cicd_settings!
-        return if can_any?(current_user, [
+        return if Ability.any_allowed?(current_user, [
           :admin_cicd_variables,
           :admin_protected_environments,
           :read_runners
@@ -143,7 +143,7 @@ module Projects
       end
 
       def authorize_update_cicd_settings!
-        return if can_any?(current_user, [
+        return if Ability.any_allowed?(current_user, [
           :admin_pipeline,
           :admin_protected_environments
         ], project)
@@ -176,7 +176,7 @@ module Projects
       def permitted_project_ci_cd_settings_params
         [:default_git_depth, :forward_deployment_enabled, :forward_deployment_rollback_allowed,
           :skip_branch_pipelines_for_mrs].tap do |list|
-          list << :delete_pipelines_in_human_readable if can?(current_user, :destroy_pipeline, project)
+          list << :delete_pipelines_in_human_readable if can?(current_user, :delete_pipeline, project)
         end
       end
 

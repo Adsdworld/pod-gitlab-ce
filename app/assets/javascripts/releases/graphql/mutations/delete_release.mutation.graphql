@@ -1,3 +1,4 @@
+# @feature_category: release_orchestration
 mutation deleteRelease($input: ReleaseDeleteInput!) {
   releaseDelete(input: $input) {
     errors

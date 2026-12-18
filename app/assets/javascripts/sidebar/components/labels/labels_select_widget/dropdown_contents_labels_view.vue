@@ -1,9 +1,9 @@
 <script>
 import { GlDropdownItem, GlLoadingIcon, GlIntersectionObserver } from '@gitlab/ui';
-import fuzzaldrinPlus from 'fuzzaldrin-plus';
 import { createAlert } from '~/alert';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import { __ } from '~/locale';
+import { filterLabelsByTitle } from '~/labels/utils';
 import { workspaceLabelsQueries } from '../../../queries/constants';
 import LabelItem from './label_item.vue';
 
@@ -76,9 +76,7 @@ export default {
     },
     visibleLabels() {
       if (this.searchKey) {
-        return fuzzaldrinPlus.filter(this.labels, this.searchKey, {
-          key: ['title'],
-        });
+        return filterLabelsByTitle(this.labels, this.searchKey);
       }
       return this.labels;
     },

@@ -11,6 +11,10 @@ module API
       desc 'Download a project avatar' do
         detail 'Downloads a project avatar. You can access this endpoint without authentication if the project is ' \
           'publicly accessible. This feature was introduced in GitLab 16.9.'
+        failure [
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags %w[avatars]
         produces %w[application/octet-stream]
         success code: 200

@@ -35,11 +35,9 @@ module Gitlab
 
         # The first entry is the metadata entry if there is one.
         # This is an entry when empty `msgid`
-        if entries.first[:msgid].empty?
-          @metadata_entry = Gitlab::I18n::MetadataEntry.new(entries.shift)
-        else
-          return 'Missing metadata entry.'
-        end
+        return 'Missing metadata entry.' unless entries.first[:msgid].empty?
+
+        @metadata_entry = Gitlab::I18n::MetadataEntry.new(entries.shift)
 
         @translation_entries = entries.map do |entry_data|
           Gitlab::I18n::TranslationEntry.new(
@@ -87,24 +85,20 @@ module Gitlab
           errors << 'contains multiple consecutive spaces. Remove the extra space(s)'
         end
 
-        if entry.translations_contain_leading_space?
-          errors << 'has leading space. Remove it from the translation'
-        end
+        errors << 'has leading space. Remove it from the translation' if entry.translations_contain_leading_space?
 
-        if entry.translations_contain_trailing_space?
-          errors << 'has trailing space. Remove it from the translation'
-        end
+        errors << 'has trailing space. Remove it from the translation' if entry.translations_contain_trailing_space?
 
-        if entry.translations_contain_multiple_spaces?
-          errors << 'has different sets of consecutive multiple spaces. Make them consistent with source string'
-        end
+        return unless entry.translations_contain_multiple_spaces?
+
+        errors << 'has different sets of consecutive multiple spaces. Make them consistent with source string'
       end
 
       def validate_namespace(errors, entry)
-        if entry.translations_contain_namespace?
-          errors << 'contains a namespace. Remove it from the translation. For more information see ' \
-                    'https://docs.gitlab.com/ee/development/i18n/translation.html#namespaced-strings'
-        end
+        return unless entry.translations_contain_namespace?
+
+        errors << 'contains a namespace. Remove it from the translation. For more information see ' \
+                  'https://docs.gitlab.com/ee/development/i18n/translation.html#namespaced-strings'
       end
 
       def validate_namespace_format(errors, entry)
@@ -116,65 +110,54 @@ module Gitlab
                     'For more information see https://docs.gitlab.com/development/i18n/externalization/#namespaces'
         end
 
-        if entry.msgid_contains_multiple_namespace_pipes?
-          errors << 'contains more than one pipe (|). A namespace is a single PascalCase prefix followed by one ' \
-                    'pipe. For more information see https://docs.gitlab.com/development/i18n/externalization/#namespaces'
-        end
+        return unless entry.msgid_contains_multiple_namespace_pipes?
+
+        errors << 'contains more than one pipe (|). A namespace is a single PascalCase prefix followed by one ' \
+                  'pipe. For more information see https://docs.gitlab.com/development/i18n/externalization/#namespaces'
       end
 
       def validate_unescaped_chars(errors, entry)
-        if entry.msgid_contains_unescaped_chars?
-          errors << 'contains unescaped `%`, escape it using `%%`'
-        end
+        errors << 'contains unescaped `%`, escape it using `%%`' if entry.msgid_contains_unescaped_chars?
 
-        if entry.plural_id_contains_unescaped_chars?
-          errors << 'plural id contains unescaped `%`, escape it using `%%`'
-        end
+        errors << 'plural id contains unescaped `%`, escape it using `%%`' if entry.plural_id_contains_unescaped_chars?
 
-        if entry.translations_contain_unescaped_chars?
-          errors << 'translation contains unescaped `%`, escape it using `%%`'
-        end
+        return unless entry.translations_contain_unescaped_chars?
+
+        errors << 'translation contains unescaped `%`, escape it using `%%`'
       end
 
       def validate_html(errors, entry)
         common_message = 'contains < or >. Use variables to include HTML in the string, or the &lt; and &gt; codes ' \
           'for the symbols. For more info see: https://docs.gitlab.com/ee/development/i18n/externalization.html#html'
 
-        if entry.msgid_contains_potential_html?
-          errors << common_message
-        end
+        errors << common_message if entry.msgid_contains_potential_html?
 
-        if entry.plural_id_contains_potential_html?
-          errors << ('plural id ' + common_message)
-        end
+        errors << ('plural id ' + common_message) if entry.plural_id_contains_potential_html?
 
-        if entry.translations_contain_potential_html?
-          errors << ('translation ' + common_message)
-        end
+        errors << ('translation ' + common_message) if entry.translations_contain_potential_html?
       end
 
       def validate_number_of_plurals(errors, entry)
         return unless metadata_entry&.expected_forms
         return unless entry.translated?
 
-        if entry.has_plural? && entry.all_translations.size != metadata_entry.expected_forms
-          errors << "should have #{metadata_entry.expected_forms} "\
-                    "#{'translations'.pluralize(metadata_entry.expected_forms)}"
-        end
+        return unless entry.has_plural?
+        return if entry.all_translations.size == metadata_entry.expected_forms
+
+        errors << "should have #{metadata_entry.expected_forms} "\
+                  "#{'translations'.pluralize(metadata_entry.expected_forms)}"
       end
 
       def validate_newlines(errors, entry)
-        if entry.msgid_has_multiple_lines?
-          errors << 'is defined over multiple lines, this breaks some tooling.'
-        end
+        errors << 'is defined over multiple lines, this breaks some tooling.' if entry.msgid_has_multiple_lines?
 
         if entry.plural_id_has_multiple_lines?
           errors << 'plural is defined over multiple lines, this breaks some tooling.'
         end
 
-        if entry.translations_have_multiple_lines?
-          errors << 'has translations defined over multiple lines, this breaks some tooling.'
-        end
+        return unless entry.translations_have_multiple_lines?
+
+        errors << 'has translations defined over multiple lines, this breaks some tooling.'
       end
 
       def validate_variables(errors, entry)
@@ -184,12 +167,12 @@ module Gitlab
           validate_variables_in_message(errors, entry.msgid, entry.singular_translation)
         end
 
-        if entry.has_plural?
-          validate_single_and_plural_variables(errors, entry)
+        return unless entry.has_plural?
 
-          entry.plural_translations.each do |translation|
-            validate_variables_in_message(errors, entry.plural_id, translation)
-          end
+        validate_single_and_plural_variables(errors, entry)
+
+        entry.plural_translations.each do |translation|
+          validate_variables_in_message(errors, entry.plural_id, translation)
         end
       end
 
@@ -347,9 +330,7 @@ module Gitlab
           errors << 'is combining named variables with unnamed variables'
         end
 
-        if unnamed_variables.size > 1
-          errors << 'is combining multiple unnamed variables'
-        end
+        errors << 'is combining multiple unnamed variables' if unnamed_variables.size > 1
       end
 
       def validate_variable_usage(errors, translation, required_variables)
@@ -361,14 +342,12 @@ module Gitlab
         found_variables = translation.scan(VARIABLE_REGEX)
 
         missing_variables = required_variables - found_variables
-        if missing_variables.any?
-          errors << "<#{translation}> is missing: [#{missing_variables.to_sentence}]"
-        end
+        errors << "<#{translation}> is missing: [#{missing_variables.to_sentence}]" if missing_variables.any?
 
         unknown_variables = found_variables - required_variables
-        if unknown_variables.any?
-          errors << "<#{translation}> is using unknown variables: [#{unknown_variables.to_sentence}]"
-        end
+        return if unknown_variables.empty?
+
+        errors << "<#{translation}> is using unknown variables: [#{unknown_variables.to_sentence}]"
       end
 
       def unnamed_variable?(variable_name)

@@ -22,23 +22,23 @@ module Sidebars
             :view_edit_page
           ],
           integrations_menu_item: [
-            :admin_integrations
+            :read_integration
           ],
           webhooks_menu_item: [
             :read_webhook
           ],
           access_tokens_menu_item: [
-            :manage_resource_access_tokens
+            :rotate_resource_access_token
           ],
           repository_menu_item: [
-            :admin_push_rules,
             :read_deploy_token,
+            :read_push_rule,
             :update_protected_branch,
-            :manage_merge_request_settings,
-            :manage_protected_tags
+            :update_merge_request_setting,
+            :update_protected_tag
           ],
           merge_requests_menu_item: [
-            :manage_merge_request_settings
+            :update_merge_request_setting
           ],
           ci_cd_menu_item: [
             :admin_cicd_variables,
@@ -60,6 +60,11 @@ module Sidebars
         override :title
         def title
           _('Settings')
+        end
+
+        override :disclosure_title
+        def disclosure_title
+          _('Project settings')
         end
 
         override :sprite_icon
@@ -114,7 +119,7 @@ module Sidebars
         end
 
         def access_tokens_menu_item
-          unless can?(context.current_user, :read_resource_access_tokens, context.project)
+          unless can?(context.current_user, :read_resource_access_token, context.project)
             return ::Sidebars::NilMenuItem.new(item_id: :access_tokens)
           end
 

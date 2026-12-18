@@ -32,10 +32,14 @@ describe('JobCheckbox component', () => {
     });
   };
 
-  it('is disabled when the job has no artifacts', () => {
-    createComponent({ hasArtifacts: false });
+  describe('when the job has no artifacts', () => {
+    beforeEach(() => {
+      createComponent({ hasArtifacts: false });
+    });
 
-    expect(findCheckbox().attributes('disabled')).toBeDefined();
+    it('is disabled', () => {
+      expect(findCheckbox().attributes('disabled')).toBeDefined();
+    });
   });
 
   it('has an accessible name that includes the job name', () => {
@@ -136,7 +140,7 @@ describe('JobCheckbox component', () => {
         });
       });
 
-      it('is disabled when the selected artifacts limit has been reached', () => {
+      it('is disabled', () => {
         // job checkbox is disabled to block further selection
         expect(findCheckbox().attributes('disabled')).toBeDefined();
         expect(findCheckbox().attributes('title')).toBe(I18N_BULK_DELETE_MAX_SELECTED);

@@ -177,7 +177,7 @@ RSpec.describe 'Group work items page', feature_category: :planning_views do
     end
 
     def select_manual_sort
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Manual', from: 'Created date'
       wait_for_requests
     end

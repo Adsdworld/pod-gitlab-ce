@@ -8,15 +8,12 @@ class Projects::PipelinesController < Projects::ApplicationController
   urgency :low, [
     :index, :new, :builds, :show, :failures, :create,
     :stage, :retry, :cancel, :test_report,
-    :charts, :destroy, :status, :manual_variables
+    :charts, :destroy, :manual_variables
   ]
 
   before_action :disable_query_limiting, only: [:create, :retry]
   before_action :pipeline, except: [:index, :new, :create, :charts]
   before_action :set_pipeline_path, only: [:show]
-  before_action only: [:show, :builds, :failures, :test_report, :manual_variables] do
-    push_frontend_feature_flag(:junit_test_report_search, project)
-  end
 
   before_action :authorize_read_pipeline!
   before_action :authorize_read_build!, only: [:index]
@@ -27,6 +24,7 @@ class Projects::PipelinesController < Projects::ApplicationController
   before_action :authorize_cancel_pipeline!, only: [:cancel]
   before_action :ensure_pipeline, only: [:show, :downloadable_artifacts]
   before_action :reject_if_build_artifacts_size_refreshing!, only: [:destroy]
+  before_action :push_pipeline_name_filter_feature_flag, only: [:index]
 
   # Will be removed with https://gitlab.com/gitlab-org/gitlab/-/issues/225596
   before_action :redirect_for_legacy_scope_filter, only: [:index], if: -> { request.format.html? }
@@ -47,38 +45,17 @@ class Projects::PipelinesController < Projects::ApplicationController
 
   feature_category :continuous_integration, [
     :charts, :show, :stage, :cancel, :retry,
-    :builds, :failures, :status,
+    :builds, :failures,
     :index, :new, :destroy, :manual_variables
   ]
   feature_category :pipeline_composition, [:create]
   feature_category :code_testing, [:test_report]
   feature_category :job_artifacts, [:downloadable_artifacts]
 
-  def index
-    @pipelines = Ci::PipelinesFinder
-      .new(project, current_user, index_params)
-      .execute
-      .page(pagination_params[:page])
-
-    @pipelines_count = limited_pipelines_count(project)
-
-    respond_to do |format|
-      format.html
-      format.json do
-        Gitlab::PollingInterval.set_header(response, interval: POLLING_INTERVAL)
-
-        render json: {
-          pipelines: serialize_pipelines,
-          count: {
-            all: @pipelines_count
-          }
-        }
-      end
-    end
-  end
+  def index; end
 
   def new
-    @pipeline = project.all_pipelines.new(ref: @project.default_branch)
+    @pipeline = ::Ci::Pipeline.new(project: project, ref: @project.default_branch)
   end
 
   def create
@@ -146,12 +123,6 @@ class Projects::PipelinesController < Projects::ApplicationController
     else
       redirect_to pipeline_path(@pipeline)
     end
-  end
-
-  def status
-    render json: PipelineSerializer
-      .new(project: @project, current_user: @current_user)
-      .represent_status(@pipeline)
   end
 
   def stage
@@ -230,20 +201,8 @@ class Projects::PipelinesController < Projects::ApplicationController
 
   private
 
-  def serialize_pipelines
-    PipelineSerializer
-      .new(project: @project, current_user: @current_user)
-      .with_pagination(request, response)
-      .represent(
-        @pipelines,
-        disable_coverage: true,
-        disable_failed_builds: true,
-        disable_manual_and_scheduled_actions: true,
-        disable_stage_actions: true,
-        preload: true,
-        preload_statuses: false,
-        preload_downstream_statuses: false
-      )
+  def push_pipeline_name_filter_feature_flag
+    push_frontend_feature_flag(:pipeline_name_filter, project)
   end
 
   def render_show
@@ -293,11 +252,11 @@ class Projects::PipelinesController < Projects::ApplicationController
       if find_latest_pipeline?
         project.latest_pipelines(ref: find_pipeline_params[:ref], limit: 100)
       else
-        project.all_pipelines.id_in(find_pipeline_params[:id])
+        ::Ci::ProjectPipelines.new(project).all_pipelines.id_in(find_pipeline_params[:id])
       end
 
     @pipeline = pipelines
-      .includes(builds: :job_definition, user: :status)
+      .includes(:project, builds: :job_definition, user: :status)
       .take
       &.present(current_user: current_user)
 
@@ -338,19 +297,12 @@ class Projects::PipelinesController < Projects::ApplicationController
     access_denied! unless can?(current_user, :read_build, @pipeline)
   end
 
-  def limited_pipelines_count(project, scope = nil)
-    finder = Ci::PipelinesFinder.new(project, current_user, index_params.merge(scope: scope))
-
-    view_context.limited_counter_with_delimiter(finder.execute)
-  end
-
   def pipeline_test_report
-    strong_memoize(:pipeline_test_report) do
-      @pipeline.accessible_test_reports(current_user).tap do |reports|
-        reports.with_attachment! if test_report_params[:scope] == 'with_attachment'
-      end
+    @pipeline.accessible_test_reports(current_user).tap do |reports|
+      reports.with_attachment! if test_report_params[:scope] == 'with_attachment'
     end
   end
+  strong_memoize_attr :pipeline_test_report
 
   def index_params
     params.permit(:scope, :username, :ref, :status, :source)

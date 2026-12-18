@@ -1,7 +1,6 @@
 <script>
 import { GlTokenSelector, GlAvatar, GlAvatarLabeled, GlIcon, GlSprintf } from '@gitlab/ui';
 import { debounce, isEmpty } from 'lodash-es';
-import { __ } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { isUserEmail } from '~/lib/utils/forms';
 import { memberName, searchUsers } from '../utils/member_utils';
@@ -55,6 +54,11 @@ export default {
       required: false,
       default: '',
     },
+    describedById: {
+      type: String,
+      required: false,
+      default: '',
+    },
     allowEmails: {
       type: Boolean,
       required: false,
@@ -93,6 +97,7 @@ export default {
       return {
         'data-testid': 'members-token-select-input',
         id: this.inputId,
+        ...(this.describedById ? { 'aria-describedby': this.describedById } : {}),
         ...(this.hasReachedInviteCap ? { readonly: true } : {}),
       };
     },
@@ -213,9 +218,6 @@ export default {
       return Object.prototype.hasOwnProperty.call(this.invalidMembers, memberName(token));
     },
   },
-  i18n: {
-    inviteTextMessage: __('Invite "%{email}" by email'),
-  },
 };
 </script>
 
@@ -277,7 +279,7 @@ export default {
     </template>
 
     <template #user-defined-token-content="{ inputText: email }">
-      <gl-sprintf :message="$options.i18n.inviteTextMessage">
+      <gl-sprintf :message="__('Invite &quot;%{email}&quot; by email')">
         <template #email>
           <span>{{ email }}</span>
         </template>

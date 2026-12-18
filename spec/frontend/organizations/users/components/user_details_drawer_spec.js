@@ -231,7 +231,7 @@ describe('UserDetailsDrawer', () => {
             await waitForPromises();
           });
 
-          it('shows toast when GraphQL mutation is successful', () => {
+          it('shows a success toast', () => {
             expect(mockToastShow).toHaveBeenCalledWith(
               'Organization role was updated successfully.',
             );

@@ -139,15 +139,21 @@ or if existing indexes already filter out enough rows.
 
 ## Maintenance Overhead
 
-Indexes have to be updated on every table write. In the case of PostgreSQL, _all_
-existing indexes are updated whenever data is written to a table. As a
-result, having many indexes on the same table slows down writes. It's therefore important
-to balance query performance with the overhead of maintaining an extra index.
+Indexes have to be updated on most table writes.
+As a result, having many indexes on the same table slows down writes.
+It's therefore important to balance query performance with the overhead of maintaining an extra index.
 
 For example, if adding an index reduces SELECT timings by 5 milliseconds but increases
 INSERT/UPDATE/DELETE timings by 10 milliseconds, the new index might not be worth
 it. A new index is more valuable when SELECT timings are reduced and INSERT/UPDATE/DELETE
 timings are unaffected.
+
+An index also prevents heap-only tuple (HOT) updates that change any column the index references,
+including the columns in its expression or `WHERE` clause.
+PostgreSQL does a HOT update when the `UPDATE` changes no indexed column and the new row version fits on the same page.
+A HOT update adds no index entries. Any other update adds an entry to every index of the table, except a partial index whose `WHERE` clause the new row doesn't match.
+Before you index a column that changes often, such as `updated_at` or `status`, make sure that a query needs the index.
+Rails sets `updated_at` on every save that changes a record, so an index on `updated_at` makes almost every update of the table a non-HOT update.
 
 ### Index limitations
 
@@ -779,7 +785,7 @@ table and attempts to create them.
 
 INDEX_NAME = 'index_ci_builds_on_some_column'
 
-# TODO: Index to be created synchronously in https://gitlab.com/gitlab-org/gitlab/-/issues/XXXXX
+# @todo Index to be created synchronously in https://gitlab.com/gitlab-org/gitlab/-/issues/XXXXX
 def up
   prepare_async_index :ci_builds, :some_column, name: INDEX_NAME
 end
@@ -798,7 +804,7 @@ include Gitlab::Database::PartitioningMigrationHelpers
 
 PARTITIONED_INDEX_NAME = 'index_p_ci_builds_on_some_column'
 
-# TODO: Partitioned index to be created synchronously in https://gitlab.com/gitlab-org/gitlab/-/issues/XXXXX
+# @todo Partitioned index to be created synchronously in https://gitlab.com/gitlab-org/gitlab/-/issues/XXXXX
 def up
   prepare_partitioned_async_index :p_ci_builds, :some_column, name: PARTITIONED_INDEX_NAME
 end
@@ -933,7 +939,7 @@ the asynchronous index helpers:
 
 INDEX_NAME = 'index_ci_builds_on_some_column'
 
-# TODO: Index to be destroyed synchronously in https://gitlab.com/gitlab-org/gitlab/-/issues/XXXXX
+# @todo Index to be destroyed synchronously in https://gitlab.com/gitlab-org/gitlab/-/issues/XXXXX
 def up
   prepare_async_index_removal :ci_builds, :some_column, name: INDEX_NAME
 end

@@ -7,7 +7,9 @@ module Backup
       # if some of these files are still there, we don't need them in the backup
       LEGACY_PAGES_TMP_PATH = '@pages.tmp'
 
-      def self.id = 'pages'
+      def self.id
+        'pages'
+      end
 
       def human_name
         _('pages')

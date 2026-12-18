@@ -35,9 +35,43 @@ RSpec.describe 'Removing an incident timeline event', feature_category: :inciden
 
   let(:mutation_response) { graphql_mutation_response(:timeline_event_destroy) }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :delete_timeline_event do
+  it_behaves_like 'authorizing granular token permissions for GraphQL',
+    [:delete_timeline_event, :read_timeline_event, :read_issue] do
     let(:boundary_object) { project }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'with delete_timeline_event, read_timeline_event and read_issue' do
+      let(:permissions) { [:delete_timeline_event, :read_timeline_event, :read_issue] }
+
+      it 'returns the removed timeline event', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response.dig('timelineEvent', 'id')).to eq(timeline_event.to_global_id.to_s)
+      end
+    end
+
+    context 'with only delete_timeline_event' do
+      let(:permissions) { [:delete_timeline_event] }
+
+      it 'removes the timeline event without returning it', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response['timelineEvent']).to be_nil
+        expect { timeline_event.reload }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+    end
   end
 
   it 'removes incident timeline event', :aggregate_failures do

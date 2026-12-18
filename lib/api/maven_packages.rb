@@ -128,7 +128,9 @@ module API
         when 'sha1'
           package_file.file_sha1.to_s
         else
-          track_package_event('pull_package', :maven, project: project, namespace: project.namespace) if jar_file?(format)
+          if jar_file?(format)
+            track_package_event('pull_package', :maven, project: project, namespace: project.namespace)
+          end
 
           download_package_file!(package_file)
         end
@@ -319,7 +321,9 @@ module API
         authorize_upload!
 
         discarding_unstored_upload(user_project) do
-          bad_request!('File is too large') if user_project.actual_limits.exceeded?(:maven_max_file_size, params[:file].size)
+          if user_project.actual_limits.exceeded?(:maven_max_file_size, params[:file].size)
+            bad_request!('File is too large')
+          end
 
           # In FIPS mode, we've already told Workhorse not to generate a
           # MD5 checksum via UploadHashFunctions, and the FIPS check above
@@ -352,7 +356,10 @@ module API
             }
 
             ::Packages::CreatePackageFileService.new(package, file_params.merge(build: current_authenticated_job)).execute
-            track_package_event('push_package', :maven, project: user_project, namespace: user_project.namespace) if jar_file?(format)
+
+            if jar_file?(format)
+              track_package_event('push_package', :maven, project: user_project, namespace: user_project.namespace)
+            end
           end
         end
       end

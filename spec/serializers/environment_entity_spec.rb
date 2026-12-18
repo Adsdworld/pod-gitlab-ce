@@ -168,4 +168,12 @@ RSpec.describe EnvironmentEntity, feature_category: :continuous_delivery do
       end
     end
   end
+
+  describe 'can_delete' do
+    let(:environment) { create(:environment, :stopped, project: project) }
+
+    it 'is true for a stopped environment' do
+      expect(subject).to include(can_delete: true)
+    end
+  end
 end

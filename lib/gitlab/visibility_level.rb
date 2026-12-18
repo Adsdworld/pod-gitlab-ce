@@ -71,7 +71,7 @@ module Gitlab
       def allowed_levels
         restricted_levels = Gitlab::CurrentSettings.restricted_visibility_levels
 
-        self.values - Array(restricted_levels)
+        values - Array(restricted_levels)
       end
 
       def closest_allowed_level(target_level)
@@ -98,9 +98,9 @@ module Gitlab
 
         visibility_levels = if user.can_admin_all_resources?
                               # admin can create groups even with restricted visibility levels
-                              self.values
+                              values
                             else
-                              self.allowed_levels
+                              allowed_levels
                             end
 
         # visibility_level_allowed? is not supporting root-groups, so we have to create a dummy subgroup in the same

@@ -20,11 +20,11 @@ module Import
       private
 
       def authorized_to_read?
-        can?(current_user, :read_project, project)
+        Ability.allowed?(current_user, :read_project, project)
       end
 
       def authorized_to_cancel?
-        can?(current_user, :cancel_project_import, project)
+        Ability.allowed?(current_user, :cancel_project_import, project)
       end
 
       def cannot_cancel_error_message

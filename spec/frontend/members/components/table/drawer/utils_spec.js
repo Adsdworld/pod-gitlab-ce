@@ -31,17 +31,29 @@ describe('Role details drawer utils', () => {
       expect(role).toBe(expectedRole);
     });
 
-    it('returns the role data of the member when the role is not in the list', () => {
-      const maintainerRoles = roles.filter(({ accessLevel }) => accessLevel < 50);
-      const role = getMemberRole(maintainerRoles, memberMock);
+    describe('when the role is not in the list', () => {
+      let role;
 
-      expect(role).toEqual({ text: 'Owner', value: 50 });
+      beforeEach(() => {
+        const maintainerRoles = roles.filter(({ accessLevel }) => accessLevel < 50);
+        role = getMemberRole(maintainerRoles, memberMock);
+      });
+
+      it('returns the role data of the member', () => {
+        expect(role).toEqual({ text: 'Owner', value: 50 });
+      });
     });
 
-    it('returns the role data of the member when there are no roles', () => {
-      const role = getMemberRole(getRoles({ validRoles: {} }), memberMock);
+    describe('when there are no roles', () => {
+      let role;
 
-      expect(role).toEqual({ text: 'Owner', value: 50 });
+      beforeEach(() => {
+        role = getMemberRole(getRoles({ validRoles: {} }), memberMock);
+      });
+
+      it('returns the role data of the member', () => {
+        expect(role).toEqual({ text: 'Owner', value: 50 });
+      });
     });
 
     it('keeps the member role ID of the member in the role data', () => {

@@ -39,7 +39,7 @@ describe('DiffContent', () => {
         ...defaultProps,
         ...props,
       },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

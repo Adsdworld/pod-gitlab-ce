@@ -36,7 +36,7 @@ export default {
     // rather than document, to avoid intercepting keystrokes page-wide.
     this.$el.addEventListener('keydown', this.handleKeydownCapture, true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.$el.removeEventListener('keydown', this.handleKeydownCapture, true);
   },
   methods: {

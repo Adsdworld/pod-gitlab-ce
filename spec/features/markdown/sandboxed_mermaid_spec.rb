@@ -68,6 +68,27 @@ RSpec.describe 'Sandboxed Mermaid rendering', :js, feature_category: :markdown d
     end
 
     it_behaves_like 'renders flowchart layouts'
+
+    it 'renders the last of two sources posted back to back' do
+      visit project_issue_path(project, issue)
+
+      frame = find(mermaid_frame_selector)
+
+      page.within_frame(frame) do
+        expect(page).to have_css('#app > svg .nodeLabel', exact_text: 'D')
+      end
+
+      execute_script(<<~JS, mermaid_frame_selector, ["graph TD;\n  First --> Ready", "graph TD;\n  Second --> Done"])
+        const [selector, sources] = arguments;
+        const sandbox = document.querySelector(selector).contentWindow;
+        sources.forEach((source) => sandbox.postMessage({ source, proxiedUrls: null }, '*'));
+      JS
+
+      page.within_frame(frame) do
+        expect(page).to have_css('#app > svg .nodeLabel', exact_text: 'Second')
+        expect(page).to have_css('#app > svg .nodeLabel', exact_text: 'Done')
+      end
+    end
   end
 
   context 'in a merge request' do

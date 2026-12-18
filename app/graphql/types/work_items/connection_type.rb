@@ -46,3 +46,5 @@ module Types
     # rubocop: enable Graphql/AuthorizeTypes
   end
 end
+
+Types::WorkItems::ConnectionType.prepend_mod

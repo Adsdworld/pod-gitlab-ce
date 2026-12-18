@@ -15,6 +15,7 @@ class CreateUserAddOnAssignmentsHistoryWithMv < ClickHouse::Migration
       )
       ENGINE = AggregatingMergeTree()
       ORDER BY (namespace_path, user_id, assignment_id)
+      #{allow_dimensions_outside_sorting_key}
     SQL
 
     execute <<~SQL

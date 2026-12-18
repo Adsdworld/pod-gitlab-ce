@@ -93,6 +93,13 @@ module Gitlab
         false
       end
 
+      # Runs after the MR is created or updated, for work that needs the MR to exist, such as reading its approval
+      # rules. Errors are logged and don't stop the run.
+      #
+      # @param change [Change] the change the MR was created or updated for
+      # @param merge_request [Hash] the MR from the merge requests API
+      def after_merge_request(change, merge_request); end
+
       private
 
       attr_reader :logger, :target_branch

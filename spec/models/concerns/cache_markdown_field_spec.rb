@@ -259,6 +259,10 @@ RSpec.describe CacheMarkdownField, :clean_gitlab_redis_cache, feature_category: 
         is_expected.not_to have_key(:author)
       end
 
+      it 'passes no record if the object cannot answer for an organization' do
+        is_expected.not_to have_key(:record)
+      end
+
       it 'raises if the context for an unrecognised field is requested' do
         expect { thing.banzai_render_context(:not_found) }.to raise_error(ArgumentError)
       end
@@ -283,6 +287,15 @@ RSpec.describe CacheMarkdownField, :clean_gitlab_redis_cache, feature_category: 
         it 'sets the project in the context' do
           is_expected.to have_key(:project)
           expect(context[:project]).to eq(project)
+        end
+      end
+
+      context 'when the object answers for an organization' do
+        let(:thing) { thing_subclass(klass, :organization).new(title: markdown, title_html: html) }
+
+        it 'passes itself as the record to derive the organization from', :aggregate_failures do
+          expect(context[:record]).to equal(thing)
+          is_expected.not_to have_key(:organization)
         end
       end
 
@@ -463,6 +476,14 @@ RSpec.describe CacheMarkdownField, :clean_gitlab_redis_cache, feature_category: 
     it_behaves_like 'a class with cached markdown fields'
     it_behaves_like 'a class with mentionable markdown fields'
 
+    describe '#banzai_render_context' do
+      it 'leaves the organization of a record without project or group unloaded' do
+        snippet = PersonalSnippet.new(organization_id: project.organization_id)
+
+        expect { snippet.banzai_render_context(:title) }.not_to exceed_query_limit(0)
+      end
+    end
+
     describe '#attribute_invalidated?' do
       let(:thing) { klass.create!(project_id: project.id, namespace_id: project.project_namespace_id, description: markdown, description_html: html, cached_markdown_version: cache_version) }
 
@@ -627,5 +648,24 @@ RSpec.describe CacheMarkdownField, :clean_gitlab_redis_cache, feature_category: 
     let(:klass) { other_class }
 
     it_behaves_like 'a class with cached markdown fields'
+  end
+
+  describe "organization of cached fields", :eager_load do
+    let(:instance_content) do
+      [
+        Appearance, ApplicationSetting, ApplicationSetting::Term, Ci::Catalog::BundledResources::Version,
+        System::BroadcastMessage
+      ]
+    end
+
+    it "can be derived for every model except instance content" do
+      models = ApplicationRecord.descendants.reject(&:abstract_class?).select { |model| model.include?(described_class) }
+
+      underivable = models.select do |model|
+        model.instance_method(:organization).owner == Organizations::Sharding && model.sharding_keys.empty?
+      end
+
+      expect(underivable).to match_array(instance_content)
+    end
   end
 end

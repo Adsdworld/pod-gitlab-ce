@@ -17,29 +17,35 @@ const tree = [
 
 describe('expandable rows utils', () => {
   describe('flattenTree', () => {
-    it('returns only top-level rows when nothing is expanded', () => {
-      const rows = flattenTree(tree, { keyOf });
+    describe('when no row is expanded', () => {
+      let rows;
 
-      expect(rows).toEqual([
-        {
-          node: tree[0],
-          key: 'a',
-          depth: 0,
-          parentKey: null,
-          expandable: true,
-          expanded: false,
-          childKeys: ['a1', 'a2'],
-        },
-        {
-          node: tree[1],
-          key: 'b',
-          depth: 0,
-          parentKey: null,
-          expandable: false,
-          expanded: false,
-          childKeys: [],
-        },
-      ]);
+      beforeEach(() => {
+        rows = flattenTree(tree, { keyOf });
+      });
+
+      it('returns only top-level rows', () => {
+        expect(rows).toEqual([
+          {
+            node: tree[0],
+            key: 'a',
+            depth: 0,
+            parentKey: null,
+            expandable: true,
+            expanded: false,
+            childKeys: ['a1', 'a2'],
+          },
+          {
+            node: tree[1],
+            key: 'b',
+            depth: 0,
+            parentKey: null,
+            expandable: false,
+            expanded: false,
+            childKeys: [],
+          },
+        ]);
+      });
     });
 
     it('places the children of an expanded row right after it', () => {
@@ -49,37 +55,61 @@ describe('expandable rows utils', () => {
       expect(rows[1]).toMatchObject({ depth: 1, parentKey: 'a', expandable: true });
     });
 
-    it('renders nested levels when every ancestor is expanded', () => {
-      const rows = flattenTree(tree, { keyOf, expandedKeys: new Set(['a', 'a1']) });
+    describe('when every ancestor is expanded', () => {
+      let rows;
 
-      expect(keysOf(rows)).toEqual(['a', 'a1', 'a1x', 'a2', 'b']);
-      expect(rows[2]).toMatchObject({ depth: 2, parentKey: 'a1' });
-    });
-
-    it('hides descendants of a collapsed row even when they are expanded', () => {
-      const rows = flattenTree(tree, { keyOf, expandedKeys: new Set(['a1']) });
-
-      expect(keysOf(rows)).toEqual(['a', 'b']);
-    });
-
-    it('uses `childrenOf` and `isExpandable` when given', () => {
-      const nodes = [{ id: 'p', rows: [] }];
-      const rows = flattenTree(nodes, {
-        keyOf,
-        childrenOf: (node) => node.rows,
-        isExpandable: () => true,
-        expandedKeys: new Set(['p']),
+      beforeEach(() => {
+        rows = flattenTree(tree, { keyOf, expandedKeys: new Set(['a', 'a1']) });
       });
 
-      expect(rows).toEqual([
-        expect.objectContaining({ key: 'p', expandable: true, expanded: true }),
-      ]);
+      it('renders nested levels', () => {
+        expect(keysOf(rows)).toEqual(['a', 'a1', 'a1x', 'a2', 'b']);
+        expect(rows[2]).toMatchObject({ depth: 2, parentKey: 'a1' });
+      });
     });
 
-    it('never marks a row expanded when it cannot expand', () => {
-      const rows = flattenTree(tree, { keyOf, expandedKeys: new Set(['b']) });
+    describe('when only a descendant of a collapsed row is expanded', () => {
+      let rows;
 
-      expect(rows[1].expanded).toBe(false);
+      beforeEach(() => {
+        rows = flattenTree(tree, { keyOf, expandedKeys: new Set(['a1']) });
+      });
+
+      it('hides the descendants of the collapsed row', () => {
+        expect(keysOf(rows)).toEqual(['a', 'b']);
+      });
+    });
+
+    describe('when `childrenOf` and `isExpandable` are given', () => {
+      let rows;
+
+      beforeEach(() => {
+        const nodes = [{ id: 'p', rows: [] }];
+        rows = flattenTree(nodes, {
+          keyOf,
+          childrenOf: (node) => node.rows,
+          isExpandable: () => true,
+          expandedKeys: new Set(['p']),
+        });
+      });
+
+      it('marks a node without children expandable and expanded', () => {
+        expect(rows).toEqual([
+          expect.objectContaining({ key: 'p', expandable: true, expanded: true }),
+        ]);
+      });
+    });
+
+    describe('when a row cannot expand', () => {
+      let rows;
+
+      beforeEach(() => {
+        rows = flattenTree(tree, { keyOf, expandedKeys: new Set(['b']) });
+      });
+
+      it('does not mark the row expanded', () => {
+        expect(rows[1].expanded).toBe(false);
+      });
     });
   });
 
@@ -101,22 +131,28 @@ describe('expandable rows utils', () => {
       expect(tree[0].children.map(keyOf)).toEqual(['a1', 'a2']);
     });
 
-    it('uses `childrenOf` and `withChildren` when given', () => {
-      const nodes = [
-        {
-          id: 'p',
-          rows: [
-            { id: 'y', value: 2 },
-            { id: 'x', value: 1 },
-          ],
-        },
-      ];
-      const sorted = sortTree(nodes, byValue, {
-        childrenOf: (node) => node.rows ?? [],
-        withChildren: (node, rows) => ({ ...node, rows }),
+    describe('when `childrenOf` and `withChildren` are given', () => {
+      let sorted;
+
+      beforeEach(() => {
+        const nodes = [
+          {
+            id: 'p',
+            rows: [
+              { id: 'y', value: 2 },
+              { id: 'x', value: 1 },
+            ],
+          },
+        ];
+        sorted = sortTree(nodes, byValue, {
+          childrenOf: (node) => node.rows ?? [],
+          withChildren: (node, rows) => ({ ...node, rows }),
+        });
       });
 
-      expect(sorted[0].rows.map(keyOf)).toEqual(['x', 'y']);
+      it('sorts the rows from `childrenOf`', () => {
+        expect(sorted[0].rows.map(keyOf)).toEqual(['x', 'y']);
+      });
     });
 
     it('sorts each depth with the comparator `compareAt` returns for it', () => {

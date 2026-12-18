@@ -1,7 +1,7 @@
 <script>
 import { GlSorting, GlSearchBoxByClick } from '@gitlab/ui';
 import { mergeUrlParams, visitUrl, queryToObject } from '~/lib/utils/url_utility';
-import { s__, __ } from '~/locale';
+import { __ } from '~/locale';
 import {
   SORT_DIRECTION_ASC,
   SORT_DIRECTION_DESC,
@@ -12,9 +12,6 @@ import {
 
 export default {
   name: 'SortDropdown',
-  i18n: {
-    searchPlaceholder: s__('TagsPage|Filter by tag name'),
-  },
   components: {
     GlSorting,
     GlSearchBoxByClick,
@@ -71,7 +68,7 @@ export default {
   <div class="gl-flex gl-flex-col gl-gap-3 @md/panel:gl-flex-row">
     <gl-search-box-by-click
       v-model="searchTerm"
-      :placeholder="$options.i18n.searchPlaceholder"
+      :placeholder="s__('TagsPage|Filter by tag name')"
       @submit="visitUrlFromOption"
     />
     <gl-sorting

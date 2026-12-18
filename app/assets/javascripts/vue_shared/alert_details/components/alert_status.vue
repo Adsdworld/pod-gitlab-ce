@@ -11,8 +11,6 @@ export default {
     UPDATE_ALERT_STATUS_ERROR: s__(
       'AlertManagement|There was an error while updating the status of the alert.',
     ),
-    UPDATE_ALERT_STATUS_INSTRUCTION: s__('AlertManagement|Please try again.'),
-    ASSIGN_STATUS_HEADER: s__('AlertManagement|Assign status'),
   },
   components: {
     GlCollapsibleListbox,
@@ -59,7 +57,7 @@ export default {
       return Object.entries(this.statuses).map(([value, text]) => ({ value, text }));
     },
     headerText() {
-      return this.isSidebar ? this.$options.i18n.ASSIGN_STATUS_HEADER : '';
+      return this.isSidebar ? s__('AlertManagement|Assign status') : '';
     },
   },
   methods: {
@@ -92,7 +90,7 @@ export default {
         .catch(() => {
           this.$emit(
             'alert-error',
-            `${this.$options.i18n.UPDATE_ALERT_STATUS_ERROR} ${this.$options.i18n.UPDATE_ALERT_STATUS_INSTRUCTION}`,
+            `${this.$options.i18n.UPDATE_ALERT_STATUS_ERROR} ${s__('AlertManagement|Please try again.')}`,
           );
         })
         .finally(() => {

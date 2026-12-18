@@ -15,8 +15,8 @@ module TokenAuthenticatableMatchers
   ROUTABLE_TOKEN_REGEX =
     %r{
       \A
-      ([\w\-]+){0,20}? # prefix
-      [\w+\-]{27,300}  # base64 payload
+      ([\w-]+){0,20}?  # prefix
+      [\w+-]{27,300}   # base64 payload
       \.
       [0-9a-z]{2}      # token version (base36)
       \.

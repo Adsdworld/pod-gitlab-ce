@@ -103,10 +103,12 @@ RSpec.describe Gitlab::BackgroundMigration::FixVulnerabilitiesTransitionedFromDi
 
     create_state_transitions(vulnerability,
       [
-        author_id: user.id,
-        from_state: states[:resolved],
-        to_state: states[:dismissed],
-        comment: 'Go back to dismissed'
+        {
+          author_id: user.id,
+          from_state: states[:resolved],
+          to_state: states[:dismissed],
+          comment: 'Go back to dismissed'
+        }
       ]
     )
 

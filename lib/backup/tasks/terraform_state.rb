@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class TerraformState < Task
-      def self.id = 'terraform_state'
+      def self.id
+        'terraform_state'
+      end
 
       def human_name
         _('terraform states')

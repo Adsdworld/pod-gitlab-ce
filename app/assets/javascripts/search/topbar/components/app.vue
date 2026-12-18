@@ -5,7 +5,6 @@ import { isEmpty, debounce } from 'lodash-es';
 import { mapState, mapActions, mapGetters } from 'vuex';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 import { InternalEvents } from '~/tracking';
-import { s__ } from '~/locale';
 import MarkdownDrawer from '~/vue_shared/components/markdown_drawer/markdown_drawer.vue';
 import { getParameterByName } from '~/lib/utils/url_utility';
 import {
@@ -24,13 +23,6 @@ const trackingMixin = InternalEvents.mixin();
 
 export default {
   name: 'GlobalSearchTopbar',
-  i18n: {
-    searchPlaceholder: s__(`GlobalSearch|Search for projects, issues, etc.`),
-    searchLabel: s__(`GlobalSearch|What are you searching for?`),
-    syntaxOptionsLabel: s__('GlobalSearch|View syntax options.'),
-    groupFieldLabel: s__('GlobalSearch|Group'),
-    projectFieldLabel: s__('GlobalSearch|Project'),
-  },
   components: {
     GlButton,
     GlobalSearchInput,
@@ -127,7 +119,7 @@ export default {
           variant="link"
           @click="onToggleDrawer"
         >
-          {{ $options.i18n.syntaxOptionsLabel }}
+          {{ s__('GlobalSearch|View syntax options.') }}
         </gl-button>
       </div>
       <markdown-drawer
@@ -139,11 +131,10 @@ export default {
         id="dashboard_search"
         v-model="search"
         name="search"
-        class="gl-mt-2"
         :regex-button-is-visible="isRegexButtonVisible"
         :regex-button-state="regexEnabled"
         :regex-button-handler="regexButtonHandler"
-        :placeholder="$options.i18n.searchPlaceholder"
+        :placeholder="s__(`GlobalSearch|Search for projects, issues, etc.`)"
         @keydown.enter.stop.prevent="submitSearch"
       />
     </div>

@@ -8,10 +8,15 @@ module Gitlab
       attr_reader :merge_request, :resolver
 
       def initialize(merge_request, allow_tree_conflicts: false, skip_content: false)
-        @our_commit = merge_request.source_branch_head.raw
-        @their_commit = merge_request.target_branch_head.raw
+        @our_commit = merge_request.source_branch_head&.raw
+        @their_commit = merge_request.target_branch_head&.raw
+        # A branch head is nil when its Gitaly lookup fails, even after the branch checks of the callers pass
+        unless @our_commit && @their_commit
+          raise Gitlab::Git::Conflict::Resolver::ConflictSideMissing, 'Cannot load the source or target branch head'
+        end
+
         @target_repo = merge_request.target_project.repository
-        @source_repo = merge_request.source_project.repository.raw
+        @source_repository = merge_request.source_project.repository
         @our_commit_id = @our_commit.id
         @their_commit_id = @their_commit.id
         @resolver = Gitlab::Git::Conflict::Resolver.new(@target_repo.raw, @our_commit_id, @their_commit_id, allow_tree_conflicts: allow_tree_conflicts, skip_content: skip_content)
@@ -23,10 +28,11 @@ module Gitlab
         resolution = Gitlab::Git::Conflict::Resolution.new(user, files, msg)
 
         resolver.resolve_conflicts(
-          @source_repo,
+          @source_repository.raw,
           resolution,
           source_branch: merge_request.source_branch,
-          target_branch: merge_request.target_branch
+          target_branch: merge_request.target_branch,
+          sign: @source_repository.sign_commits?
         )
       ensure
         @merge_request.clear_memoized_shas

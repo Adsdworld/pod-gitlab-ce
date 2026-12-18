@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::Mcp::Handlers::InitializeRequest, feature_category: :mcp_server do
+RSpec.describe API::Mcp::Handlers::InitializeRequest, :clean_gitlab_redis_shared_state, feature_category: :mcp_server do
   let_it_be(:current_user) { create(:user) }
   let(:protocol_version) { '2025-06-18' }
   let(:params) { { protocolVersion: protocol_version } }
@@ -18,6 +18,12 @@ RSpec.describe API::Mcp::Handlers::InitializeRequest, feature_category: :mcp_ser
   it 'falls back to a version it supports' do
     expect(described_class::HANDSHAKE_PROTOCOL_VERSIONS)
       .to include(described_class::LATEST_HANDSHAKE_PROTOCOL_VERSION)
+  end
+
+  describe '.server_info' do
+    it 'returns the server name and the GitLab version' do
+      expect(described_class.server_info).to eq(name: 'Official GitLab MCP Server', version: Gitlab::VERSION)
+    end
   end
 
   describe '#invoke' do
@@ -44,7 +50,8 @@ RSpec.describe API::Mcp::Handlers::InitializeRequest, feature_category: :mcp_ser
         ai_component: 'mcp_server',
         requested_protocol_version: '2025-06-18',
         protocol_version: '2025-06-18',
-        server_instructions_sent: false
+        server_instructions_sent: false,
+        initialize_deferred: false
       )
     end
 
@@ -119,6 +126,56 @@ RSpec.describe API::Mcp::Handlers::InitializeRequest, feature_category: :mcp_ser
 
       it 'raises without tracking or logging' do
         expect { expect { handler.invoke }.to raise_error(ArgumentError) }
+          .not_to trigger_internal_events('initialize_mcp_connection')
+        expect(logger).not_to have_received(:conditional_info)
+      end
+    end
+  end
+
+  describe '#track_deferred' do
+    let(:client_info) { Gitlab::Mcp::ClientInfo.new(name: 'GitLab-Workhorse-Mcp-Client') }
+    let(:params) do
+      { protocolVersion: protocol_version, clientInfo: { name: 'mcp-client', version: 'v1.0.0' } }
+        .with_indifferent_access
+    end
+
+    subject(:handler) { described_class.new(params, nil, current_user, client_info: client_info) }
+
+    it 'tracks the initialize event with every property #invoke tracks' do
+      expect { handler.track_deferred }
+        .to trigger_internal_events('initialize_mcp_connection')
+        .with(
+          user: current_user,
+          additional_properties: {
+            protocol_version: '2025-06-18',
+            mcp_client_name: 'GitLab-Workhorse-Mcp-Client',
+            declared_client_name: 'mcp-client',
+            declared_client_version: 'v1.0.0'
+          }
+        )
+        .and increment_usage_metrics(
+          'counts.count_total_initialize_mcp_connection_weekly',
+          'counts.count_total_initialize_mcp_connection_monthly',
+          'counts.count_total_initialize_mcp_connection',
+          'redis_hll_counters.count_distinct_user_id_from_initialize_mcp_connection_weekly',
+          'redis_hll_counters.count_distinct_user_id_from_initialize_mcp_connection_monthly'
+        )
+    end
+
+    it 'logs that the initialize was deferred' do
+      handler.track_deferred
+
+      expect(logger).to have_received(:conditional_info).with(
+        current_user,
+        hash_including(event_name: 'initialize', initialize_deferred: true, server_instructions_sent: false)
+      )
+    end
+
+    context 'when the protocol version is unsupported' do
+      let(:protocol_version) { '2020-01-01' }
+
+      it 'raises without tracking or logging' do
+        expect { expect { handler.track_deferred }.to raise_error(ArgumentError) }
           .not_to trigger_internal_events('initialize_mcp_connection')
         expect(logger).not_to have_received(:conditional_info)
       end

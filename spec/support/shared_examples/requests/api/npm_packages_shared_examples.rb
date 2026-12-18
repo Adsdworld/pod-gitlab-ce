@@ -25,7 +25,7 @@ RSpec.shared_examples 'handling get metadata requests' do |scope: :project|
       expect(response).to match_response_schema('public_api/v4/packages/npm_package')
       expect(json_response['name']).to eq(package.name)
       expect(json_response['versions'][package.version]).to match_schema('public_api/v4/packages/npm_package_version')
-      ::Packages::DependencyLink.dependency_types.keys.each do |dependency_type|
+      ::Packages::DependencyLink.dependency_types.each_key do |dependency_type|
         expect(json_response.dig('versions', package.version, dependency_type.to_s)).to be_any
       end
       expect(json_response['dist-tags']).to match_schema('public_api/v4/packages/npm_package_tags')
@@ -761,7 +761,7 @@ end
 RSpec.shared_examples 'rejects invalid package names' do
   let(:package_name) { "%0d%0ahttp:/%2fexample.com" }
 
-  it do
+  it 'returns bad request' do
     subject
 
     expect(response).to have_gitlab_http_status(:bad_request)
@@ -940,15 +940,6 @@ RSpec.shared_examples 'handling get metadata requests from the project metadata 
       end
     end
 
-    context 'with the npm_namespace_metadata_cache feature flag disabled' do
-      before do
-        stub_feature_flags(npm_namespace_metadata_cache: false)
-      end
-
-      it_behaves_like 'generates metadata response "on-the-fly"'
-      it_behaves_like 'does not enqueue a worker to sync a npm metadata cache'
-    end
-
     context 'with packages in multiple projects allowed' do
       before do
         stub_feature_flags(npm_allow_packages_in_multiple_projects: true)
@@ -972,12 +963,6 @@ RSpec.shared_examples 'handling get metadata requests from the project metadata 
 
         expect(response.headers['X-Sendfile']).to be_nil
       end
-    end
-  end
-
-  context 'when comparing the metadata cache with a rebuilt response' do
-    before do
-      stub_feature_flags(npm_namespace_metadata_cache: false)
     end
 
     it 'holds the same document as the rebuilt response' do

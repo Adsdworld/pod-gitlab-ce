@@ -57,18 +57,22 @@ describe('Suggestion Diff component', () => {
     expect(findHelpButton().exists()).toBe(true);
   });
 
-  it('renders add to batch button when more than 1 suggestion', () => {
-    createComponent({
-      suggestionsCount: 2,
+  describe('when there is more than 1 suggestion', () => {
+    beforeEach(() => {
+      createComponent({
+        suggestionsCount: 2,
+      });
     });
 
-    const applyBtn = findApplyButton();
-    const addToBatchBtn = findAddToBatchButton();
+    it('renders add to batch button', () => {
+      const applyBtn = findApplyButton();
+      const addToBatchBtn = findAddToBatchButton();
 
-    expect(applyBtn.exists()).toBe(false);
+      expect(applyBtn.exists()).toBe(false);
 
-    expect(addToBatchBtn.exists()).toBe(true);
-    expect(addToBatchBtn.html().includes('Add suggestion to batch')).toBe(true);
+      expect(addToBatchBtn.exists()).toBe(true);
+      expect(addToBatchBtn.html().includes('Add suggestion to batch')).toBe(true);
+    });
   });
 
   it('does not render apply suggestion button with anonymous user', () => {
@@ -100,35 +104,44 @@ describe('Suggestion Diff component', () => {
       expect(wrapper.text()).toContain('Applying suggestion…');
     });
 
-    it('when callback of apply is called, hides loading', async () => {
-      const [callback] = wrapper.emitted().apply[0];
+    describe('when callback of apply is called', () => {
+      beforeEach(async () => {
+        const [callback] = wrapper.emitted().apply[0];
 
-      callback();
+        callback();
 
-      await nextTick();
-      expect(findApplyButton().exists()).toBe(true);
-      expect(findLoading().exists()).toBe(false);
+        await nextTick();
+      });
+
+      it('hides loading', () => {
+        expect(findApplyButton().exists()).toBe(true);
+        expect(findLoading().exists()).toBe(false);
+      });
     });
   });
 
   describe('when add to batch is clicked', () => {
-    it('emits add-to-batch', () => {
+    beforeEach(() => {
       createComponent({
         suggestionsCount: 2,
       });
 
       findAddToBatchButton().vm.$emit('click');
+    });
 
+    it('emits add-to-batch', () => {
       expect(wrapper.emitted('add-to-batch')).toEqual([[]]);
     });
   });
 
   describe('when remove from batch is clicked', () => {
-    it('emits remove-from-batch', () => {
+    beforeEach(() => {
       createComponent({ isBatched: true });
 
       findRemoveFromBatchButton().vm.$emit('click');
+    });
 
+    it('emits remove-from-batch', () => {
       expect(wrapper.emitted('remove-from-batch')).toEqual([[]]);
     });
   });
@@ -144,12 +157,14 @@ describe('Suggestion Diff component', () => {
   });
 
   describe('when isBatched is true', () => {
-    it('shows remove from batch and apply batch buttons and displays the batch count', () => {
+    beforeEach(() => {
       createComponent({
         batchSuggestionsCount: 9,
         isBatched: true,
       });
+    });
 
+    it('shows remove from batch and apply batch buttons and displays the batch count', () => {
       const applyBatchBtn = findApplyButton();
       const removeFromBatchBtn = findRemoveFromBatchButton();
 
@@ -162,46 +177,42 @@ describe('Suggestion Diff component', () => {
     });
 
     it('hides add to batch and apply buttons', () => {
-      createComponent({
-        isBatched: true,
-        batchSuggestionsCount: 9,
-      });
-
       expect(findApplyButton().exists()).toBe(true);
       expect(findAddToBatchButton().exists()).toBe(false);
     });
+  });
 
-    describe('when isBatched and isApplyingBatch are true', () => {
-      it('shows loading', () => {
-        createComponent({
-          isBatched: true,
-          isApplyingBatch: true,
-        });
-
-        expect(findLoading().exists()).toBe(true);
-        expect(wrapper.text()).toContain('Applying suggestions…');
+  describe('when isBatched and isApplyingBatch are true', () => {
+    beforeEach(() => {
+      createComponent({
+        isBatched: true,
+        isApplyingBatch: true,
       });
+    });
 
-      it('adjusts message for batch with single suggestion', () => {
+    it('shows loading', () => {
+      expect(findLoading().exists()).toBe(true);
+      expect(wrapper.text()).toContain('Applying suggestions…');
+    });
+
+    describe('with a single suggestion in the batch', () => {
+      beforeEach(() => {
         createComponent({
           batchSuggestionsCount: 1,
           isBatched: true,
           isApplyingBatch: true,
         });
+      });
 
+      it('adjusts the loading message', () => {
         expect(findLoading().exists()).toBe(true);
         expect(wrapper.text()).toContain('Applying suggestion…');
       });
+    });
 
-      it('hides remove from batch and apply suggestions buttons', () => {
-        createComponent({
-          isBatched: true,
-          isApplyingBatch: true,
-        });
-
-        expect(findRemoveFromBatchButton().exists()).toBe(false);
-        expect(findApplyBatchButton().exists()).toBe(false);
-      });
+    it('hides remove from batch and apply suggestions buttons', () => {
+      expect(findRemoveFromBatchButton().exists()).toBe(false);
+      expect(findApplyBatchButton().exists()).toBe(false);
     });
   });
 
@@ -219,20 +230,30 @@ describe('Suggestion Diff component', () => {
   describe('tooltip message for apply button', () => {
     const findTooltip = () => getBinding(findApplyButton().element, 'gl-tooltip');
 
-    it('renders no tooltip message when button is applicable', () => {
-      createComponent({ batchSuggestionsCount: 1, isBatched: true });
-      const tooltip = findTooltip();
+    describe('when button is applicable', () => {
+      beforeEach(() => {
+        createComponent({ batchSuggestionsCount: 1, isBatched: true });
+      });
 
-      expect(tooltip.value).toBe(false);
+      it('renders no tooltip message', () => {
+        const tooltip = findTooltip();
+
+        expect(tooltip.value).toBe(false);
+      });
     });
 
-    it('renders the inapplicable reason in the tooltip when button is not applicable', () => {
+    describe('when button is not applicable', () => {
       const inapplicableReason = 'lorem';
-      createComponent({ canApply: false, inapplicableReason, batchSuggestionsCount: 0 });
-      const tooltip = findTooltip();
 
-      expect(tooltip.modifiers.viewport).toBe(true);
-      expect(tooltip.value).toBe(inapplicableReason);
+      beforeEach(() => {
+        createComponent({ canApply: false, inapplicableReason, batchSuggestionsCount: 0 });
+      });
+
+      it('renders the inapplicable reason in the tooltip', () => {
+        const tooltip = findTooltip();
+
+        expect(tooltip.value).toBe(inapplicableReason);
+      });
     });
   });
 });

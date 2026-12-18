@@ -77,7 +77,7 @@ module Gitlab
             )
 
             svg = build_base_svg
-            @pdf.svg svg, at: [0, @pdf.cursor]
+            Gitlab::PDF::SVG.draw(@pdf, svg, trusted: true, at: [0, @pdf.cursor])
 
             render_project_names
           end
@@ -165,7 +165,7 @@ module Gitlab
             y_offset = 15 # Start below where the project name would be
             svg = ""
             severities_included_in_grade.each do |severity|
-              count = project['vulnerabilitySeveritiesCount'][severity]
+              count = to_count(project['vulnerabilitySeveritiesCount'][severity])
               next if count == 0
 
               count_text = "#{count} #{severity}"
@@ -224,7 +224,7 @@ module Gitlab
 
               {
                 letter: grade['grade'],
-                count: "#{grade['count']} projects",
+                count: "#{to_count(grade['count'])} projects",
                 projects: sort_projects(grade.dig('projects', 'nodes'))
               }
             else
@@ -252,6 +252,11 @@ module Gitlab
               -severities["unknown"]
             ]
           end.first(5)
+        end
+
+        # Counts come from the request and are interpolated into SVG markup, so they must be integers.
+        def to_count(value)
+          Integer(value, exception: false) || 0
         end
 
         def severity_css(letter_grade)

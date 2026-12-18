@@ -19,6 +19,7 @@ import FeatureLibraryModal from '~/super_sidebar/components/feature_library/feat
 import FeatureLibraryItem from '~/super_sidebar/components/feature_library/feature_library_item.vue';
 import FeatureLibraryExplorePageButton from '~/super_sidebar/components/feature_library/feature_library_explore_page_button.vue';
 import FeatureLibraryExplorePage from '~/super_sidebar/components/feature_library/feature_library_explore_page.vue';
+import FeatureLibraryUpgradeCta from 'ee_else_ce/super_sidebar/components/feature_library/feature_library_upgrade_cta.vue';
 import {
   EVENT_OPEN_FEATURE_LIBRARY_MODAL,
   EVENT_SEARCH_FEATURES_IN_FEATURE_LIBRARY_MODAL,
@@ -139,7 +140,10 @@ describe('FeatureLibraryModal', () => {
       attachTo,
       // Stub GlModal: declared props stay props, everything else surfaces as attrs.
       stubs: {
-        GlModal: stubComponent(GlModal, { methods: { hide: hideModal } }),
+        GlModal: stubComponent(GlModal, {
+          methods: { hide: hideModal },
+          template: `<div><slot v-if="!$attrs['hide-header']" name="modal-header"></slot><slot></slot></div>`,
+        }),
         GlSearchBoxByType: stubComponent(GlSearchBoxByType, { methods: { focusInput } }),
         // Render collapse slot content so grouped items are inspectable.
         GlCollapse: stubComponent(GlCollapse, {
@@ -202,6 +206,10 @@ describe('FeatureLibraryModal', () => {
 
     it('names the modal "Feature catalog"', () => {
       expect(findModal().props('ariaLabel')).toBe('Feature catalog');
+    });
+
+    it('hides the modal header', () => {
+      expect(findModal().attributes('hide-header')).toBe('true');
     });
 
     it.each([
@@ -267,12 +275,20 @@ describe('FeatureLibraryModal', () => {
         expect(findModal().props('modalClass')).toContain('feature-library-modal');
       });
 
+      it('sets visible on the modal so lazy mounting opens it immediately', () => {
+        expect(findModal().props('visible')).toBe(true);
+      });
+
       it('hides the footer', () => {
         expect(findModal().attributes('hide-footer')).toBeDefined();
       });
 
       it('removes the modal body bottom padding', () => {
-        expect(findModal().vm.$attrs['body-class']).toContain('!gl-pb-0');
+        expect(findModal().vm.$attrs['body-class'][0]).toContain('!gl-pb-0');
+      });
+
+      it('matches the body top padding to its side padding while the header is hidden', () => {
+        expect(findModal().vm.$attrs['body-class'][1]).toEqual({ '!gl-pt-5': true });
       });
     });
   });
@@ -294,6 +310,20 @@ describe('FeatureLibraryModal', () => {
     it('maps library_icon onto the item icon', () => {
       const repository = findItems().wrappers.find((w) => w.props('item').id === 'repository');
       expect(repository.props('item').icon).toBe('code');
+    });
+
+    it('maps tier_gated onto the item tierGated', () => {
+      createWrapper({
+        sections: [
+          {
+            id: 'plan_menu',
+            title: 'Plan',
+            items: [{ id: 'iterations', title: 'Iterations', tier: 'premium', tier_gated: false }],
+          },
+        ],
+      });
+
+      expect(findItems().at(0).props('item')).toMatchObject({ tier: 'premium', tierGated: false });
     });
 
     it('tags each item with the id of its parent section as its category', () => {
@@ -747,14 +777,20 @@ describe('FeatureLibraryModal', () => {
       expect(findItems()).toHaveLength(18);
     });
 
-    it('reveals the full catalog after the modal is shown', async () => {
-      findModal().vm.$emit('shown');
+    it('reveals the full catalog once the modal starts opening', async () => {
+      findModal().vm.$emit('show');
       await nextTick();
       expect(findItems()).toHaveLength(40);
     });
 
-    it('resets to the first chunk when the modal is hidden, so reopening stays fast', async () => {
+    it('does not start the reveal when the opening transition ends', async () => {
       findModal().vm.$emit('shown');
+      await nextTick();
+      expect(findItems()).toHaveLength(18);
+    });
+
+    it('resets to the first chunk when the modal is hidden, so reopening stays fast', async () => {
+      findModal().vm.$emit('show');
       await nextTick();
       findModal().vm.$emit('hidden');
       await nextTick();
@@ -766,6 +802,64 @@ describe('FeatureLibraryModal', () => {
       await emitSearch('Plan item');
       await waitForPromises();
       expect(findItems()).toHaveLength(25);
+    });
+
+    describe('frame by frame', () => {
+      let nextFrameId;
+      let frames;
+      const runFrame = async () => {
+        const pending = [...frames.values()];
+        frames.clear();
+        pending.forEach((cb) => cb());
+        await nextTick();
+      };
+
+      beforeEach(() => {
+        nextFrameId = 0;
+        frames = new Map();
+        window.requestAnimationFrame.mockImplementation((cb) => {
+          nextFrameId += 1;
+          frames.set(nextFrameId, cb);
+          return nextFrameId;
+        });
+        jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => frames.delete(id));
+      });
+
+      it('keeps the first painted frame to the first chunk, then adds a chunk per frame', async () => {
+        findModal().vm.$emit('show');
+        await nextTick();
+        expect(findItems()).toHaveLength(18);
+
+        await runFrame();
+        expect(findItems()).toHaveLength(18);
+
+        await runFrame();
+        expect(findItems()).toHaveLength(36);
+
+        await runFrame();
+        expect(findItems()).toHaveLength(40);
+      });
+
+      it('stops the reveal when the modal hides before the deferred frame runs', async () => {
+        findModal().vm.$emit('show');
+        findModal().vm.$emit('hidden');
+        await runFrame();
+        await runFrame();
+
+        expect(findItems()).toHaveLength(18);
+      });
+
+      it('runs a single reveal when show is emitted twice', async () => {
+        findModal().vm.$emit('show');
+        findModal().vm.$emit('show');
+        await nextTick();
+
+        await runFrame();
+        expect(findItems()).toHaveLength(18);
+
+        await runFrame();
+        expect(findItems()).toHaveLength(36);
+      });
     });
 
     it('renders every section heading even when the first section exceeds the reveal budget', () => {
@@ -1220,6 +1314,24 @@ describe('FeatureLibraryModal', () => {
       expect(findCategoryFilterLabels()).toEqual(['All', 'Plan', 'Code', 'Manage']);
     });
 
+    it('shows the number of features on each button', () => {
+      expect(findCategoryFilters().wrappers.map((w) => w.props('count'))).toEqual([5, 3, 1, 1]);
+    });
+
+    it('counts only the matching features while searching', async () => {
+      mockSearch();
+      await emitSearch('manage');
+      await waitForPromises();
+
+      expect(findCategoryFilters().wrappers.map((w) => w.props('count'))).toEqual([3, 1, 1, 1]);
+    });
+
+    it('renders a divider between each pair of buttons', () => {
+      expect(wrapper.findAllByTestId('feature-library-category-filter-divider')).toHaveLength(
+        findCategoryFilters().length - 1,
+      );
+    });
+
     it('selects "All" by default', () => {
       const allButton = findCategoryFilters().at(0);
       expect(allButton.props('selected')).toBe(true);
@@ -1349,7 +1461,6 @@ describe('FeatureLibraryModal', () => {
 
     const buildExploreCatalog = ({ pages, trial = false } = {}) => ({
       current_plan_context: {
-        edition: 'ee',
         deployment: 'saas',
         current_plan: 'free',
         base_plan: 'free',
@@ -1358,7 +1469,7 @@ describe('FeatureLibraryModal', () => {
       pages: pages || [
         {
           plan: 'premium',
-          title: 'Explore Premium features',
+          title: 'Explore GitLab Premium',
           subtitle: 'Control merges and plan work across teams',
           highlights_title: 'Premium highlights',
           cta: { type: 'upgrade', text: 'Upgrade to Premium', url: 'https://example.com/premium' },
@@ -1372,7 +1483,7 @@ describe('FeatureLibraryModal', () => {
         },
         {
           plan: 'ultimate',
-          title: 'Explore Ultimate features',
+          title: 'Explore GitLab Ultimate',
           subtitle: 'All of Premium, plus security, analytics, and more',
           highlights_title: 'Ultimate highlights',
           cta: null,
@@ -1385,7 +1496,6 @@ describe('FeatureLibraryModal', () => {
       ],
     });
 
-    const findHeader = () => wrapper.findByTestId('feature-library-header');
     const findTitle = () => wrapper.findByTestId('feature-library-title');
     const findExplorePageButtons = () => wrapper.findAllComponents(FeatureLibraryExplorePageButton);
     const findLoadedPageButtons = () =>
@@ -1455,20 +1565,13 @@ describe('FeatureLibraryModal', () => {
         await showModal();
       });
 
-      it('renders no header and no page buttons', () => {
-        expect(findHeader().exists()).toBe(false);
+      it('renders no header title and no page buttons', () => {
+        expect(findTitle().exists()).toBe(false);
         expect(findExplorePageButtons()).toHaveLength(0);
       });
 
       it('does not request the catalog', () => {
         expect(catalogRequests()).toHaveLength(0);
-      });
-
-      it('keeps the spacing around the search field and category filters', () => {
-        expect(findSearch().classes()).toContain('gl-mt-3');
-        expect(findCategoryFilterGroup().classes()).toEqual(
-          expect.arrayContaining(['gl-mb-1', 'gl-mt-1']),
-        );
       });
 
       it('does not track page buttons being viewed', () => {
@@ -1492,19 +1595,34 @@ describe('FeatureLibraryModal', () => {
           await showModal();
         });
 
-        it('renders a page button for each page with its title and subtitle', () => {
+        it('renders a page button for each page with its plan, title and subtitle', () => {
           expect(findLoadedPageButtons().map((w) => w.props())).toEqual([
             {
-              title: 'Explore Premium features',
+              plan: 'premium',
+              title: 'Explore GitLab Premium',
               subtitle: 'Control merges and plan work across teams',
               loading: false,
             },
             {
-              title: 'Explore Ultimate features',
+              plan: 'ultimate',
+              title: 'Explore GitLab Ultimate',
               subtitle: 'All of Premium, plus security, analytics, and more',
               loading: false,
             },
           ]);
+        });
+
+        it('hides the page buttons while searching', async () => {
+          mockSearch();
+          await emitSearch('iss');
+
+          expect(findExplorePageButtons()).toHaveLength(0);
+        });
+
+        it('hides the page buttons while a category filter is selected', async () => {
+          await selectCategory('Plan');
+
+          expect(findExplorePageButtons()).toHaveLength(0);
         });
 
         it('renders the page buttons after the category filters', () => {
@@ -1530,10 +1648,69 @@ describe('FeatureLibraryModal', () => {
         });
 
         it('renders the page button across the full row', () => {
-          expect(findPageButtonTitles()).toEqual(['Explore Ultimate features']);
+          expect(findPageButtonTitles()).toEqual(['Explore GitLab Ultimate']);
           expect(
             wrapper.findByTestId('feature-library-explore-page-buttons').classes(),
           ).not.toContain('sm:gl-grid-cols-2');
+        });
+      });
+
+      describe('when the modal is shown with the Registration Features page', () => {
+        let trackEventSpy;
+
+        beforeEach(async () => {
+          exploreCatalog.pages.unshift({
+            plan: 'registration_features',
+            entry_title: 'Explore migrating',
+            title: 'Explore Enterprise Edition features',
+            subtitle: 'Get more free features on Enterprise Edition',
+            filters_by_category: true,
+            cta: null,
+            highlights: [],
+            credits: [],
+            categories: [
+              {
+                id: 'manage_menu',
+                title: 'Manage',
+                items: [buildExploreItem('group_webhooks', null)],
+              },
+            ],
+          });
+          createExploreWrapper();
+          ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
+          await showModal();
+        });
+
+        it('renders its entry card first, titled by its entry title', () => {
+          expect(findPageButtonTitles()).toEqual([
+            'Explore migrating',
+            'Explore GitLab Premium',
+            'Explore GitLab Ultimate',
+          ]);
+        });
+
+        it('renders the three page buttons in one row', () => {
+          const classes = wrapper.findByTestId('feature-library-explore-page-buttons').classes();
+
+          expect(classes).toContain('sm:gl-grid-cols-3');
+          expect(classes).not.toContain('sm:gl-grid-cols-2');
+        });
+
+        it('titles the page it opens with the page title and keeps its items', async () => {
+          await openExplorePage('Explore migrating');
+
+          expect(findTitle().text()).toBe('Explore Enterprise Edition features');
+          expect(exploreCategoryItemIds()).toEqual([['Manage', ['group_webhooks']]]);
+        });
+
+        it('tracks the page under its own label', async () => {
+          await openExplorePage('Explore migrating');
+
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            'click_explore_entry_card_in_feature_library_modal',
+            { label: 'registration_features' },
+            undefined,
+          );
         });
       });
 
@@ -1555,9 +1732,9 @@ describe('FeatureLibraryModal', () => {
           await showModal();
         });
 
-        it('does not request the catalog or render the header and page buttons', () => {
+        it('does not request the catalog or render page buttons', () => {
           expect(catalogRequests()).toHaveLength(0);
-          expect(findHeader().exists()).toBe(false);
+          expect(findTitle().exists()).toBe(false);
           expect(findExplorePageButtons()).toHaveLength(0);
         });
       });
@@ -1572,8 +1749,8 @@ describe('FeatureLibraryModal', () => {
           await showModal();
         });
 
-        it('renders no header and no page buttons', () => {
-          expect(findHeader().exists()).toBe(false);
+        it('renders no header title and no page buttons', () => {
+          expect(findTitle().exists()).toBe(false);
           expect(findExplorePageButtons()).toHaveLength(0);
         });
 
@@ -1596,8 +1773,8 @@ describe('FeatureLibraryModal', () => {
           await showModal();
         });
 
-        it('renders no header and no page buttons', () => {
-          expect(findHeader().exists()).toBe(false);
+        it('renders no header title and no page buttons', () => {
+          expect(findTitle().exists()).toBe(false);
           expect(findExplorePageButtons()).toHaveLength(0);
         });
       });
@@ -1613,8 +1790,8 @@ describe('FeatureLibraryModal', () => {
           await showModal();
         });
 
-        it('renders the "Feature catalog" header', () => {
-          expect(findTitle().text()).toBe('Feature catalog');
+        it('renders no header title', () => {
+          expect(findTitle().exists()).toBe(false);
         });
 
         it('renders two loading page buttons', () => {
@@ -1659,7 +1836,7 @@ describe('FeatureLibraryModal', () => {
           });
 
           it('renders only the pages that came back', () => {
-            expect(findPageButtonTitles()).toEqual(['Explore Ultimate features']);
+            expect(findPageButtonTitles()).toEqual(['Explore GitLab Ultimate']);
           });
         });
 
@@ -1688,17 +1865,15 @@ describe('FeatureLibraryModal', () => {
         let trackEventSpy;
 
         beforeEach(async () => {
-          mockSearch();
           createExploreWrapper({ attachTo: document.body });
           await showModal();
-          await emitSearch('re');
-          await waitForPromises();
           ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
-          await openExplorePage('Explore Premium features');
+          await openExplorePage('Explore GitLab Premium');
         });
 
         it('renders the page title and a back button in the header', () => {
-          expect(findTitle().text()).toBe('Explore Premium features');
+          expect(findModal().attributes('hide-header')).toBeUndefined();
+          expect(findTitle().text()).toBe('Explore GitLab Premium');
           expect(findBackButton().attributes('aria-label')).toBe('Back to all features');
         });
 
@@ -1720,10 +1895,6 @@ describe('FeatureLibraryModal', () => {
 
         it('hides the footer', () => {
           expect(findModal().attributes('hide-footer')).toBeDefined();
-        });
-
-        it('does not announce the hidden search results', () => {
-          expect(findSearchStatusRegion().text()).toBe('');
         });
 
         it('moves focus to the title', () => {
@@ -1760,18 +1931,14 @@ describe('FeatureLibraryModal', () => {
             await nextTick();
           });
 
-          it('returns to the list with the "Feature catalog" title', () => {
-            expect(findTitle().text()).toBe('Feature catalog');
+          it('returns to the list without a header title', () => {
+            expect(findTitle().exists()).toBe(false);
             expect(findBackButton().exists()).toBe(false);
             expect(findPageButtonTitles()).toEqual([
-              'Explore Premium features',
-              'Explore Ultimate features',
+              'Explore GitLab Premium',
+              'Explore GitLab Ultimate',
             ]);
             expect(findScrollArea().exists()).toBe(true);
-          });
-
-          it('keeps the search query', () => {
-            expect(findSearch().props('value')).toBe('re');
           });
 
           it('moves focus to the search field', () => {
@@ -1790,8 +1957,8 @@ describe('FeatureLibraryModal', () => {
             expect(findBackButton().exists()).toBe(false);
             expect(findSearch().exists()).toBe(true);
             expect(findPageButtonTitles()).toEqual([
-              'Explore Premium features',
-              'Explore Ultimate features',
+              'Explore GitLab Premium',
+              'Explore GitLab Ultimate',
             ]);
           });
         });
@@ -1805,7 +1972,7 @@ describe('FeatureLibraryModal', () => {
           ];
           createExploreWrapper();
           await showModal();
-          await openExplorePage('Explore Premium features');
+          await openExplorePage('Explore GitLab Premium');
         });
 
         it('keeps the item', () => {
@@ -1824,7 +1991,7 @@ describe('FeatureLibraryModal', () => {
           ];
           createExploreWrapper();
           await showModal();
-          await openExplorePage('Explore Premium features');
+          await openExplorePage('Explore GitLab Premium');
         });
 
         it('keeps the highlight', () => {
@@ -1844,7 +2011,7 @@ describe('FeatureLibraryModal', () => {
           createExploreWrapper();
           await showModal();
           ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
-          await openExplorePage('Explore Premium features');
+          await openExplorePage('Explore GitLab Premium');
         });
 
         it('tracks the page view as a trial', () => {
@@ -1860,6 +2027,39 @@ describe('FeatureLibraryModal', () => {
             ['Secure', ['audit_events']],
             ['Plan', ['boards']],
           ]);
+        });
+      });
+
+      describe('when a page offers Migrate to Enterprise Edition', () => {
+        const migrateCta = {
+          type: 'migrate',
+          text: 'Migrate to Enterprise Edition',
+          url: '/help/update/convert_to_ee/_index.md#convert-to-enterprise-edition',
+          new_tab: true,
+        };
+        const findUpgradeCta = () => wrapper.findComponent(FeatureLibraryUpgradeCta);
+
+        beforeEach(async () => {
+          exploreCatalog = buildExploreCatalog();
+          exploreCatalog.pages[0].cta = migrateCta;
+          createExploreWrapper();
+          await showModal();
+          await openExplorePage('Explore GitLab Premium');
+        });
+
+        it('renders it in the header', () => {
+          expect(findUpgradeCta().props('cta')).toEqual(migrateCta);
+        });
+
+        it('tracks a click with the page plan and the CTA type', () => {
+          const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+          findUpgradeCta().vm.$emit('click', 'migrate');
+
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            'click_upgrade_cta_in_feature_library_modal',
+            { label: 'premium', property: 'migrate' },
+            undefined,
+          );
         });
       });
 

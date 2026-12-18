@@ -5,10 +5,10 @@ inherit_gem:
 plugins:
   # Always load these cop even if disabled by default so RuboCop knows about rules in TODOs.
   - rubocop-internal_affairs
+  - rubocop-rspec
 
 require:
   - ./rubocop/rubocop
-  - rubocop-rspec
 
 inherit_from:
   <% unless ENV['REVEAL_RUBOCOP_TODO'] == '1' %>
@@ -36,12 +36,11 @@ inherit_mode:
 
 AllCops:
   # The oldest supported Ruby version.
-  TargetRubyVersion: 3.2
+  TargetRubyVersion: 3.3
   TargetRailsVersion: 7.0
   DefaultFormatter: <%= ENV['CI'] == '1' ? 'clang' : 'progress' %>
   Exclude:
     - 'gems/**/*'
-    - 'qa/gems/**/*'
     - 'vendor/**/*'
     - 'node_modules/**/*'
     - 'db/fixtures/**/*'
@@ -57,6 +56,8 @@ AllCops:
     - 'ee/spec/fixtures/llm/projects_controller.rb'
     # Shell scripts without extensions that RuboCop would otherwise try to parse as Ruby.
     - 'scripts/generate_event_doc'
+    # Local, git-ignored copy of config/puma.rb.example created by each installation.
+    - 'config/puma.rb'
   # Use absolute path to avoid orphan directories with changed workspace root.
   CacheRootDirectory: <%= Dir.getwd %>/tmp
   MaxFilesInCache: 1_000_000
@@ -203,6 +204,11 @@ RSpec/SpecFilePathFormat:
     - 'ee/spec/frontend/fixtures/*'
     - 'spec/requests/api/v3/*'
     - 'spec/fixtures/**/*'
+    # Timestamp prefix in migration spec names never matches the described class
+    - '{,ee/}spec/migrations/[0-9]*_spec.rb'
+    - '{,ee/}spec/migrations/db/{migrate,post_migrate}/[0-9]*_spec.rb'
+    - 'spec/db/click_house/{migrate,post_migrate}/[0-9]*_spec.rb'
+    - 'ee/spec/{elastic,active_context}/migrate/[0-9]*_spec.rb'
   CustomTransform:
     HTTPartyBasicAuth: httparty_basic_auth
 
@@ -256,7 +262,12 @@ Naming/FileName:
     - '**/*.ru'
 
   IgnoreExecutableScripts: true
+  # Order matters: the cop rewrites class names with each acronym in turn, top to bottom.
+  # Keep CIDR, UUID and ECDSA above CI, CD and ID, and DN above CD (for CDN).
   AllowedAcronyms:
+    - CIDR
+    - UUID
+    - ECDSA
     - EE
     - JSON
     - LDAP
@@ -279,7 +290,6 @@ Naming/FileName:
     - CSV
     - SCA
     - SAN
-    - CIDR
     - SPDX
     - MR
     - JWT
@@ -289,7 +299,6 @@ Naming/FileName:
     - GID
     - AR
     - RSpec
-    - ECDSA
     - ED25519
     - GitLab
     - JavaScript
@@ -327,7 +336,6 @@ Naming/FileName:
     - UDP
     - UI
     - UID
-    - UUID
     - URI
     - URL
     - UTF8
@@ -389,6 +397,14 @@ Rails/MigrationTimestamp:
     - db/post_migrate/*.rb
     - ee/db/geo/migrate/*.rb
     - ee/db/geo/post_migrate/*.rb
+
+# Adds to the gem's db/**/*.rb (Include merges), so the EE migrations are checked too
+Rails/NotNullColumn:
+  Include:
+    - ee/db/geo/migrate/*.rb
+    - ee/db/geo/post_migrate/*.rb
+    - ee/db/embedding/migrate/*.rb
+    - ee/db/embedding/post_migrate/*.rb
 
 # This is currently exiting with a rubocop exception error and should be
 # resolved hopefully a future update
@@ -486,6 +502,9 @@ Gitlab/JsonSafeParse:
   Description: 'Prefer Gitlab::Json.safe_parse over Gitlab::Json.parse for untrusted input'
   Enabled: true
   SafeAutoCorrect: false # Default parse_limits may not work always
+
+Gitlab/Rails/SafeFormat:
+  SafeAutoCorrect: false # Safer output, but not behavior-preserving: safe_format escapes HTML in the translation and format() arguments
 
 Gitlab/AvoidUploadedFileFromParams:
   Enabled: true
@@ -799,6 +818,12 @@ Gitlab/BoundedContexts:
     - 'lib/**/*'
     - 'ee/lib/**/*'
 
+# https://gitlab.com/gitlab-org/gitlab/-/work_items/640120
+Gitlab/DomainCodeInLib:
+  Enabled: true
+  Include:
+    - '{,ee/}lib/{,ee/}{onboarding}{,/**/*}.rb'
+
 Gitlab/HardDeleteCalls:
   Enabled: true
   Exclude:
@@ -831,6 +856,11 @@ Gitlab/Authz/UsePolicyHelpers:
   Include:
     - 'spec/policies/**/*'
     - 'ee/spec/policies/**/*'
+    - 'spec/support/shared_contexts/policies/**/*'
+    - 'spec/support/shared_examples/policies/**/*'
+    - 'spec/support/shared_examples/ci/deployable_policy_shared_examples.rb'
+    - 'ee/spec/support/shared_examples/policies/**/*'
+    - 'ee/spec/support/shared_examples/authz/**/*'
 
 Gitlab/Authz/ConditionScope:
   Enabled: true
@@ -856,6 +886,9 @@ Cop/ActiveModelErrorsDirectManipulation:
   Enabled: true
 
 Gitlab/AvoidFeatureGet:
+  Enabled: true
+
+Gitlab/AvoidNotImplementedError:
   Enabled: true
 
 Gitlab/FeatureFlagKeyDynamic:
@@ -894,6 +927,12 @@ RSpec/AvoidWaitForRequests:
   Enabled: true
   Include:
     - '{,ee/,jh/}spec/**/*.rb'
+
+RSpec/ApiListQueryCount:
+  Enabled: true
+  Include:
+    - 'spec/requests/api/**/*_spec.rb'
+    - 'ee/spec/requests/api/**/*_spec.rb'
 
 RSpec/AvoidConditionalStatements:
   Enabled: true
@@ -1018,6 +1057,15 @@ API/DescriptionDetail:
     - 'lib/**/api/**/*.rb'
     - 'ee/lib/**/api/**/*.rb'
 
+API/ListEndpointPagination:
+  Enabled: true
+  PaginationParams:
+    - work_items_list_params
+    - work_items_group_list_params
+  Include:
+    - 'lib/**/api/**/*.rb'
+    - 'ee/lib/**/api/**/*.rb'
+
 API/LifecycleInDescription:
   Enabled: true
   Include:
@@ -1031,6 +1079,12 @@ API/TierInDescription:
     - 'ee/lib/**/api/**/*.rb'
 
 API/DescriptionSuccessResponse:
+  Enabled: true
+  Include:
+    - 'lib/**/api/**/*.rb'
+    - 'ee/lib/**/api/**/*.rb'
+
+API/PaginatedEndpointIsArray:
   Enabled: true
   Include:
     - 'lib/**/api/**/*.rb'
@@ -1067,6 +1121,12 @@ API/EntityFieldType:
   Include:
     - 'lib/**/api/entities/**/*.rb'
     - 'ee/lib/**/api/entities/**/*.rb'
+
+API/PresentedEntityMatchesSuccess:
+  Enabled: true
+  Include:
+    - 'lib/**/api/**/*.rb'
+    - 'ee/lib/**/api/**/*.rb'
 
 API/ParameterDescription:
   Enabled: true
@@ -1191,6 +1251,11 @@ RSpec/EnvMocking:
     - 'ee/spec/**/fast_spec_helper.rb'
     - 'spec/**/spec_helper.rb'
     - 'ee/spec/**/spec_helper.rb'
+
+RSpec/LocaleMocking:
+  Enabled: true
+  Include:
+    - '{,ee/,jh/}spec/**/*.rb'
 
 RSpec/BeSuccessMatcher:
   Enabled: true
@@ -1366,10 +1431,22 @@ Migration/ReferToIndexByName:
     - !ruby/regexp /\Aee\/db\/geo\/(post_)?migrate\/201.*\.rb\z/
 
 Migration/PreventIndexCreation:
+  # Timestamp just after the last required stop (19.5). Bump when a new
+  # required stop is declared, then autocorrect the redundant disable
+  # directives with: rubocop -a --only Lint/RedundantCopDisableDirective db/migrate db/post_migrate
+  EnforcedSince: 20261010000000
+  # Indexes on duo_workflows_workflows merged before the table was added to
+  # FORBIDDEN_TABLES: https://gitlab.com/gitlab-org/gitlab/-/work_items/646024
+  # Remove these entries once EnforcedSince is bumped past 20261208204957.
   Exclude:
-    - !ruby/regexp /\Adb\/(post_)?migrate\/201.*\.rb\z/
-    - !ruby/regexp /\Adb\/(post_)?migrate\/2020.*\.rb\z/
-    - !ruby/regexp /\Adb\/(post_)?migrate\/20210[1-6].*\.rb\z/
+    - 'db/post_migrate/20261028170616_add_index_duo_workflows_workflows_on_merge_request_id_and_definition.rb'
+    - 'db/post_migrate/20261112134326_add_index_duo_workflows_workflows_on_project_updated_at_id.rb'
+    - 'db/post_migrate/20261126110703_add_index_duo_workflows_workflows_on_merge_request_definition_and_id.rb'
+    - 'db/post_migrate/20261208001230_add_index_duo_workflows_workflows_on_project_created_at_id.rb'
+    - 'db/post_migrate/20261208002752_add_index_duo_workflows_workflows_on_remote_namespace_id.rb'
+    - 'db/post_migrate/20261208012429_add_index_duo_workflows_workflows_on_project_status_created_at_id.rb'
+    - 'db/post_migrate/20261208012430_add_index_duo_workflows_workflows_on_project_status_updated_at_id.rb'
+    - 'db/post_migrate/20261208204957_add_index_duo_workflows_workflows_on_project_definition_updated_at_id.rb'
 
 Migration/PreventForeignKeyCreation:
   Enabled: true
@@ -1412,12 +1489,29 @@ Migration/ClickHouseIdempotentDdl:
     - 'db/click_house/migrate/**/*.rb'
     - 'db/click_house/post_migrate/**/*.rb'
 
+Migration/ClickHouseAlterDuringMutation:
+  Enabled: true
+  SafeAutoCorrect: false
+  EnforcedSince: 20261120113220
+  Include:
+    - 'db/click_house/migrate/**/*.rb'
+    - 'db/click_house/post_migrate/**/*.rb'
+
+Rails/Output:
+  Exclude:
+    - 'tooling/lib/tooling/predictive_tests/local_rspec_runner.rb'
+
 Gitlab/RailsLogger:
   Exclude:
     - 'spec/**/*.rb'
     - 'ee/spec/**/*.rb'
 
 Gitlab/DirectStdio:
+  Exclude:
+    - 'spec/**/*.rb'
+    - 'ee/spec/**/*.rb'
+
+Gitlab/LogExceptionKey:
   Exclude:
     - 'spec/**/*.rb'
     - 'ee/spec/**/*.rb'
@@ -1736,6 +1830,12 @@ Rake/TopLevelMethodDefinition:
     - 'lib/tasks/**/*.rake'
     - 'ee/lib/tasks/**/*.rake'
 
+Danger/TopLevelDefinition:
+  Enabled: true
+  Include:
+    - 'Dangerfile'
+    - 'danger/**/Dangerfile'
+
 Rails/StrongParams:
   Enabled: true
   SafeAutoCorrect: false
@@ -1820,6 +1920,16 @@ Database/NoOnDemandCellLocalBackgroundOperation:
 Database/AvoidIntRangePartitioning:
   Enabled: true
 
+# db/fixtures is excluded in AllCops, so CE fixtures are not checked yet: https://gitlab.com/gitlab-org/gitlab/-/work_items/572187
+Database/AvoidFactoryBotInSeeds:
+  Enabled: true
+  Include:
+    - 'ee/db/fixtures/**/*.rb'
+    - 'ee/db/seeds/**/*.rb'
+  Exclude:
+    # The Data Seeder is built on FactoryBot by design.
+    - 'ee/db/seeds/data_seeder/**/*'
+
 RSpec/RedundantMetatagType:
   Include:
     - '{,ee/,jh/}spec/**/*_spec.rb'
@@ -1846,12 +1956,56 @@ Gitlab/AvoidDefaultOrganization:
 Gitlab/AvoidDirectWorkItemTypeUsage:
   Enabled: true
 
+# See https://gitlab.com/gitlab-org/gitlab/-/work_items/635623
+Gitlab/AvoidDirectGitlabSubscriptionUsage:
+  Enabled: true
+  Include:
+    - 'app/**/*.rb'
+    - 'ee/app/**/*.rb'
+    - 'lib/**/*.rb'
+    - 'ee/lib/**/*.rb'
+  Exclude:
+    # The CustomersDot sync reads and writes the namespace's own row.
+    - 'ee/lib/api/gitlab_subscriptions/subscriptions.rb'
+    - 'ee/lib/gitlab_subscriptions/api/internal/subscriptions.rb'
+    # The Organization's own association is already the Organization's subscription.
+    - 'ee/app/models/ee/organizations/organization.rb'
+
+Gitlab/PackageMetadataDataStore:
+  Enabled: true
+  Include:
+    - 'app/models/package_metadata/**/*'
+    - 'ee/app/models/package_metadata/**/*'
+    - 'ee/app/finders/package_metadata/**/*'
+    - 'ee/app/services/package_metadata/**/*'
+    - 'ee/app/workers/package_metadata/**/*'
+    - 'ee/lib/gitlab/package_metadata/**/*'
+  Exclude:
+    - 'ee/app/services/package_metadata/data_store/**/*'
+
 Gitlab/AvoidConstDefaultOrganizationId:
   Enabled: true
 
 Gitlab/UsersInternalOrganization:
   Description: 'Enforce using Users::Internal.in_organization(organization) for bot methods'
   Enabled: true
+
+Gitlab/PackageMetadataBoundary:
+  Enabled: true
+  # Outside the PMDB namespace only. Inside it, Gitlab/PackageMetadataDataStore applies.
+  Exclude:
+    - 'spec/**/*'
+    - 'ee/spec/**/*'
+    - 'db/**/*'
+    - 'ee/db/**/*'
+    - 'app/models/package_metadata/**/*'
+    - 'ee/app/events/package_metadata/**/*'
+    - 'ee/app/finders/package_metadata/**/*'
+    - 'ee/app/graphql/resolvers/package_metadata/**/*'
+    - 'ee/app/models/package_metadata/**/*'
+    - 'ee/app/services/package_metadata/**/*'
+    - 'ee/app/workers/package_metadata/**/*'
+    - 'ee/lib/gitlab/package_metadata/**/*'
 
 Gitlab/Authz/PermissionCheck:
   Enabled: true
@@ -1872,6 +2026,13 @@ Gitlab/Authz/EnableInBasePolicy:
     - 'app/policies/base_policy.rb'
     - 'ee/app/policies/ee/base_policy.rb'
 
+Gitlab/Authz/ReadAllResources:
+  Enabled: true
+  Description: 'Check the permission that protects the data instead of instance-wide read_all_resources'
+  Exclude:
+    - '{,ee/}spec/**/*.rb'
+    - 'rubocop/cop/gitlab/authz/read_all_resources.rb'
+
 Gitlab/Authz/AvoidHighestRoleUsage:
   Include:
     - 'app/policies/**/*.rb'
@@ -1883,16 +2044,46 @@ Gitlab/Authz/UseGranularTokenDirective:
     - 'app/graphql/**/*.rb'
     - 'ee/app/graphql/**/*.rb'
 
+Gitlab/Authz/AvoidGranularTokenTodo:
+  Enabled: true
+  Include:
+    - 'lib/api/**/*.rb'
+    - 'ee/lib/api/**/*.rb'
+    - 'ee/lib/ee/api/**/*.rb'
+    - 'ee/lib/gitlab_subscriptions/api/**/*.rb'
+
 Gitlab/AvoidProjectIssuableUrlHelpers:
   Enabled: true
   Exclude:
     - 'spec/**/*.rb'
     - 'ee/spec/**/*.rb'
     - 'app/helpers/routing/projects_helper.rb'
-    - 'ee/app/helpers/ee/routing/projects_helper.rb'
 
 Gitlab/CommentLength:
   Enabled: true
   Exclude:
     - 'Dangerfile'
     - 'Gemfile'
+
+Gitlab/MethodCommentYardOnly:
+  Enabled: true
+  ForbiddenTags:
+    - param
+    - option
+    - return
+  ForbiddenTagsExclude:
+    - 'spec/components/previews/**/*'
+    - '**/remote_development/**/*'
+    - 'lib/gitlab/fp/**/*'
+    - 'spec/lib/gitlab/fp/**/*'
+    - 'tooling/ai_harness/**/*'
+    - 'spec/tooling/ai_harness/**/*'
+
+Performance/GonAssignment:
+  Enabled: true
+
+Rails/Exit:
+  Exclude:
+    # Only called from ee/lib/tasks/gitlab/duo.rake, where exiting is expected.
+    - 'ee/lib/gitlab/duo/developments/cef_fix_pipeline_mirror.rb'
+    - 'ee/lib/gitlab/duo/developments/fix_pipeline_seeder.rb'

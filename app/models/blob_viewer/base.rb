@@ -35,10 +35,6 @@ module BlobViewer
       type == :simple
     end
 
-    def self.auxiliary?
-      type == :auxiliary
-    end
-
     def self.load_async?
       load_async
     end

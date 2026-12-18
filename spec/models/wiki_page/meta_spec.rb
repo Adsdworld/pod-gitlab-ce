@@ -358,6 +358,40 @@ RSpec.describe WikiPage::Meta, feature_category: :wiki do
     end
   end
 
+  describe '#last_version' do
+    let_it_be(:wiki_page, freeze: false) { create(:wiki_page, container: project) }
+    let(:meta) { create(:wiki_page_meta, :for_wiki_page, container: project, wiki_page: wiki_page) }
+
+    it 'returns the last commit of the wiki page' do
+      expect(meta.last_version.sha).to eq(wiki_page.last_version.sha)
+    end
+
+    context 'with a listed page' do
+      it 'returns the last version of the listed page without loading the wiki page' do
+        last_version = wiki_page.last_version
+        meta.listed_page = instance_double(WikiPage, last_version: last_version)
+
+        expect(meta.wiki).not_to receive(:find_page)
+        expect(meta.last_version).to eq(last_version)
+      end
+    end
+
+    context 'when the wiki has no page for the canonical slug' do
+      let(:meta) { create(:wiki_page_meta, container: project, canonical_slug: 'no-such-page') }
+
+      it 'returns nil' do
+        expect(meta.last_version).to be_nil
+      end
+    end
+  end
+
+  describe '.find_or_create_for_pages' do
+    it_behaves_like 'finding or creating wiki page meta records for a list of pages' do
+      let(:container) { project }
+      let(:other_container) { other_project }
+    end
+  end
+
   describe '.find_or_create' do
     let(:old_title)       { generate(:wiki_page_title) }
     let(:last_known_slug) { generate(:sluggified_title) }
@@ -377,7 +411,7 @@ RSpec.describe WikiPage::Meta, feature_category: :wiki do
           title: wiki_page.title,
           container: wiki_page.wiki.container
         )
-        expect(meta.updated_at).to eq(wiki_page.version.commit.committed_date)
+        expect(meta.updated_at).to be_like_time(wiki_page.version.commit.committed_date)
         expect(meta.created_at).not_to be_after(meta.updated_at)
         expect(meta.slugs.where(slug: last_known_slug)).to exist
         expect(meta.slugs.canonical.where(slug: wiki_page.slug)).to exist
@@ -428,7 +462,8 @@ RSpec.describe WikiPage::Meta, feature_category: :wiki do
 
     context 'the commit happened a day ago' do
       before do
-        allow(wiki_page.version.commit).to receive(:committed_date).and_return(1.day.ago)
+        # Commit dates have whole seconds, which Rails 8.2 does not round on assignment
+        allow(wiki_page.version.commit).to receive(:committed_date).and_return(1.day.ago.round)
       end
 
       include_examples 'metadata examples' do

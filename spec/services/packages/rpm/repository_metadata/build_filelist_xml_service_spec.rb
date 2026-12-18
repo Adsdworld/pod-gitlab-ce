@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Packages::Rpm::RepositoryMetadata::BuildFilelistXmlService, feature_category: :package_registry do
   describe '#execute' do
-    subject { described_class.new(data).execute }
+    subject(:build_xml) { described_class.new(data).execute }
 
     include_context 'with rpm package data'
 
@@ -12,7 +12,7 @@ RSpec.describe Packages::Rpm::RepositoryMetadata::BuildFilelistXmlService, featu
     let(:file_xpath) { "//package/file" }
 
     it 'adds all file nodes' do
-      result = subject
+      result = build_xml
 
       expect(result.xpath(file_xpath).count).to eq(data[:files].count)
     end
@@ -20,22 +20,22 @@ RSpec.describe Packages::Rpm::RepositoryMetadata::BuildFilelistXmlService, featu
     describe 'setting type attribute' do
       context 'when all files are directories' do
         let(:dirs) do
-          3.times.map { generate_directory } # rubocop:disable Performance/TimesMap
+          Array.new(3) { generate_directory }
         end
 
         let(:files) do
-          5.times.map { FFaker::Filesystem.file_name(dirs.sample) } # rubocop:disable Performance/TimesMap
+          Array.new(5) { FFaker::Filesystem.file_name(dirs.sample) }
         end
 
         let(:data) do
           {
-            directories: dirs.map { "#{_1}/" }, # Add trailing slash as in original package
+            directories: dirs.map { |dir| "#{dir}/" }, # Add trailing slash as in original package
             files: dirs + files
           }
         end
 
         it 'set dir type attribute for directories only' do
-          result = subject
+          result = build_xml
 
           result.xpath(file_xpath).each do |tag|
             if dirs.include?(tag.content)

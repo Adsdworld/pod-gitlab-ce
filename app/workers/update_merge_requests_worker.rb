@@ -13,6 +13,11 @@ class UpdateMergeRequestsWorker # rubocop:disable Scalability/IdempotentWorker
   weight 3
   loggable_arguments 2, 3, 4
 
+  # The worker limit on GitLab.com is far above any one group's normal load, so the share has to be
+  # this small to bind a group that floods the worker. Other groups rarely reach it.
+  concurrency_limit_scope(:root_namespace, max_percentage: 0.04,
+    enabled: -> { Feature.enabled?(:update_merge_requests_worker_concurrency_limit_scope, :instance) })
+
   def perform(project_id, user_id, oldrev, newrev, ref, params = {})
     Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/24907')
 

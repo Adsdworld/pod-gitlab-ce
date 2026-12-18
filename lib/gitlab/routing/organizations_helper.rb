@@ -27,7 +27,28 @@ module Gitlab
         path.sub(ORGANIZATION_SCOPE_PREFIX_REGEX, '')
       end
 
-      module_function :organization_scoped_route?, :unscoped_path
+      # A route path carries no leading slash: `o/my-org/my-group`, as stored in
+      # `routes.path`. Only strips when a further segment follows, like the URL
+      # variant above.
+      ROUTE_PATH_PREFIX_REGEX =
+        %r{\A#{Gitlab::PathRegex::ORGANIZATION_ROUTE_SCOPE}/#{Gitlab::PathRegex.organization_route_regex}(?=/)}
+
+      # The `o/<organization>` prefix of a route path, nil when the path is bare.
+      def route_path_prefix(route_path)
+        route_path.to_s[ROUTE_PATH_PREFIX_REGEX]
+      end
+
+      # A route path without its organization prefix. For code that needs the
+      # root namespace segment while prefixed and bare roots both exist. See
+      # https://gitlab.com/gitlab-org/gitlab/-/work_items/632163.
+      def unprefixed_route_path(route_path)
+        prefix = route_path_prefix(route_path)
+        return route_path unless prefix
+
+        route_path.delete_prefix("#{prefix}/")
+      end
+
+      module_function :organization_scoped_route?, :unscoped_path, :route_path_prefix, :unprefixed_route_path
     end
   end
 end

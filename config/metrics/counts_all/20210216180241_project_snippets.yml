@@ -2,7 +2,7 @@
 data_category: optional
 key_path: counts.project_snippets
 description: Count of project Snippets
-product_group: source_code
+product_group: agentic_preview
 product_categories:
 - source_code_management
 value_type: number

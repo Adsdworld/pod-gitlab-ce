@@ -85,6 +85,7 @@ export default {
     avatar_url:
       'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80\u0026d=identicon',
     web_url: 'http://localhost:3000/root',
+    path: '/root',
   },
   erase_path: '/root/ci-mock/-/jobs/4757/erase',
   artifacts: [null],

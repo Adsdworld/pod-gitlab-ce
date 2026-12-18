@@ -44,7 +44,7 @@ Direct Rails calls to Gitaly use the Rails client name instead.
 
 #### Fetch the Cloud Connector token
 
-Use a GET request to retrieve the Cloud Connector token for authenticating billing-event emission on Self-Managed and Dedicated instances where workload-identity authentication is unavailable.
+Use a GET request to retrieve the Cloud Connector token for authenticating billing-event emission on GitLab Self-Managed and GitLab Dedicated instances where workload-identity authentication is unavailable.
 
 ```plaintext
 GET /internal/orbit/cloud_connector_token

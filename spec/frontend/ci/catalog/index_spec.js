@@ -3,6 +3,7 @@ import { initCatalog } from '~/ci/catalog';
 import * as Router from '~/ci/catalog/router';
 import GlobalCatalog from '~/ci/catalog/global_catalog.vue';
 import CiResourcesPage from '~/ci/catalog/components/pages/ci_resources_page.vue';
+import CiTwoSourceResourcesPage from '~/ci/catalog/components/pages/ci_two_source_resources_page.vue';
 
 describe('~/ci/catalog/index', () => {
   describe('initCatalog', () => {
@@ -39,6 +40,23 @@ describe('~/ci/catalog/index', () => {
       it('creates a router with the catalog path from the path helper', () => {
         expect(Router.createRouter).toHaveBeenCalledTimes(1);
         expect(Router.createRouter).toHaveBeenCalledWith(baseRoute, CiResourcesPage);
+      });
+    });
+
+    describe('with the ci_catalog_bundled_components feature flag', () => {
+      beforeEach(() => {
+        window.gon.features = { ciCatalogBundledComponents: true };
+        createElement();
+        jest.spyOn(Router, 'createRouter');
+        wrapper = createWrapper(initCatalog(`#${SELECTOR}`));
+      });
+
+      afterEach(() => {
+        window.gon.features = {};
+      });
+
+      it('creates a router with the two-source list page', () => {
+        expect(Router.createRouter).toHaveBeenCalledWith(baseRoute, CiTwoSourceResourcesPage);
       });
     });
 

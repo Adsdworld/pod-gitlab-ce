@@ -9,7 +9,7 @@ module Integrations
       # TODO: Simplify as part of https://gitlab.com/gitlab-org/gitlab/issues/29404
       def data_field(*args)
         args.each do |arg|
-          self.class_eval <<-RUBY, __FILE__, __LINE__ + 1
+          class_eval <<-RUBY, __FILE__, __LINE__ + 1
             unless method_defined?(arg)
               def #{arg}
                 value = data_fields.send('#{arg}')

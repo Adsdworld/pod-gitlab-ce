@@ -10,13 +10,13 @@ module Banzai
       end
 
       def references_relation
-        AlertManagement::Alert
+        reference_resolver.records(AlertManagement::Alert)
       end
 
       private
 
       def can_read_reference?(user, project, node)
-        can?(user, :read_alert_management_alert, project)
+        can?(user, :read_alert, project)
       end
     end
   end

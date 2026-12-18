@@ -442,7 +442,7 @@ RSpec.describe Gitlab::Ci::Config::Entry::Processable, feature_category: :pipeli
       end
     end
 
-    context 'when workflow rules is used' do
+    context 'when workflow rules is used with a last rule containing only `when`' do
       let(:workflow) { double('workflow', 'has_rules?' => true) }
 
       before do

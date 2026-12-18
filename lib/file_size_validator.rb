@@ -23,21 +23,22 @@ class FileSizeValidator < ActiveModel::EachValidator
   def check_validity!
     keys = CHECKS.keys & options.keys
 
-    if keys.empty?
-      raise ArgumentError, 'Range unspecified. Specify the :within, :maximum, :minimum, or :is option.'
-    end
+    raise ArgumentError, 'Range unspecified. Specify the :within, :maximum, :minimum, or :is option.' if keys.empty?
 
     keys.each do |key|
       value = options[key]
 
-      unless (value.is_a?(Integer) && value >= 0) || value.is_a?(Symbol)
+      nonnegative_integer = value.is_a?(Integer) && value >= 0
+      unless nonnegative_integer || value.is_a?(Symbol)
         raise ArgumentError, ":#{key} must be a nonnegative Integer or symbol"
       end
     end
   end
 
   def validate_each(record, attribute, value)
-    raise(ArgumentError, "A CarrierWave::Uploader::Base object was expected") unless value.is_a? CarrierWave::Uploader::Base
+    unless value.is_a? CarrierWave::Uploader::Base
+      raise(ArgumentError, "A CarrierWave::Uploader::Base object was expected")
+    end
 
     value = (options[:tokenizer] || DEFAULT_TOKENIZER).call(value) if value.is_a?(String)
 

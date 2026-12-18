@@ -115,7 +115,7 @@ describe('approvalBadge', () => {
       ${1}              | ${0}          | ${'APPROVED'} | ${{ icon: 'check-circle-filled', text: 'Approved' }}
       ${0}              | ${1}          | ${'APPROVED'} | ${{ icon: 'hourglass', text: '1 approval required' }}
       ${0}              | ${2}          | ${'APPROVED'} | ${{ icon: 'hourglass', text: '2 approvals required' }}
-      ${0}              | ${0}          | ${'REVIEWED'} | ${{ icon: 'hourglass', text: '1 approval required' }}
+      ${0}              | ${0}          | ${'REVIEWED'} | ${{ icon: 'hourglass', text: 'Waiting for approval' }}
     `(
       'returns $data when approvalsRequired $approvalsRequired, reviewState is $reviewState, approvalsLeft is $approvalsLeft',
       ({ approvalsRequired, approvalsLeft, reviewState, data }) => {

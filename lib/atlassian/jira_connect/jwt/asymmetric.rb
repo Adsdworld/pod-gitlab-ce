@@ -15,7 +15,7 @@ module Atlassian
         DEFAULT_PUBLIC_KEY_CDN_URL = 'https://connect-install-keys.atlassian.com'
         GOV_CLOUD_PUBLIC_KEY_CDN_URL = 'https://connect-install-keys.atlassian-us-gov-mod.com'
         PROXY_PUBLIC_KEY_PATH = '/-/jira_connect/public_keys'
-        KEY_ID_REGEX = %r{\A[A-Za-z0-9_\-\/]+\z}
+        KEY_ID_REGEX = %r{\A[A-Za-z0-9_\-/]+\z}
 
         # @param token [String] the lifecycle event JWT
         # @param verification_claims [Hash] the expected aud, iss, and qsh claims

@@ -81,3 +81,33 @@ If your telemetry data isn't appearing in GitLab Observability:
 
 1. Try using the HTTP endpoint (4318) instead of gRPC (4317).
 1. Add more debugging information to your OpenTelemetry setup.
+
+## API or MCP requests return `authz_forbidden`
+
+API or MCP server requests fail with this error:
+
+```plaintext
+403 {"status":"error","error":{"type":"forbidden","code":"authz_forbidden","message":"only viewers/editors/admins can access this resource"}}
+```
+
+This error occurs when the service account that owns your API key has no role.
+
+To resolve this issue:
+
+1. In the left sidebar, select **Observe** > **API keys**.
+1. Select the service account.
+1. On the **Overview** tab, in **Roles**, select a role, then select **Save Changes**.
+   If **Save Changes** isn't visible, expand the **Service Account Details** drawer
+   to full screen.
+
+You don't need to create a new key. Existing keys work as soon as the role is saved.
+
+To check whether a service account has a role, call the `service_accounts/me`
+endpoint with its key:
+
+```shell
+curl --header "SIGNOZ-API-KEY: <your_api_key>" \
+  https://<group_id>.gitlab-o11y.com/api/v1/service_accounts/me
+```
+
+If the response contains `"serviceAccountRoles": null`, the account has no role.

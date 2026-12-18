@@ -56,9 +56,6 @@ export default {
     delete: __('Delete'),
     editIconButton: __('Edit'),
     settingBlockTitle: s__('PackageRegistry|Protected packages'),
-    settingBlockDescription: s__(
-      'PackageRegistry|When a package is protected, only certain user roles can push, update, and delete the protected package, which helps to avoid tampering with the package.',
-    ),
     deletionConfirmModal: {
       title: s__('PackageRegistry|Delete package protection rule?'),
       descriptionWarning: s__(
@@ -68,8 +65,6 @@ export default {
         'PackageRegistry|Users with at least the Developer role for this project will be able to publish, edit, and delete packages with this package name.',
       ),
     },
-    minimumAccessLevelForPush: I18N_MINIMUM_ACCESS_LEVEL_FOR_PUSH,
-    minimumAccessLevelForDelete: I18N_MINIMUM_ACCESS_LEVEL_FOR_DELETE,
   },
   apollo: {
     protectionRulesQueryPayload: {
@@ -273,7 +268,11 @@ export default {
     <crud-component
       ref="packagesCrud"
       :title="$options.i18n.settingBlockTitle"
-      :description="$options.i18n.settingBlockDescription"
+      :description="
+        s__(
+          'PackageRegistry|When a package is protected, only certain user roles can push, update, and delete the protected package, which helps to avoid tampering with the package.',
+        )
+      "
       :toggle-text="s__('PackageRegistry|Add protection rule')"
       @show-form="openNewFormDrawer"
     >

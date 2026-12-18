@@ -73,6 +73,7 @@ export const acceptedMimes = {
       'image/gif',
       'image/svg+xml',
       'image/webp',
+      'image/avif',
       'image/tiff',
       'image/bmp',
       'image/vnd.microsoft.icon',

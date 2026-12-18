@@ -16,11 +16,16 @@ import { vueNoUnusedDirectives } from './vue_no_unused_directives.mjs';
 import { vue3InitVueApp } from './vue3_init_vue_app.mjs';
 import { vue3NoUnconditionalSlotForwarding } from './vue3_no_unconditional_slot_forwarding.mjs';
 import { vue3GlListeners } from './vue3_gl_listeners.mjs';
+import { vue3NoClassOnInheritAttrsFalse } from './vue3_no_class_on_inherit_attrs_false.mjs';
 import { noRootToast } from './no_root_toast.mjs';
 import { noUnsuppliedFactoryParam } from './no_unsupplied_factory_param.mjs';
 import { noAsyncComponentWithModel } from './no_async_component_with_model.mjs';
 import { vueNoSingleUseI18nKeys } from './vue_no_single_use_i18n_keys.mjs';
 import { storybookTitleMatchesPath } from './storybook_title_matches_path.mjs';
+import { mfeNoHostGlobals } from './mfe_no_host_globals.mjs';
+import { noWhenInTestTitle } from './no_when_in_test_title.mjs';
+import { vueRequireDefineAsyncComponent } from './vue_require_define_async_component.mjs';
+import { mfePreferFrontendUtils } from './mfe_prefer_frontend_utils.mjs';
 
 export const eslintLocalRules = {
   rules: {
@@ -42,10 +47,15 @@ export const eslintLocalRules = {
     'vue3-init-vue-app': vue3InitVueApp,
     'vue3-no-unconditional-slot-forwarding': vue3NoUnconditionalSlotForwarding,
     'vue3-gl-listeners': vue3GlListeners,
+    'vue3-no-class-on-inherit-attrs-false': vue3NoClassOnInheritAttrsFalse,
     'no-root-toast': noRootToast,
     'no-unsupplied-factory-param': noUnsuppliedFactoryParam,
     'no-async-component-with-model': noAsyncComponentWithModel,
     'vue-no-single-use-i18n-keys': vueNoSingleUseI18nKeys,
     'storybook-title-matches-path': storybookTitleMatchesPath,
+    'mfe-no-host-globals': mfeNoHostGlobals,
+    'no-when-in-test-title': noWhenInTestTitle,
+    'vue-require-define-async-component': vueRequireDefineAsyncComponent,
+    'mfe-prefer-frontend-utils': mfePreferFrontendUtils,
   },
 };

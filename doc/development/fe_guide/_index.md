@@ -39,8 +39,8 @@ Learn: [How do I know which state manager to use?](state_management.md)
 
 For copy strings and translations, we have frontend utilities available. See the JavaScript section of [Preparing a page for translation](../i18n/externalization.md#javascript-files) for more information.
 
-Working with our frontend assets requires Node (v12.22.1 or greater) and Yarn
-(v1.10.0 or greater). You can find information on how to install these on our
+Working with our frontend assets requires Node (v22.23.0 or later) and Yarn 4.
+You can find information on how to install these on our
 [installation guide](../../install/self_compiled/_index.md#5-node).
 
 ### High-level overview

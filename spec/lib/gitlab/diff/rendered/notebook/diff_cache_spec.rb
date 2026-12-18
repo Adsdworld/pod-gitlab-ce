@@ -317,4 +317,52 @@ RSpec.describe Gitlab::Diff::Rendered::Notebook::DiffCache, :use_clean_rails_red
       end
     end
   end
+
+  describe '#read_highlight and #write_highlight' do
+    let(:paths) { %w[a.ipynb a.ipynb] }
+    let(:rich_texts) { ['<span class="line">x = 1</span>', nil] }
+
+    def highlight_ttl
+      key = "#{cache.key}:highlight:#{OpenSSL::Digest::SHA256.hexdigest(paths.join("\0"))}"
+
+      Gitlab::Redis::Cache.with { |redis| redis.ttl("#{Gitlab::Redis::Cache::CACHE_NAMESPACE}:#{key}") }
+    end
+
+    it 'reads the rich texts written for the same blobs and paths', :aggregate_failures do
+      cache.write_highlight(paths, rich_texts, timed_out: false)
+
+      expect(described_class.new(project: project, old_blob: old_blob, new_blob: new_blob).read_highlight(paths))
+        .to eq(rich_texts: rich_texts, timed_out: false)
+      expect(highlight_ttl).to be_within(1.minute).of(described_class::EXPIRATION)
+      expect(cache.read_highlight(%w[a.ipynb b.ipynb])).to be_nil
+      expect(Rails.cache.read(cache.key)).to be_nil
+    end
+
+    context 'when the highlight timed out' do
+      it 'keeps the entry for the timeout expiration', :aggregate_failures do
+        cache.write_highlight(paths, rich_texts, timed_out: true)
+
+        expect(cache.read_highlight(paths)).to eq(rich_texts: rich_texts, timed_out: true)
+        expect(highlight_ttl).to be_within(1.minute).of(described_class::TIMEOUT_EXPIRATION)
+      end
+    end
+
+    context 'when the rich texts are over MAX_HIGHLIGHT_BYTES' do
+      before do
+        stub_const("#{described_class}::MAX_HIGHLIGHT_BYTES", 10)
+      end
+
+      it 'does not write them, and logs the size', :aggregate_failures do
+        expect(Gitlab::AppLogger).to receive(:info).with(
+          message: described_class::LOG_HIGHLIGHT_TOO_LARGE,
+          Labkit::Fields::GL_PROJECT_ID => project.id,
+          bytes: a_value > 10
+        )
+
+        cache.write_highlight(paths, rich_texts, timed_out: false)
+
+        expect(cache.read_highlight(paths)).to be_nil
+      end
+    end
+  end
 end

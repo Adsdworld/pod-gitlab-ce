@@ -26,17 +26,25 @@ describe('GroupRow', () => {
     expect(wrapper.text()).toContain('Flight');
   });
 
-  it('does not render a description element when description is not provided', () => {
-    createComponent();
+  describe('when description is not provided', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findAllParagraphs()).toHaveLength(1);
+    it('does not render a description element', () => {
+      expect(findAllParagraphs()).toHaveLength(1);
+    });
   });
 
-  it('renders the description when provided', () => {
-    createComponent({ description: 'Some description text' });
+  describe('when description is provided', () => {
+    beforeEach(() => {
+      createComponent({ description: 'Some description text' });
+    });
 
-    expect(wrapper.text()).toContain('Some description text');
-    expect(findAllParagraphs()).toHaveLength(2);
+    it('renders the description', () => {
+      expect(wrapper.text()).toContain('Some description text');
+      expect(findAllParagraphs()).toHaveLength(2);
+    });
   });
 
   it('passes correct props to GlAvatar', () => {
@@ -59,10 +67,14 @@ describe('GroupRow', () => {
       expect(findRow().classes()).not.toContain('gl-cursor-pointer');
     });
 
-    it('does not emit toggle when clicked', async () => {
-      await findRow().trigger('click');
+    describe('when clicked', () => {
+      beforeEach(async () => {
+        await findRow().trigger('click');
+      });
 
-      expect(wrapper.emitted('toggle')).toBeUndefined();
+      it('does not emit toggle', () => {
+        expect(wrapper.emitted('toggle')).toBeUndefined();
+      });
     });
   });
 
@@ -85,12 +97,16 @@ describe('GroupRow', () => {
       expect(findCheckbox().props('checked')).toBe(true);
     });
 
-    it('emits toggle when the row is clicked', async () => {
-      createComponent({ selectable: true });
+    describe('when the row is clicked', () => {
+      beforeEach(async () => {
+        createComponent({ selectable: true });
 
-      await findRow().trigger('click');
+        await findRow().trigger('click');
+      });
 
-      expect(wrapper.emitted('toggle')).toHaveLength(1);
+      it('emits toggle', () => {
+        expect(wrapper.emitted('toggle')).toHaveLength(1);
+      });
     });
   });
 });

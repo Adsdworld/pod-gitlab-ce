@@ -26,9 +26,7 @@ class MergeRequestPresenter < Gitlab::View::Presenter::Delegated
   end
 
   def cancel_auto_merge_path
-    if can_cancel_auto_merge?(current_user)
-      cancel_auto_merge_project_merge_request_path(project, merge_request)
-    end
+    cancel_auto_merge_project_merge_request_path(project, merge_request) if can_cancel_auto_merge?(current_user)
   end
 
   def create_issue_to_resolve_discussions_path
@@ -44,9 +42,7 @@ class MergeRequestPresenter < Gitlab::View::Presenter::Delegated
   end
 
   def merge_path
-    if can_be_merged_by?(current_user)
-      merge_project_merge_request_path(project, merge_request)
-    end
+    merge_project_merge_request_path(project, merge_request) if can_be_merged_by?(current_user)
   end
 
   def revert_in_fork_path
@@ -86,33 +82,40 @@ class MergeRequestPresenter < Gitlab::View::Presenter::Delegated
   end
 
   def target_branch_tree_path
-    if target_branch_exists?
-      project_tree_path(project, target_branch)
-    end
+    project_tree_path(project, target_branch) if target_branch_exists?
   end
 
   def target_branch_commits_path
-    if target_branch_exists?
-      project_commits_path(project, target_branch)
+    project_commits_path(project, target_branch) if target_branch_exists?
+  end
+
+  def diverged_commits_compare_path
+    return unless source_branch_exists? && target_branch_exists?
+
+    params = { from: source_branch, to: target_branch }
+    # The compare page looks `from` up in the project's default merge request
+    # target unless told otherwise, and that is not always the source project.
+    if project.default_merge_request_target != source_project
+      # It ignores a source project the viewer can't read or that is archived,
+      # itself or through its group, and would compare the URL project with itself.
+      return unless can?(current_user, :read_code, source_project) && !source_project.self_or_ancestors_archived?
+
+      params[:from_project_id] = source_project.id
     end
+
+    project_compare_path(project, params)
   end
 
   def target_branch_path
-    if target_branch_exists?
-      project_branch_path(project, target_branch)
-    end
+    project_branch_path(project, target_branch) if target_branch_exists?
   end
 
   def source_branch_commits_path
-    if source_branch_exists?
-      project_commits_path(source_project, source_branch)
-    end
+    project_commits_path(source_project, source_branch) if source_branch_exists?
   end
 
   def source_branch_path
-    if source_branch_exists?
-      project_branch_path(source_project, source_branch)
-    end
+    project_branch_path(source_project, source_branch) if source_branch_exists?
   end
 
   def source_branch_with_namespace_link
@@ -186,6 +189,17 @@ class MergeRequestPresenter < Gitlab::View::Presenter::Delegated
     pipeline && can?(current_user, :read_pipeline, pipeline)
   end
 
+  # @note An external CI integration can post its status at any time, so the widget keeps waiting for it.
+  # @note Without CI, the widget still shows the pipeline row when pipelines must succeed.
+  def pipeline_unavailable_reason
+    return if has_no_commits?
+    return unless has_ci? || only_allow_merge_if_pipeline_succeeds?
+    return if pipeline || pipeline_creating?
+    return if source_project&.ci_integration
+
+    'missing'
+  end
+
   def mergeable_discussions_state
     merge_request.mergeable_discussions_state?
   end
@@ -245,10 +259,6 @@ class MergeRequestPresenter < Gitlab::View::Presenter::Delegated
     return unless delta
 
     format('%.2f', delta)
-  end
-
-  def jenkins_integration_active
-    project.jenkins_integration_active?
   end
 
   private

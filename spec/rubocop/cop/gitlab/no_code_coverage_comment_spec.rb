@@ -4,7 +4,7 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/gitlab/no_code_coverage_comment'
 
 RSpec.describe RuboCop::Cop::Gitlab::NoCodeCoverageComment, feature_category: :tooling do
-  let(:msg) { format(described_class::MSG, nocov_comment: nocov_comment) }
+  let(:msg) { format('The use of %<nocov_comment>s is discouraged. All code must have tests. See https://docs.gitlab.com/development/contributing/merge_request_workflow/#testing', nocov_comment: nocov_comment) }
   let(:nocov_comment) { ":#{comment_token}:" }
 
   shared_examples 'nocov check' do

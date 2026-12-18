@@ -95,7 +95,7 @@ export default {
     Mousetrap.bind(this.expandButtonInfo.keys, this.expandAllFiles);
     Mousetrap.bind(this.collapseButtonInfo.keys, this.collapseAllFiles);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     Mousetrap.unbind(this.expandButtonInfo.keys, this.expandAllFiles);
     Mousetrap.unbind(this.collapseButtonInfo.keys, this.collapseAllFiles);
   },

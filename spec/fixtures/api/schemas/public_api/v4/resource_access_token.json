@@ -11,6 +11,7 @@
     "expires_at",
     "revoked",
     "access_level",
+    "role",
     "scopes",
     "last_used_at",
     "last_used_ips",
@@ -56,6 +57,12 @@
     "access_level": {
       "type": [
         "integer",
+        "null"
+      ]
+    },
+    "role": {
+      "type": [
+        "string",
         "null"
       ]
     },

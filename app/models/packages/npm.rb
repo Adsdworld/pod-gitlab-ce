@@ -2,7 +2,6 @@
 
 module Packages
   module Npm
-    # from "@scope/package-name" return "scope" or nil
     def self.scope_of(package_name)
       return unless package_name
       return unless package_name.starts_with?('@')

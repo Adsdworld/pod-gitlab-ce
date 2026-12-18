@@ -23,7 +23,7 @@ module Gitlab
     end
 
     def self.read_latest
-      path = self.full_log_path
+      path = full_log_path
 
       return [] unless File.readable?(path)
 
@@ -32,8 +32,8 @@ module Gitlab
     end
 
     def self.build
-      Gitlab::SafeRequestStore[self.cache_key] ||=
-        new(self.full_log_path, level: log_level)
+      Gitlab::SafeRequestStore[cache_key] ||=
+        new(full_log_path, level: log_level)
     end
 
     def self.log_level(fallback: ::Logger::DEBUG)
@@ -45,7 +45,7 @@ module Gitlab
     end
 
     def self.cache_key
-      'logger:' + self.full_log_path.to_s
+      'logger:' + full_log_path.to_s
     end
   end
 end

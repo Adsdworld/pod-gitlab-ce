@@ -29,7 +29,7 @@ module Tooling
         when /^.+_spec\.rb:\d+$/ # file + line, e.g. spec/tasks/gitlab/usage_data_rake_spec.rb:42
           fetch_metadata_from_ancestors(example, :location)
             .any?("./#{quarantined_entity_identifier}")
-        when /^.+_spec\.rb$/ # whole file, e.g. ee/spec/features/boards/swimlanes/epics_swimlanes_sidebar_spec.rb
+        when /^.+_spec\.rb$/ # whole file, e.g. spec/tasks/gitlab/usage_data_rake_spec.rb
           fetch_metadata_from_ancestors(example, :file_path)
             .any?("./#{quarantined_entity_identifier}")
         end

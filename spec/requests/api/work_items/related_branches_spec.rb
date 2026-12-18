@@ -8,6 +8,7 @@ RSpec.describe API::WorkItems::RelatedBranches, feature_category: :portfolio_man
   # content, and RelatedBranchesService only needs repository.exists?.
   let_it_be(:project) { create(:project, :small_repo, :private, reporters: user) }
   let_it_be(:work_item) { create(:work_item, :issue, project: project) }
+  let_it_be(:other_project) { create(:project, :private, reporters: user) }
 
   let_it_be(:branch_name) { "#{work_item.iid}-related-branch" }
   let_it_be(:other_branch_name) { "#{work_item.iid}-another-branch" }
@@ -50,17 +51,66 @@ RSpec.describe API::WorkItems::RelatedBranches, feature_category: :portfolio_man
     name
   end
 
+  def assignables_for(permissions)
+    permissions.map { |permission| ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name }
+  end
+
+  def granular_pat_for(project_permissions, other_project_permissions)
+    other_project_scopes = other_project_permissions.map do |permission|
+      { boundary: ::Authz::Boundary.for(other_project), permissions: assignables_for([permission]) }
+    end
+
+    create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+      permissions: assignables_for(project_permissions), additional_scopes: other_project_scopes)
+  end
+
+  def pipeline_status_of(name)
+    json_response.find { |row| row['name'] == name }.fetch('pipeline_status')
+  end
+
   it_behaves_like 'work item list routes declaring cursor pagination', 'related_branches'
+
+  shared_examples 'returning the pipeline status by token permissions' do |anonymous_label: nil|
+    using RSpec::Parameterized::TableSyntax
+
+    where(:project_permissions, :other_project_permissions, :status_label) do
+      %i[read_work_item read_pipeline] | []                | 'passed'
+      %i[read_work_item]               | []                | anonymous_label
+      %i[read_work_item]               | %i[read_pipeline] | anonymous_label
+    end
+
+    with_them do
+      it 'returns the pipeline status to a fine-grained token that reads pipelines in the project, ' \
+        'otherwise the status an anonymous user sees', :aggregate_failures do
+        name = create_related_branch('with-pipeline', with_pipeline: true)
+
+        get api(api_request_path,
+          personal_access_token: granular_pat_for(project_permissions, other_project_permissions))
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(pipeline_status_of(name)&.fetch('label')).to eq(status_label)
+      end
+    end
+
+    it 'returns the pipeline status to a personal access token that is not fine-grained', :aggregate_failures do
+      name = create_related_branch('with-pipeline', with_pipeline: true)
+
+      get api(api_request_path, user)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(pipeline_status_of(name)&.fetch('label')).to eq('passed')
+    end
+  end
 
   shared_examples 'related_branches endpoint' do
     it_behaves_like 'a work item development feature endpoint'
 
-    it 'returns related branches of the work item' do
+    it 'returns related branches of the work item', :aggregate_failures do
       get api(api_request_path, user)
 
       expect(response).to have_gitlab_http_status(:ok)
       expect(json_response.pluck('name')).to include(branch_name, other_branch_name)
-      expect(json_response).to all(include('name', 'compare_path', 'pipeline_status'))
+      expect(json_response.map(&:keys)).to all(contain_exactly('name', 'compare_path', 'pipeline_status'))
     end
 
     it 'orders branches by name so pagination is deterministic' do
@@ -94,6 +144,22 @@ RSpec.describe API::WorkItems::RelatedBranches, feature_category: :portfolio_man
 
       expect(response).to have_gitlab_http_status(:ok)
       expect(json_response).to eq([])
+    end
+
+    it_behaves_like 'returning the pipeline status by token permissions'
+
+    context 'when the project is public and its pipelines are visible to members only' do
+      let_it_be(:project) { create(:project, :small_repo, :public, public_builds: false, reporters: user) }
+      let_it_be(:work_item) { create(:work_item, :issue, project: project) }
+
+      it_behaves_like 'returning the pipeline status by token permissions'
+    end
+
+    context 'when the project is public and its pipelines are public' do
+      let_it_be(:project) { create(:project, :small_repo, :public, public_builds: true, reporters: user) }
+      let_it_be(:work_item) { create(:work_item, :issue, project: project) }
+
+      it_behaves_like 'returning the pipeline status by token permissions', anonymous_label: 'passed'
     end
   end
 

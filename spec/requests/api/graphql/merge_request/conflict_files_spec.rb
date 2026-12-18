@@ -151,6 +151,27 @@ RSpec.describe 'Query.mergeRequest.conflictFiles', feature_category: :code_revie
     end
   end
 
+  context 'when a branch head cannot be loaded' do
+    let_it_be(:merge_request) do
+      create(:merge_request, source_branch: 'conflict-resolvable', target_branch: 'conflict-start',
+        source_project: project, merge_status: :cannot_be_merged)
+    end
+
+    before do
+      ::MergeRequests::MergeabilityCheckService.new(merge_request).execute
+
+      allow_next_found_instance_of(MergeRequest) do |mr|
+        allow(mr).to receive(:source_branch_head).and_return(nil)
+      end
+      post_query
+    end
+
+    it 'returns null without an error', :aggregate_failures do
+      expect(graphql_errors).to be_nil
+      expect(conflict_files_data).to be_nil
+    end
+  end
+
   context 'when the diff refs are incomplete' do
     let_it_be(:merge_request) do
       create(:merge_request, source_branch: 'conflict-resolvable', target_branch: 'conflict-start',

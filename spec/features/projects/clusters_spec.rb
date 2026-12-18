@@ -59,9 +59,9 @@ RSpec.describe 'Clusters', :js, feature_category: :environment_management do
           end
         end
 
-        it 'updates the environment scope',
-          quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9507' do
-          expect(page.find_field('cluster[environment_scope]').value).to eq('production/*')
+        it 'updates the environment scope' do
+          expect(page).to have_content(_('Kubernetes cluster was successfully updated.'))
+          expect(page).to have_field('cluster[environment_scope]', with: 'production/*')
         end
       end
 

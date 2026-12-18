@@ -10,7 +10,7 @@ module ReactiveCachingHelpers
   end
 
   def stub_reactive_cache(subject = nil, data = nil, *qualifiers)
-    ReactiveCaching::WORK_TYPE.values.each do |worker|
+    ReactiveCaching::WORK_TYPE.each_value do |worker|
       allow(worker).to receive(:perform_async)
       allow(worker).to receive(:perform_in)
     end

@@ -90,16 +90,24 @@ describe('GroupSelect', () => {
   });
 
   describe('on mount', () => {
-    it('fetches groups when the listbox is opened', async () => {
+    it('does not fetch groups before the listbox is opened', async () => {
       createComponent();
       await waitForPromises();
 
       expect(mock.history.get).toHaveLength(0);
+    });
 
-      openListbox();
-      await waitForPromises();
+    describe('when the listbox is opened', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+        openListbox();
+        await waitForPromises();
+      });
 
-      expect(mock.history.get).toHaveLength(1);
+      it('fetches groups', () => {
+        expect(mock.history.get).toHaveLength(1);
+      });
     });
 
     describe('with an initial selection', () => {
@@ -129,7 +137,7 @@ describe('GroupSelect', () => {
     });
   });
 
-  it('shows an error when fetching groups fails', async () => {
+  it('shows an error after fetching groups fails', async () => {
     mock.onGet('/api/undefined/groups.json').reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
     createComponent();
     openListbox();

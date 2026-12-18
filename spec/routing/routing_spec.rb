@@ -474,10 +474,15 @@ RSpec.describe RunnerSetupController, 'routing' do
   end
 end
 
-# jwks  GET /-/jwks(.:format)  jwks#index
+# jwks  GET /-/jwks(.:format)      jwks#index
+#       GET /-/iam/jwks(.:format)  jwks#iam_keys
 RSpec.describe JwksController, "routing" do
   specify "to #index" do
     expect(get('/-/jwks')).to route_to('jwks#index')
+  end
+
+  specify "to #iam_keys" do
+    expect(get('/-/iam/jwks')).to route_to('jwks#iam_keys')
   end
 end
 

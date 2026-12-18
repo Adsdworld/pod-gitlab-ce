@@ -7,8 +7,8 @@ RSpec.describe 'Setting assignees of a merge request', :assume_throttled, featur
 
   let_it_be(:project) { create(:project, :repository) }
   let_it_be(:current_user) { create(:user, developer_of: project) }
-  let_it_be(:assignee) { create(:user) }
-  let_it_be(:assignee2) { create(:user) }
+  let_it_be(:assignee) { create(:user, developer_of: project) }
+  let_it_be(:assignee2) { create(:user, developer_of: project) }
   let_it_be_with_reload(:merge_request) { create(:merge_request, source_project: project) }
 
   let(:input) { { assignee_usernames: [assignee.username] } }
@@ -52,9 +52,6 @@ RSpec.describe 'Setting assignees of a merge request', :assume_throttled, featur
   end
 
   before do
-    project.add_developer(assignee)
-    project.add_developer(assignee2)
-
     merge_request.update!(assignees: [])
   end
 

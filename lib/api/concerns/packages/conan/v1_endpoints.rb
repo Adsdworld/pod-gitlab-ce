@@ -309,7 +309,7 @@ module API
                 permissions: :delete_conan_package, boundary_type: :project
 
               delete urgency: :low do
-                authorize!(:destroy_package, project)
+                authorize!(:delete_package, project)
 
                 track_package_event('delete_package', :conan, category: 'API::ConanPackages', project: project,
                   namespace: project.namespace)

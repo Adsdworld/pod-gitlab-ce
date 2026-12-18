@@ -41,7 +41,12 @@ module Projects
 
       def move_folder!(old_path, new_path)
         unless File.directory?(old_path)
-          logger.info("Skipped attachments move from '#{old_path}' to '#{new_path}', source path doesn't exist or is not a directory (PROJECT_ID=#{project.id})")
+          logger.info(
+            message: "Skipped attachments move, source path doesn't exist or is not a directory",
+            old_path: old_path,
+            new_path: new_path,
+            Labkit::Fields::GL_PROJECT_ID => project.id
+          )
           @skipped = true
 
           return true
@@ -51,7 +56,12 @@ module Projects
           if target_path_discardable?(new_path)
             discard_path!(new_path)
           else
-            logger.error("Cannot move attachments from '#{old_path}' to '#{new_path}', target path already exist (PROJECT_ID=#{project.id})")
+            logger.error(
+              message: "Cannot move attachments, target path already exist",
+              old_path: old_path,
+              new_path: new_path,
+              Labkit::Fields::GL_PROJECT_ID => project.id
+            )
 
             raise AttachmentCannotMoveError, "Target path '#{new_path}' already exists"
           end
@@ -61,7 +71,12 @@ module Projects
         FileUtils.mkdir_p(File.dirname(new_path))
 
         FileUtils.mv(old_path, new_path)
-        logger.info("Project attachments moved from '#{old_path}' to '#{new_path}' (PROJECT_ID=#{project.id})")
+        logger.info(
+          message: "Project attachments moved",
+          old_path: old_path,
+          new_path: new_path,
+          Labkit::Fields::GL_PROJECT_ID => project.id
+        )
 
         true
       end
@@ -72,7 +87,12 @@ module Projects
       def discard_path!(new_path)
         discarded_path = "#{new_path}-#{Time.current.utc.to_i}"
 
-        logger.info("Moving existing empty attachments folder from '#{new_path}' to '#{discarded_path}', (PROJECT_ID=#{project.id})")
+        logger.info(
+          message: "Moving existing empty attachments folder",
+          new_path: new_path,
+          discarded_path: discarded_path,
+          Labkit::Fields::GL_PROJECT_ID => project.id
+        )
         FileUtils.mv(new_path, discarded_path)
       end
     end

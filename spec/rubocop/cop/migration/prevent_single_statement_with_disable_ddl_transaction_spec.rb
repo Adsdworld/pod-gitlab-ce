@@ -4,6 +4,11 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/migration/prevent_single_statement_with_disable_ddl_transaction'
 
 RSpec.describe RuboCop::Cop::Migration::PreventSingleStatementWithDisableDdlTransaction, feature_category: :database do
+  let(:msg) do
+    "PostgreSQL will add an implicit transaction for single statements. So there's no reason to use " \
+      "`disable_ddl_transaction!`, if you're only executing validate_foreign_key."
+  end
+
   context 'when in migration' do
     before do
       allow(cop).to receive(:in_migration?).and_return(true)
@@ -22,7 +27,7 @@ RSpec.describe RuboCop::Cop::Migration::PreventSingleStatementWithDisableDdlTran
       end
       RUBY
 
-      expect_offense(<<~RUBY, node: code, msg: described_class::MSG)
+      expect_offense(<<~RUBY, node: code, msg: msg)
         class SomeMigration < Gitlab::Database::Migration[2.1]
           disable_ddl_transaction!
           ^^^^^^^^^^^^^^^^^^^^^^^^ %{msg}

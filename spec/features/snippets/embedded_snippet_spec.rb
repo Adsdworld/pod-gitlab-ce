@@ -27,10 +27,10 @@ RSpec.describe 'Embedded Snippets', feature_category: :source_code_management do
 
     aggregate_failures do
       blobs.each do |blob|
-        expect(page).to have_content(blob.path)
+        expect(page).to have_text(blob.path)
         expect(
           page.find(".snippet-file-content .blob-content[data-blob-id='#{blob.id}'] code")
-        ).to have_content(blob.data.squish)
+        ).to have_text(blob.data.squish)
         expect(page).to have_link('Open raw', href: %r{-/snippets/#{snippet.id}/raw/master/#{blob.path}})
         expect(page).to have_link('Download', href: %r{-/snippets/#{snippet.id}/raw/master/#{blob.path}\?inline=false})
       end

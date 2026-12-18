@@ -503,7 +503,7 @@ RSpec.describe API::Release::Links, feature_category: :release_orchestration do
     end
 
     context 'when there are no corresponding release link' do
-      let!(:release_link) {}
+      let!(:release_link) { nil }
 
       it_behaves_like '404 response' do
         let(:request) do
@@ -635,7 +635,7 @@ RSpec.describe API::Release::Links, feature_category: :release_orchestration do
     end
 
     context 'when there are no corresponding release link' do
-      let!(:release_link) {}
+      let!(:release_link) { nil }
 
       it_behaves_like '404 response' do
         let(:request) do

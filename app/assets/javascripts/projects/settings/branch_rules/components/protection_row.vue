@@ -7,7 +7,7 @@ import {
   GlBadge,
   GlIcon,
 } from '@gitlab/ui';
-import { n__, __ } from '~/locale';
+import { n__ } from '~/locale';
 import { accessLevelsConfig } from './constants';
 
 const AVATAR_TOOLTIP_MAX_CHARS = 100;
@@ -15,9 +15,6 @@ export const MAX_VISIBLE_AVATARS = 4;
 export const AVATAR_SIZE = 24;
 
 export default {
-  i18n: {
-    sharedSecret: __('HMAC enabled'),
-  },
   name: 'ProtectionRow',
   AVATAR_TOOLTIP_MAX_CHARS,
   MAX_VISIBLE_AVATARS,
@@ -115,7 +112,7 @@ export default {
             :key="avatar.name"
             v-gl-tooltip
             target="_blank"
-            :href="avatar.webUrl"
+            :href="avatar.webPath"
             :title="avatar.name"
           >
             <gl-avatar
@@ -130,7 +127,7 @@ export default {
       </gl-avatars-inline>
 
       <gl-badge v-if="hmac" data-testid="shared-secret" class="gl-mr-2">{{
-        $options.i18n.sharedSecret
+        __('HMAC enabled')
       }}</gl-badge>
 
       <div v-if="accessLevels.length" class="gl-flex gl-flex-1 gl-flex-wrap gl-gap-2">

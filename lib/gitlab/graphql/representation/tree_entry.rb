@@ -14,7 +14,7 @@ module Gitlab
               if entry.is_a?(TreeEntry)
                 entry
               else
-                self.new(entry, repository)
+                new(entry, repository)
               end
             end
           end

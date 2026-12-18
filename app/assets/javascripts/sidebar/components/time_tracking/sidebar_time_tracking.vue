@@ -72,7 +72,7 @@ export default {
 </script>
 
 <template>
-  <div class="block time-tracking">
+  <div class="block gl-detail-layout-sidebar-item time-tracking">
     <issuable-time-tracker
       :full-path="fullPath"
       :issuable-id="issuableId"

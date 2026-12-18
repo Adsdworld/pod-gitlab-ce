@@ -77,12 +77,10 @@ RSpec.describe API::Ci::Runners, feature_category: :fleet_visibility do
       expect(json_response).to eq({ 'message' => '403 Forbidden' })
     end
 
-    if scope != 'instance'
-      context 'when malformed id is provided' do
-        let(:prefix) { "/#{scope.pluralize}/some%20string" }
+    context 'when malformed id is provided', if: scope != 'instance' do
+      let(:prefix) { "/#{scope.pluralize}/some%20string" }
 
-        it_behaves_like 'not found', scope
-      end
+      it_behaves_like 'not found', scope
     end
 
     context 'when runner registration is allowed' do
@@ -165,6 +163,7 @@ RSpec.describe API::Ci::Runners, feature_category: :fleet_visibility do
         let_it_be(:user) { group.first_owner }
         let(:boundary_object) { group }
         let(:request) { post api("#{prefix}/runners/reset_registration_token", personal_access_token: pat) }
+
         before do
           stub_application_setting(allow_runner_registration_token: true)
         end
@@ -194,6 +193,7 @@ RSpec.describe API::Ci::Runners, feature_category: :fleet_visibility do
         let_it_be(:user) { project.first_owner }
         let(:boundary_object) { project }
         let(:request) { post api("#{prefix}/runners/reset_registration_token", personal_access_token: pat) }
+
         before do
           stub_application_setting(allow_runner_registration_token: true)
         end

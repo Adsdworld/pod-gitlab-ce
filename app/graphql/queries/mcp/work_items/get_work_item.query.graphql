@@ -1,5 +1,5 @@
 # @feature_category: mcp_server
-#import "./work_item_edition_widgets.fragment.graphql"
+#import "./work_item_edition_features.fragment.graphql"
 
 query getWorkItem(
   $id: WorkItemID!
@@ -42,53 +42,12 @@ query getWorkItem(
       id
       name
     }
-    widgets {
-      type
-      ...WorkItemEditionWidgets
-      ... on WorkItemWidgetAssignees {
-        assignees {
-          nodes {
-            id
-            name
-            username
-            webUrl
-          }
-        }
-      }
-      ... on WorkItemWidgetLabels {
-        labels {
-          nodes {
-            id
-            title
-            color
-            description
-          }
-        }
-      }
-      ... on WorkItemWidgetMilestone {
-        milestone {
-          id
-          title
-          dueDate
-          startDate
-        }
-      }
-      ... on WorkItemWidgetStartAndDueDate {
-        dueDate
-        startDate
-      }
-      ... on WorkItemWidgetHierarchy {
-        hasChildren
-        hasParent
-        parent {
-          id
-          iid
-          title
-          webUrl
-        }
-      }
-      ... on WorkItemWidgetNotes @include(if: $includeNotes) {
-        notes(first: $notesFirst, after: $notesAfter, last: $notesLast, before: $notesBefore) {
+    features {
+      # Keep `notes` first: note redaction calls Gitaly lazily, and the CallsGitaly check
+      # blames whichever field resolves next.
+      notes {
+        notes(first: $notesFirst, after: $notesAfter, last: $notesLast, before: $notesBefore)
+          @include(if: $includeNotes) {
           pageInfo {
             hasNextPage
             hasPreviousPage
@@ -115,13 +74,8 @@ query getWorkItem(
             }
           }
         }
-      }
-      ... on WorkItemWidgetNotes @include(if: $includeDiscussions) {
-        discussions(
-          first: $discussionsFirst
-          after: $discussionsAfter
-          filter: $discussionsFilter
-        ) {
+        discussions(first: $discussionsFirst, after: $discussionsAfter, filter: $discussionsFilter)
+          @include(if: $includeDiscussions) {
           pageInfo {
             hasNextPage
             endCursor
@@ -150,8 +104,52 @@ query getWorkItem(
           }
         }
       }
-      ... on WorkItemWidgetDevelopment @include(if: $includeRelatedMergeRequests) {
-        relatedMergeRequests(first: $relatedMergeRequestsFirst, after: $relatedMergeRequestsAfter) {
+      ...WorkItemEditionFeatures
+      assignees {
+        assignees {
+          nodes {
+            id
+            name
+            username
+            webUrl
+          }
+        }
+      }
+      labels {
+        labels {
+          nodes {
+            id
+            title
+            color
+            description
+          }
+        }
+      }
+      milestone {
+        milestone {
+          id
+          title
+          dueDate
+          startDate
+        }
+      }
+      startAndDueDate {
+        dueDate
+        startDate
+      }
+      hierarchy {
+        hasChildren
+        hasParent
+        parent {
+          id
+          iid
+          title
+          webUrl
+        }
+      }
+      development {
+        relatedMergeRequests(first: $relatedMergeRequestsFirst, after: $relatedMergeRequestsAfter)
+          @include(if: $includeRelatedMergeRequests) {
           pageInfo {
             hasNextPage
             endCursor

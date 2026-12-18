@@ -255,4 +255,26 @@ RSpec.describe IdeController, feature_category: :web_ide do
       expect(response).to have_gitlab_http_status(:not_found)
     end
   end
+
+  describe 'web_ide_project_wide_text_search flag' do
+    let(:route) { "/-/ide/project/#{project.full_path}" }
+
+    it 'pushes the flag to gon' do
+      get route
+
+      expect(response.body).to include('"webIdeProjectWideTextSearch":true')
+    end
+
+    context 'when the flag is disabled' do
+      before do
+        stub_feature_flags(web_ide_project_wide_text_search: false)
+      end
+
+      it 'pushes false to gon' do
+        get route
+
+        expect(response.body).to include('"webIdeProjectWideTextSearch":false')
+      end
+    end
+  end
 end

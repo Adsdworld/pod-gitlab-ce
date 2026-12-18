@@ -11,7 +11,8 @@ RSpec.describe Key, :mailer, feature_category: :system_access do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
     subject_key: :organization_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_KEYS,
-    claiming_attributes: [:fingerprint_sha256]
+    claiming_attributes: [:fingerprint_sha256],
+    organization_key: :organization_id
 
   describe "Associations" do
     it { is_expected.to belong_to(:user) }
@@ -58,6 +59,7 @@ RSpec.describe Key, :mailer, feature_category: :system_access do
     it { is_expected.to allow_value(attributes_for(:ed25519_key_256)[:key]).for(:key) }
     it { is_expected.to allow_value(attributes_for(:ecdsa_sk_key_256)[:key]).for(:key) }
     it { is_expected.to allow_value(attributes_for(:ed25519_sk_key_256)[:key]).for(:key) }
+    it { is_expected.to allow_value(attributes_for(:mldsa44_ed25519_key_512)[:key]).for(:key) }
     it { is_expected.not_to allow_value('foo-bar').for(:key) }
 
     context 'key format' do
@@ -534,6 +536,17 @@ RSpec.describe Key, :mailer, feature_category: :system_access do
         key.valid?
 
         expect(key.errors[:key]).to eq(['is not a valid SSH key'])
+      end
+    end
+
+    context 'when the key starts with a supported type but does not parse' do
+      let(:key) { build(:key, key: 'ssh-mldsa44-ed25519@openssh.com AAAAinvalid') }
+
+      it 'reports an invalid key, not a forbidden type' do
+        key.valid?
+
+        expect(key.errors[:key]).to include('is not a valid SSH key')
+        expect(key.errors[:key]).not_to include(a_string_matching(/type is forbidden/))
       end
     end
   end

@@ -8,6 +8,4 @@
 
 require 'sidekiq/web'
 
-if Rails.env.development?
-  Sidekiq.default_job_options[:backtrace] = true
-end
+Sidekiq.default_job_options[:backtrace] = true if Rails.env.development?

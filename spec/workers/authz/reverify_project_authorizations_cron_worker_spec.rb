@@ -11,22 +11,14 @@ RSpec.describe Authz::ReverifyProjectAuthorizationsCronWorker, feature_category:
 
   it_behaves_like 'an idempotent worker'
 
-  it 'has the `until_executing` deduplicate strategy' do
-    expect(described_class.get_deduplicate_strategy).to eq(:until_executing)
-  end
-
-  it 'allows at most 10 concurrent executions' do
-    expect(described_class.get_concurrency_limit).to eq(10)
-  end
-
   it_behaves_like 'defers on database health signal behind a feature flag',
     feature_flag: :defer_safety_net_auth_refresh_on_wal_rate,
     gitlab_schema: :gitlab_main_org,
     delay_by: 5.minutes,
-    indicators: [Gitlab::Database::HealthStatus::Indicators::WalRate]
+    indicators: Gitlab::Database::HealthStatus::GLOBAL_INDICATORS
 
-  describe '#perform' do
-    subject(:perform) { worker.perform }
+  describe '#perform_work' do
+    subject(:perform) { worker.perform_work }
 
     let_it_be(:user) { create(:user) }
     # Older than the window in which safety-net refreshes skip new projects
@@ -151,24 +143,12 @@ RSpec.describe Authz::ReverifyProjectAuthorizationsCronWorker, feature_category:
       end
     end
 
-    context 'when a record was abandoned by a previous run' do
-      let_it_be(:reverification) do
-        create(:project_authorization_reverification, :abandoned, :to_be_processed, user: user)
-      end
-
-      it 'reclaims the record, refreshes the user and removes the record' do
-        expect { perform }
-          .to change { authorized? }.from(false).to(true)
-          .and change { queued? }.from(true).to(false)
-      end
-    end
-
     context 'when a record is still being processed by another worker' do
       let_it_be(:reverification) do
         create(:project_authorization_reverification, :processing, user: user)
       end
 
-      it 'does not requeue or process the record' do
+      it 'does not process the record' do
         expect { perform }.not_to change { reverification.reload.status }.from('processing')
       end
     end
@@ -274,6 +254,61 @@ RSpec.describe Authz::ReverifyProjectAuthorizationsCronWorker, feature_category:
 
     def queued?
       Authz::ProjectAuthorizationReverification.id_in(reverification.id).exists?
+    end
+  end
+
+  describe '#remaining_work_count' do
+    subject(:remaining_work_count) { worker.remaining_work_count }
+
+    before_all do
+      create_list(:project_authorization_reverification, 3, :to_be_processed)
+      create(:project_authorization_reverification)
+    end
+
+    it 'counts only the records ready to be processed' do
+      expect(remaining_work_count).to eq(3)
+    end
+
+    context 'when the count exceeds max_running_jobs' do
+      before do
+        stub_const("#{described_class}::INCREASED_MAX_RUNNING_JOBS", 1)
+      end
+
+      it 'is capped at max_running_jobs' do
+        expect(remaining_work_count).to eq(2)
+      end
+    end
+
+    context 'when the feature flag `do_not_run_safety_net_auth_refresh_jobs` is enabled' do
+      before do
+        stub_feature_flags(do_not_run_safety_net_auth_refresh_jobs: true)
+      end
+
+      it 'reports no remaining work' do
+        expect(remaining_work_count).to eq(0)
+      end
+    end
+  end
+
+  describe '#max_running_jobs' do
+    context 'when the feature flag `increased_reverify_project_authorizations_capacity` is disabled' do
+      before do
+        stub_feature_flags(increased_reverify_project_authorizations_capacity: false)
+      end
+
+      it 'allows at most 4 jobs to run at once' do
+        expect(worker.max_running_jobs).to eq(4)
+      end
+    end
+
+    context 'when the feature flag `increased_reverify_project_authorizations_capacity` is enabled' do
+      before do
+        stub_feature_flags(increased_reverify_project_authorizations_capacity: true)
+      end
+
+      it 'allows at most 10 jobs to run at once' do
+        expect(worker.max_running_jobs).to eq(10)
+      end
     end
   end
 end

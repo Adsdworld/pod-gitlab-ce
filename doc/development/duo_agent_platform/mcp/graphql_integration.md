@@ -135,12 +135,18 @@ Renaming a Ruby class does not rename its registered tool, so keep the keys unch
 
 ### Declare the tool's governance namespace
 
-A GraphQL-backed service must also declare which of its input arguments name the project or
-group it acts on, so administrators can enforce tool rules against it. Call the
-`container_arguments` macro on the service class, the same way `ListVulnerabilitiesService` and
-`Labels::SearchService` do. For the full contract, including the default, the recognized
-container kinds, and the `ungovernable!` opt-out, see
+Administrators enforce tool rules against the project or group a tool acts on. Implement
+`governed_containers` on the `GraphqlTool` and return those projects or groups, built on the
+same lookups `build_variables` uses. Without it, a governed call raises `NotImplementedError`.
+
+On the service class, call the `container_arguments` macro to declare which input arguments
+name the project or group, the same way `ListVulnerabilitiesService` and `Labels::SearchService`
+do. Telemetry and the guardrail spec read that declaration, and its `record:` lookups add the
+container of any record the call names. For the full contract, including the default, the
+recognized container kinds, and the `ungovernable!` opt-out, see
 [Declare the namespace that governs the tool](_index.md#declare-the-namespace-that-governs-the-tool).
+To reuse the projects, groups, and records that governance looked up, see
+[Reuse the lookups governance recorded](_index.md#reuse-the-lookups-governance-recorded).
 
 ### Layer 1: GraphQL Tool Base Class
 
@@ -162,6 +168,10 @@ module Mcp
           ::Mcp::Tools::Base::Response::Reason::NOT_FOUND,
           ::Mcp::Tools::Base::Response::Reason::UNAUTHORIZED
         ].freeze
+
+        # Raised when a query returns more than one root field and the tool did not set
+        # operation_name. A developer error, so it must not be rescued as a validation error.
+        MultipleRootFieldsError = Class.new(StandardError)
 
         def self.load_graphql(relative_path)
           query = read_graphql_file(relative_path)
@@ -193,9 +203,9 @@ module Mcp
           self.class.version_metadata(version)[:graphql_operation]
         end
 
+        # Returns the explicit root field, or nil when the tool relies on inference.
         def operation_name
-          self.class.version_metadata(version)[:operation_name] ||
-          raise(NotImplementedError, "operation_name must be defined")
+          self.class.version_metadata(version)[:operation_name]
         end
 
         # Can be overridden with version-specific methods
@@ -244,8 +254,7 @@ module Mcp
           {
             current_user: current_user,
             access_token: access_token,
-            is_sessionless_user: false,
-            mcp_tool: mcp_tool_identifier
+            is_sessionless_user: false
           }
         end
 
@@ -255,15 +264,15 @@ module Mcp
             return ::Mcp::Tools::Base::Response.error(error_messages.join(', '))
           end
 
-          operation_data = result.dig('data', operation_name)
+          payload = operation_data(result)
 
-          if operation_data.nil?
+          if payload.nil?
             return ::Mcp::Tools::Base::Response.error(
               "Operation returned no data", reason: ::Mcp::Tools::Base::Response::Reason::NOT_FOUND
             )
           end
 
-          operation_errors = operation_data['errors']
+          operation_errors = payload['errors']
           if operation_errors&.any?
             error_messages = extract_error_messages(operation_errors)
             return ::Mcp::Tools::Base::Response.error(
@@ -271,8 +280,23 @@ module Mcp
             )
           end
 
-          formatted_content = [{ type: 'text', text: Gitlab::Json.dump(operation_data) }]
-          ::Mcp::Tools::Base::Response.success(formatted_content, operation_data)
+          formatted_content = [{ type: 'text', text: Gitlab::Json.dump(payload) }]
+          ::Mcp::Tools::Base::Response.success(formatted_content, payload)
+        end
+
+        # Returns the payload under the query's root field, inferring it from
+        # the single key in `data` when operation_name is not set.
+        def operation_data(result)
+          data = result['data'] || {}
+          name = operation_name
+          return data[name] if name
+
+          if data.size > 1
+            raise MultipleRootFieldsError,
+              "Query returned multiple root fields (#{data.keys.join(', ')}); set operation_name"
+          end
+
+          data.each_value.first
         end
 
         def extract_error_messages(errors)
@@ -300,6 +324,31 @@ end
 - **Context isolation**: Each tool instance is independent (no shared state)
 - **Framework agnostic**: Works with any GraphQL operation type
 - **Error extraction**: Handles both GraphQL-level and operation-level errors
+
+#### How the response root field is resolved
+
+In the tool's version metadata, `operation_name` selects a root response key in `data`,
+such as a field alias.
+`operation_name` does not select the named GraphQL operation.
+When a tool omits `operation_name`, `operation_data` uses the single key in `data`.
+
+`@skip`/`@include` branches stay inferable, because the skipped field is absent from `data`
+rather than present with a `nil` value. For example, a query that selects
+`project @include(if: $isProject)` and `group @skip(if: $isProject)` always returns `data`
+with exactly one of those two keys.
+
+Container traversal resolves to the outermost field. A query shaped like
+`project(fullPath: $fullPath) { mergeRequest(iid: $iid) { ... } }` resolves to `'project'`,
+and the tool navigates into `mergeRequest` itself from the returned payload.
+
+Set `operation_name` explicitly when a query can return several root fields at once, such as
+`list_duo_agents_and_flows`, which selects both `aiCatalogConfiguredItems` and
+`aiFoundationalChatAgents` when chat agents are included.
+During payload extraction, `GraphqlTool` raises `MultipleRootFieldsError` only when `operation_name` is unset
+and `data` has more than one root key.
+
+An empty `data` (every branch skipped) or a null root field returns the
+`Operation returned no data` not-found error.
 
 ### Store GraphQL operations in `.graphql` files
 
@@ -336,7 +385,6 @@ Load the file in `register_version` with the direct `load_graphql(...)` form, no
 
 ```ruby
 register_version VERSIONS[:v0_1_0], {
-  operation_name: 'createNote',
   graphql_operation: load_graphql('work_items/create_note.mutation.graphql')
 }
 ```
@@ -416,11 +464,6 @@ module Mcp
           raise NotImplementedError, "#{self.class.name}#graphql_tool_class must be implemented"
         end
 
-        # Default implementation - can be overridden in subclasses
-        def perform_default(_arguments = {})
-            raise NoMethodError, "No implementation found for version #{version}"
-        end
-
         private
 
         def execute_graphql_tool(arguments)
@@ -438,6 +481,10 @@ module Mcp
   end
 end
 ```
+
+If a `perform_v<X>_<Y>_<Z>` method is absent, `Versionable` falls back to the latest registered version's implementation.
+If that implementation is also absent, dispatch raises `NoMethodError`.
+Because `Versionable` dispatches `perform_v<X>_<Y>_<Z>` dynamically, when a service omits `perform_default`, add the method to `scripts/lint/keela_excluded.yml` so unused-method linting does not flag it.
 
 **Key Features**:
 
@@ -459,13 +506,6 @@ end
 def graphql_operation
   version_metadata.fetch(:graphql_operation) do
     raise NotImplementedError, "GraphQL operation not defined for version #{version}"
-  end
-end
-
-# Retrieve operation name from version metadata
-def operation_name
-  version_metadata.fetch(:operation_name) do
-    raise NotImplementedError, "operation_name must be defined"
   end
 end
 
@@ -497,7 +537,7 @@ module Mcp
   module Tools
     module Notes
       class SaveNoteService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
           description: 'Add a comment to a GitLab merge request or work item, or reply to an existing ' \
             'discussion thread',
@@ -544,12 +584,6 @@ module Mcp
         # Version 0.1.0 implementation
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        # Fallback to 0.1.0 behavior for any unimplemented versions
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end
@@ -624,7 +658,6 @@ module Mcp
         include Mcp::Tools::Concerns::MergeRequestResolution
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'createNote',
           graphql_operation: load_graphql('notes/create_note.mutation.graphql')
         }
 
@@ -706,8 +739,7 @@ invocation.
 - `current_user`: Set on every GraphQL execution
 - `access_token`: The token that called the MCP endpoint, used for granular token checks
 - `is_sessionless_user: false`: Marks as API/MCP request
-- `mcp_tool`: The tool's `mcp_tool_identifier`, `nil` unless the tool overrides it. GraphQL code
-  can read it to change behavior for one tool, as `CreateWorkItemTool` does.
+- `current_organization`: The request's current Organization, when one is assigned. Data isolation uses it to scope results to an isolated Organization.
 - Context is consistent across all mutations in a multi-mutation request
 
 For details on how `ResourceFinder` folds authorization into the DB lookup to prevent
@@ -809,8 +841,7 @@ module Mcp
     module YourDomain
       class YourTool < Base::GraphqlTool
         # Load the operation from its .graphql file
-        register_version '0.1.0', {
-          operation_name: 'yourMutation',
+        register_version VERSIONS[:v0_1_0], {
           graphql_operation: load_graphql('your_domain/your.mutation.graphql')
         }
 
@@ -829,6 +860,8 @@ module Mcp
 end
 ```
 
+If your tool overrides `execute`, mark it with `override :execute` and add `extend ::Gitlab::Utils::Override` to the class.
+
 **Step 3: Create the service wrapper**
 
 ```ruby
@@ -838,7 +871,7 @@ module Mcp
     module YourDomain
       class YourService < Base::GraphqlService
         # Register version with metadata
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           description: 'Description of what this tool does',
           annotations: {
             title: 'Your title',
@@ -867,12 +900,6 @@ module Mcp
         # Version 0.1.0 implementation
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        # Fallback to 0.1.0 behavior for any unimplemented versions
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

@@ -15,7 +15,8 @@ module Gitlab
       Technology.new(:ecdsa, SSHData::PublicKey::ECDSA, [256, 384, 521], %w[ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521]),
       Technology.new(:ed25519, SSHData::PublicKey::ED25519, [256], %w[ssh-ed25519]),
       Technology.new(:ecdsa_sk, SSHData::PublicKey::SKECDSA, [256], %w[sk-ecdsa-sha2-nistp256@openssh.com]),
-      Technology.new(:ed25519_sk, SSHData::PublicKey::SKED25519, [256], %w[sk-ssh-ed25519@openssh.com])
+      Technology.new(:ed25519_sk, SSHData::PublicKey::SKED25519, [256], %w[sk-ssh-ed25519@openssh.com]),
+      Technology.new(:mldsa44_ed25519, SSHData::PublicKey::MLDSA44ED25519, [512], %w[ssh-mldsa44-ed25519])
     ].freeze
 
     def self.technologies
@@ -58,7 +59,7 @@ module Gitlab
       parts.each_with_object("#{ssh_type} ").with_index do |(part, content), index|
         content << part
 
-        if self.new(content).valid?
+        if new(content).valid?
           break [content, parts[index + 1]].compact.join(' ') # Add the comment part if present
         elsif parts.size == index + 1 # return original content if we've reached the last element
           break key_content
@@ -94,7 +95,8 @@ module Gitlab
       @key =
         begin
           SSHData::PublicKey.parse_openssh(key_text_without_options)
-        rescue SSHData::DecodeError
+        rescue SSHData::Error
+          # AlgorithmError (corrupted blob) is a sibling of DecodeError, not a subclass
         end
     end
 
@@ -130,6 +132,8 @@ module Gitlab
         256
       when :ed25519_sk
         256
+      when :mldsa44_ed25519
+        512
       end
     end
 

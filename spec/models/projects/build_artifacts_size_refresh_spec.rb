@@ -328,7 +328,7 @@ RSpec.describe Projects::BuildArtifactsSizeRefresh, feature_category: :job_artif
       it 'enqueues a Namespaces::ScheduleAggregationWorker' do
         refresh = create(:project_build_artifacts_size_refresh)
 
-        expect(Namespaces::ScheduleAggregationWorker).to receive(:perform_async).with(refresh.project.namespace_id)
+        expect(Namespaces::ScheduleAggregationWorker).to receive(:schedule_for).with(refresh.project.namespace)
 
         refresh.destroy!
       end

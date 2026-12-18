@@ -3,8 +3,16 @@
 require 'spec_helper'
 
 RSpec.describe Ci::BuildTraceMetadata, feature_category: :continuous_integration do
-  it { is_expected.to belong_to(:build) }
-  it { is_expected.to belong_to(:trace_artifact) }
+  it 'belongs to build through composite keys, with trace_metadata as the inverse' do
+    is_expected.to belong_to(:build).class_name('Ci::Build')
+      .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:trace_metadata)
+  end
+
+  it 'belongs to trace_artifact through composite keys' do
+    is_expected.to belong_to(:trace_artifact).class_name('Ci::JobArtifact')
+      .with_query_constraints([:trace_artifact_id, :partition_id]).with_primary_key([:id, :partition_id])
+  end
 
   it { is_expected.to validate_presence_of(:build) }
   it { is_expected.to validate_presence_of(:archival_attempts) }
@@ -31,14 +39,14 @@ RSpec.describe Ci::BuildTraceMetadata, feature_category: :continuous_integration
 
     context 'when archival_attempts is over the limit' do
       let(:archival_attempts) { described_class::MAX_ATTEMPTS + 1 }
-      let(:last_archival_attempt_at) {}
+      let(:last_archival_attempt_at) { nil }
 
       it { is_expected.to be_falsey }
     end
 
     context 'when last_archival_attempt_at is not set' do
       let(:archival_attempts) { described_class::MAX_ATTEMPTS }
-      let(:last_archival_attempt_at) {}
+      let(:last_archival_attempt_at) { nil }
 
       it { is_expected.to be_truthy }
     end
@@ -197,24 +205,6 @@ RSpec.describe Ci::BuildTraceMetadata, feature_category: :continuous_integration
 
     with_them do
       it { is_expected.to eq(result) }
-    end
-  end
-
-  describe 'partitioning' do
-    include Ci::PartitioningHelpers
-
-    let_it_be(:pipeline) { create(:ci_pipeline) }
-    let_it_be(:build) { create(:ci_build, pipeline: pipeline) }
-    let(:new_pipeline) { create(:ci_pipeline) }
-    let(:new_build) { create(:ci_build, pipeline: new_pipeline) }
-    let(:metadata) { create(:ci_build_trace_metadata, build: new_build) }
-
-    before do
-      stub_current_partition_id(ci_testing_partition_id)
-    end
-
-    it 'assigns the same partition id as the one that build has' do
-      expect(metadata.partition_id).to eq(ci_testing_partition_id)
     end
   end
 

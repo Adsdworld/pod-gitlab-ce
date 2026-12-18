@@ -20,15 +20,15 @@ class CertificateFingerprintValidator < ActiveModel::EachValidator
   private
 
   def validate_sha1_or_sha256_pattern(record, attribute, value)
-    unless within_length_limits?(value) && matches_sha1_or_sha256_pattern?(value)
-      record.errors.add(attribute, "must be 40 or 64 hex characters (with optional colons between pairs)")
-    end
+    return if within_length_limits?(value) && matches_sha1_or_sha256_pattern?(value)
+
+    record.errors.add(attribute, "must be 40 or 64 hex characters (with optional colons between pairs)")
   end
 
   def validate_length_and_pattern(record, attribute, value)
-    unless value.try(:match, FINGERPRINT_PATTERN)
-      record.errors.add(attribute, "must be a hash containing only letters, numbers, spaces, : and -")
-    end
+    return if value.try(:match, FINGERPRINT_PATTERN)
+
+    record.errors.add(attribute, "must be a hash containing only letters, numbers, spaces, : and -")
   end
 
   def within_length_limits?(value)

@@ -9,9 +9,6 @@ import ProjectSelect from './project_select.vue';
 
 export default {
   name: 'BoardNewIssue',
-  i18n: {
-    errorFetchingBoard: s__('Boards|An error occurred while fetching board. Please try again.'),
-  },
   components: {
     BoardNewItem,
     ProjectSelect,
@@ -55,7 +52,7 @@ export default {
       error(error) {
         setError({
           error,
-          message: this.$options.i18n.errorFetchingBoard,
+          message: s__('Boards|An error occurred while fetching board. Please try again.'),
         });
       },
     },

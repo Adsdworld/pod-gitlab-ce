@@ -90,9 +90,9 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
 
   describe 'API requests authenticated with personal access token', :api do
     let_it_be(:user, freeze: false) { create(:user) }
-    let_it_be(:token, freeze: false) { create(:personal_access_token, user: user) }
+    let_it_be_with_reload(:token) { create(:personal_access_token, user: user) }
     let_it_be(:other_user, freeze: false) { create(:user) }
-    let_it_be(:other_user_token, freeze: false) { create(:personal_access_token, user: other_user) }
+    let_it_be_with_reload(:other_user_token) { create(:personal_access_token, user: other_user) }
 
     let(:throttle_setting_prefix) { 'throttle_authenticated_api' }
     let(:api_partial_url) { '/todos' }
@@ -126,7 +126,7 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'with a read_api scope' do
-      before do
+      before_all do
         token.update!(scopes: ['read_api'])
         other_user_token.update!(scopes: ['read_api'])
       end
@@ -148,13 +148,17 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
   end
 
   describe 'API requests authenticated with OAuth token', :api do
-    let(:user) { create(:user) }
-    let(:application) { create(:oauth_application, owner: user) }
-    let(:token) { create(:oauth_access_token, application_id: application.id, resource_owner_id: user.id, scopes: "api", expires_in: period_in_seconds + 1) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:other_user) { create(:user) }
+    let_it_be(:application) { create(:oauth_application, owner: user) }
+    let_it_be(:token) do
+      create(:oauth_access_token, application_id: application.id, resource_owner_id: user.id, scopes: "api",
+        expires_in: 1.day.to_i)
+    end
 
-    let(:other_user) { create(:user) }
-    let(:other_user_application) { create(:oauth_application, owner: other_user) }
-    let(:other_user_token) { create(:oauth_access_token, application_id: application.id, resource_owner_id: other_user.id, scopes: "api") }
+    let_it_be(:other_user_token) do
+      create(:oauth_access_token, application_id: application.id, resource_owner_id: other_user.id, scopes: "api")
+    end
 
     let(:throttle_setting_prefix) { 'throttle_authenticated_api' }
     let(:api_partial_url) { '/todos' }
@@ -174,8 +178,16 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'with a read_api scope' do
-      let(:read_token) { create(:oauth_access_token, application_id: application.id, resource_owner_id: user.id, scopes: "read_api", expires_in: period_in_seconds + 1) }
-      let(:other_user_read_token) { create(:oauth_access_token, application_id: other_user_application.id, resource_owner_id: other_user.id, scopes: "read_api") }
+      let_it_be(:read_token) do
+        create(:oauth_access_token, application_id: application.id, resource_owner_id: user.id, scopes: "read_api",
+          expires_in: 1.day.to_i)
+      end
+
+      let_it_be(:other_user_read_token) do
+        create(:oauth_access_token, application_id: application.id, resource_owner_id: other_user.id,
+          scopes: "read_api")
+      end
+
       let(:request_args) { api_get_args_with_token_headers(api_partial_url, oauth_token_headers(read_token)) }
       let(:other_user_request_args) { api_get_args_with_token_headers(api_partial_url, oauth_token_headers(other_user_read_token)) }
 
@@ -184,8 +196,9 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
   end
 
   describe '"web" (non-API) requests authenticated with RSS token' do
-    let(:user) { create(:user) }
-    let(:other_user) { create(:user) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:other_user) { create(:user) }
+
     let(:throttle_setting_prefix) { 'throttle_authenticated_web' }
 
     context 'with the token in the query string' do
@@ -197,8 +210,9 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
   end
 
   describe 'web requests authenticated with regular login' do
+    let_it_be_with_reload(:user) { create(:user) }
+
     let(:throttle_setting_prefix) { 'throttle_authenticated_web' }
-    let(:user) { create(:user) }
     let(:url_that_requires_authentication) { '/dashboard/snippets' }
 
     it_behaves_like 'rate-limited web authenticated requests'
@@ -274,10 +288,11 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'API requests authenticated with personal access token', :api do
-      let(:user) { create(:user) }
-      let(:token) { create(:personal_access_token, user: user) }
-      let(:other_user) { create(:user) }
-      let(:other_user_token) { create(:personal_access_token, user: other_user) }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:token) { create(:personal_access_token, user: user) }
+      let_it_be(:other_user) { create(:user) }
+      let_it_be(:other_user_token) { create(:personal_access_token, user: other_user) }
+
       let(:throttle_setting_prefix) { 'throttle_protected_paths' }
       let(:api_partial_url) { '/user/emails' }
 
@@ -308,8 +323,9 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     describe 'web requests authenticated with regular login' do
+      let_it_be_with_reload(:user) { create(:user) }
+
       let(:throttle_setting_prefix) { 'throttle_protected_paths' }
-      let(:user) { create(:user) }
       let(:url_that_requires_authentication) { '/users/confirmation' }
 
       let(:protected_paths) do
@@ -388,10 +404,11 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'API requests authenticated with personal access token', :api do
-      let(:user) { create(:user) }
-      let(:token) { create(:personal_access_token, user: user) }
-      let(:other_user) { create(:user) }
-      let(:other_user_token) { create(:personal_access_token, user: other_user) }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:token) { create(:personal_access_token, user: user) }
+      let_it_be(:other_user) { create(:user) }
+      let_it_be(:other_user_token) { create(:personal_access_token, user: other_user) }
+
       let(:throttle_setting_prefix) { 'throttle_protected_paths' }
       let(:api_partial_url) { '/user/emails' }
 
@@ -422,8 +439,9 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     describe 'web requests authenticated with regular login' do
+      let_it_be_with_reload(:user) { create(:user) }
+
       let(:throttle_setting_prefix) { 'throttle_protected_paths' }
-      let(:user) { create(:user) }
       let(:url_that_requires_authentication) { '/users/confirmation' }
 
       let(:protected_paths_for_get_request) do
@@ -636,8 +654,13 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
       end
 
       context 'authenticated via deploy token headers' do
-        let(:deploy_token) { create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project]) }
-        let(:other_deploy_token) { create(:deploy_token, read_package_registry: true, write_package_registry: true) }
+        let_it_be(:deploy_token) do
+          create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project])
+        end
+
+        let_it_be(:other_deploy_token) do
+          create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project])
+        end
 
         let(:request_args) { [api(api_partial_url), { headers: deploy_token_headers(deploy_token) }] }
         let(:other_user_request_args) { [api(api_partial_url), { headers: deploy_token_headers(other_deploy_token) }] }
@@ -652,8 +675,9 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
 
     let_it_be_with_reload(:group) { create(:group) }
     let_it_be_with_reload(:other_group) { create(:group) }
-    let_it_be(:user, freeze: false) { create(:user) }
-    let_it_be(:other_user) { create(:user) }
+    let_it_be_with_reload(:user) { create(:user, owner_of: group) }
+    let_it_be(:other_user) { create(:user, owner_of: other_group) }
+    let_it_be(:blob) { create(:dependency_proxy_blob) }
 
     let(:throttle_setting_prefix) { 'throttle_authenticated_web' }
     let(:jwt_token) { build_jwt(user, expire_time: period.from_now + 1.minute) }
@@ -662,9 +686,6 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     let(:other_user_request_args) { [other_path, { headers: jwt_token_authorization_headers(other_jwt_token) }] }
 
     before do
-      group.add_owner(user)
-      other_group.add_owner(other_user)
-
       allow(Gitlab.config.dependency_proxy)
         .to receive(:enabled).and_return(true)
       token_response = { status: :success, token: 'abcd1234' }
@@ -674,7 +695,7 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'getting a manifest' do
-      let_it_be(:manifest) { create(:dependency_proxy_manifest) }
+      let_it_be(:manifest) { create(:dependency_proxy_manifest, group: group) }
 
       let(:path) { "/v2/#{group.path}/dependency_proxy/containers/alpine/manifests/latest" }
       let(:other_path) { "/v2/#{other_group.path}/dependency_proxy/containers/alpine/manifests/latest" }
@@ -700,7 +721,6 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'getting a blob' do
-      let_it_be(:blob) { create(:dependency_proxy_blob) }
       let_it_be(:other_blob) { create(:dependency_proxy_blob) }
 
       let(:path) { "/v2/#{blob.group.path}/dependency_proxy/containers/alpine/blobs/sha256:a0d0a0d46f8b52473982a3c466318f479767577551a53ffc9074c9fa7035982e" }
@@ -710,8 +730,6 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'precedence over authenticated web throttle' do
-      let_it_be(:blob) { create(:dependency_proxy_blob) }
-
       let(:path) { "/v2/#{blob.group.path}/dependency_proxy/containers/alpine/blobs/sha256:a0d0a0d46f8b52473982a3c466318f479767577551a53ffc9074c9fa7035982e" }
 
       before do
@@ -775,7 +793,8 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
 
   describe 'authenticated git http requests' do
     let_it_be(:project) { create(:project, :repository, :public) }
-    let_it_be(:user, freeze: false) { create(:user) }
+    let_it_be(:password) { 'a-valid-password-123' }
+    let_it_be_with_reload(:user) { create(:user, password: password) }
     let_it_be(:token, freeze: false) { create(:personal_access_token, user: user) }
 
     let(:git_info_refs_path) { "/#{project.full_path}.git/info/refs?service=git-upload-pack" }
@@ -833,10 +852,8 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'with password authentication and rate limiting', :request_store do
-      let_it_be(:password) { 'a-valid-password-123' }
-      let_it_be(:password_user) { create(:user, password: password) }
       let(:password_headers) do
-        encoded = Base64.strict_encode64("#{password_user.username}:#{password}")
+        encoded = Base64.strict_encode64("#{user.username}:#{password}")
         WorkhorseHelpers
           .workhorse_internal_api_request_header
           .merge('HTTP_AUTHORIZATION' => "Basic #{encoded}")
@@ -1430,8 +1447,7 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'authenticated' do
-      let_it_be(:user, freeze: false) { create(:user) }
-      let_it_be(:member) { group.add_owner(user) }
+      let_it_be_with_reload(:user) { create(:user, owner_of: group) }
       let_it_be(:token, freeze: false) { create(:personal_access_token, user: user) }
       let_it_be(:other_user) { create(:user) }
       let_it_be(:other_user_token) { create(:personal_access_token, user: other_user) }
@@ -1745,8 +1761,11 @@ RSpec.describe 'Rack Attack global throttles', :use_clean_rails_memory_store_cac
     end
 
     context 'authenticated with OAuth token' do
-      let(:application) { create(:oauth_application, owner: user) }
-      let(:oauth_token) { create(:oauth_access_token, application_id: application.id, resource_owner_id: user.id, scopes: "api", expires_in: period_in_seconds + 1) }
+      let_it_be(:application) { create(:oauth_application, owner: user) }
+      let_it_be(:oauth_token) do
+        create(:oauth_access_token, application_id: application.id, resource_owner_id: user.id, scopes: "api",
+          expires_in: 1.day.to_i)
+      end
 
       it 'request is authenticated by token in query string' do
         expect_authenticated_request

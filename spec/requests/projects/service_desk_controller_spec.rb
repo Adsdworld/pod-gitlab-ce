@@ -97,6 +97,46 @@ RSpec.describe Projects::ServiceDeskController, feature_category: :service_desk 
       )
     end
 
+    it 'keeps service desk enabled when the param is not sent', :aggregate_failures do
+      put project_service_desk_path(project, format: :json), params: { outgoing_name: 'support' }
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(project.reload.service_desk_enabled).to be(true)
+      expect(json_response['service_desk_enabled']).to be(true)
+    end
+
+    context 'when the service_desk_enabled param is a JSON boolean' do
+      where(:value) { [true, false] }
+
+      with_them do
+        before do
+          project.update!(service_desk_enabled: !value)
+        end
+
+        it 'updates service desk enabled' do
+          put project_service_desk_path(project, format: :json), params: { service_desk_enabled: value }, as: :json
+
+          expect(project.reload.service_desk_enabled).to be(value)
+        end
+      end
+    end
+
+    context 'when the service_desk_enabled param is not true or false' do
+      where(:value) { ['', nil, 'yes', '1', 'enabled'] }
+
+      with_them do
+        it 'rejects the request without changing anything', :aggregate_failures do
+          put project_service_desk_path(project, format: :json),
+            params: { service_desk_enabled: value, outgoing_name: 'support' }, as: :json
+
+          expect(response).to have_gitlab_http_status(:unprocessable_entity)
+          expect(json_response['message']).to eq(s_('ServiceDesk|Service Desk enabled must be true or false.'))
+          expect(project.reload.service_desk_enabled).to be(true)
+          expect(project.service_desk_setting).to be_nil
+        end
+      end
+    end
+
     it 'returns an error when update of service desk settings fails' do
       put project_service_desk_path(project, format: :json), params: { issue_template_key: 'invalid key' }
 

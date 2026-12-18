@@ -2,7 +2,7 @@ import {
   normalizePath,
   dedupeByFlatPathAndId,
   generateShowMoreItem,
-  directoryContainsChild,
+  findChild,
   shouldStopPagination,
   hasMorePages,
   isExpandable,
@@ -102,38 +102,36 @@ describe('File tree browser utilities', () => {
     });
   });
 
-  describe('directoryContainsChild', () => {
-    const trees = [
-      { name: 'src', id: '1' },
-      { name: 'docs', id: '2' },
-      { name: 'README.md', id: '3' },
-    ];
+  describe('findChild', () => {
+    const tree = { name: 'src', type: 'tree' };
+    const submodule = { name: 'vendor', type: 'commit' };
+    const blob = { name: 'README.md', type: 'blob' };
+    const directoryContents = { trees: [tree], submodules: [submodule], blobs: [blob] };
 
     it.each`
-      tree     | childName      | expected
-      ${trees} | ${'docs'}      | ${true}
-      ${trees} | ${'lib'}       | ${false}
-      ${[]}    | ${'any'}       | ${false}
-      ${trees} | ${'README.md'} | ${true}
-      ${trees} | ${'readme.md'} | ${false}
-    `('returns $expected when searching for "$childName"', ({ tree, childName, expected }) => {
-      expect(directoryContainsChild({ trees: tree }, childName)).toBe(expected);
+      childName      | expected     | description
+      ${'src'}       | ${tree}      | ${'the tree'}
+      ${'vendor'}    | ${submodule} | ${'the submodule'}
+      ${'README.md'} | ${blob}      | ${'the blob'}
+      ${'readme.md'} | ${undefined} | ${'nothing'}
+      ${'lib'}       | ${undefined} | ${'nothing'}
+    `('returns $description for "$childName"', ({ childName, expected }) => {
+      expect(findChild(directoryContents, childName)).toBe(expected);
+    });
+
+    it('returns nothing for an empty folder', () => {
+      expect(findChild({ trees: [], submodules: [], blobs: [] }, 'src')).toBeUndefined();
     });
   });
 
   describe('shouldStopPagination', () => {
     it.each`
-      page                 | isLoading | expected
-      ${FTB_MAX_PAGES}     | ${false}  | ${true}
-      ${1}                 | ${true}   | ${true}
-      ${FTB_MAX_PAGES - 1} | ${false}  | ${false}
-      ${FTB_MAX_PAGES}     | ${true}   | ${true}
-    `(
-      'returns $expected when page=$page and isLoading=$isLoading',
-      ({ page, isLoading, expected }) => {
-        expect(shouldStopPagination(page, isLoading)).toBe(expected);
-      },
-    );
+      page                 | expected
+      ${FTB_MAX_PAGES}     | ${true}
+      ${FTB_MAX_PAGES - 1} | ${false}
+    `('returns $expected for page=$page', ({ page, expected }) => {
+      expect(shouldStopPagination(page)).toBe(expected);
+    });
   });
 
   describe('hasMorePages', () => {
@@ -143,7 +141,7 @@ describe('File tree browser utilities', () => {
       ${{ hasNextPage: false }} | ${false}
       ${undefined}              | ${false}
       ${null}                   | ${false}
-    `('returns $expected when pageInfo=$pageInfo', ({ pageInfo, expected }) => {
+    `('returns $expected for pageInfo=$pageInfo', ({ pageInfo, expected }) => {
       expect(hasMorePages({ pageInfo })).toBe(expected);
     });
   });

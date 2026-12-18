@@ -25,7 +25,7 @@ module Namespaces
       def can_delete_service_account?
         return false unless user_provisioned_resource
 
-        can?(current_user, :delete_service_account, user_provisioned_resource)
+        Ability.allowed?(current_user, :delete_service_account, user_provisioned_resource)
       end
 
       def user_provisioned_resource

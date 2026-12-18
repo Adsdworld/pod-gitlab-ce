@@ -17,7 +17,8 @@ module Repositories
     # * 13.6.0: 4636 commits
     # * 13.5.0: 5912 commits
     # * 13.4.0: 5541 commits
-    COMMITS_LIMIT = 15_000
+    # * 19.6.0: 17479 commits
+    COMMITS_LIMIT = 20_000
 
     # The `project` specifies the `Project` to generate the changelog section
     # for.

@@ -5,7 +5,7 @@ status: active
 action: visit_db_diagnostics_page
 identifiers:
 - user
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 milestone: '19.1'

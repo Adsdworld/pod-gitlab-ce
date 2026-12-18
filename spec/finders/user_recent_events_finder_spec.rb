@@ -28,8 +28,7 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
 
     context 'when profile is private' do
       it 'returns no event' do
-        allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(current_user, :read_user_profile, project_owner).and_return(false)
+        project_owner.update!(private_profile: true)
 
         expect(finder.execute).to be_empty
       end
@@ -63,13 +62,9 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
 
     context 'events from multiple users' do
       let_it_be_with_reload(:second_user) { create(:user) }
-      let_it_be(:private_project_second_user) { create(:project, :private, creator: second_user) }
-
-      let_it_be(:internal_project_second_user) { create(:project, :internal, creator: second_user) }
-      let_it_be(:public_project_second_user, freeze: false) { create(:project, :public, creator: second_user) }
-      let_it_be(:private_event_second_user)   { create(:event, project: private_project_second_user, author: second_user) }
-      let_it_be(:internal_event_second_user)  { create(:event, project: internal_project_second_user, author: second_user) }
-      let_it_be(:public_event_second_user)    { create(:event, project: public_project_second_user, author: second_user) }
+      let_it_be(:private_event_second_user)   { create(:event, project: private_project, author: second_user) }
+      let_it_be(:internal_event_second_user)  { create(:event, project: internal_project, author: second_user) }
+      let_it_be(:public_event_second_user)    { create(:event, project: public_project, author: second_user) }
 
       it 'includes events from all users', :aggregate_failures do
         events = described_class.new(current_user, [project_owner, second_user], nil, params).execute
@@ -83,19 +78,27 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
         using RSpec::Parameterized::TableSyntax
 
         let_it_be(:push_event1) { create(:push_event, project: public_project, author: project_owner) }
-        let_it_be(:push_event2) { create(:push_event, project: public_project_second_user, author: second_user) }
+        let_it_be(:push_event2) { create(:push_event, project: public_project, author: second_user) }
         let_it_be(:merge_event1) { create(:event, :merged, target_type: MergeRequest.to_s, project: public_project, author: project_owner) }
-        let_it_be(:merge_event2) { create(:event, :merged, target_type: MergeRequest.to_s, project: public_project_second_user, author: second_user) }
+        let_it_be(:merge_event2) { create(:event, :merged, target_type: MergeRequest.to_s, project: public_project, author: second_user) }
         let_it_be(:comment_event1) { create(:event, :commented, target_type: Note.to_s, project: public_project, author: project_owner) }
         let_it_be(:comment_event2) { create(:event, :commented, target_type: DiffNote.to_s, project: public_project, author: project_owner) }
-        let_it_be(:comment_event3) { create(:event, :commented, target_type: DiscussionNote.to_s, project: public_project_second_user, author: second_user) }
+        let_it_be(:comment_event3) { create(:event, :commented, target_type: DiscussionNote.to_s, project: public_project, author: second_user) }
         let_it_be(:issue_event1) { create(:event, :created, project: public_project, target: issue, author: project_owner) }
         let_it_be(:issue_event2) { create(:event, :updated, project: public_project, target: issue, author: project_owner) }
-        let_it_be(:issue_event3) { create(:event, :closed, project: public_project_second_user, target: issue, author: second_user) }
+        let_it_be(:issue_event3) { create(:event, :closed, project: public_project, target: issue, author: second_user) }
         let_it_be(:wiki_event1, freeze: false) { create(:wiki_page_event, project: public_project, author: project_owner) }
-        let_it_be(:wiki_event2, freeze: false) { create(:wiki_page_event, project: public_project_second_user, author: second_user) }
-        let_it_be(:design_event1) { create(:design_event, project: public_project, author: project_owner) }
-        let_it_be(:design_event2) { create(:design_updated_event, project: public_project_second_user, author: second_user) }
+        let_it_be_with_reload(:wiki_event2) do
+          create(:wiki_page_event, project: public_project, author: second_user, target: wiki_event1.target)
+        end
+
+        let_it_be(:design_event1) do
+          create(:design_event, project: public_project, author: project_owner, design: create(:design, issue: issue))
+        end
+
+        let_it_be(:design_event2) do
+          create(:design_updated_event, project: public_project, author: second_user, design: design_event1.target)
+        end
 
         where(:event_filter, :ordered_expected_events) do
           EventFilter.new(EventFilter::PUSH)     | lazy { [push_event1, push_event2] }
@@ -117,8 +120,7 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
       end
 
       it 'does not include events from users with private profile', :aggregate_failures do
-        allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(current_user, :read_user_profile, second_user).and_return(false)
+        second_user.update!(private_profile: true)
 
         events = described_class.new(current_user, [project_owner, second_user], nil, params).execute
 
@@ -155,7 +157,10 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
       let_it_be(:issue_event) { create(:event, :closed, project: public_project, target: issue, author: project_owner) }
       let_it_be(:comment_event) { create(:event, :commented, project: public_project, author: project_owner) }
       let_it_be(:wiki_event, freeze: false) { create(:wiki_page_event, project: public_project, author: project_owner) }
-      let_it_be(:design_event) { create(:design_event, project: public_project, author: project_owner) }
+      let_it_be(:design_event) do
+        create(:design_event, project: public_project, author: project_owner, design: create(:design, issue: issue))
+      end
+
       let_it_be(:team_event) { create(:event, :joined, project: public_project, author: project_owner) }
 
       it 'includes all events', :aggregate_failures do
@@ -240,8 +245,8 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
     describe 'issue activity events' do
       let(:issue) { create(:issue, project: public_project) }
       let(:note) { create(:note_on_issue, noteable: issue, project: public_project) }
-      let!(:event_a) { create(:event, :commented, target: note, author: project_owner) }
-      let!(:event_b) { create(:event, :closed, target: issue, author: project_owner) }
+      let!(:event_a) { create(:event, :commented, project: public_project, target: note, author: project_owner) }
+      let!(:event_b) { create(:event, :closed, project: public_project, target: issue, author: project_owner) }
 
       it 'includes all issue related events', :aggregate_failures do
         events = finder.execute
@@ -451,20 +456,12 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
       context 'with multiple users' do
         let_it_be(:second_user) { create(:user) }
 
-        let_it_be(:second_user_org_project) do
-          create(:project, :public, organization: organization, creator: second_user)
-        end
-
-        let_it_be(:second_user_other_org_project) do
-          create(:project, :public, organization: other_organization, creator: second_user)
-        end
-
         let_it_be(:second_user_org_event) do
-          create(:event, :created, project: second_user_org_project, author: second_user)
+          create(:event, :created, project: org_project, author: second_user)
         end
 
         let_it_be(:second_user_other_org_event) do
-          create(:event, :created, project: second_user_other_org_project, author: second_user)
+          create(:event, :created, project: other_org_project, author: second_user)
         end
 
         context 'when organization is provided' do
@@ -495,7 +492,7 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
           end
 
           let_it_be(:second_user_org_push_event) do
-            create(:push_event, project: second_user_org_project, author: second_user)
+            create(:push_event, project: org_project, author: second_user)
           end
 
           subject(:finder) do
@@ -514,6 +511,109 @@ RSpec.describe UserRecentEventsFinder, feature_category: :user_profile do
             expect(events).not_to include(other_org_push_event)
             expect(events).not_to include(org_event, second_user_org_event)
           end
+        end
+      end
+    end
+
+    describe 'personal agent contributions', feature_category: :permissions do
+      let_it_be(:agent) do
+        create(:user, :service_account).tap { |a| a.user_detail.update!(provisioned_by_user: project_owner) }
+      end
+
+      let_it_be(:other_agent) do
+        create(:user, :service_account).tap { |a| a.user_detail.update!(provisioned_by_user: current_user) }
+      end
+
+      let_it_be(:agent_event) { create(:event, :created, project: public_project, author: agent) }
+      let_it_be(:agent_push_event) { create(:push_event, project: public_project, author: agent) }
+      let_it_be(:other_agent_event) { create(:event, :created, project: public_project, author: other_agent) }
+
+      subject(:finder) do
+        described_class.new(current_user, project_owner, nil, params, include_agent_contributions: true)
+      end
+
+      context 'when the user includes their agents\' contributions' do
+        before do
+          project_owner.user_preference.update!(include_agent_contributions: true)
+        end
+
+        it 'returns the events of the user and their agents only, newest first' do
+          expect(finder.execute).to eq(
+            [agent_push_event, agent_event, public_event, internal_event, private_event]
+          )
+        end
+
+        it 'preloads the event associations' do
+          expect(finder.execute.first.association(:project)).to be_loaded
+        end
+
+        it 'applies the event filter to every author' do
+          finder = described_class.new(current_user, project_owner, EventFilter.new(EventFilter::PUSH), params,
+            include_agent_contributions: true)
+
+          expect(finder.execute).to contain_exactly(agent_push_event)
+        end
+
+        it 'excludes transferred events of every author' do
+          transferred_event = create(:event, :transferred, project: public_project, target: public_project,
+            target_type: 'Project', author: agent)
+          finder = described_class.new(current_user, project_owner, nil, params,
+            exclude_transferred_events: true, include_agent_contributions: true)
+
+          expect(finder.execute).not_to include(transferred_event)
+        end
+
+        context 'with a limit smaller than each author\'s events' do
+          let(:limit) { 1 }
+
+          it 'returns the newest event across all authors' do
+            expect(finder.execute).to eq([agent_push_event])
+          end
+        end
+
+        context 'with pagination params' do
+          let(:limit) { 2 }
+          let(:offset) { 1 }
+
+          it 'pages across all authors' do
+            expect(finder.execute).to eq([agent_event, public_event])
+          end
+        end
+
+        context 'when an organization is given' do
+          it 'returns only that organization\'s events of every author' do
+            organization = create(:organization)
+            org_project = create(:project, :public, organization: organization)
+            org_agent_event = create(:event, :created, project: org_project, author: agent)
+            finder = described_class.new(current_user, project_owner, nil, params.merge(organization: organization),
+              include_agent_contributions: true)
+
+            expect(finder.execute).to contain_exactly(org_agent_event)
+          end
+        end
+
+        context 'when the personal_agents feature flag is disabled' do
+          before do
+            stub_feature_flags(personal_agents: false)
+          end
+
+          it 'returns only the user\'s events' do
+            expect(finder.execute).to contain_exactly(private_event, internal_event, public_event)
+          end
+        end
+
+        context 'when the caller does not ask for agent contributions' do
+          it 'returns only the user\'s events' do
+            finder = described_class.new(current_user, project_owner, nil, params)
+
+            expect(finder.execute).to contain_exactly(private_event, internal_event, public_event)
+          end
+        end
+      end
+
+      context 'when the user does not include their agents\' contributions' do
+        it 'returns only the user\'s events' do
+          expect(finder.execute).to contain_exactly(private_event, internal_event, public_event)
         end
       end
     end

@@ -15,8 +15,9 @@ module Mcp
         STATES = %w[released upcoming all].freeze
         PARENT_PARAMS = %i[url project_id].freeze
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :repository,
+          human_description: 'List releases in a GitLab project.',
           description: 'List releases in a GitLab project, most recently released first. Identify the ' \
             'project with exactly one of url or project_id. Returns release metadata and asset links, ' \
             'not release assets themselves. Releases scheduled for a future date are omitted ' \
@@ -59,6 +60,13 @@ module Mcp
             }
           }
         }
+
+        def governed_containers(arguments)
+          tool_governed_containers(arguments) do |args|
+            @arguments = args || {}
+            [project]
+          end
+        end
 
         protected
 

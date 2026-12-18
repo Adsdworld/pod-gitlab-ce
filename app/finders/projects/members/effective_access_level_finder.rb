@@ -51,12 +51,11 @@ module Projects
 
       # @return [Array<[user_id, access_level]>]
       def user_ids_and_access_levels_from_all_memberships
-        strong_memoize(:user_ids_and_access_levels_from_all_memberships) do
-          all_possible_avenues_of_membership.flat_map do |members|
-            apply_scopes(members).pluck(*USER_ID_AND_ACCESS_LEVEL) # rubocop: disable CodeReuse/ActiveRecord
-          end
+        all_possible_avenues_of_membership.flat_map do |members|
+          apply_scopes(members).pluck(*USER_ID_AND_ACCESS_LEVEL) # rubocop: disable CodeReuse/ActiveRecord
         end
       end
+      strong_memoize_attr :user_ids_and_access_levels_from_all_memberships
 
       def authorizable_project_members
         project.members.authorizable

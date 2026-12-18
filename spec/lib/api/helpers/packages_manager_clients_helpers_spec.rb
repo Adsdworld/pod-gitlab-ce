@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::Helpers::PackagesManagerClientsHelpers do
+RSpec.describe API::Helpers::PackagesManagerClientsHelpers, feature_category: :package_registry do
   include HttpBasicAuthHelpers
 
   let_it_be(:personal_access_token) { create(:personal_access_token) }

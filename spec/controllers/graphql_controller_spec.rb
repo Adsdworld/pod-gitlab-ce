@@ -23,6 +23,7 @@ RSpec.describe GraphqlController, feature_category: :api do
         Gitlab::Graphql::Variables::Invalid.new('invalid')                                                 | :unprocessable_entity
         ActionController::InvalidAuthenticityToken.new('invalid')                                          | :unprocessable_entity
         RateLimitedService::RateLimitedError.new(key: :foo, rate_limiter: Gitlab::ApplicationRateLimiter)  | :too_many_requests
+        ClickHouse::QueryLimiting::UserBudget::ExceededError.new(key: :click_house_read_rows_by_user)      | :too_many_requests
       end
       # rubocop:enable Layout/LineLength
 
@@ -46,6 +47,15 @@ RSpec.describe GraphqlController, feature_category: :api do
         expect(Gitlab::ApplicationRateLimiter).to receive(:log_request).with(anything, :foo_request_limit, anything)
 
         post :execute
+      end
+
+      it 'sets Retry-After for a spent ClickHouse budget' do
+        allow(controller).to receive(:execute)
+          .and_raise(ClickHouse::QueryLimiting::UserBudget::ExceededError.new(key: :click_house_read_rows_by_user))
+
+        post :execute
+
+        expect(response.headers['Retry-After']).to eq('180')
       end
     end
 
@@ -106,6 +116,43 @@ RSpec.describe GraphqlController, feature_category: :api do
       )
       expect(response).to have_gitlab_http_status(:service_unavailable)
       expect(response.headers['Retry-After']).to be(50)
+    end
+
+    context 'with a subclass of a mapped error' do
+      it 'returns 503 with a generic message for ActiveRecord::ConnectionFailed', :aggregate_failures do
+        allow(controller).to receive(:execute).and_raise(ActiveRecord::ConnectionFailed, message)
+
+        post :execute
+
+        expect(response).to have_gitlab_http_status(:service_unavailable)
+        expect(json_response).to include(
+          'errors' => include(
+            a_hash_including('message' => 'Database connection failed. Please retry the request.')
+          )
+        )
+        expect(response.body).not_to include(message)
+      end
+
+      it 'uses the status and tracking of the closest mapped ancestor', :aggregate_failures do
+        argument_error_subclass = Class.new(Gitlab::Graphql::Errors::ArgumentError)
+        allow(controller).to receive(:execute).and_raise(argument_error_subclass, message)
+
+        expect(controller).not_to receive(:log_exception)
+
+        post :execute
+
+        expect(response).to have_gitlab_http_status(:unprocessable_entity)
+        expect(json_response).to include('errors' => include(a_hash_including('message' => message)))
+      end
+
+      it 'returns 500 for an error with no mapped ancestor other than StandardError', :aggregate_failures do
+        allow(controller).to receive(:execute).and_raise(Class.new(StandardError), message)
+
+        post :execute
+
+        expect(response).to have_gitlab_http_status(:internal_server_error)
+        expect(json_response).to include('errors' => include(a_hash_including('message' => /Internal server error/)))
+      end
     end
 
     it 'handles Issuables::GroupMembersFilterable::TooManyGroupMembersError' do
@@ -232,18 +279,6 @@ RSpec.describe GraphqlController, feature_category: :api do
           post :execute, params: { _json: [{ query: query, operationName: 'getProjects' }] }
 
           expect(caller_id_context).to eq('GraphqlController#execute')
-        end
-
-        context 'when graphql_caller_id_with_operation_name feature flag is disabled' do
-          before do
-            stub_feature_flags(graphql_caller_id_with_operation_name: false)
-          end
-
-          it 'keeps the base caller_id even for a known operation' do
-            post :execute, params: { query: query, operationName: 'getProjects' }
-
-            expect(caller_id_context).to eq('GraphqlController#execute')
-          end
         end
       end
 
@@ -1181,6 +1216,7 @@ RSpec.describe GraphqlController, feature_category: :api do
           used_deprecated_fields: [],
           used_fields: ['Project.id', 'Project.name', 'Query.project'],
           variables: '{}',
+          Gitlab::Graphql::QueryAnalyzers::AST::LoggerAnalyzer::ROOT_FIELD_FEATURE_CATEGORIES_FIELD => nil,
           Labkit::Fields::GRAPHQL_CONNECTION_NODES => 0
         },
         {
@@ -1192,6 +1228,7 @@ RSpec.describe GraphqlController, feature_category: :api do
           used_deprecated_fields: [],
           used_fields: ['Project.id', 'Query.project'],
           variables: '{}',
+          Gitlab::Graphql::QueryAnalyzers::AST::LoggerAnalyzer::ROOT_FIELD_FEATURE_CATEGORIES_FIELD => nil,
           Labkit::Fields::GRAPHQL_CONNECTION_NODES => 0
         }
       ]

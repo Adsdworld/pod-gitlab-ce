@@ -111,7 +111,7 @@ class CreatePipelineWorker # rubocop:disable Scalability/IdempotentWorker
       .execute(source, **execute_options)
 
     if response.error?
-      raise_transient_gitaly_read_error!(response, project, **creation_params)
+      raise_transient_gitaly_read_error!(response, **creation_params)
       fail_ref_request(creation_params[:pipeline_creation_request], response.message)
     end
 
@@ -161,9 +161,9 @@ class CreatePipelineWorker # rubocop:disable Scalability/IdempotentWorker
     creation_params.except(:push_options, :pipeline_creation_request)
   end
 
-  def raise_transient_gitaly_read_error!(response, project, **creation_params)
+  def raise_transient_gitaly_read_error!(response, **creation_params)
     raise_on_reference_not_found!(response, **creation_params)
-    raise_on_commit_not_found!(response, project)
+    raise_on_commit_not_found!(response)
   end
 
   # Ci::CreatePipelineService leaves ref requests to this worker, so a job that is retried keeps its
@@ -181,8 +181,7 @@ class CreatePipelineWorker # rubocop:disable Scalability/IdempotentWorker
     raise TransientGitalyReadError, Gitlab::Ci::Pipeline::Chain::Validate::Repository::REFERENCE_NOT_FOUND_MESSAGE
   end
 
-  def raise_on_commit_not_found!(response, project)
-    return unless Feature.enabled?(:ci_create_pipeline_worker_retry_on_commit_not_found, project)
+  def raise_on_commit_not_found!(response)
     return unless response.message == Gitlab::Ci::Pipeline::Chain::Validate::Repository::COMMIT_NOT_FOUND_MESSAGE
 
     raise TransientGitalyReadError, Gitlab::Ci::Pipeline::Chain::Validate::Repository::COMMIT_NOT_FOUND_MESSAGE

@@ -5,10 +5,10 @@ info: To determine the technical writer assigned to the Stage/Group associated w
 title: Custom queries in the VS Code extension
 ---
 
-The GitLab for VS Code extension adds a **GitLab** ({{< icon name="tanuki" >}}) panel to VS Code
+The GitLab for VS Code extension adds a {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}) panel to VS Code
 that you can use to [work with your projects](projects.md).
 
-By default, the **Issues and merge requests** section of the panel displays the results of these
+By default, the {{< external-ui text="Issues and Merge Requests" >}} section of the panel displays the results of these
 search queries:
 
 - Issues assigned to me
@@ -21,15 +21,15 @@ Use custom queries to customize this section and display information that matter
 
 ## Create a custom query
 
-Custom queries override the default queries shown in the **GitLab** ({{< icon name="tanuki" >}})
-panel under **Issues and merge requests**.
+Custom queries override the default queries shown in the {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}})
+panel under {{< external-ui text="Issues and Merge Requests" >}}.
 
 To use custom queries for the panel:
 
-1. In VS Code, open the **Settings** editor:
+1. In VS Code, open the {{< external-ui text="Settings" >}} editor:
    - For macOS, press <kbd>Command</kbd>+<kbd>,</kbd>.
    - For Windows or Linux, press <kbd>Control</kbd>+<kbd>,</kbd>.
-1. In the upper-right corner, select **Open Settings (JSON)** to edit your `settings.json` file.
+1. In the upper-right corner, select {{< external-ui text="Open Settings (JSON)" >}} to edit your `settings.json` file.
 1. In the file, define `gitlab.customQueries`, like in this example. Each query should be an entry
    in the `gitlab.customQueries` JSON array:
 
@@ -58,7 +58,7 @@ These parameters apply to all query types:
 
 | Parameter    | Required    | Default           | Definition |
 |--------------|-------------|-------------------|------------|
-| `name`       | {{< yes >}} | None              | Specifies the label to display in the **GitLab** panel. |
+| `name`       | {{< yes >}} | None              | Specifies the label to display in the {{< external-ui text="GitLab" >}} panel. |
 | `noItemText` | {{< no >}}  | `No items found.` | Specifies the text to display if the query returns zero items. |
 | `type`       | {{< no >}}  | `merge_requests`  | Specifies the item types to return. Possible values: `issues`, `merge_requests`, `epics`, `snippets`, `vulnerabilities`. Snippets [do not support](../../api/project_snippets.md) any other filters. Epics are available only on GitLab Premium and Ultimate. |
 

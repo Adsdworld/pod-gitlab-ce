@@ -51,6 +51,28 @@ RSpec.shared_examples 'routable resource' do
 
       described_class.find_by_full_path(record.full_path)
     end
+
+    context 'when reusing the found route' do
+      def route_queries_for(found)
+        ActiveRecord::QueryRecorder.new { found.full_path }.count
+      end
+
+      it 'does not reload the route of the found record' do
+        found = described_class.find_by_full_path(record.full_path)
+
+        expect(route_queries_for(found)).to eq(0)
+        expect(found.full_path).to eq(record.full_path)
+      end
+
+      it 'loads the canonical route when found through a redirect route' do
+        redirect_route = create(:redirect_route, source: record)
+
+        found = described_class.find_by_full_path(redirect_route.path, follow_redirects: true)
+
+        expect(found).to eq(record)
+        expect(found.full_path).to eq(record.full_path)
+      end
+    end
   end
 
   it_behaves_like '.find_by_full_path', :aggregate_failures

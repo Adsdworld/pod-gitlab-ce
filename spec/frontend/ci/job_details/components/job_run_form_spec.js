@@ -14,6 +14,7 @@ import retryJobMutation from '~/ci/job_details/graphql/mutations/job_retry_with_
 import { confirmAction } from '~/lib/utils/confirm_via_gl_modal/confirm_via_gl_modal';
 import JobVariablesForm from '~/ci/job_details/components/job_variables_form.vue';
 import PipelineInputsForm from '~/ci/common/pipeline_inputs/pipeline_inputs_form.vue';
+import PipelineInputsTable from '~/ci/common/pipeline_inputs/pipeline_inputs_table/pipeline_inputs_table.vue';
 import getJobInputsQuery from '~/ci/job_details/graphql/queries/get_job_inputs.query.graphql';
 
 import {
@@ -59,7 +60,12 @@ describe('Job Run Form', () => {
     getJobInputsQueryHandler,
   };
 
-  const createComponent = ({ props = {}, provide = {}, handlers = defaultHandlers } = {}) => {
+  const createComponent = ({
+    props = {},
+    provide = {},
+    handlers = defaultHandlers,
+    stubs = {},
+  } = {}) => {
     requestHandlers = handlers;
 
     mockApollo = createMockApollo([
@@ -81,6 +87,7 @@ describe('Job Run Form', () => {
         ...defaultProvide,
         ...provide,
       },
+      stubs,
       ...options,
     });
   };
@@ -168,17 +175,22 @@ describe('Job Run Form', () => {
       });
     });
 
-    it('passes inputs in correct format when updated', async () => {
+    describe('when the inputs are updated', () => {
       const updatedInputs = [{ name: 'environment', value: 'production' }];
 
-      findInputsForm().vm.$emit('update-inputs', updatedInputs);
-      findRunBtn().vm.$emit('click');
-      await waitForPromises();
+      beforeEach(() => {
+        findInputsForm().vm.$emit('update-inputs', updatedInputs);
+      });
 
-      expect(requestHandlers.playJobMutationHandler).toHaveBeenCalledWith({
-        id: convertToGraphQLId(TYPENAME_CI_BUILD, mockId),
-        variables: [],
-        inputs: updatedInputs,
+      it('passes inputs in correct format', async () => {
+        findRunBtn().vm.$emit('click');
+        await waitForPromises();
+
+        expect(requestHandlers.playJobMutationHandler).toHaveBeenCalledWith({
+          id: convertToGraphQLId(TYPENAME_CI_BUILD, mockId),
+          variables: [],
+          inputs: updatedInputs,
+        });
       });
     });
 
@@ -206,6 +218,49 @@ describe('Job Run Form', () => {
 
       expect(createAlert).toHaveBeenCalledWith({
         message: JOB_GRAPHQL_ERRORS.jobMutationErrorText,
+      });
+    });
+  });
+
+  describe('when restoring a previous input to its default', () => {
+    beforeEach(async () => {
+      const { project } = mockJobInputsQueryHandler.data;
+      const queryHandler = jest.fn().mockResolvedValue({
+        data: {
+          project: {
+            ...project,
+            job: {
+              ...project.job,
+              inputs: [
+                { name: 'environment', value: 'production' },
+                { name: 'removed_input', value: 'legacy' },
+              ],
+            },
+          },
+        },
+      });
+      createComponent({
+        props: { isRetryable: true },
+        handlers: { ...defaultHandlers, getJobInputsQueryHandler: queryHandler },
+        stubs: { PipelineInputsForm: false },
+      });
+      await waitForPromises();
+    });
+
+    it('submits the explicit reset and omits orphaned inputs', async () => {
+      const table = wrapper.findComponent(PipelineInputsTable);
+      const inputs = table.props('inputs');
+      const input = inputs.find(({ name }) => name === 'environment');
+      expect(inputs).toContainEqual(expect.objectContaining({ name: 'removed_input' }));
+      expect(input.value).toBe('production');
+      table.vm.$emit('update', { ...input, value: 'staging' });
+      findRunBtn().vm.$emit('click');
+      await waitForPromises();
+
+      expect(requestHandlers.retryJobMutationHandler).toHaveBeenCalledWith({
+        id: convertToGraphQLId(TYPENAME_CI_BUILD, mockId),
+        variables: [],
+        inputs: [{ name: 'environment', value: 'staging' }],
       });
     });
   });
@@ -246,17 +301,22 @@ describe('Job Run Form', () => {
       ]);
     });
 
-    it('passes inputs in correct format when updated', async () => {
+    describe('when the inputs are updated', () => {
       const updatedInputs = [{ name: 'environment', value: 'production' }];
 
-      findInputsForm().vm.$emit('update-inputs', updatedInputs);
-      findRunBtn().vm.$emit('click');
-      await waitForPromises();
+      beforeEach(() => {
+        findInputsForm().vm.$emit('update-inputs', updatedInputs);
+      });
 
-      expect(requestHandlers.retryJobMutationHandler).toHaveBeenCalledWith({
-        id: convertToGraphQLId(TYPENAME_CI_BUILD, mockId),
-        variables: [],
-        inputs: updatedInputs,
+      it('passes inputs in correct format', async () => {
+        findRunBtn().vm.$emit('click');
+        await waitForPromises();
+
+        expect(requestHandlers.retryJobMutationHandler).toHaveBeenCalledWith({
+          id: convertToGraphQLId(TYPENAME_CI_BUILD, mockId),
+          variables: [],
+          inputs: updatedInputs,
+        });
       });
     });
 

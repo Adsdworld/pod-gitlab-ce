@@ -16,9 +16,7 @@ module QA
       end
 
       def errors
-        unless pathname.readable?
-          return ["Missing view partial `#{pathname}`!"]
-        end
+        return ["Missing view partial `#{pathname}`!"] unless pathname.readable?
 
         ##
         # Reduce required elements by streaming view and making assertions on

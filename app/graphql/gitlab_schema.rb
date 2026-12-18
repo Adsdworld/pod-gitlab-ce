@@ -58,7 +58,7 @@ class GitlabSchema < GraphQL::Schema
         end
       end
 
-      super(queries, **kwargs)
+      super
     end
 
     # Called when a query gives one response key two different types, which the
@@ -89,7 +89,7 @@ class GitlabSchema < GraphQL::Schema
       type_name = Gitlab::GlobalId::Deprecations.apply_to_graphql_name(type_name)
       type_name = Gitlab::Graphql::TypeNameDeprecations.apply_to_graphql_name(type_name)
 
-      super(type_name, *other_args)
+      super
     end
 
     def id_from_object(object, _type = nil, _ctx = nil)
@@ -200,7 +200,8 @@ class GitlabSchema < GraphQL::Schema
     end
 
     def unauthorized_field(error)
-      return error.field.if_unauthorized if error.field.respond_to?(:if_unauthorized) && error.field.if_unauthorized
+      field = error.field
+      return field.if_unauthorized if field.respond_to?(:if_unauthorized) && !field.if_unauthorized.nil?
 
       super
     end
@@ -237,7 +238,7 @@ class GitlabSchema < GraphQL::Schema
     type_name = Gitlab::GlobalId::Deprecations.apply_to_graphql_name(type_name)
     type_name = Gitlab::Graphql::TypeNameDeprecations.apply_to_graphql_name(type_name)
 
-    super(type_name)
+    super
   end
 end
 

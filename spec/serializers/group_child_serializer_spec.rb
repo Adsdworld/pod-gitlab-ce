@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GroupChildSerializer do
+RSpec.describe GroupChildSerializer, feature_category: :groups_and_projects do
   let(:request) { double('request') }
   let(:response) { double('response') }
   let(:user) { build_stubbed(:user) }
@@ -108,6 +108,46 @@ RSpec.describe GroupChildSerializer do
           expect(json).to be_kind_of(Array)
           expect(json.size).to eq(1)
         end
+      end
+    end
+
+    context 'when preloading group policies' do
+      let_it_be(:parent_group) { create(:group) }
+      let_it_be(:subgroups) { create_list(:group, 2, parent: parent_group) }
+      let_it_be(:project) { create(:project, namespace: parent_group) }
+
+      let(:children) { [*subgroups, project] }
+
+      it 'preloads the groups of a collection' do
+        expect(Ability).to receive(:preload_for_batch_checks).with(user, match_array(subgroups)).and_call_original
+
+        serializer.represent(children)
+      end
+
+      it 'preloads the groups of a hierarchy' do
+        expect(Ability).to receive(:preload_for_batch_checks).with(user, match_array(subgroups)).and_call_original
+
+        described_class.new(current_user: user).expand_hierarchy(parent_group).represent(children)
+      end
+
+      it 'does not preload a single group' do
+        expect(Ability).not_to receive(:preload_for_batch_checks)
+
+        serializer.represent(subgroups.first)
+      end
+
+      it 'preloads only the paginated page' do
+        allow(request).to receive_messages(
+          query_parameters: { per_page: 1 },
+          url: "#{Gitlab.config.gitlab.url}/children.json"
+        )
+        allow(response).to receive(:headers).and_return({})
+
+        expect(Ability).to receive(:preload_for_batch_checks).with(user, [subgroups.first]).and_call_original
+
+        json = serializer.with_pagination(request, response).represent(Group.id_in(subgroups).order(:id))
+
+        expect(json.size).to eq(1)
       end
     end
 

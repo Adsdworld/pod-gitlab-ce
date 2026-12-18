@@ -18,6 +18,38 @@ RSpec.describe CloudConnector::ServiceAccessToken, feature_category: :system_acc
     end
   end
 
+  describe '.active_token_present?', :freeze_time do
+    before do
+      described_class.delete_all
+    end
+
+    context 'when the instance holds an unexpired token' do
+      before do
+        create(:service_access_token, :active)
+      end
+
+      it 'returns true' do
+        expect(described_class.active_token_present?).to be true
+      end
+    end
+
+    context 'when the only token has expired' do
+      before do
+        create(:service_access_token, :expired)
+      end
+
+      it 'returns false' do
+        expect(described_class.active_token_present?).to be false
+      end
+    end
+
+    context 'when the instance holds no token' do
+      it 'returns false' do
+        expect(described_class.active_token_present?).to be false
+      end
+    end
+  end
+
   describe '#token' do
     subject(:service_access_token) { described_class.new }
 

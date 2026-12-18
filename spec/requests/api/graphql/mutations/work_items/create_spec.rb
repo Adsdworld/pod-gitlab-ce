@@ -182,7 +182,7 @@ RSpec.describe 'Create a work item', feature_category: :team_planning do
             post_graphql_mutation(mutation, current_user: current_user)
 
             expect(mutation_response['errors'])
-              .to contain_exactly(/cannot be added: it's not allowed to add this type of parent item/)
+              .to contain_exactly(/cannot be added: Task items cannot have Task items as children/)
             expect(mutation_response['workItem']).to be_nil
           end
         end
@@ -799,6 +799,48 @@ RSpec.describe 'Create a work item', feature_category: :team_planning do
           'type' => 'DESCRIPTION'
         )
       end
+    end
+  end
+
+  context 'with escalation status widget input' do
+    let(:mutation) { graphql_mutation(:workItemCreate, input.merge('namespacePath' => project.full_path), fields) }
+    let(:input) do
+      {
+        'title' => 'new incident',
+        'workItemTypeId' => build(:work_item_system_defined_type, :incident).to_gid.to_s,
+        'escalationStatusWidget' => { 'escalationStatus' => 'ACKNOWLEDGED' }
+      }
+    end
+
+    let(:fields) do
+      <<~FIELDS
+        workItem {
+          widgets {
+            type
+            ... on WorkItemWidgetEscalationStatus {
+              escalationStatus
+            }
+          }
+        }
+        errors
+      FIELDS
+    end
+
+    it 'creates the work item with the escalation status' do
+      expect { post_graphql_mutation(mutation, current_user: current_user) }
+        .to change { WorkItem.count }.by(1)
+
+      expect(response).to have_gitlab_http_status(:success)
+      expect(WorkItem.last.escalation_status.status_name).to eq(:acknowledged)
+      expect(mutation_response['workItem']['widgets'])
+        .to include({ 'type' => 'ESCALATION_STATUS', 'escalationStatus' => 'ACKNOWLEDGED' })
+    end
+
+    context 'when the work item type does not support the escalation status widget' do
+      let(:input) { super().merge('workItemTypeId' => build(:work_item_system_defined_type, :issue).to_gid.to_s) }
+
+      it_behaves_like 'a mutation that returns top-level errors',
+        errors: ["Following widget keys are not supported by Issue type: [:escalation_status_widget]"]
     end
   end
 

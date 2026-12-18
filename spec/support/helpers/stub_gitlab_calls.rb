@@ -36,9 +36,7 @@ module StubGitlabCalls
       .and_return(blob)
 
     # Ensure we don't hit auto-devops when config not found in repository
-    unless ci_yaml_content
-      allow_any_instance_of(Project).to receive(:auto_devops_enabled?).and_return(false)
-    end
+    allow_any_instance_of(Project).to receive(:auto_devops_enabled?).and_return(false) unless ci_yaml_content
 
     # Stub the first call to `include:[local: .gitlab-ci.yml]` when
     # evaluating the CI root config content.
@@ -68,23 +66,23 @@ module StubGitlabCalls
       .to receive(:repository_tags).with(repository)
       .and_return({ 'tags' => tags })
 
-    if with_manifest
-      tags.each do |tag|
-        allow_any_instance_of(ContainerRegistry::Client)
-          .to receive(:repository_tag_digest)
-          .with(repository, tag)
-          .and_return('sha256:4c8e63ca4cb663ce6c688cb06f1c3' \
-                      '72b088dac5b6d7ad7d49cd620d85cf72a15')
-      end
+    return unless with_manifest
 
+    tags.each do |tag|
       allow_any_instance_of(ContainerRegistry::Client)
-        .to receive(:repository_manifest).with(repository, anything)
-        .and_return(stub_container_registry_tag_manifest_content)
-
-      allow_any_instance_of(ContainerRegistry::Client)
-        .to receive(:blob).with(repository, anything, 'application/octet-stream')
-        .and_return(stub_container_registry_blob_content)
+        .to receive(:repository_tag_digest)
+        .with(repository, tag)
+        .and_return('sha256:4c8e63ca4cb663ce6c688cb06f1c3' \
+                    '72b088dac5b6d7ad7d49cd620d85cf72a15')
     end
+
+    allow_any_instance_of(ContainerRegistry::Client)
+      .to receive(:repository_manifest).with(repository, anything)
+      .and_return(stub_container_registry_tag_manifest_content)
+
+    allow_any_instance_of(ContainerRegistry::Client)
+      .to receive(:blob).with(repository, anything, 'application/octet-stream')
+      .and_return(stub_container_registry_blob_content)
   end
 
   def stub_container_registry_info(info: {})

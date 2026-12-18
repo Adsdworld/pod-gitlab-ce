@@ -53,9 +53,9 @@ export const getSnippetMixin = {
       default: '',
     },
   },
+  // Each component declares its own `snippet` default. Vue 3 does not deep-merge data.
   data() {
     return {
-      snippet: {},
       newSnippet: !this.snippetGid,
       snippetLoadError: false,
     };

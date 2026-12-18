@@ -31,6 +31,19 @@ Prerequisites:
 
 - You use PostgreSQL 12 or later,
   which includes the [`pg_basebackup` tool](https://www.postgresql.org/docs/16/app-pgbasebackup.html).
+- The secondary site runs the same PostgreSQL major version as the primary site.
+  A fresh install initializes PostgreSQL with the default version of its Linux package release,
+  unless `postgresql['version']` is set before the first reconfigure. If you install the package
+  with `EXTERNAL_URL`, the first reconfigure runs during the installation. To pin the version on a
+  new secondary site, create `/etc/gitlab/gitlab.rb` with `external_url` and `postgresql['version']`
+  before you install the package. For the default version of each release, see
+  [PostgreSQL versions shipped with the Linux package](../../package_information/postgresql_versions.md).
+  Keep the setting until you upgrade PostgreSQL. `gitlab-ctl pg-upgrade` skips nodes where it is set,
+  so you must remove it before the upgrade. For Docker, add `postgresql['version']` to `GITLAB_OMNIBUS_CONFIG`
+  before the container first starts.
+  For more information, see [pin the packaged PostgreSQL version](https://docs.gitlab.com/omnibus/settings/database/#pin-the-packaged-postgresql-version-fresh-installs-only).
+  If the secondary site already runs a newer version, see
+  [secondary site runs a newer PostgreSQL version than the primary site](../replication/troubleshooting/postgresql_replication.md#secondary-site-runs-a-newer-postgresql-version-than-the-primary-site).
 
 ### Configure the primary site
 
@@ -39,7 +52,10 @@ Prerequisites:
 >
 > Either apply the settings mentioned below directly to the GitLab container's `/etc/gitlab/gitlab.rb` file, or add them to the `GITLAB_OMNIBUS_CONFIG` environment variable in its [Docker Compose](../../../install/docker/installation.md#install-gitlab-by-using-docker-compose) file.
 >
-> When using [Docker Compose](../../../install/docker/installation.md#install-gitlab-by-using-docker-compose), use `docker-compose -f <docker-compose-file-name>.yml up` instead of `gitlab-ctl reconfigure` to apply configuration changes.
+> If you add the settings to `GITLAB_OMNIBUS_CONFIG`, use `docker compose -f <docker-compose-file-name>.yml up -d` instead of `gitlab-ctl reconfigure` to apply configuration changes.
+> Docker Compose recreates the container when the file changes, and GitLab reconfigures itself when the container starts.
+> If you edit `/etc/gitlab/gitlab.rb` instead, apply the changes with
+> `docker exec -it <container_name> gitlab-ctl reconfigure`.
 
 1. SSH into your GitLab primary site and sign in as root:
 
@@ -226,7 +242,7 @@ Prerequisites:
 
    The PostgreSQL server is set up to accept remote connections.
 
-1. Run `netstat -plnt | grep 5432` to ensure that PostgreSQL is listening on port
+1. Run `ss -plnt | grep 5432` to ensure that PostgreSQL is listening on port
    `5432` to the primary site private address.
 1. A certificate was automatically generated when GitLab was reconfigured. The certificate
    is used automatically to protect your PostgreSQL traffic from
@@ -447,7 +463,10 @@ To replicate the database:
       --sslmode=verify-ca
    ```
 
-   When prompted, enter the plaintext password you set up for the `gitlab_replicator`.
+   When prompted:
+
+   1. To confirm that you want to replace the secondary site database, enter `replicate`.
+   1. Enter the plaintext password you set up for the `gitlab_replicator` user.
 
 The replication process is complete.
 
@@ -518,6 +537,10 @@ You must manually replicate the secret file across all of your secondary sites, 
    ```
 
 ### Manually replicate the primary site SSH host keys
+
+{{< tabs >}}
+
+{{< tab title="Linux package" >}}
 
 1. SSH into each node on your secondary site and sign in as root:
 
@@ -590,15 +613,84 @@ You must manually replicate the secret file across all of your secondary sites, 
 1. For each secondary site node, restart `sshd`:
 
    ```shell
-   # Debian or Ubuntu installations
-   sudo service ssh reload
+   # Debian or Ubuntu
+   sudo systemctl reload ssh
 
-   # CentOS installations
-   sudo service sshd reload
+   # AlmaLinux, RHEL, Oracle Linux, Amazon Linux 2023, or SUSE
+   sudo systemctl reload sshd
    ```
 
 1. To verify SSH is still functional, from a new terminal, SSH into your GitLab secondary server.
    If you can't connect, make sure you have the correct permissions.
+
+{{< /tab >}}
+
+{{< tab title="Docker" >}}
+
+In Docker installations, `sshd` reads the host keys from `/etc/gitlab`, the configuration volume.
+The `/etc/ssh/ssh_host_*` files in the container are links to those keys,
+and the container recreates the links each time it starts.
+To copy the host keys to `/etc/gitlab` on the secondary site:
+
+1. On the primary site's Docker host, export the host keys.
+   The archive contains private keys, so create it with permissions that only you can read:
+
+   ```shell
+   (umask 077; docker exec <primary_container_name> sh -c 'cd /etc/gitlab && tar -czf - ssh_host_*_key*' > ~/geo-host-key.tar.gz)
+   ```
+
+1. On the secondary site's Docker host, copy `geo-host-key.tar.gz` from the primary site's Docker host:
+
+   ```shell
+   scp -P <primary_docker_host_ssh_port> <user>@<primary_docker_host>:geo-host-key.tar.gz .
+   ```
+
+1. On the secondary site's Docker host, back up the existing host keys:
+
+   ```shell
+   docker exec <secondary_container_name> sh -c 'mkdir -p /etc/gitlab/ssh-host-keys-backup && cp -a /etc/gitlab/ssh_host_*_key* /etc/gitlab/ssh-host-keys-backup/'
+   ```
+
+1. Import the primary site's host keys, and set the file permissions:
+
+   ```shell
+   docker exec -i <secondary_container_name> tar -C /etc/gitlab -xzf - < geo-host-key.tar.gz
+   docker exec <secondary_container_name> sh -c 'chown root:root /etc/gitlab/ssh_host_*_key* && chmod 0600 /etc/gitlab/ssh_host_*_key'
+   ```
+
+1. To verify the key fingerprints match, run this command for both the primary
+   and secondary containers:
+
+   ```shell
+   docker exec <container_name> sh -c 'for file in /etc/gitlab/ssh_host_*_key; do ssh-keygen -lf $file; done'
+   ```
+
+   The output should be identical for both containers.
+
+1. Restart the secondary container:
+
+   ```shell
+   docker restart <secondary_container_name>
+   ```
+
+1. To verify the secondary site serves the primary site's host keys, run this command for both sites.
+   Use the SSH port that each container publishes, from a computer that can reach both sites:
+
+   ```shell
+   ssh-keyscan -p <ssh_port> <site_fqdn> | ssh-keygen -lf -
+   ```
+
+   The fingerprints should be identical for both sites.
+
+1. Delete `geo-host-key.tar.gz` from both Docker hosts:
+
+   ```shell
+   rm geo-host-key.tar.gz
+   ```
+
+{{< /tab >}}
+
+{{< /tabs >}}
 
 ### Add the secondary site
 

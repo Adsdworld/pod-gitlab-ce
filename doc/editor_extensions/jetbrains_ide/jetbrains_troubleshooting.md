@@ -20,12 +20,12 @@ To troubleshoot GitLab Duo errors in your IDE:
    are on.
 1. Ensure that [Admin mode is disabled](../../administration/settings/sign_in_restrictions.md#turn-off-admin-mode-for-your-session).
 1. Review diagnostics output:
-   - In your JetBrains IDE, go to **Tools** > **GitLab** > **Diagnostics** and review the output for
+   - In your JetBrains IDE, go to {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab" >}} > {{< external-ui text="Diagnostics" >}} and review the output for
      any failed checks.
 1. If the diagnostics indicate that the feature is not enabled:
-   1. In your JetBrains IDE, go to **Settings** > **Tools** > **GitLab Duo**.
+   1. In your JetBrains IDE, go to {{< external-ui text="Settings" >}} > {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab Duo" >}}.
    1. Find and select the checkbox to enable the missing feature.
-   1. Select **OK** or **Save**.
+   1. Select {{< external-ui text="OK" >}} or {{< external-ui text="Save" >}}.
    1. Restart your IDE, if prompted.
 1. If the diagnostics indicate that Agentic Chat is not supported for the current project,
    [set a default GitLab Duo namespace](../../user/profile/preferences.md#namespace-resolution-in-your-local-environment).
@@ -95,10 +95,10 @@ fi
 
 To enable debug logs in JetBrains:
 
-1. In the top bar, go to **Help** > **Diagnostic Tools** > **Debug Log Settings**, or
-   search for the action by going to **Help** > **Find Action** > **Debug log settings**.
+1. In the top bar, go to {{< external-ui text="Help" >}} > {{< external-ui text="Diagnostic Tools" >}} > {{< external-ui text="Debug Log Settings" >}}.
+   Or, to search for the action, select {{< external-ui text="Help" >}} > {{< external-ui text="Find Action" >}} > {{< external-ui text="Debug log settings" >}}.
 1. Add this line: `com.gitlab.plugin`
-1. Select **OK** or **Save**.
+1. Select {{< external-ui text="OK" >}} or {{< external-ui text="Save" >}}.
 
 After you reproduce the problem, [collect the logs](#get-debug-logs).
 
@@ -113,12 +113,12 @@ You can also [enable proxy authentication](../language_server/_index.md#enable-p
 
 To enable GitLab Language Server debug logs:
 
-1. In your IDE, in the top bar, select your IDE name, then select **Settings**.
-1. In the left sidebar, select **Tools** > **GitLab Duo**.
-1. Select **GitLab Language Server** to expand the section.
-1. In **Logging** > **Log Level**, enter `debug`.
-1. Select **Apply**.
-1. Below **Enable GitLab Language Server**, select **Restart Language Server**.
+1. In your IDE, in the top bar, select your IDE name, then select {{< external-ui text="Settings" >}}.
+1. In the left sidebar, select {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab Duo" >}}.
+1. Select {{< external-ui text="GitLab Language Server" >}} to expand the section.
+1. In {{< external-ui text="Logging" >}} > {{< external-ui text="Log Level" >}}, enter `debug`.
+1. Select {{< external-ui text="Apply" >}}.
+1. Below {{< external-ui text="Enable GitLab Language Server" >}}, select {{< external-ui text="Restart Language Server" >}}.
 
 ## Get debug logs
 
@@ -128,7 +128,7 @@ Prerequisite:
 
 To collect debug logs and diagnostics together:
 
-1. Go to **Tools** > **GitLab** > **Export Diagnostics Bundle**.
+1. Go to {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab" >}} > {{< external-ui text="Export Diagnostics Bundle" >}}.
 1. Run the `GitLab: Export Diagnostics Bundle` quick action.
 
 This saves a single zip file containing GitLab plugin diagnostics, extension logs, and GitLab Language Server logs to
@@ -138,7 +138,7 @@ To instead access the raw `idea.log` log file, either:
 
 <!-- vale gitlab_base.SubstitutionWarning = NO -->
 
-- In your IDE, go to **Help** > **Show Log in Finder**.
+- In your IDE, go to {{< external-ui text="Help" >}} > {{< external-ui text="Show Log in Finder" >}}.
 - Go to the directory `/Users/<user>/Library/Logs/JetBrains/IntelliJIdea<build_version>`, replacing
   `<user>` and `<build_version>` with the appropriate values.
 
@@ -154,12 +154,12 @@ about certificates, try enabling the option to pass a Certificate Authority (CA)
 To do this:
 
 1. On the bottom right corner of your IDE, select the GitLab icon.
-1. On the dialog, select **Show Settings**. This opens the **Settings** dialog to **Tools** > **GitLab Duo**.
-1. Select **GitLab Language Server** to expand the section.
-1. Select **HTTP Agent Options** to expand it.
+1. On the dialog, select {{< external-ui text="Show Settings" >}}. This opens the {{< external-ui text="Settings" >}} dialog to {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab Duo" >}}.
+1. Select {{< external-ui text="GitLab Language Server" >}} to expand the section.
+1. Select {{< external-ui text="HTTP Agent Options" >}} to expand it.
 1. Either:
-   - Select an option **Pass CA certificate from Duo to the Language Server**.
-   - In **Certificate authority (CA)**, specify the path to your `.pem` file with CA certificates.
+   - Select an option {{< external-ui text="Pass CA certificate from Duo to the Language Server" >}}.
+   - In {{< external-ui text="Certificate authority (CA)" >}}, specify the path to your `.pem` file with CA certificates.
 1. Restart your IDE.
 
 ### Ignore certificate errors
@@ -186,33 +186,33 @@ Prerequisites:
 To do this:
 
 1. Refer to JetBrains documentation on [SSL certificates](https://www.jetbrains.com/help/idea/ssl-certificates.html).
-1. Go to your IDE's top menu bar and select **Settings**.
-1. In the left sidebar, select **Tools** > **GitLab Duo**.
-1. Confirm your default browser trusts the **URL to GitLab instance** you're using.
-1. Enable the **Ignore certificate errors** option.
-1. Select **Verify Setup**.
-1. Select **OK** or **Save**.
+1. Go to your IDE's top menu bar and select {{< external-ui text="Settings" >}}.
+1. In the left sidebar, select {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab Duo" >}}.
+1. Confirm your default browser trusts the {{< external-ui text="URL to GitLab instance" >}} you're using.
+1. Enable the {{< external-ui text="Ignore certificate errors" >}} option.
+1. Select {{< external-ui text="Verify Setup" >}}.
+1. Select {{< external-ui text="OK" >}} or {{< external-ui text="Save" >}}.
 
 ### Authentication fails in PyCharm
 
-If you encounter problems during the **Verify Setup** phase of GitLab authentication, confirm you
+If you encounter problems during the {{< external-ui text="Verify Setup" >}} phase of GitLab authentication, confirm you
 are running a supported version of PyCharm:
 
 1. Go to the [plugin compatibility](https://plugins.jetbrains.com/plugin/22325-gitlab-duo/versions) page.
-1. For **Compatibility**, select `PyCharm Community` or `PyCharm Professional`.
-1. For **Channels**, select your desired stability level for the GitLab plugin.
-1. For your version of PyCharm, select **Download** to download the correct GitLab plugin version, and install it.
+1. For {{< external-ui text="Compatibility" >}}, select `PyCharm Community` or `PyCharm Professional`.
+1. For {{< external-ui text="Channels" >}}, select your desired stability level for the GitLab plugin.
+1. For your version of PyCharm, select {{< external-ui text="Download" >}} to download the correct GitLab plugin version, and install it.
 
 ## JCEF Errors
 
 If you experience issues with GitLab Duo Chat related to JCEF (Java Chromium Embedded Framework), you can try these steps:
 
-1. In the top bar, go to **Help** > **Find Action** and search for `Registry`.
+1. In the top bar, go to {{< external-ui text="Help" >}} > {{< external-ui text="Find Action" >}} and search for `Registry`.
 1. Find or search for `ide.browser.jcef.sandbox.enable`.
 1. Clear the checkbox to disable this setting.
 1. Close the Registry dialog.
 1. Restart your IDE.
-1. In the top bar, go to **Help** > **Find Action** and search for `Choose Boot Java Runtime for the IDE`.
+1. In the top bar, go to {{< external-ui text="Help" >}} > {{< external-ui text="Find Action" >}} and search for `Choose Boot Java Runtime for the IDE`.
 1. Select the boot java runtime version that's the same as your current IDE version, but with JCEF bundled:
    ![JCEF supporting runtime example](img/jcef_supporting_runtime_example_v17_3.png)
 1. Restart your IDE.
@@ -221,7 +221,7 @@ If you experience issues with GitLab Duo Chat related to JCEF (Java Chromium Emb
 
 Before contacting Support, make sure the latest GitLab Duo plugin is installed. All releases
 are available in the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/22325-gitlab-duo/versions),
-on the **Versions** tab.
+on the {{< external-ui text="Versions" >}} tab.
 
 Gather this information from affected users, and provide it in your bug report:
 

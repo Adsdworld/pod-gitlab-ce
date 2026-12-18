@@ -2,7 +2,6 @@
 
 module QuickActions
   class InterpretService < BaseContainerService
-    include Gitlab::Utils::StrongMemoize
     include Gitlab::QuickActions::Dsl
     include Gitlab::QuickActions::IssueActions
     include Gitlab::QuickActions::IssuableActions
@@ -289,10 +288,6 @@ module QuickActions
         project: project,
         additional_properties: @additional_properties[quick_action_name]
       )
-    end
-
-    def can?(ability, object)
-      Ability.allowed?(current_user, ability, object)
     end
   end
 end

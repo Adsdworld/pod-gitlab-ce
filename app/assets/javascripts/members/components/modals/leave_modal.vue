@@ -19,17 +19,6 @@ export default {
   },
   csrf,
   modalId: LEAVE_MODAL_ID,
-  i18n: {
-    title: s__('Members|Leave "%{source}"'),
-    body: s__('Members|Are you sure you want to leave "%{source}"?'),
-    preventedTitle: s__('Members|Cannot leave "%{source}"'),
-    preventedBodyProjectMemberModelType: s__(
-      'Members|You cannot remove yourself from a personal project.',
-    ),
-    preventedBodyGroupMemberModelType: s__(
-      'Members|Groups require a human Owner. Assign another human user as Owner to leave.',
-    ),
-  },
   components: { GlModal, GlForm, GlSprintf, UserDeletionObstaclesList },
   inject: ['namespace'],
   props: {
@@ -54,18 +43,20 @@ export default {
     modalTitle() {
       return sprintf(
         this.permissions.canRemoveBlockedByLastOwner
-          ? this.$options.i18n.preventedTitle
-          : this.$options.i18n.title,
+          ? s__('Members|Cannot leave "%{source}"')
+          : s__('Members|Leave "%{source}"'),
         { source: this.member.source.fullName },
       );
     },
     preventedModalBody() {
       if (this.member.type === MEMBER_MODEL_TYPE_PROJECT_MEMBER) {
-        return this.$options.i18n.preventedBodyProjectMemberModelType;
+        return s__('Members|You cannot remove yourself from a personal project.');
       }
 
       if (this.member.type === MEMBER_MODEL_TYPE_GROUP_MEMBER) {
-        return this.$options.i18n.preventedBodyGroupMemberModelType;
+        return s__(
+          'Members|Groups require a human Owner. Assign another human user as Owner to leave.',
+        );
       }
 
       return null;
@@ -109,7 +100,10 @@ export default {
     <gl-form ref="form" :action="leavePath" method="post">
       <p>
         <template v-if="permissions.canRemoveBlockedByLastOwner">{{ preventedModalBody }}</template>
-        <gl-sprintf v-else :message="$options.i18n.body">
+        <gl-sprintf
+          v-else
+          :message="s__('Members|Are you sure you want to leave &quot;%{source}&quot;?')"
+        >
           <template #source>{{ member.source.fullName }}</template>
         </gl-sprintf>
       </p>

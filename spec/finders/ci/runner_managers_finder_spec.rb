@@ -19,11 +19,11 @@ RSpec.describe Ci::RunnerManagersFinder, '#execute', feature_category: :fleet_vi
       unfreeze_time
     end
 
-    let_it_be(:offline_runner_manager) { create(:ci_runner_machine, :offline, runner: runner) }
-    let_it_be(:online_runner_manager) { create(:ci_runner_machine, :online, runner: runner) }
-    let_it_be(:never_contacted_runner_manager) { create(:ci_runner_machine, :unregistered, runner: runner) }
-    let_it_be(:stale_unregistered_runner_manager) { create(:ci_runner_machine, :unregistered, :stale, runner: runner) }
-    let_it_be(:stale_runner_manager) { create(:ci_runner_machine, :stale, runner: runner) }
+    let_it_be(:offline_runner_manager) { create(:ci_runner_manager, :offline, runner: runner) }
+    let_it_be(:online_runner_manager) { create(:ci_runner_manager, :online, runner: runner) }
+    let_it_be(:never_contacted_runner_manager) { create(:ci_runner_manager, :unregistered, runner: runner) }
+    let_it_be(:stale_unregistered_runner_manager) { create(:ci_runner_manager, :unregistered, :stale, runner: runner) }
+    let_it_be(:stale_runner_manager) { create(:ci_runner_manager, :stale, runner: runner) }
 
     let(:params) { { status: status } }
 
@@ -64,8 +64,8 @@ RSpec.describe Ci::RunnerManagersFinder, '#execute', feature_category: :fleet_vi
   end
 
   describe 'filter by system_id' do
-    let_it_be(:runner_manager1) { create(:ci_runner_machine, runner: runner) }
-    let_it_be(:runner_manager2) { create(:ci_runner_machine, runner: runner) }
+    let_it_be(:runner_manager1) { create(:ci_runner_manager, runner: runner) }
+    let_it_be(:runner_manager2) { create(:ci_runner_manager, runner: runner) }
 
     specify { expect(runner_manager1.system_xid).not_to eq(runner_manager2.system_xid) }
 
@@ -91,8 +91,8 @@ RSpec.describe Ci::RunnerManagersFinder, '#execute', feature_category: :fleet_vi
   context 'without any arguments' do
     let(:params) { {} }
 
-    let_it_be(:runner_manager1) { create(:ci_runner_machine, runner: runner) }
-    let_it_be(:runner_manager2) { create(:ci_runner_machine, runner: runner) }
+    let_it_be(:runner_manager1) { create(:ci_runner_manager, runner: runner) }
+    let_it_be(:runner_manager2) { create(:ci_runner_manager, runner: runner) }
 
     it 'returns all runner managers in id_desc order' do
       expect(runner_managers).to eq([runner_manager2, runner_manager1])

@@ -66,7 +66,7 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_su
     });
 
     it('renders summary tab', () => {
-      expect(findTab().attributes('title')).toBe('Summary');
+      expect(findTab().props('title')).toBe('Summary');
     });
 
     it('renders tree view title', () => {
@@ -108,7 +108,7 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_su
         await waitForPromises();
       });
 
-      it('requests k8s deployments data when the Kustomization is present', () => {
+      it('requests k8s deployments data', () => {
         expect(k8sDeploymentsQuery).toHaveBeenCalledWith(
           {},
           expect.objectContaining({
@@ -132,22 +132,27 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_su
       });
     });
 
-    it('renders alert when gets an error from the API', async () => {
+    describe('when gets an error from the API', () => {
       const errorMessage = 'Error from the cluster_client API';
-      const createErroredApolloProvider = () => {
-        const mockResolvers = {
-          Query: {
-            k8sDeployments: jest.fn().mockRejectedValueOnce(new Error(errorMessage)),
-          },
+
+      beforeEach(async () => {
+        const createErroredApolloProvider = () => {
+          const mockResolvers = {
+            Query: {
+              k8sDeployments: jest.fn().mockRejectedValueOnce(new Error(errorMessage)),
+            },
+          };
+
+          return createMockApollo([], mockResolvers);
         };
 
-        return createMockApollo([], mockResolvers);
-      };
+        createWrapper({ apolloProvider: createErroredApolloProvider() });
+        await waitForPromises();
+      });
 
-      createWrapper({ apolloProvider: createErroredApolloProvider() });
-      await waitForPromises();
-
-      expect(findAlert().text()).toBe(errorMessage);
+      it('renders alert', () => {
+        expect(findAlert().text()).toBe(errorMessage);
+      });
     });
   });
 });

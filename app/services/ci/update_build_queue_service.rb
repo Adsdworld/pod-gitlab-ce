@@ -46,11 +46,11 @@ module Ci
     def remove!(build)
       removed = build.all_queuing_entries.delete_all
 
-      if removed > 0
-        metrics.increment_queue_operation(:build_queue_pop)
+      return unless removed > 0
 
-        build.id
-      end
+      metrics.increment_queue_operation(:build_queue_pop)
+
+      build.id
     end
 
     ##

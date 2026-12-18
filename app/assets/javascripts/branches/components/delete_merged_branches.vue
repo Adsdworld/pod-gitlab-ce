@@ -10,6 +10,8 @@ import {
 import csrf from '~/lib/utils/csrf';
 import { sprintf, s__, __ } from '~/locale';
 
+const CONFIRMATION_KEYWORD = 'delete';
+
 export const i18n = {
   deleteButtonText: s__('Branches|Delete merged branches'),
   modalTitle: s__('Branches|Delete all merged branches?'),
@@ -25,9 +27,7 @@ export const i18n = {
   permanentEffectWarning: s__(
     'Branches|This bulk action is %{strongStart}permanent and cannot be undone or recovered%{strongEnd}.',
   ),
-  confirmationMessage: s__(
-    'Branches|Please type the following to confirm: %{codeStart}delete%{codeEnd}.',
-  ),
+  confirmationMessage: s__('Branches|Please type the following to confirm: %{code}.'),
   cancelButtonText: __('Cancel'),
   actionsToggleText: __('More actions'),
 };
@@ -68,7 +68,7 @@ export default {
       });
     },
     isDeletingConfirmed() {
-      return this.enteredText.trim().toLowerCase() === 'delete';
+      return this.enteredText.trim().toLowerCase() === CONFIRMATION_KEYWORD;
     },
     isDeleteButtonDisabled() {
       return !this.isDeletingConfirmed;
@@ -99,6 +99,7 @@ export default {
       this.enteredText = '';
     },
   },
+  confirmationKeyword: CONFIRMATION_KEYWORD,
   i18n,
 };
 </script>
@@ -108,7 +109,6 @@ export default {
     <gl-disclosure-dropdown
       v-gl-tooltip.hover.top="{
         title: $options.i18n.actionsToggleText,
-        boundary: 'viewport',
       }"
       :toggle-text="$options.i18n.actionsToggleText"
       text-sr-only
@@ -151,8 +151,8 @@ export default {
         </p>
         <p>
           <gl-sprintf :message="$options.i18n.confirmationMessage">
-            <template #code="{ content }">
-              <code>{{ content }}</code>
+            <template #code>
+              <code>{{ $options.confirmationKeyword }}</code>
             </template>
           </gl-sprintf>
           <gl-form-input

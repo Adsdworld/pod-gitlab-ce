@@ -19,15 +19,6 @@ import {
 
 export default {
   name: 'WorkItemDesignReplyForm',
-  i18n: {
-    primaryBtn: s__('DesignManagement|Discard changes'),
-    cancelBtnCreate: s__('DesignManagement|Continue creating'),
-    cancelBtnUpdate: s__('DesignManagement|Continue editing'),
-    cancelCreate: s__('DesignManagement|Are you sure you want to cancel creating this comment?'),
-    cancelUpdate: s__('DesignManagement|Are you sure you want to cancel editing this comment?'),
-    newCommentButton: s__('DesignManagement|Comment'),
-    updateCommentButton: s__('DesignManagement|Save comment'),
-  },
   markdownDocsPath: helpPagePath('user/markdown'),
   components: {
     MarkdownEditor,
@@ -99,8 +90,8 @@ export default {
     },
     buttonText() {
       return this.isNewComment
-        ? this.$options.i18n.newCommentButton
-        : this.$options.i18n.updateCommentButton;
+        ? s__('DesignManagement|Comment')
+        : s__('DesignManagement|Save comment');
     },
     shortDiscussionId() {
       return isGid(this.discussionId) ? getIdFromGraphQLId(this.discussionId) : this.discussionId;
@@ -119,7 +110,7 @@ export default {
       return this.hasValue && this.noteUpdateDirty && this.noteText !== this.value;
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     /**
      * https://gitlab.com/gitlab-org/gitlab/-/issues/388314
      * Reply form closes and component destroys
@@ -196,15 +187,15 @@ export default {
       this.isCancellingEdit = true;
       try {
         const msg = this.isNewComment
-          ? this.$options.i18n.cancelCreate
-          : this.$options.i18n.cancelUpdate;
+          ? s__('DesignManagement|Are you sure you want to cancel creating this comment?')
+          : s__('DesignManagement|Are you sure you want to cancel editing this comment?');
 
         const cancelBtn = this.isNewComment
-          ? this.$options.i18n.cancelBtnCreate
-          : this.$options.i18n.cancelBtnUpdate;
+          ? s__('DesignManagement|Continue creating')
+          : s__('DesignManagement|Continue editing');
 
         const confirmed = await confirmAction(msg, {
-          primaryBtnText: this.$options.i18n.primaryBtn,
+          primaryBtnText: s__('DesignManagement|Discard changes'),
           cancelBtnText: cancelBtn,
           primaryBtnVariant: 'danger',
         });

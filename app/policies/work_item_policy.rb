@@ -6,7 +6,7 @@ class WorkItemPolicy < IssuePolicy
   end
 
   rule { can?(:admin_issue) }.enable :admin_work_item
-  rule { can?(:destroy_issue) }.enable :delete_work_item
+  rule { can?(:delete_issue) }.enable :delete_work_item
 
   rule { can?(:update_issue) }.enable :update_work_item
 
@@ -21,7 +21,7 @@ class WorkItemPolicy < IssuePolicy
 
   rule { (is_container_member & can?(:read_work_item)) | admin }.policy do
     enable :admin_work_item_link
-    enable :admin_parent_link
+    enable :update_work_item_hierarchy
   end
 
   rule { can?(:admin_work_item) & supports_move_and_clone }.policy do
@@ -33,7 +33,7 @@ class WorkItemPolicy < IssuePolicy
     prevent :update_work_item
     prevent :admin_work_item
     prevent :admin_work_item_link
-    prevent :admin_parent_link
+    prevent :update_work_item_hierarchy
   end
 
   rule { is_incident & ~can?(:_delete_incident_work_item) }.policy do

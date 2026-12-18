@@ -57,6 +57,12 @@ module Gitlab
             end
           end
 
+          def compose!(deps = nil)
+            super do
+              warn_on_deprecated_lsif
+            end
+          end
+
           def value
             @config.compact.transform_values do |value|
               if value.is_a?(Hash)
@@ -65,6 +71,20 @@ module Gitlab
                 Array(value)
               end
             end
+          end
+
+          private
+
+          def warn_on_deprecated_lsif
+            return unless has_lsif_value?
+            # Auto DevOps adds this job to every project, and its users can't act on the warning before 20.0.
+            return if ancestors.any? { |node| node.key == :code_intelligence_go }
+
+            docs_url = Rails.application.routes.url_helpers.help_page_url('user/project/code_intelligence.md')
+            add_warning(
+              "uses `lsif`, which is deprecated in 19.7. Code Intelligence is planned for removal in 20.0. " \
+                "See #{docs_url}"
+            )
           end
         end
       end

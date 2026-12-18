@@ -46,7 +46,7 @@ describe('FileTreeBrowser', () => {
           name: routeName,
         },
       },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

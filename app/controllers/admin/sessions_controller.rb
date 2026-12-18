@@ -64,9 +64,6 @@ class Admin::SessionsController < ApplicationController
     end
   end
 
-  # Only honor a stored/referer redirect that points at an admin route, so that
-  # entering admin mode from a non-admin page lands in the admin interface
-  # instead of returning to that page.
   def admin_route?(path)
     match = Rails.application.routes.recognize_path(path)
     return false if match[:unmatched_route].present?

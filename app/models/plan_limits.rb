@@ -4,6 +4,8 @@ class PlanLimits < ApplicationRecord
   include SafelyChangeColumnDefault
   include ActiveRecord::FixedItemsModel::HasOne
 
+  MAX_CI_PIPELINE_INPUTS = ::Gitlab::Ci::Config::Header::Inputs::MAX_INPUTS
+
   columns_changing_default :active_versioned_pages_deployments_limit_by_namespace, :ai_flow_schedules
 
   attribute :ai_flow_schedules, default: 100
@@ -16,6 +18,11 @@ class PlanLimits < ApplicationRecord
 
   attribute :limits_history, ::Gitlab::Database::Type::IndifferentJsonb.new, default: -> { {} }
   validates :limits_history, json_schema: { filename: 'plan_limits_history' }
+
+  # What gitway does with a namespace's Git requests once it has reached git_egress_bytes_per_month. gitway gets the
+  # mode's name, not its integer, and treats a mode it doesn't know as log, so a new mode, such as one that slows
+  # fetches down, has to ship in gitway before a plan uses it.
+  enum :git_egress_limit_mode, { log: 0, hard: 1 }, prefix: :git_egress_limit, validate: true
 
   LimitUndefinedError = Class.new(StandardError)
 
@@ -38,6 +45,10 @@ class PlanLimits < ApplicationRecord
   validates :integration_executions_datadog, numericality: { only_integer: true, greater_than_or_equal_to: 0 },
     if: :integration_executions_datadog_changed?
   validates :max_pipelines_per_merge_train, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
+  validates :ci_pipeline_inputs_count,
+    numericality: { only_integer: true, in: 0..MAX_CI_PIPELINE_INPUTS }
+  validates :git_egress_bytes_per_month, numericality: { only_integer: true, greater_than_or_equal_to: 0,
+                                                         less_than_or_equal_to: Gitlab::Database::MAX_BIGINT_VALUE }
 
   def exceeded?(limit_name, subject, alternate_limit: 0)
     limit = limit_for(limit_name, alternate_limit: alternate_limit)

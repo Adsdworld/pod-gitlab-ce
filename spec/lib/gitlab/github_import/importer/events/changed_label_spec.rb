@@ -120,7 +120,7 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::ChangedLabel, :clean_gitl
     end
 
     context 'with MergeRequest' do
-      let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+      let(:issuable) { create(:merge_request, :skip_diff_creation, source_project: project, target_project: project) }
 
       context 'when importing event with associated label' do
         before do
@@ -206,7 +206,7 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::ChangedLabel, :clean_gitl
       end
 
       context 'with MergeRequest' do
-        let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+        let(:issuable) { create(:merge_request, :skip_diff_creation, source_project: project, target_project: project) }
 
         context 'when importing event with associated label' do
           before do

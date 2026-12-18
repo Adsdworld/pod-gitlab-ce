@@ -16,24 +16,29 @@ module Gitlab
 
         delegate :close, :tell, :seek, :size, :url, :truncate, to: :stream, allow_nil: true
 
-        def initialize(metrics = Trace::Metrics.new)
+        def initialize(metrics = Trace::Metrics.new, archived: false)
           @stream = yield
           @stream&.binmode
           @metrics = metrics
+          @archived = archived
           @timestamped = nil
         end
 
+        def archived?
+          @archived
+        end
+
         def valid?
-          self.stream.present?
+          stream.present?
         end
         alias_method :present?, :valid?
 
         def file?
-          self.path.present?
+          path.present?
         end
 
         def path
-          self.stream.path if self.stream.respond_to?(:path)
+          stream.path if stream.respond_to?(:path)
         end
 
         def limit(last_bytes = LIMIT_SIZE)

@@ -7,6 +7,15 @@ class Projects::MergeRequests::ApplicationController < Projects::ApplicationCont
 
   feature_category :code_review_workflow
 
+  rescue_from ::Issuable::Callbacks::Base::Error do |e|
+    respond_to do |format|
+      format.html do
+        redirect_back_or_default(default: project_merge_requests_path(project), options: { alert: e.message })
+      end
+      format.json { render json: { errors: [e.message] }, status: :unprocessable_entity }
+    end
+  end
+
   helper_method :rapid_diffs_presenter
 
   before_action do
@@ -70,7 +79,18 @@ class Projects::MergeRequests::ApplicationController < Projects::ApplicationCont
 
   # One bucket for diffs_stream, diffs_stats and diff_files_metadata, which a Changes page view calls once each.
   def check_diff_resources_rate_limit!
-    check_rate_limit!(:merge_request_diff_resources, scope: current_user ? { user: current_user } : { ip: request.ip })
+    check_rate_limit_by_user_or_ip!(:merge_request_diff_resources)
+  end
+
+  # Runs before the Workhorse send-data header is set, the last point where a
+  # .diff or .patch stream from Gitaly can be refused.
+  def check_diff_download_rate_limit!
+    check_rate_limit_by_user_or_ip!(:merge_request_diff_download)
+  end
+
+  # @return [Boolean] whether the request asks for a raw .diff or .patch
+  def diff_download_format?
+    request.format.symbol.in?(%i[diff patch])
   end
 
   def merge_request

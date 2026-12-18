@@ -54,6 +54,23 @@ RSpec.describe API::GroupLabels, feature_category: :team_planning do
             expect(json_response[0]['subscribed']).to be false
           end
         end
+
+        context 'and a label title matches exactly' do
+          before_all do
+            %w[S_TOAST_1 S_TOAST_2 Toast].each { |title| create(:group_label, title: title, group: group) }
+          end
+
+          it 'returns the exact match first, then the rest by title, across pages' do
+            get api("/groups/#{group.id}/labels", user), params: { search: 'toast', per_page: 2 }
+
+            expect(json_response.pluck('name')).to eq(%w[Toast S_TOAST_1])
+            expect(response.headers['X-Total']).to eq('3')
+
+            get api("/groups/#{group.id}/labels", user), params: { search: 'toast', per_page: 2, page: 2 }
+
+            expect(json_response.pluck('name')).to eq(%w[S_TOAST_2])
+          end
+        end
       end
 
       context 'when the with_counts parameter is set' do

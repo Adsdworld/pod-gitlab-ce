@@ -423,9 +423,6 @@ export default {
       return rule.type.toLowerCase() === 'code_owner' ? __('Code Owner') : rule.name;
     },
   },
-  i18n: {
-    selectReviewer: __('Select reviewer'),
-  },
 };
 </script>
 
@@ -433,7 +430,7 @@ export default {
   <gl-collapsible-listbox
     v-if="userPermissions.adminMergeRequest"
     v-model="selectedReviewersListboxModel"
-    :header-text="$options.i18n.selectReviewer"
+    :header-text="__('Select reviewer')"
     :reset-button-label="unassignLabel"
     searchable
     :multiple="multipleSelectionEnabled"

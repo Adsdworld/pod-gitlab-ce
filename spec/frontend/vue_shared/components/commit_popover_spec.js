@@ -62,7 +62,7 @@ describe('CommitPopover component', () => {
       expect(findTitleLink().attributes('href')).toBe(defaultCommit.webPath);
     });
 
-    it('shows the full commit title in a tooltip when it is truncated', () => {
+    it('shows the full commit title in a tooltip for a truncated title', () => {
       expect(wrapper.findComponent(GlTruncate).props('withTooltip')).toBe(true);
     });
 
@@ -103,11 +103,23 @@ describe('CommitPopover component', () => {
     });
   });
 
-  describe('fallbacks', () => {
-    it('uses commitUrl when webPath is unavailable', () => {
-      createComponent({ commit: { ...defaultCommit, webPath: null, commitUrl: '/fallback' } });
+  describe('without an authored date', () => {
+    it('does not render the authored time row', () => {
+      createComponent({ commit: { ...defaultCommit, authoredDate: undefined } });
 
-      expect(findShaLink().attributes('href')).toBe('/fallback');
+      expect(findAuthoredTime().exists()).toBe(false);
+    });
+  });
+
+  describe('fallbacks', () => {
+    describe('when webPath is unavailable', () => {
+      beforeEach(() => {
+        createComponent({ commit: { ...defaultCommit, webPath: null, commitUrl: '/fallback' } });
+      });
+
+      it('uses commitUrl', () => {
+        expect(findShaLink().attributes('href')).toBe('/fallback');
+      });
     });
   });
 });

@@ -17,13 +17,13 @@ RSpec.describe 'projects/packages/packages/index.html.haml', feature_category: :
   it 'renders vue entrypoint' do
     render
 
-    expect(rendered).to have_selector('#js-vue-packages-list')
+    expect(rendered).to have_css('#js-vue-packages-list')
   end
 
   it 'sets npm group url' do
     render
 
-    expect(rendered).to have_selector(
+    expect(rendered).to have_css(
       "[data-npm-group-url=\"#{package_registry_group_url(project.group&.id, :npm)}\"]"
     )
   end
@@ -37,7 +37,7 @@ RSpec.describe 'projects/packages/packages/index.html.haml', feature_category: :
       it 'sets empty settings path' do
         render
 
-        expect(rendered).to have_selector('[data-settings-path=""]')
+        expect(rendered).to have_css('[data-settings-path=""]')
       end
     end
 
@@ -48,7 +48,7 @@ RSpec.describe 'projects/packages/packages/index.html.haml', feature_category: :
 
       it 'sets project settings path' do
         render
-        expect(rendered).to have_selector(
+        expect(rendered).to have_css(
           "[data-settings-path=\"#{project_settings_packages_and_registries_path(project)}#package-registry-settings\"]"
         )
       end

@@ -12,7 +12,7 @@ import {
 import axios from '~/lib/utils/axios_utils';
 import { numberToHumanSize } from '~/lib/utils/number_utils';
 import { joinPaths } from '~/lib/utils/url_utility';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import UploadDropzone from '~/vue_shared/components/upload_dropzone/upload_dropzone.vue';
 import { uploadModel } from '../services/upload_model';
 import { UPLOAD_STATUS as STATUS } from '../constants';
@@ -86,7 +86,7 @@ export default {
       const allSucceeded = this.states.every((s) => s === STATUS.SUCCEEDED);
       if (allSucceeded) {
         return {
-          message: this.$options.i18n.allSucceeded,
+          message: s__('MlModelRegistry|Artifacts uploaded successfully.'),
           variant: 'success',
         };
       }
@@ -96,12 +96,12 @@ export default {
       );
       if (allFailedOrCanceled) {
         return {
-          message: this.$options.i18n.allFailedOrCanceled,
+          message: s__('MlModelRegistry|All artifact uploads failed or were canceled.'),
           variant: 'danger',
         };
       }
       return {
-        message: this.$options.i18n.someFailed,
+        message: s__('MlModelRegistry|Artifact uploads completed with errors.'),
         variant: 'warning',
       };
     },
@@ -211,22 +211,7 @@ export default {
     },
   },
   i18n: {
-    dropToStartMessage: s__('MlModelRegistry|Drop to start upload'),
     cancelMessage: s__('MlModelRegistry|User canceled upload.'),
-    cancelButtonText: __('Cancel'),
-    clearButtonText: __('Clear uploads'),
-    uploadMessage: s__('MlModelRegistry|Drop or %{linkStart}select%{linkEnd} artifacts to attach'),
-    subfolderLabel: s__('MlModelRegistry|Subfolder'),
-    allSucceeded: s__('MlModelRegistry|Artifacts uploaded successfully.'),
-    allFailedOrCanceled: s__('MlModelRegistry|All artifact uploads failed or were canceled.'),
-    someFailed: s__('MlModelRegistry|Artifact uploads completed with errors.'),
-    subfolderPlaceholder: s__('MlModelRegistry|folder name'),
-    subfolderTooltip: s__(
-      "MlModelRegistry|Provide a subfolder name to organize your artifacts. Entering an existing subfolder's name will place artifacts in the existing folder",
-    ),
-    subfolderInvalid: s__('MlModelRegistry|Subfolder cannot contain spaces'),
-    subfolderDescription: s__('MlModelRegistry|Enter a subfolder name to organize your artifacts.'),
-    optionalText: s__('MlModelRegistry|(Optional)'),
   },
   validFileMimetypes: [],
 };
@@ -237,19 +222,27 @@ export default {
       label-for="subfolderId"
       data-testid="subfolderGroup"
       :state="subfolderValid"
-      :invalid-feedback="$options.i18n.subfolderInvalid"
-      :description="subfolderValid ? $options.i18n.subfolderDescription : ''"
+      :invalid-feedback="s__('MlModelRegistry|Subfolder cannot contain spaces')"
+      :description="
+        subfolderValid
+          ? s__('MlModelRegistry|Enter a subfolder name to organize your artifacts.')
+          : ''
+      "
     >
       <div>
         <label for="subfolderId" class="gl-font-bold" data-testid="subfolderLabel">{{
-          $options.i18n.subfolderLabel
+          s__('MlModelRegistry|Subfolder')
         }}</label>
         <label class="gl-font-normal" data-testid="subfolderLabelOptional">{{
-          $options.i18n.optionalText
+          s__('MlModelRegistry|(Optional)')
         }}</label>
         <gl-icon id="toolTipSubfolderId" v-gl-tooltip name="information-o" tabindex="0" />
         <gl-tooltip target="toolTipSubfolderId">
-          {{ $options.i18n.subfolderTooltip }}
+          {{
+            s__(
+              "MlModelRegistry|Provide a subfolder name to organize your artifacts. Entering an existing subfolder's name will place artifacts in the existing folder",
+            )
+          }}
         </gl-tooltip>
         <gl-form-input-group label-class="!gl-m-0 !gl-p-0">
           <gl-form-input
@@ -258,7 +251,7 @@ export default {
             data-testid="subfolderId"
             autocomplete="off"
             class="gl-mb-5"
-            :placeholder="$options.i18n.subfolderPlaceholder"
+            :placeholder="s__('MlModelRegistry|folder name')"
             @input="changeSubfolder"
           />
         </gl-form-input-group>
@@ -266,8 +259,10 @@ export default {
     </gl-form-group>
     <upload-dropzone
       :valid-file-mimetypes="$options.validFileMimetypes"
-      :upload-multiple-message="$options.i18n.uploadMessage"
-      :drop-to-start-message="$options.i18n.dropToStartMessage"
+      :upload-multiple-message="
+        s__('MlModelRegistry|Drop or %{linkStart}select%{linkEnd} artifacts to attach')
+      "
+      :drop-to-start-message="s__('MlModelRegistry|Drop to start upload')"
       :is-file-valid="() => true"
       @change="changeFile"
     >
@@ -302,7 +297,7 @@ export default {
                 variant="danger"
                 class="gl-mb-1"
                 @click="upload.cancelUpload"
-                >{{ $options.i18n.cancelButtonText }}
+                >{{ __('Cancel') }}
               </gl-button>
               <gl-icon v-if="upload.succeeded()" name="status_success" variant="success" />
               <gl-icon v-if="upload.failed()" name="status_failed" variant="danger" />
@@ -324,7 +319,7 @@ export default {
           class="gl-mt-3"
           @click="reset"
         >
-          {{ $options.i18n.clearButtonText }}
+          {{ __('Clear uploads') }}
         </gl-button>
       </div>
     </upload-dropzone>

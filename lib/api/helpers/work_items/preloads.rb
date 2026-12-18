@@ -4,12 +4,6 @@ module API
   module Helpers
     module WorkItems
       module Preloads
-        WORK_ITEM_REFERENCE_PRELOADS = [
-          :author,
-          { project: { namespace: :route } },
-          { namespace: { parent: :route } }
-        ].freeze
-
         # What a work item's :read_work_item check reads. The author is for IssuablePolicy's hidden and
         # is_author conditions.
         WORK_ITEM_POLICY_PRELOADS = [
@@ -18,11 +12,14 @@ module API
           { namespace: { parent: :route } }
         ].freeze
 
+        # For a work item that the response shows with its own namespace, whose full_path reads that namespace's route.
+        WORK_ITEM_POLICY_AND_NAMESPACE_PRELOADS = (WORK_ITEM_POLICY_PRELOADS + [{ namespace: :route }]).freeze
+
         NOTE_REFERENCE_PRELOADS = %i[author project noteable updated_by system_note_metadata].freeze
 
         # Fields shown only when the user can read a linked work item, keyed by that work item's association.
         # FIELD_PRELOADS loads each linked work item with what its read check needs, and
-        # preload_field_authorization preloads the user's access to them.
+        # preload_read_authorization preloads the user's access to them.
         LINKED_WORK_ITEM_FIELDS = {
           moved_to: %i[moved_to_id moved_to_work_item_url],
           duplicated_to: %i[duplicated_to_work_item_url]
@@ -36,7 +33,8 @@ module API
           start_and_due_date: [:dates_source],
           time_tracking: [{ timelogs: :user }],
           error_tracking: [:sentry_issue],
-          hierarchy: [{ work_item_parent: WORK_ITEM_REFERENCE_PRELOADS }],
+          # A parent can be in another project, so it gets the read check's preloads
+          hierarchy: [{ work_item_parent: WORK_ITEM_POLICY_AND_NAMESPACE_PRELOADS }],
           notifications: [:issue_assignees]
         }.freeze
 
@@ -107,20 +105,20 @@ module API
           work_items_relation.preload(*preloads) # rubocop:disable CodeReuse/ActiveRecord -- Preloading associations for API response
         end
 
-        # Token boundary for the list routes. With include_ancestors the finder searches from the root
-        # ancestor, so the token must cover the root. Any truthy value checks against the root, which is
-        # stricter: a token that covers the root also covers the group, but not the other way round.
+        # @note With include_ancestors the finder searches from the root ancestor, so the token must cover the
+        #   root. Any truthy value checks against the root, which is stricter: a token that covers the root also
+        #   covers the group, but not the other way round.
         def work_items_list_boundary(container)
+          return unless readable_container?(container)
+
           include_ancestors = params[:include_ancestors]
           return container unless container.is_a?(::Group) && include_ancestors
 
           container.root_ancestor
         end
 
-        # Resolves a `namespaces/:id` route param: user namespaces are rejected, project namespaces
-        # resolve to their project, group namespaces are used directly.
         def resolve_namespace_resource_parent!(resource_parent_id)
-          namespace = find_namespace_by_path(resource_parent_id.to_s, allow_project_namespaces: true)
+          namespace = find_namespace_by_path_within_project_scopes(resource_parent_id.to_s)
           return resolve_group_access!(namespace) if namespace.is_a?(::Group)
 
           namespace = resolve_namespace_access!(namespace)
@@ -129,8 +127,8 @@ module API
           record_resource_parent_context(namespace.project)
         end
 
-        # `namespaces/:id` resolves its parent from a namespace path, so `user_project` and
-        # `user_group` do not apply. Set the same ivars they would, so API::API logs the parent.
+        # @note `namespaces/:id` resolves its parent from a path, so `user_project` and `user_group` do not
+        #   apply. Setting the same ivars keeps API::API logging the parent.
         # rubocop:disable Gitlab/ModuleWithInstanceVariables -- mirrors user_project/user_group in API::Helpers
         def record_resource_parent_context(resource_parent)
           if resource_parent.is_a?(::Group)
@@ -141,8 +139,8 @@ module API
         end
         # rubocop:enable Gitlab/ModuleWithInstanceVariables
 
-        # Checks :read_group like the `groups/:id` routes. The generic namespace check requires
-        # membership, which would hide public groups from non-members.
+        # @note Checks :read_group like the `groups/:id` routes. The generic namespace check requires membership,
+        #   which would hide public groups from non-members.
         def resolve_group_access!(group)
           record_resource_parent_context(group)
 
@@ -156,61 +154,48 @@ module API
           group
         end
 
-        # Resolves the work item for a `namespaces/:id/-/work_items/:iid` route.
         def work_item_for_namespace!(namespace_id, work_item_iid)
           work_item_for!(resolve_namespace_resource_parent!(namespace_id), work_item_iid)
         end
 
-        # Resolves the work item for a project- or group-scoped route. 404s if not found or not readable.
         def work_item_for!(resource_parent, work_item_iid, preloads: [])
           find_work_item_by_iid(resource_parent, work_item_iid, preloads: preloads).tap do |work_item|
             not_found!('Work Item') unless work_item
           end
         end
 
-        # Preloads the project / group membership associated with the work items so the :read_project and :read_group
-        # policy checks don't N+1 on membership lookups
-        def preload_work_item_policies(work_items)
+        # @note One pass for the work items and every record the response checks, because each pass re-queries
+        #   every group it gets and those records usually share groups with the work items.
+        def preload_read_authorization(work_items, field_keys, feature_keys, related_only: false)
           return unless current_user
           return if work_items.blank?
 
-          preload_policies_for(work_items)
+          subjects = read_authorization_subjects(work_items, field_keys, feature_keys)
+          subjects = work_items + subjects unless related_only
+          preload_policies_for(subjects.uniq)
+          nil
         end
 
-        # Preloads what the requested features' per-record authorization checks need, so they don't N+1
-        def preload_feature_authorization(work_items, feature_keys)
-          preload_hierarchy_authorization(work_items, feature_keys)
+        def read_authorization_subjects(work_items, field_keys, feature_keys)
+          hierarchy_parents(work_items, feature_keys) + linked_work_items(work_items, field_keys)
         end
 
-        # Linked work items can be in other projects than the listed ones (a move always lands in another
-        # namespace), so their read checks need the user's project and group access preloaded. The check matches
-        # the work items GraphQL API; the Issues REST API returns moved_to_id even when the target is unreadable.
-        def preload_field_authorization(work_items, field_keys)
-          return unless current_user
-          return if work_items.blank?
-
-          linked_work_items = LINKED_WORK_ITEM_FIELDS.flat_map do |association, fields|
+        # @note The read check matches the work items GraphQL API. The Issues REST API returns moved_to_id even
+        #   when the target is unreadable.
+        def linked_work_items(work_items, field_keys)
+          LINKED_WORK_ITEM_FIELDS.flat_map do |association, fields|
             field_keys.intersect?(fields) ? work_items.filter_map(&association) : []
           end
-          return if linked_work_items.empty?
-
-          preload_policies_for(linked_work_items.uniq)
         end
 
-        def preload_hierarchy_authorization(work_items, feature_keys)
-          return unless current_user
-          return unless feature_keys.include?(:hierarchy)
-          return if work_items.blank?
+        def hierarchy_parents(work_items, feature_keys)
+          return [] unless feature_keys.include?(:hierarchy)
 
-          parents = work_items.filter_map do |work_item|
+          work_items.filter_map do |work_item|
             next unless work_item.has_widget?(:hierarchy)
 
             work_item.get_widget(:hierarchy).parent
           end
-
-          return if parents.empty?
-
-          preload_policies_for(parents)
         end
 
         def count_preloads_for(work_items, field_keys, feature_keys)
@@ -236,16 +221,16 @@ module API
           relation = parent_work_item.work_item_children_by_relative_position
           relation = relation.with_state(state) if state.to_s.in?(%w[opened closed])
 
-          # Unconditionally preload author and project / namespace / route so the :read_work_item policy check doesn't
-          # N+1 when loading those associations
-          all_preloads = (preloads + WORK_ITEM_REFERENCE_PRELOADS).uniq
+          # Unconditionally preload what the :read_work_item policy check reads, so it doesn't N+1 when the items are
+          # in other projects than the parent
+          all_preloads = (preloads + WORK_ITEM_POLICY_PRELOADS).uniq
           relation.preload(*all_preloads) # rubocop:disable CodeReuse/ActiveRecord -- Preloading associations for API response
         end
 
         def build_linked_items_relation(work_item, state: nil, link_type: nil, preloads: [])
-          # Unconditionally preload author and project / namespace / route so the :read_work_item policy check doesn't
-          # N+1 when loading those associations
-          all_preloads = (preloads + WORK_ITEM_REFERENCE_PRELOADS).uniq
+          # Unconditionally preload what the :read_work_item policy check reads, so it doesn't N+1 when the items are
+          # in other projects than the source
+          all_preloads = (preloads + WORK_ITEM_POLICY_PRELOADS).uniq
 
           relation = ::WorkItem.linked_items_for(work_item.id, link_type: link_type, preload: all_preloads)
           relation = relation.with_state(state) if state.to_s.in?(%w[opened closed])
@@ -271,9 +256,7 @@ module API
             .reorder(id: :asc) # rubocop:disable CodeReuse/ActiveRecord -- keyset pagination needs a unique sort column
         end
 
-        # Bulk-fetches Subscription rows for the given work items and current user so the
-        # notifications feature entity can read each work item's subscribed state from memory
-        # rather than triggering one query per item.
+        # @note Fetched for the whole page so the notifications entity reads each subscribed state from memory.
         def preload_notifications_subscriptions(work_items, feature_keys)
           return {} unless current_user && feature_keys.include?(:notifications) && work_items.present?
 
@@ -306,16 +289,15 @@ module API
           ).each_with_object({}) { |row, hash| hash[row.noteable_id] = row.count.to_i }
         end
 
-        # Visibility-aware bulk count of closing merge requests keyed by work item id, so the development
-        # feature entity reads each count from memory instead of issuing one query per work item.
+        # @note Visibility-aware count for the whole page, so the development entity reads it from memory.
         def preload_closing_merge_requests_counts(work_items)
           return {} if work_items.empty?
 
           ::MergeRequestIssue.count_for_collection(work_items.map(&:id), current_user).to_h
         end
 
-        # Bulk-resolves will_auto_close_by_merge_request for the whole page (open + project auto-closes +
-        # has an opened closing merge request) so the entity avoids an EXISTS query per work item.
+        # @note Resolves will_auto_close_by_merge_request for the whole page (open, project auto-closes, has an
+        #   opened closing merge request) so the entity avoids an EXISTS query per work item.
         def preload_will_auto_close_ids(work_items)
           eligible = work_items.select(&:eligible_for_autoclose_by_merge_request?)
           return Set.new if eligible.empty?
@@ -323,8 +305,7 @@ module API
           ::MergeRequestIssue.auto_close_issue_ids(eligible.map(&:id))
         end
 
-        # Ids of the given work items that have at least one child, in one query per page rather than one
-        # EXISTS per work item.
+        # @note One query per page instead of one EXISTS per work item.
         def preload_parent_ids_with_children(work_items)
           return Set.new if work_items.empty?
 
@@ -348,7 +329,8 @@ module API
           if resource_parent.is_a?(::Project)
             { project_id: resource_parent.id }
           else
-            { group_id: resource_parent.id }
+            # The finder accepts the loaded group, which saves it looking the group up again
+            { group_id: resource_parent }
           end
         end
 
@@ -362,17 +344,20 @@ module API
           transformer.transform
             .merge(sort: "#{declared_list_params[:order_by]}_#{declared_list_params[:sort]}")
             .merge(work_items_parent_params(resource_parent))
+        rescue ::Gitlab::WorkItems::RelativeDateFilters::ConflictError => e
+          bad_request!("Only one of `#{e.key}` or `relative_date_filters[#{e.key}]` can be provided.")
+        rescue ::Gitlab::RelativeDate::OutOfRangeError => e
+          bad_request!(e.message)
         end
 
         def preload_policies_for(records)
-          projects = records.filter_map(&:project)
+          parents = records.map(&:resource_parent)
+          projects = parents.grep(::Project)
           ::Preloaders::UserMaxAccessLevelInProjectsPreloader.new(projects, current_user).execute if projects.any?
 
-          group_namespaces = (records.map(&:namespace) + projects.map(&:namespace))
-            .select { |namespace| namespace.type == ::Group.sti_name }
-          return if group_namespaces.empty?
-
-          ::Preloaders::GroupPolicyPreloader.new(group_namespaces, current_user).execute
+          groups = parents.grep(::Group) + projects.map(&:namespace).grep(::Group)
+          ::Preloaders::GroupPolicyPreloader.new(groups, current_user).execute if groups.any?
+          nil
         end
       end
     end

@@ -9,15 +9,19 @@ module Gitlab
       end
 
       def diffs_by_changed_paths(diff_refs, offset = 0, batch_size = 30, sorted: false)
+        base_sha = diff_refs.base_sha
+        # A root commit's base is the blank ref, which Gitaly cannot diff, so it is diffed against the empty tree.
+        base_sha = @repository.empty_tree_id if Gitlab::Git.blank_ref?(base_sha)
+
         changed_paths = @raw_repository.find_changed_paths(
-          [Gitlab::Git::DiffTree.new(diff_refs.base_sha, diff_refs.head_sha)],
+          [Gitlab::Git::DiffTree.new(base_sha, diff_refs.head_sha)],
           find_renames: true
         )
 
         changed_paths = Gitlab::Diff::FileCollectionSorter.new(changed_paths).sort if sorted
 
         changed_paths.drop(offset).each_slice(batch_size) do |batched_changed_paths|
-          blob_pairs = batched_changed_paths.reject(&:submodule_change?).map do |changed_path|
+          blob_pairs = batched_changed_paths.select { |path| diff_blob_needed?(path) }.map do |changed_path|
             Gitaly::DiffBlobsRequest::BlobPair.new(
               left_blob: changed_path.old_blob_id,
               right_blob: changed_path.new_blob_id
@@ -32,10 +36,10 @@ module Gitlab
       private
 
       def diff_files_by_blob_pairs(blob_pairs, changed_paths, diff_refs)
-        non_submodule_paths = changed_paths.reject(&:submodule_change?)
-        diff_blobs = @raw_repository.diff_blobs(blob_pairs, patch_bytes_limit: Gitlab::Git::Diff.patch_hard_limit_bytes)
+        diff_blob_paths = changed_paths.select { |path| diff_blob_needed?(path) }
+        diff_blobs = fetch_diff_blobs(blob_pairs)
 
-        changed_diff_blobs = diff_blobs.zip(non_submodule_paths)
+        changed_diff_blobs = diff_blobs.zip(diff_blob_paths)
         changed_diff_blobs = changed_diff_blobs.reject { |diff_blob, path| diff_blob.nil? || path.nil? }
 
         diff_blob_lookup = changed_diff_blobs.to_h { |diff_blob, path| [path.path, diff_blob] }
@@ -43,6 +47,8 @@ module Gitlab
         changed_paths.filter_map do |changed_path|
           if changed_path.submodule_change?
             create_diff(changed_path, diff_refs, diff: generate_submodule_diff(changed_path))
+          elsif same_blob?(changed_path)
+            create_diff(changed_path, diff_refs, diff: '')
           else
             diff_blob = diff_blob_lookup[changed_path.path]
             next if diff_blob.nil?
@@ -50,6 +56,21 @@ module Gitlab
             create_diff(changed_path, diff_refs, diff: diff_blob.patch, too_large: diff_blob.over_patch_bytes_limit)
           end
         end.compact
+      end
+
+      def fetch_diff_blobs(blob_pairs)
+        return [] if blob_pairs.empty?
+
+        @raw_repository.diff_blobs(blob_pairs, patch_bytes_limit: Gitlab::Git::Diff.patch_hard_limit_bytes)
+      end
+
+      # @note Gitaly's DiffBlobs rejects same-blob pairs (pure renames, mode changes) and empty requests.
+      def diff_blob_needed?(changed_path)
+        !changed_path.submodule_change? && !same_blob?(changed_path)
+      end
+
+      def same_blob?(changed_path)
+        changed_path.old_blob_id == changed_path.new_blob_id
       end
 
       def create_diff(changed_path, diff_refs, options = {})

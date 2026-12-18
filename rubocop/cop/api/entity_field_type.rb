@@ -172,8 +172,7 @@ module RuboCop
         end
 
         def upcase_first(str)
-          str[0] = str[0].capitalize
-          str
+          str.sub(/\A./, &:upcase)
         end
       end
     end

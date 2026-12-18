@@ -20,6 +20,11 @@ export default {
       required: false,
       default: false,
     },
+    paginationClass: {
+      type: [String, Object, Array],
+      required: false,
+      default: null,
+    },
   },
   emits: ['next', 'prev'],
   computed: {
@@ -54,6 +59,7 @@ export default {
     <template #default="{ updateQuery }">
       <gl-keyset-pagination
         v-bind="attrs"
+        :class="paginationClass"
         @prev="onPrev(updateQuery)"
         @next="onNext(updateQuery)"
       />

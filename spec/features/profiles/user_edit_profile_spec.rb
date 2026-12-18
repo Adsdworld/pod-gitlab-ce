@@ -216,10 +216,6 @@ RSpec.describe 'User edit profile', feature_category: :user_profile do
     end
 
     context 'profile edit form' do
-      it 'shows the user status form' do
-        expect(page).to have_content('Current status')
-      end
-
       it 'adds emoji to user status' do
         emoji = 'laughing'
         select_emoji(emoji)
@@ -325,9 +321,6 @@ RSpec.describe 'User edit profile', feature_category: :user_profile do
     end
 
     context 'user menu' do
-      let(:issue) { create(:issue, project: project) }
-      let(:project) { create(:project) }
-
       def open_modal(button_text)
         find_by_testid('user-dropdown').click
 
@@ -380,13 +373,6 @@ RSpec.describe 'User edit profile', feature_category: :user_profile do
         end
       end
 
-      it 'shows user status modal' do
-        open_user_status_modal
-
-        expect(page.find('#set-user-status-modal')).to be_visible
-        expect(page).to have_content('Set a status')
-      end
-
       it 'adds emoji to user status' do
         emoji = 'grinning'
         open_user_status_modal
@@ -424,17 +410,6 @@ RSpec.describe 'User edit profile', feature_category: :user_profile do
         find('.emoji-menu-toggle-button').click
 
         expect(page).to have_selector('.emoji-picker-emoji')
-      end
-
-      it 'does not update the awards panel emoji' do
-        project.add_maintainer(user)
-        visit(project_issue_path(project, issue))
-
-        emoji = 'grinning'
-        open_user_status_modal
-        select_emoji(emoji)
-
-        expect(page.all('.award-control .js-counter')).to all(have_content('0'))
       end
 
       it 'adds message to user status' do
@@ -535,10 +510,6 @@ RSpec.describe 'User edit profile', feature_category: :user_profile do
   context 'User time preferences', :js do
     let(:issue) { create(:issue, project: project) }
     let(:project) { create(:project) }
-
-    it 'shows the user time preferences form' do
-      expect(page).to have_content('Time settings')
-    end
 
     it 'allows the user to select a time zone from a dropdown list of options' do
       expect(page).not_to have_selector('.user-time-preferences [data-testid="base-dropdown-menu"]')

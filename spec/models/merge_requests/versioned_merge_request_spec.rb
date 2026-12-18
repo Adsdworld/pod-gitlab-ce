@@ -327,7 +327,7 @@ RSpec.describe MergeRequests::VersionedMergeRequest, feature_category: :code_rev
 
     describe '#has_codequality_reports?' do
       before do
-        allow(head_pipeline).to receive(:complete_and_has_self_or_descendant_reports?).and_return(true)
+        allow(head_pipeline).to receive(:complete_and_has_self_or_descendant_report_type?).and_return(true)
       end
 
       it 'resolves the head pipeline against the latest diff head' do
@@ -354,7 +354,7 @@ RSpec.describe MergeRequests::VersionedMergeRequest, feature_category: :code_rev
       before do
         allow(head_pipeline).to receive_messages(
           complete_or_manual?: true,
-          has_self_or_descendant_reports?: true
+          has_self_or_descendant_report_type?: true
         )
         allow(merge_request).to receive(:agentic_sast_reports?).and_return(false)
       end

@@ -1,6 +1,5 @@
 <script>
 import { GlKeysetPagination, GlSkeletonLoader } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import ManifestRow from '~/packages_and_registries/dependency_proxy/components/manifest_row.vue';
 import ManifestsEmptyState from '~/packages_and_registries/dependency_proxy/components/manifests_empty_state.vue';
 
@@ -35,16 +34,13 @@ export default {
     },
   },
   emits: ['next-page', 'prev-page'],
-  i18n: {
-    listTitle: s__('DependencyProxy|Image list'),
-  },
 };
 </script>
 
 <template>
   <div class="gl-mt-6">
     <h3 class="gl-mb-0 gl-border-b-1 gl-border-default gl-pb-3 gl-text-base gl-border-b-solid">
-      {{ $options.i18n.listTitle }}
+      {{ s__('DependencyProxy|Image list') }}
     </h3>
 
     <div v-if="loading" class="gl-py-3">

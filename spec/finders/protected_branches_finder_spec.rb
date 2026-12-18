@@ -14,19 +14,21 @@ RSpec.describe ProtectedBranchesFinder, feature_category: :source_code_managemen
 
   let(:params) { {} }
 
-  subject { described_class.new(entity, params).execute }
+  subject(:execute) { described_class.new(entity, params).execute }
 
   describe '#execute' do
-    shared_examples 'execute by entity' do
-      it 'returns all protected branches of project by default' do
-        expect(subject).to match_array(expected_branches)
+    context 'with a project entity' do
+      let(:entity) { project }
+
+      it 'returns only the project protected branches' do
+        expect(execute).to match_array([project_protected_branch, another_project_protected_branch])
       end
 
       context 'when search param is present' do
-        let(:params) { { search: group_protected_branch.name } }
+        let(:params) { { search: project_protected_branch.name } }
 
         it 'filters by search param' do
-          expect(subject).to eq([group_protected_branch])
+          expect(execute).to eq([project_protected_branch])
         end
       end
 
@@ -35,25 +37,18 @@ RSpec.describe ProtectedBranchesFinder, feature_category: :source_code_managemen
           stub_const("#{described_class}::LIMIT", 1)
         end
 
-        it 'returns limited protected branches of project' do
-          expect(subject.count).to eq(1)
+        it 'returns limited protected branches' do
+          expect(execute.count).to eq(1)
         end
       end
     end
 
-    it_behaves_like 'execute by entity' do
-      let(:entity) { project }
-      let(:expected_branches) do
-        [
-          project_protected_branch, another_project_protected_branch,
-          group_protected_branch, another_group_protected_branch
-        ]
-      end
-    end
-
-    it_behaves_like 'execute by entity' do
+    context 'with a group entity' do
       let(:entity) { group }
-      let(:expected_branches) { [group_protected_branch, another_group_protected_branch] }
+
+      it 'returns the group protected branches' do
+        expect(execute).to match_array([group_protected_branch, another_group_protected_branch])
+      end
     end
   end
 end

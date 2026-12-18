@@ -76,6 +76,13 @@ In `psql`:
 Buffers: shared hit=7202 read=121
 ```
 
+Timings from the GDK or from another seeded local database are a best case.
+The local tables are smaller, the data distribution is different, and the cache is often warm.
+Use local timings only when you can't access Database Lab, and ask a database reviewer to run the query in Database Lab.
+
+A Database Lab clone is also a best case for a statement that reads dead index entries, for example a later batch of a batched delete.
+On the primary database, PostgreSQL can't mark those entries dead while an older snapshot can still see the deleted rows, including queries on replicas when `hot_standby_feedback` is on. On the clone, no other transaction holds a snapshot.
+
 ## Slow list views and APIs
 
 We often build filtered list views and APIs in GitLab which need to have many

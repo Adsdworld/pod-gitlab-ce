@@ -1,5 +1,5 @@
 import { nextTick } from 'vue';
-import { GlDropdownItem } from '@gitlab/ui';
+import { GlDisclosureDropdownItem } from '@gitlab/ui';
 import { MountingPortal } from 'portal-vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import ReportAbuseDropdownItem from '~/projects/report_abuse/components/report_abuse_dropdown_item.vue';
@@ -33,12 +33,15 @@ describe('ReportAbuseDropdownItem', () => {
     createComponent();
   });
 
-  const findReportAbuseItem = () => wrapper.findComponent(GlDropdownItem);
+  const findReportAbuseItem = () => wrapper.findComponent(GlDisclosureDropdownItem);
   const findAbuseCategorySelector = () => wrapper.findComponent(AbuseCategorySelector);
   const findMountingPortal = () => wrapper.findComponent(MountingPortal);
 
   it('renders report abuse dropdown item', () => {
-    expect(findReportAbuseItem().text()).toBe(ReportAbuseDropdownItem.i18n.reportAbuse);
+    expect(findReportAbuseItem().props('item')).toEqual({
+      text: 'Report abuse',
+      extraAttrs: { class: 'dropdown-item' },
+    });
   });
 
   it('renders abuse category selector with the drawer initially closed', () => {
@@ -54,9 +57,9 @@ describe('ReportAbuseDropdownItem', () => {
     });
   });
 
-  describe('when dropdown item is clicked', () => {
+  describe('when dropdown item action is triggered', () => {
     beforeEach(() => {
-      findReportAbuseItem().vm.$emit('click');
+      findReportAbuseItem().vm.$emit('action');
       return nextTick();
     });
 

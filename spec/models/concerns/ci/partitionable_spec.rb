@@ -109,14 +109,6 @@ RSpec.describe Ci::Partitionable, feature_category: :continuous_integration do
 
             it { is_expected.to be(false) }
           end
-
-          context 'when the feature flag is disabled' do
-            before do
-              stub_feature_flags(ci_detach_archived_partitions: false)
-            end
-
-            it { is_expected.to be(false) }
-          end
         end
       end
 

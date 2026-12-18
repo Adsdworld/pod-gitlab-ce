@@ -29,6 +29,28 @@ module API
           Feature.enabled?(:npm_metadata_time, namespace.root_ancestor)
         end
 
+        def npm_metadata_dist_integrity_enabled?(namespace)
+          Feature.enabled?(:npm_metadata_dist_integrity, namespace.root_ancestor)
+        end
+
+        def present_npm_metadata_cache_file_or_enqueue_rebuild!(
+          project, package_name, include_time:, include_integrity:
+        )
+          metadata_cache = ::Packages::Npm::MetadataCache
+            .find_by_package_name_and_project_id(package_name, project.id)
+
+          unless metadata_cache&.servable?(include_time: include_time, include_integrity: include_integrity)
+            enqueue_sync_npm_metadata_cache_worker(project, package_name)
+
+            return false
+          end
+
+          metadata_cache.touch_last_downloaded_at unless request.head?
+          present_carrierwave_file!(metadata_cache.file)
+
+          true
+        end
+
         private
 
         override :not_found!

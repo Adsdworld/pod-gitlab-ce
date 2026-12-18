@@ -5,6 +5,15 @@ replication_targets:
   - name: clickhouse_main
     target: siphon_work_item_current_statuses
     priority: 104
+    consistency_checks:
+      - identifier: work_item_current_statuses
+        columns:
+          - custom_status_id
+          - id
+          - namespace_id
+          - system_defined_status_id
+          - updated_at
+          - work_item_id
     dedup_by:
       - id
     reconcile:

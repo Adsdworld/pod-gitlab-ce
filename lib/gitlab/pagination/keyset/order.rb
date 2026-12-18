@@ -151,7 +151,7 @@ module Gitlab
           return use_composite_row_comparison(values) if composite_row_comparison_possible?
 
           column_definitions
-            .map { ColumnConditionBuilder.new(_1, values[_1.attribute_name]) }
+            .map { |definition| ColumnConditionBuilder.new(definition, values[definition.attribute_name]) }
             .reverse
             .reduce([]) { |where_conditions, column| column.where_conditions(where_conditions) }
         end

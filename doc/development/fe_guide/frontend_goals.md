@@ -15,7 +15,7 @@ Keeping up with the latest version of Vue ensures that the GitLab frontend lever
 
 **Current Status**
 
-- **As of November 2025**: The GitLab Monolith is using Vue 2.x
+- **As of December 2026**: The GitLab Monolith runs Vue 3 through `@vue/compat`
 - **Progress**: [See Epic](https://gitlab.com/groups/gitlab-org/-/work_items/6252)
 
 **Responsible Team**
@@ -200,6 +200,7 @@ We should perform an audit of `vue_shared`, find out what can and what cannot be
 
 Encapsulation of top-level folders such as `vue_shared` is enforced by the rules described in
 [Frontend package boundaries](package_boundaries.md).
+An allowlist blocks new files in `vue_shared` while we clean up the folder.
 
 **Current Status**
 

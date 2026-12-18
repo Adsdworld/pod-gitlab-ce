@@ -180,6 +180,29 @@ RSpec.describe Gitlab::Database::GitlabSchema, feature_category: :database do
 
       it { is_expected.to be_nil }
     end
+
+    context 'with the memoized lookup' do
+      let(:name) { '_test_gitlab_main_memoized_lookup_1' }
+
+      before do
+        described_class.clear_memoization!
+      end
+
+      it 'computes the schema once per name' do
+        expect(described_class).to receive(:find_table_schema).with(name).once.and_call_original
+
+        2.times { expect(described_class.table_schema(name)).to eq(:gitlab_main) }
+      end
+
+      it 'computes the schema again after clear_memoization!' do
+        described_class.table_schema(name)
+        described_class.clear_memoization!
+
+        expect(described_class).to receive(:find_table_schema).with(name).once.and_call_original
+
+        2.times { expect(described_class.table_schema(name)).to eq(:gitlab_main) }
+      end
+    end
   end
 
   describe '.table_schema!' do

@@ -22,8 +22,8 @@ describe('FormUrlMaskItem', () => {
     });
   };
 
-  const findMaskItemKey = () => wrapper.findByTestId('mask-item-key');
-  const findMaskItemValue = () => wrapper.findByTestId('mask-item-value');
+  const findMaskItemKey = () => wrapper.findComponentByTestId('mask-item-key');
+  const findMaskItemValue = () => wrapper.findComponentByTestId('mask-item-value');
   const findRemoveButton = () => wrapper.findComponent(GlButton);
 
   describe('template', () => {
@@ -32,7 +32,7 @@ describe('FormUrlMaskItem', () => {
 
       const keyInput = findMaskItemKey();
       expect(keyInput.attributes()).toMatchObject({
-        label: FormUrlMaskItem.i18n.keyLabel,
+        label: 'How it looks in the UI',
         state: 'true',
       });
       expect(keyInput.findComponent(GlFormInput).attributes()).toMatchObject({
@@ -42,7 +42,7 @@ describe('FormUrlMaskItem', () => {
 
       const valueInput = findMaskItemValue();
       expect(valueInput.attributes()).toMatchObject({
-        label: FormUrlMaskItem.i18n.valueLabel,
+        label: 'Sensitive portion of URL',
         state: 'true',
       });
       expect(valueInput.findComponent(GlFormInput).attributes()).toMatchObject({
@@ -80,7 +80,7 @@ describe('FormUrlMaskItem', () => {
       });
 
       it('sets validation message on key', () => {
-        expect(findMaskItemKey().attributes('invalid-feedback')).toBe(mockFeedback);
+        expect(findMaskItemKey().props('invalidFeedback')).toBe(mockFeedback);
         expect(findMaskItemKey().attributes('state')).toBeUndefined();
       });
     });
@@ -93,7 +93,7 @@ describe('FormUrlMaskItem', () => {
       });
 
       it('sets validation message on value', () => {
-        expect(findMaskItemValue().attributes('invalid-feedback')).toBe(mockFeedback);
+        expect(findMaskItemValue().props('invalidFeedback')).toBe(mockFeedback);
         expect(findMaskItemValue().attributes('state')).toBeUndefined();
       });
     });

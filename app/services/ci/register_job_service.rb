@@ -245,6 +245,8 @@ module Ci
         return ResultFactory.invalid
       end
 
+      share_project_with_pipeline(build)
+
       # Make sure that composite identity is propagated to `PipelineProcessWorker`
       # when the build's status change.
       ::Gitlab::Auth::Identity.link_from_job(build)
@@ -252,7 +254,14 @@ module Ci
       # In case when 2 runners try to assign the same build, second runner will be declined
       # with StateMachines::InvalidTransition or StaleObjectError when doing run! or save method.
       if assign_runner_with_instrumentation!(build, params)
-        present_build_with_instrumentation!(build, queue_size: queue_size, queue_depth: queue_depth)
+        issue_job_scoped_runner_token = Feature.enabled?(:ci_job_scoped_runner_token, runner) &&
+          job_scoped_runner_token_supported?(params)
+
+        # Marked here, not in `present_build!`, because only read-only work may run there
+        mark_job_scoped_runner_token_required(build) if issue_job_scoped_runner_token
+
+        present_build_with_instrumentation!(build, issue_job_scoped_runner_token: issue_job_scoped_runner_token,
+          queue_size: queue_size, queue_depth: queue_depth)
       end
     rescue ActiveRecord::StaleObjectError
       # StaleObjectError indicates another runner is concurrently processing this build.
@@ -352,16 +361,27 @@ module Ci
       end
     end
 
+    # Runner matching already loaded the build's project, and what follows reads `pipeline.project`:
+    # the `pending -> running` hook through `ensure_persistent_ref`, then the variables builder and
+    # the pipeline URL. Sharing the instance keeps the same row from being loaded, and memoized, twice.
+    def share_project_with_pipeline(build)
+      pipeline = build.pipeline
+      return if pipeline.association(:project).loaded?
+
+      pipeline.association(:project).target = build.project
+    end
+
     def runner_matched?(build)
       @logger.instrument(:process_build_runner_matched) do
         runner.matches_build?(build)
       end
     end
 
-    def present_build_with_instrumentation!(build, queue_size:, queue_depth:)
+    def present_build_with_instrumentation!(build, issue_job_scoped_runner_token:, queue_size:, queue_depth:)
       @logger.instrument(:process_build_present_build) do
         with_phase_timeout(:present_build) do
-          present_build!(build, queue_size: queue_size, queue_depth: queue_depth)
+          present_build!(build, issue_job_scoped_runner_token: issue_job_scoped_runner_token,
+            queue_size: queue_size, queue_depth: queue_depth)
         end
       end
     end
@@ -393,7 +413,7 @@ module Ci
     end
 
     # Force variables evaluation to occur now
-    def present_build!(build, queue_size:, queue_depth:)
+    def present_build!(build, issue_job_scoped_runner_token:, queue_size:, queue_depth:)
       # The JWT token may have been memoized during pre_assign_runner_checks (e.g., when
       # validating build dependencies or checking secrets providers), before update_timeout_state
       # set the job's timeout. Reset it so the token is regenerated with the correct expiration.
@@ -405,6 +425,10 @@ module Ci
       presented_build = ::Ci::BuildRunnerPresenter.new(build) # rubocop:disable CodeReuse/Presenter -- old code
       presented_build.set_queue_metrics(size: queue_size, depth: queue_depth)
 
+      if issue_job_scoped_runner_token
+        presented_build.job_scoped_runner_token = ::Ci::JobScopedRunnerToken.encode(build)
+      end
+
       @logger.instrument(:present_build_logs) do
         log_artifacts_context(build)
         log_build_dependencies_size(presented_build)
@@ -414,7 +438,21 @@ module Ci
         Gitlab::Json.dump(::API::Entities::Ci::JobRequest::Response.new(presented_build))
       end
 
+      log_git_settings(presented_build)
+      log_job_scoped_runner_token_issued(presented_build)
+
       ResultFactory.success(build, build_json, presented_build)
+    end
+
+    def job_scoped_runner_token_supported?(params)
+      params.dig(:info, :features, :job_scoped_runner_token).present?
+    end
+
+    # @note Without the mark, the job's updates also accept its CI_JOB_TOKEN.
+    def mark_job_scoped_runner_token_required(build)
+      ::Ci::JobScopedRunnerToken.mark_required(build)
+    rescue ::Redis::BaseError, ::RedisClient::Error, ::ConnectionPool::TimeoutError => e
+      ::Gitlab::ErrorTracking.track_exception(e, **build_tracking_data(build))
     end
 
     def log_build_dependencies_size(presented_build)
@@ -427,6 +465,20 @@ module Ci
 
         log_build_dependencies(size: size, count: dependencies.size) if size > 0
       end
+    end
+
+    def log_git_settings(presented_build)
+      ::Gitlab::ApplicationContext.push(
+        git_depth: presented_build.git_depth,
+        git_depth_source: presented_build.git_depth_source,
+        git_strategy: presented_build.git_strategy
+      )
+    end
+
+    def log_job_scoped_runner_token_issued(presented_build)
+      return unless presented_build.job_scoped_runner_token
+
+      ::Gitlab::ApplicationContext.push(job_scoped_runner_token_issued: true)
     end
 
     def assign_runner_with_instrumentation!(build, params)
@@ -460,7 +512,7 @@ module Ci
           @metrics.increment_queue_operation(:runner_pre_assign_checks_success)
 
           @logger.instrument(:assign_runner_run) do
-            build.run!(runner_manager)
+            build.start!(runner_manager)
           end
         end
       end
@@ -546,7 +598,8 @@ module Ci
         project_deleted: ->(build, _) { build.project.pending_delete? },
         builds_disabled: ->(build, _) { !build.project.builds_enabled? },
         user_blocked: ->(build, _) { build.user&.blocked? },
-        id_token_burned_project_path: ->(build, _) { id_token_burned_project_path?(build) }
+        id_token_burned_project_path: ->(build, _) { id_token_burned_project_path?(build) },
+        id_token_target_audience_not_allowed: ->(build, _) { build.id_token_target_audience_not_allowed? }
       }
     end
 

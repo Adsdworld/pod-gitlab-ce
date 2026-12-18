@@ -29,6 +29,7 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
   let(:permissions) { %w[read_member_role] }
   let(:mcp_permissions) { %w[execute_mcp_tool] }
   let(:inputs) { [{ access: :user, permissions: mcp_permissions }] }
+  let(:revocation_worker) { Authz::OauthConsentGrants::RevokeForApplicationWorker }
 
   subject(:response) do
     described_class.new(
@@ -44,11 +45,16 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
     scopes.map { |scope| [scope.access, scope.namespace_id] }
   end
 
+  def scope_details(access, permissions, namespace_id = nil)
+    { access: access, namespace_id: namespace_id, permissions: permissions }
+  end
+
   shared_examples 'declares nothing' do |reason|
     it "returns #{reason} and leaves the declared set unchanged" do
       scope_ids_before = declared_scope_ids(application)
 
-      expect { response }.not_to change { Authz::GranularScope.count }
+      expect(::Gitlab::Audit::Auditor).not_to receive(:audit)
+      expect { response }.to not_change { Authz::GranularScope.count }.and not_change { revocation_worker.jobs.size }
       expect(response).to be_error.and have_attributes(reason: reason)
       expect(declared_scope_ids(application)).to match_array(scope_ids_before)
     end
@@ -69,6 +75,8 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
   end
 
   context 'with an instance application' do
+    let(:initial_scope_details) { [scope_details('instance', %w[create_member_role])] }
+
     context 'when the actor is an admin in admin mode', :enable_admin_mode do
       context 'with every allowed access level' do
         let(:inputs) do
@@ -109,6 +117,101 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
 
           expect(instance_application.granular_scopes).to match_array(response.payload[:granular_scopes])
         end
+
+        it 'audits the previous and the new set on the admin, each in a stable order' do
+          namespace_ids = [other_group.id, project.project_namespace_id].sort
+
+          expect(::Gitlab::Audit::Auditor).to receive(:audit).with(
+            name: 'oauth_application_granular_scopes_updated',
+            author: admin,
+            scope: admin,
+            target: instance_application,
+            target_details: instance_application.name,
+            message: 'OAuth application granular scopes updated',
+            additional_details: {
+              application_id: instance_application.id,
+              application_name: instance_application.name,
+              application_owner_type: nil,
+              application_owner_id: nil,
+              previous_granular_scopes: initial_scope_details,
+              granular_scopes: [
+                scope_details('all_memberships', permissions),
+                scope_details('instance', permissions),
+                scope_details('selected_memberships', permissions, namespace_ids.first),
+                scope_details('selected_memberships', permissions, namespace_ids.last),
+                scope_details('user', mcp_permissions)
+              ]
+            }
+          )
+
+          expect(response).to be_success
+        end
+      end
+
+      context 'with the set the application already declares' do
+        let(:application) do
+          create(:oauth_application, :without_owner, :granular, permissions: %w[read_member_role create_member_role])
+        end
+
+        let(:inputs) { [{ access: :instance, permissions: %w[create_member_role read_member_role] }] }
+
+        it 'succeeds without an audit event or a revocation, whatever the order of the permissions' do
+          expect(::Gitlab::Audit::Auditor).not_to receive(:audit)
+
+          expect { response }.not_to change { revocation_worker.jobs.size }
+          expect(response).to be_success
+          expect(access_and_namespace(application.reload.granular_scopes)).to eq([['instance', nil]])
+        end
+      end
+
+      describe 'revoking the consent grants that copy the previous set' do
+        let(:application) do
+          create(:oauth_application, :without_owner, :granular, permissions: %w[read_member_role create_member_role])
+        end
+
+        where(:amendment, :inputs) do
+          [
+            ['narrowed', [{ access: :instance, permissions: %w[read_member_role] }]],
+            ['widened', [{ access: :instance, permissions: %w[read_member_role create_member_role] },
+              { access: :user, permissions: %w[execute_mcp_tool] }]],
+            ['cleared', []]
+          ]
+        end
+
+        with_them do
+          it 'schedules one revocation for the application, on behalf of the actor' do
+            expect { response }.to change { revocation_worker.jobs.size }.by(1)
+            expect(response).to be_success
+            expect(revocation_worker.jobs.last['args']).to eq([application.id, admin.id])
+          end
+        end
+
+        context 'when called inside a transaction' do
+          let(:inputs) { [] }
+
+          before do
+            application # created outside the transaction, so that a rollback only undoes the amendment
+          end
+
+          it 'schedules the revocation once the transaction commits' do
+            ApplicationRecord.transaction do
+              expect { response }.not_to change { revocation_worker.jobs.size }
+            end
+
+            expect(revocation_worker.jobs.pluck('args')).to eq([[application.id, admin.id]])
+          end
+
+          it 'schedules nothing when the transaction rolls back' do
+            ApplicationRecord.transaction do
+              response
+
+              raise ActiveRecord::Rollback
+            end
+
+            expect(revocation_worker.jobs).to be_empty
+            expect(application.reload.granular?).to be(true)
+          end
+        end
       end
 
       context 'with personal_projects access' do
@@ -133,7 +236,38 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
              group_ids: [non_existing_record_id], project_ids: [non_existing_record_id] }]
         end
 
-        it_behaves_like 'declares nothing', :no_resources
+        it_behaves_like 'declares nothing', :resource_not_allowed
+      end
+
+      describe 'the number of groups and projects' do
+        # Real records: the Builder refuses IDs that match no record
+        let_it_be(:more_groups) { create_list(:group, described_class::MAX_RESOURCES - 1) }
+
+        let(:inputs) do
+          [
+            { access: :selected_memberships, permissions: permissions, group_ids: [group.id] },
+            { access: :selected_memberships, permissions: mcp_permissions,
+              group_ids: more_groups.first(id_count - 2).map(&:id), project_ids: [project.id] }
+          ]
+        end
+
+        context 'when the inputs name as many as the limit' do
+          let(:id_count) { described_class::MAX_RESOURCES }
+
+          it 'declares the set' do
+            expect(response).to be_success
+          end
+        end
+
+        context 'when the inputs name more than the limit' do
+          let(:id_count) { described_class::MAX_RESOURCES + 1 }
+
+          it_behaves_like 'declares nothing', :too_many_resources
+
+          it 'names the limit' do
+            expect(response.message).to eq('An application can declare at most 20 groups and projects.')
+          end
+        end
       end
 
       context 'with a namespace from another organization' do
@@ -151,12 +285,16 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
       context 'with no inputs' do
         let(:inputs) { [] }
 
-        it 'clears the declared set without a warning' do
+        it 'clears the declared set without a warning and audits the cleared set' do
+          expect(::Gitlab::Audit::Auditor).to receive(:audit).with(hash_including(
+            additional_details: hash_including(previous_granular_scopes: initial_scope_details, granular_scopes: [])
+          ))
+
           expect { response }.to change { Authz::GranularScope.count }.by(-1)
           expect(response).to be_success
           expect(response.payload).to eq(granular_scopes: [], warnings: [])
           expect(instance_application.reload.granular?).to be(false)
-          expect(instance_application.scopes.to_a).not_to include('granular')
+          expect(instance_application.scopes.to_a).to eq(['granular'])
         end
       end
 
@@ -248,8 +386,20 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
         ]
       end
 
-      it 'declares the set' do
+      it 'declares the set and audits it on the group, without a revocation for a first declaration' do
+        expect(::Gitlab::Audit::Auditor).to receive(:audit).with(hash_including(
+          author: group_owner,
+          scope: group,
+          target: group_application,
+          additional_details: hash_including(
+            application_owner_type: group_application.owner_type,
+            application_owner_id: group.id,
+            previous_granular_scopes: []
+          )
+        ))
+
         expect { response }.to change { Authz::GranularScope.count }.by(4)
+          .and not_change { revocation_worker.jobs.size }
         expect(response).to be_success
         expect(access_and_namespace(group_application.reload.granular_scopes)).to contain_exactly(
           ['user', nil], ['selected_memberships', group.id], ['selected_memberships', subgroup.id],
@@ -286,17 +436,37 @@ RSpec.describe Authz::OauthApplicationGranularScopes::DeclareService, :aggregate
     let(:application) { user_application }
     let(:current_user) { user }
 
-    context 'with personal_projects and user scopes' do
+    context 'with all_memberships and user scopes' do
       let(:inputs) do
-        [{ access: :personal_projects, permissions: permissions }, { access: :user, permissions: mcp_permissions }]
+        [{ access: :all_memberships, permissions: permissions }, { access: :user, permissions: mcp_permissions }]
       end
 
-      it 'declares the set against the owner namespace' do
+      it 'declares the set and audits it on the owner' do
+        expect(::Gitlab::Audit::Auditor).to receive(:audit).with(hash_including(
+          author: user,
+          scope: user,
+          target: user_application,
+          additional_details: hash_including(
+            application_owner_type: user_application.owner_type,
+            application_owner_id: user.id,
+            granular_scopes: [
+              scope_details('all_memberships', permissions),
+              scope_details('user', mcp_permissions)
+            ]
+          )
+        ))
+
         expect(response).to be_success
         expect(access_and_namespace(user_application.reload.granular_scopes))
-          .to contain_exactly(['personal_projects', user.namespace_id], ['user', nil])
+          .to contain_exactly(['all_memberships', nil], ['user', nil])
         expect(user_application.scopes.to_a).to include('granular')
       end
+    end
+
+    context 'with personal_projects access' do
+      let(:inputs) { [{ access: :personal_projects, permissions: permissions }] }
+
+      it_behaves_like 'declares nothing', :access_not_allowed
     end
 
     context 'with a group the owner cannot use as a boundary' do

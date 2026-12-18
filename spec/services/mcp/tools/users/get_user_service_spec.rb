@@ -61,9 +61,11 @@ RSpec.describe Mcp::Tools::Users::GetUserService, feature_category: :mcp_server 
     end
   end
 
-  describe '#graphql_tool_class' do
-    it 'returns GetUserTool class' do
-      expect(service.send(:graphql_tool_class)).to eq(Mcp::Tools::Users::GetUserTool)
+  describe '#governed_containers' do
+    it 'governs by no container' do
+      arguments = { username: other_user.username }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to be_empty
     end
   end
 

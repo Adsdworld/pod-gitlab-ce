@@ -50,8 +50,8 @@ RSpec.describe 'Project wiki > User views a wiki page', :js, feature_category: :
 
       expect(page).to have_current_path(%r{one/two/three-test})
 
-      page.within(:css, '.wiki-page-header') do
-        expect(page).to have_content('History')
+      within_testid('wiki-history-panel') do
+        expect(page).to have_testid('page-heading', text: 'Page history')
       end
     end
 
@@ -66,9 +66,7 @@ RSpec.describe 'Project wiki > User views a wiki page', :js, feature_category: :
 
       expect(find_by_testid('page-heading')).to have_content('three')
 
-      page.within('.wiki-page-header') do
-        click_on('Edit')
-      end
+      find_by_testid('wiki-edit-button').click
 
       expect(page).to have_current_path(%r{one/two/three-test})
       expect(page).to have_css('#wiki_title')
@@ -82,12 +80,12 @@ RSpec.describe 'Project wiki > User views a wiki page', :js, feature_category: :
       more_actions_dropdown.click
       click_on('Page history')
 
-      within('.wiki-page-header') do
-        expect(page).to have_content('History')
+      within_testid('wiki-history-panel') do
+        expect(page).to have_testid('page-heading', text: 'Page history')
       end
 
-      within('.wiki-history') do
-        expect(page).to have_css('a[href*="?version_id"]', count: 4)
+      within_testid('wiki-history-list') do
+        expect(page).to have_testid('wiki-history-list-item', count: 2)
       end
     end
   end
@@ -244,14 +242,10 @@ RSpec.describe 'Project wiki > User views a wiki page', :js, feature_category: :
       wiki_page.update(content: "# Heading 1\n\n## Heading 1.1\n\n### Heading 1.1.1\n\n# Heading 2") # rubocop:disable Rails/SaveBang -- not an ActiveRecord
     end
 
-    it 'displays the table of contents for the page', quarantine: {
-      issue: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/24078',
-      type: :flaky
-    } do
+    it 'displays the table of contents for the page' do
       visit(wiki_page_path(wiki, wiki_page))
-      open_wiki_sidebar
 
-      within '.js-wiki-toc' do
+      within_testid('wiki-table-of-contents') do
         expect(page).to have_content('On this page')
 
         expect(page).to have_content('Heading 1')

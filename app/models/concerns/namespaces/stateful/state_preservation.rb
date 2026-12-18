@@ -74,12 +74,34 @@ module Namespaces
           # This is a restore event (e.g., :cancel_deletion)
           # Clean up the preserved state since restoration is complete
           clear_preserved_state(preserve_event)
-        elsif preserve_previous_state?(transition.event) &&
-            restorable_from_state?(transition.event, transition.from_name)
+        elsif save_previous_state?(transition)
           # This is a preserve event (e.g., :schedule_deletion)
           # Save the current state so we can restore it later
           save_preserved_state(transition.event, transition.from_name)
         end
+      end
+
+      # Skips an inherited state, so a restore cannot bring back a state the parent no longer has,
+      # unless the namespace is entering a non-propagated state.
+      #
+      # @param transition [StateMachine::Transition] the current transition object
+      # @return [Boolean] true if the event saves the from-state so a restore event can bring it back
+      def save_previous_state?(transition)
+        event = transition.event
+        from_name = transition.from_name
+
+        return false unless preserve_previous_state?(event)
+        return false unless restorable_from_state?(event, from_name)
+
+        # Always save when entering a non-propagated state, so neither it nor its descendants have to walk up
+        # the ancestors to find the state it replaced.
+        return true if NON_PROPAGATED_STATES.include?(transition.to_name)
+
+        parent_state = restore_floor
+        return true unless restorable_to?(event, parent_state)
+        return false if inherited_from_parent?(from_name, parent_state)
+
+        true
       end
 
       # Checks if a preserve event's from-state can be restored later.
@@ -92,6 +114,20 @@ module Namespaces
         return true unless restorable
 
         restorable.include?(from_name)
+      end
+
+      # @param from_name [Symbol] the state being transitioned from
+      # @param parent_state [Symbol] the parent's propagated state
+      # @return [Boolean] true if the from-state does not rank higher than the parent's state
+      def inherited_from_parent?(from_name, parent_state)
+        StatePrecedence::STATE_PRECEDENCE[from_name] <= StatePrecedence::STATE_PRECEDENCE[parent_state]
+      end
+
+      # @param event [Symbol] the preserve event
+      # @param state_name [Symbol, nil] the parent's propagated state
+      # @return [Boolean] true if every restore event of `event` can move into `state_name`
+      def restorable_to?(event, state_name)
+        Array(STATE_MEMORY_CONFIG[event]).all? { |restore_event| reachable_states(restore_event).include?(state_name) }
       end
 
       # Checks if the given event should trigger state preservation.
@@ -152,71 +188,92 @@ module Namespaces
         state_metadata.dig('preserved_states', event.to_s)&.to_sym
       end
 
-      # Checks if the preserved state matches a target state.
-      # Used in transition guards to determine the correct restore target.
+      # The least restrictive state a restore may land on: the parent's propagated state.
+      # Without the outbox, a parent's state column is not its effective state, so there is no floor.
       #
-      # @param event [Symbol] the preserve event to check
-      # @param target_state [Symbol] the state to compare against
-      # @return [Boolean] true if the preserved state matches the target
-      def should_restore_to?(event, target_state)
-        preserved_state(event) == target_state
+      # @return [Symbol, nil] the floor, nil when there is none
+      def restore_floor
+        return unless Feature.enabled?(:namespace_state_propagation_outbox, root_ancestor)
+
+        parent_propagated_state
+      end
+
+      # @return [Symbol] the state cancel_deletion restores to
+      def cancel_deletion_target
+        restore_target(:cancel_deletion, preserved_state(:schedule_deletion)) || :ancestor_inherited
+      end
+
+      # Nothing saved means start_deletion fired from a state reschedule_deletion cannot restore.
+      #
+      # @return [Symbol, nil] the state reschedule_deletion restores to, nil when nothing was saved
+      def reschedule_deletion_target
+        saved_state = preserved_state(:start_deletion)
+        return unless saved_state
+
+        restore_target(:reschedule_deletion, saved_state)
+      end
+
+      # A parent state the event cannot move into is no floor, so it does not override the saved state.
+      #
+      # @param event [Symbol] the restore event
+      # @param saved_state [Symbol, nil] the state saved by the matching preserve event
+      # @return [Symbol, nil] the higher of the saved state and the parent's state
+      def restore_target(event, saved_state)
+        floor = restore_floor
+        floor = nil unless reachable_states(event).include?(floor)
+
+        StatePrecedence.highest(saved_state, floor)
+      end
+
+      # @param event [Symbol] a state machine event
+      # @return [Array<Symbol>] the states the event's transitions lead to
+      def reachable_states(event)
+        self.class.state_machine.events[event].branches.flat_map do |branch|
+          branch.state_requirements.flat_map { |requirement| requirement[:to].values }
+        end
       end
 
       # Guard method used in state machine transition definitions.
-      # Determines if cancel_deletion should restore to :archived state.
       #
-      # @return [Boolean] true if the namespace was archived before deletion was scheduled
+      # @return [Boolean] true if cancel_deletion should restore to :archived
       def restore_to_archived_on_cancel_deletion?
-        preserve_event = preserve_event_for(:cancel_deletion)
-        should_restore_to?(preserve_event, :archived)
+        cancel_deletion_target == :archived
       end
 
       # Guard method used in state machine transition definitions.
-      # Determines if reschedule_deletion should restore to :archived state.
       #
-      # @return [Boolean] true if the namespace was archived before deletion started
+      # @return [Boolean] true if reschedule_deletion should restore to :archived
       def restore_to_archived_on_reschedule_deletion?
-        preserve_event = preserve_event_for(:reschedule_deletion)
-        should_restore_to?(preserve_event, :archived)
+        reschedule_deletion_target == :archived
       end
 
       # Guard method used in state machine transition definitions.
-      # Determines if reschedule_deletion should restore to :ancestor_inherited state.
-      # This is used for child namespaces that were not explicitly scheduled for deletion
-      # but were being deleted because their parent was scheduled.
       #
-      # @return [Boolean] true if the namespace was in ancestor_inherited before deletion started
+      # @return [Boolean] true if reschedule_deletion should restore to :ancestor_inherited
       def restore_to_ancestor_inherited_on_reschedule_deletion?
-        preserve_event = preserve_event_for(:reschedule_deletion)
-        should_restore_to?(preserve_event, :ancestor_inherited)
+        reschedule_deletion_target == :ancestor_inherited
       end
 
       # Guard method used in state machine transition definitions.
-      # Determines if reschedule_deletion should restore to :deletion_scheduled state.
-      # This is used for namespaces that were explicitly scheduled for deletion.
       #
-      # @return [Boolean] true if the namespace was in deletion_scheduled before deletion started
+      # @return [Boolean] true if reschedule_deletion should restore to :deletion_scheduled
       def restore_to_deletion_scheduled_on_reschedule_deletion?
-        preserve_event = preserve_event_for(:reschedule_deletion)
-        should_restore_to?(preserve_event, :deletion_scheduled)
+        reschedule_deletion_target == :deletion_scheduled
       end
 
       # Guard method used in state machine transition definitions.
-      # Determines if complete_transfer should restore to :archived state.
+      # The parent is the new parent: the transfer has already moved the namespace.
       #
-      # @return [Boolean] true if the namespace was in archived before transfer was scheduled
+      # @return [Boolean] true if complete_transfer should restore to :archived
       def restore_to_archived_on_complete_transfer?
-        preserve_event = preserve_event_for(:complete_transfer)
-        should_restore_to?(preserve_event, :archived)
+        restore_target(:complete_transfer, preserved_state(:schedule_transfer)) == :archived
       end
 
       # Guard method used in state machine transition definitions.
-      # Determines if cancel_transfer should restore to :archived state.
       #
-      # @return [Boolean] true if the namespace was in archived before transfer was scheduled
+      # @return [Boolean] true if cancel_transfer should restore to :archived
       def restore_to_archived_on_cancel_transfer?
-        preserve_event = preserve_event_for(:cancel_transfer)
-        should_restore_to?(preserve_event, :archived)
+        restore_target(:cancel_transfer, preserved_state(:schedule_transfer)) == :archived
       end
     end
   end

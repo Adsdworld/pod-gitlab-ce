@@ -5,7 +5,7 @@ module Mutations
     class Destroy < ::Mutations::BaseMutation
       graphql_name 'DestroyPackage'
 
-      authorize :destroy_package
+      authorize :delete_package
       authorize_granular_token permissions: :delete_package,
         boundary_argument: :id, boundary: :project, boundary_type: :project
 

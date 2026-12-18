@@ -69,12 +69,12 @@ export default {
 
     <gl-collapse v-if="collapsible" :visible="isVisible">
       <div v-if="isVisible" class="gl-mt-4">
-        <slot></slot>
+        <slot />
       </div>
     </gl-collapse>
 
     <div v-else class="gl-mb-0 gl-mt-2 gl-text-subtle">
-      <slot></slot>
+      <slot />
     </div>
   </li>
 </template>

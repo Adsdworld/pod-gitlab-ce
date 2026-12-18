@@ -227,7 +227,7 @@ RSpec.describe Users::UpdateService, feature_category: :user_profile do
 
     context 'when updating organization user data' do
       let_it_be(:organization) do
-        create(:organization, organization_users: create_list(:organization_owner, 3))
+        create(:organization) { |organization| create_list(:organization_owner, 3, organization: organization) }
       end
 
       let_it_be_with_reload(:organization_user) { organization.organization_users.first }
@@ -301,7 +301,7 @@ RSpec.describe Users::UpdateService, feature_category: :user_profile do
             ).execute
 
             expect(result[:status]).to eq(:success)
-            expect(organization.user?(target_user)).to be(true)
+            expect(::Organizations::OrganizationUser.member?(organization, target_user)).to be(true)
           end
         end
 
@@ -389,7 +389,8 @@ RSpec.describe Users::UpdateService, feature_category: :user_profile do
           it_behaves_like 'organization user update fails', _('Insufficient permission to modify user organizations')
 
           it 'does not add the user to the organization' do
-            expect { execute }.not_to change { organization.user?(target_user) }.from(false)
+            expect { execute }
+              .not_to change { ::Organizations::OrganizationUser.member?(organization, target_user) }.from(false)
           end
         end
 
@@ -420,7 +421,8 @@ RSpec.describe Users::UpdateService, feature_category: :user_profile do
           end
 
           it 'does not add the user to the organization they are missing from' do
-            expect { execute }.not_to change { other_organization.user?(target_user) }.from(false)
+            expect { execute }
+              .not_to change { ::Organizations::OrganizationUser.member?(other_organization, target_user) }.from(false)
           end
         end
       end
@@ -496,7 +498,10 @@ RSpec.describe Users::UpdateService, feature_category: :user_profile do
     end
 
     describe 'Organization Administrator role sync' do
-      let_it_be(:organization) { create(:organization, organization_users: create_list(:organization_owner, 2)) }
+      let_it_be(:organization) do
+        create(:organization) { |organization| create_list(:organization_owner, 2, organization: organization) }
+      end
+
       let_it_be(:organization_owner) { organization.organization_users.first }
       let_it_be_with_reload(:target_membership) { organization.organization_users.last }
       let_it_be_with_reload(:target_user) { target_membership.user }

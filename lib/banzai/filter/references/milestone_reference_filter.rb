@@ -89,7 +89,7 @@ module Banzai
           # We'll handle here the references that follow the `reference_pattern`.
           # Other patterns (for example, the link pattern) are handled by the
           # default implementation.
-          return super(text, pattern) if pattern != Milestone.reference_pattern
+          return super if pattern != Milestone.reference_pattern
 
           replace_references_in_text_with_html(text.gsub(pattern)) do |match_data|
             ident = identifier(match_data)

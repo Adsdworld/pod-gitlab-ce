@@ -8,7 +8,7 @@ RSpec.describe 'merge requests creations', feature_category: :code_review_workfl
 
     let_it_be(:group) { create(:group) }
     let_it_be(:project) { create(:project, :repository, group: group) }
-    let_it_be(:user) { create(:user) }
+    let_it_be(:user) { create(:user, developer_of: group) }
 
     let(:get_params) do
       {
@@ -19,10 +19,6 @@ RSpec.describe 'merge requests creations', feature_category: :code_review_workfl
           target_branch: 'master'
         }
       }
-    end
-
-    before_all do
-      group.add_developer(user)
     end
 
     before do
@@ -228,7 +224,7 @@ RSpec.describe 'merge requests creations', feature_category: :code_review_workfl
   describe 'POST /:namespace/:project/merge_requests' do
     let_it_be(:group) { create(:group) }
     let_it_be(:project) { create(:project, :repository, group: group) }
-    let_it_be(:user) { create(:user) }
+    let_it_be(:user) { create(:user, developer_of: group) }
 
     let(:create_params) do
       {
@@ -241,10 +237,6 @@ RSpec.describe 'merge requests creations', feature_category: :code_review_workfl
           merge_after: '2024-09-03T21:18'
         }
       }
-    end
-
-    before_all do
-      group.add_developer(user)
     end
 
     before do

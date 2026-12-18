@@ -49,7 +49,7 @@ The `docs-lint markdown` job fails if a linter reports errors or if any of these
   indicating ownership of the page.
 - `CHANGELOG.md` must not contain duplicate versions.
 - Files in the `doc/` directory must not be executable.
-- [Filenames and directories must](../site_architecture/folder_structure.md#work-with-directories-and-files):
+- [Filenames and directories must](../styleguide/files-and-folders.md#work-with-directories-and-files):
   - Use `_index.md` instead of `README.md`
   - Be lowercase.
 - Image filenames must [specify the version they were added in](../styleguide/images_and_diagrams.md#image-requirements).
@@ -241,14 +241,12 @@ These jobs check for broken links, including anchor links. Any link that require
 If broken links are found, they are listed in the job log, but the jobs do not fail the pipeline.
 The jobs must be started manually, except for the `docs:lint i18n markdown` job in the Runner project.
 
-### Path verification of orphaned translation files
+### Orphaned translation files
 
-The `docs-i18n-lint paths` job fails if translated files in `/doc-locale` have no corresponding English source files. The job runs when:
-
-- Files in `/doc-locale` are modified
-- The path verification script changes
-
-When orphaned translation files are detected, localization team members handle the necessary deletions. English fallback content provides coverage until new translations are available.
+Pipelines do not check whether translated files in `/doc-locale` still have a corresponding English source file.
+When an English page is moved or deleted, the localization team removes or moves the orphaned
+translated files as part of regular maintenance.
+English fallback content provides coverage until new translations are available.
 
 ## Install documentation linters
 

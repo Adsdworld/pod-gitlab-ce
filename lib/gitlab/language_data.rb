@@ -11,7 +11,7 @@ module Gitlab
         EXTENSION_MUTEX.synchronize do
           strong_memoize(:extensions) do
             Set.new.tap do |set|
-              YAML.load_file(Rails.root.join('vendor', 'languages.yml')).each do |_name, details|
+              YAML.load_file(Rails.root.join('vendor', 'languages.yml')).each_value do |details|
                 details['extensions']&.each do |ext|
                   next unless ext.start_with?('.')
 

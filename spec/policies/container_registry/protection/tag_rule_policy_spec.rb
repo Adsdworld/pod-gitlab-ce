@@ -19,23 +19,24 @@ RSpec.describe ContainerRegistry::Protection::TagRulePolicy, feature_category: :
     let(:user) { nil }
     let_it_be(:rule) { build(:container_registry_protection_tag_rule) }
 
-    it { expect_disallowed(:destroy_container_registry_protection_tag_rule) }
+    it { expect_disallowed(:delete_container_registry_protection_tag_rule) }
   end
 
   context 'for admin', :enable_admin_mode do
     let(:user) { build_stubbed(:admin) }
     let_it_be(:rule) { build(:container_registry_protection_tag_rule) }
 
-    it { expect_allowed(:destroy_container_registry_protection_tag_rule) }
+    it { expect_allowed(:delete_container_registry_protection_tag_rule) }
   end
 
   context 'for a tag rule' do
     let_it_be(:rule) { build(:container_registry_protection_tag_rule, project:) }
+    let(:permission) { :delete_container_registry_protection_tag_rule }
 
-    where(:user_role, :expected_result) do
-      :developer   | :be_disallowed
-      :maintainer  | :be_allowed
-      :owner       | :be_allowed
+    where(:user_role, :allowed) do
+      :developer   | false
+      :maintainer  | true
+      :owner       | true
     end
 
     with_them do
@@ -43,7 +44,7 @@ RSpec.describe ContainerRegistry::Protection::TagRulePolicy, feature_category: :
         project.send(:"add_#{user_role}", user)
       end
 
-      it { is_expected.to send(expected_result, :destroy_container_registry_protection_tag_rule) }
+      it { allowed ? expect_allowed(permission) : expect_disallowed(permission) }
     end
   end
 end

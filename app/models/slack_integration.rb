@@ -24,7 +24,7 @@ class SlackIntegration < ApplicationRecord
   # https://api.slack.com/authentication/oauth-v2#asking
   SCOPES = [SCOPE_COMMANDS, SCOPE_CHAT_WRITE, SCOPE_CHAT_WRITE_PUBLIC].freeze
 
-  # Extended scope set required for the Duo Agent (@mention) feature.
+  # Extended scope set required for GitLab Duo: mentions, direct messages and the Slack top bar agent.
   DUO_SCOPES = [
     SCOPE_COMMANDS,
     SCOPE_CHAT_WRITE,
@@ -32,13 +32,11 @@ class SlackIntegration < ApplicationRecord
     SCOPE_APP_MENTIONS_READ,
     SCOPE_CHANNELS_HISTORY,
     SCOPE_GROUPS_HISTORY,
-    SCOPE_REACTIONS_WRITE
+    SCOPE_REACTIONS_WRITE,
+    SCOPE_IM_HISTORY,
+    SCOPE_MPIM_HISTORY,
+    SCOPE_ASSISTANT_WRITE
   ].freeze
-
-  # Scopes for the Slack Agents feature (top bar, DMs). Only requested once the
-  # `slack_duo_agent_app` release flag is on, which must not happen before the
-  # updated marketplace app is published, or new installs fail with invalid_scope.
-  AGENT_APP_SCOPES = [SCOPE_IM_HISTORY, SCOPE_MPIM_HISTORY, SCOPE_ASSISTANT_WRITE].freeze
 
   MCP_USER_SCOPES = [SCOPE_CHANNELS_HISTORY, SCOPE_SEARCH_READ_PUBLIC].freeze
 
@@ -134,14 +132,7 @@ class SlackIntegration < ApplicationRecord
   private_class_method :first_install_per_team
 
   def self.scopes_for(duo_enabled:)
-    return SCOPES unless duo_enabled
-    return DUO_SCOPES unless agent_app_enabled?
-
-    DUO_SCOPES + AGENT_APP_SCOPES
-  end
-
-  def self.agent_app_enabled?
-    Feature.enabled?(:slack_duo_agent_app, :instance)
+    duo_enabled ? DUO_SCOPES : SCOPES
   end
 
   def feature_available?(feature_name)
@@ -153,7 +144,7 @@ class SlackIntegration < ApplicationRecord
     when :notifications
       scoped_to?(SCOPE_CHAT_WRITE, SCOPE_CHAT_WRITE_PUBLIC)
     when :duo
-      scoped_to?(*self.class.scopes_for(duo_enabled: true))
+      scoped_to?(*DUO_SCOPES)
     else
       false
     end

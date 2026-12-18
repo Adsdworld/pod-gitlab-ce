@@ -1,11 +1,11 @@
 // We do not consider these nodes in the search index
-export const EXCLUDED_NODES = ['OPTION'];
+export const EXCLUDED_NODES = ['OPTION', '.js-search-settings-exclude'];
 
 // Used to hide the sections that do not match * the search term
 export const HIDE_CLASS = 'gl-hidden';
 
 // used to highlight the text that matches the * search term
-export const HIGHLIGHT_CLASS = 'gl-bg-orange-100';
+export const HIGHLIGHT_CLASS = 'gl-bg-status-warning';
 
 // used to remove padding for text that matches the * search term
 export const NONE_PADDING_CLASS = 'gl-p-0';

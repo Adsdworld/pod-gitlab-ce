@@ -36,30 +36,42 @@ describe('initPersonalAccessTokenFormValidation', () => {
     resetHTMLFixture();
   });
 
-  it('shows error paragraph when PAT is missing', () => {
-    authenticateButton.click();
+  describe('when PAT is missing', () => {
+    beforeEach(() => {
+      authenticateButton.click();
+    });
 
-    expect(patField.classList.contains('is-invalid')).toBe(true);
-    expect(patValidation.classList.contains('!gl-block')).toBe(true);
+    it('shows error paragraph', () => {
+      expect(patField.classList.contains('is-invalid')).toBe(true);
+      expect(patValidation.classList.contains('!gl-block')).toBe(true);
+    });
   });
 
-  it('removes the error paragraph when user starts typing in the PAT field', () => {
-    authenticateButton.click();
+  describe('when the PAT error is displayed', () => {
+    beforeEach(() => {
+      authenticateButton.click();
+    });
 
-    expect(patField.classList.contains('is-invalid')).toBe(true);
-    expect(patValidation.classList.contains('!gl-block')).toBe(true);
+    it('removes the error paragraph once the user starts typing', () => {
+      expect(patField.classList.contains('is-invalid')).toBe(true);
+      expect(patValidation.classList.contains('!gl-block')).toBe(true);
 
-    triggerInput();
+      triggerInput();
 
-    expect(patField.classList.contains('is-invalid')).toBe(false);
-    expect(patValidation.classList.contains('!gl-block')).toBe(false);
+      expect(patField.classList.contains('is-invalid')).toBe(false);
+      expect(patValidation.classList.contains('!gl-block')).toBe(false);
+    });
   });
 
-  it(`does not show "PAT is required" error when the field is filled`, () => {
-    triggerInput();
-    authenticateButton.click();
+  describe('when the field is filled', () => {
+    beforeEach(() => {
+      triggerInput();
+      authenticateButton.click();
+    });
 
-    expect(patField.classList.contains('is-invalid')).toBe(false);
-    expect(patValidation.classList.contains('!gl-block')).toBe(false);
+    it('does not show "PAT is required" error', () => {
+      expect(patField.classList.contains('is-invalid')).toBe(false);
+      expect(patValidation.classList.contains('!gl-block')).toBe(false);
+    });
   });
 });

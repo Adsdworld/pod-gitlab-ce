@@ -13,6 +13,7 @@ export const LAYER_VIEW = 'layer';
 
 export const SKIP_RETRY_MODAL_KEY = 'skip_retry_modal';
 export const VIEW_TYPE_KEY = 'pipeline_graph_view_type';
+export const SHOW_LINKS_KEY = 'pipeline_graph_show_links';
 
 export const SINGLE_JOB = 'single_job';
 export const JOB_DROPDOWN = 'job_dropdown';

@@ -117,7 +117,9 @@ module Gitlab
           y_position = @chart_start_position - (index * ROW_HEIGHT)
 
           icon_svg = SEVERITY_ICONS[chart[:severity].to_sym]
-          @pdf.svg(icon_svg, at: [10, @pdf.cursor - 25], width: ICON_SIZE, height: ICON_SIZE)
+          Gitlab::PDF::SVG.draw(
+            @pdf, icon_svg, trusted: true, at: [10, @pdf.cursor - 25], width: ICON_SIZE, height: ICON_SIZE
+          )
 
           @pdf.text_box(
             chart[:severity].capitalize,
@@ -126,7 +128,7 @@ module Gitlab
           )
 
           svg_width = @pdf.bounds.right * SVG_WIDTH_RATIO
-          @pdf.svg chart[:svg], at: [100, y_position - 15], width: svg_width, height: ROW_HEIGHT
+          Gitlab::PDF::SVG.draw(@pdf, chart[:svg], at: [100, y_position - 15], width: svg_width, height: ROW_HEIGHT)
 
           @pdf.text_box(
             chart[:change_in_percent],

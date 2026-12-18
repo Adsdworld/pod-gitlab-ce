@@ -60,8 +60,8 @@ class CustomEmoji < ApplicationRecord
   private
 
   def valid_emoji_name
-    if TanukiEmoji.find_by_alpha_code(name)
-      errors.add(:name, _('%{name} is already being used for another emoji') % { name: name })
-    end
+    return unless TanukiEmoji.find_by_alpha_code(name)
+
+    errors.add(:name, format(_('%{name} is already being used for another emoji'), name: name))
   end
 end

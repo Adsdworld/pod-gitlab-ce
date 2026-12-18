@@ -19,7 +19,7 @@ export default {
   },
   computed: {
     pipelineStatus() {
-      return this.pipeline?.details?.status || this.pipeline?.detailedStatus;
+      return this.pipeline?.detailedStatus;
     },
   },
   methods: {

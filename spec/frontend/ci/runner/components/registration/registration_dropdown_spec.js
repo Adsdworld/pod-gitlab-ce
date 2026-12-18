@@ -1,10 +1,4 @@
-import {
-  GlModal,
-  GlDisclosureDropdown,
-  GlDisclosureDropdownItem,
-  GlDropdownForm,
-  GlIcon,
-} from '@gitlab/ui';
+import { GlModal, GlDisclosureDropdown, GlDisclosureDropdownItem, GlIcon } from '@gitlab/ui';
 import { createWrapper } from '@vue/test-utils';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
@@ -41,7 +35,7 @@ describe('RegistrationDropdown', () => {
   const findDropdownBtn = () => findDropdown().find('button');
   const findRegistrationInstructionsDropdownItem = () =>
     wrapper.findComponent(GlDisclosureDropdownItem);
-  const findTokenDropdownItem = () => wrapper.findComponent(GlDropdownForm);
+  const findTokenDropdownItem = () => wrapper.findByTestId('registration-token-form');
   const findRegistrationToken = () => wrapper.findComponent(RegistrationToken);
   const findRegistrationTokenInput = () =>
     wrapper.findByLabelText(`Registration token Support for registration tokens is deprecated`);

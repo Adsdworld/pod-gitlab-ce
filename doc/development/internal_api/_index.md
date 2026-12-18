@@ -483,6 +483,60 @@ Example response:
 }
 ```
 
+## Store a repository's UUID
+
+Called by [Gitway](https://gitlab.com/gitlab-org/gitway) the first time it sees an RPC for a
+repository, to store the UUID it assigned.
+Rails works out which repository row the path belongs to:
+a project, project wiki, design, snippet, pool, or group wiki repository.
+
+Geo secondaries do not call this endpoint.
+
+A project, project wiki, design, snippet, or group wiki repository keeps its UUID when it moves to
+another storage.
+After a move, report the UUID the repository had on the old storage.
+A pool repository is not moved.
+Moving a project copies its pool to a new row on the destination, which is a separate repository
+with its own UUID.
+
+```plaintext
+PUT /internal/gitway/uuid_backfill
+```
+
+| Attribute | Type   | Required | Description |
+|:----------|:-------|:---------|:------------|
+| `storage` | string | yes | Name of the storage the repository is on. |
+| `relative_path` | string | yes | The repository's path relative to the storage. |
+| `uuid` | string | yes | The UUID Gitway assigned the repository. |
+
+Responses:
+
+- `204 No Content`: the UUID is stored, or the row already had it.
+- `400 Bad Request`: a parameter is missing or blank, or `uuid` is not a UUID or is the nil UUID.
+- `401 Unauthorized`: the request is not signed with the GitLab Shell secret.
+- `404 Not Found`: Rails does not track the path on that storage.
+  This can be transient while Rails creates the repository, so retry it later.
+- `409 Conflict` with `error` set to `uuid_mismatch`: the row has a different UUID, returned in
+  `repository_uuid`.
+- `409 Conflict` with `error` set to `uuid_taken`: another repository has this UUID.
+- `422 Unprocessable Entity`: any other error.
+- `429 Too Many Requests`: the per-storage rate limit was hit. Retry it later.
+  The limit only logs until the `gitway_repository_uuid_rate_limit` feature flag is enabled.
+
+Example request:
+
+```shell
+curl --request PUT --header "Gitlab-Shell-Api-Request: <JWT token>" \
+     --data "storage=default" \
+     --data "relative_path=@hashed/6b/86/6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b.git" \
+     --data "uuid=0e7c5d2e-4f1a-4b8e-9c3d-2a1b0f6e8d7c" \
+     "http://localhost:3001/api/v4/internal/gitway/uuid_backfill"
+```
+
+### Known consumers
+
+- Gitway
+
 ## PostReceive
 
 Called from Gitaly after receiving a push. This triggers the

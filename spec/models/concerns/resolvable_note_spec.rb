@@ -93,6 +93,8 @@ RSpec.describe Note, ResolvableNote, feature_category: :code_review_workflow do
   end
 
   describe '#resolvable?' do
+    subject { build_stubbed(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+
     context "when potentially resolvable" do
       before do
         allow(subject).to receive(:potentially_resolvable?).and_return(true)
@@ -127,6 +129,8 @@ RSpec.describe Note, ResolvableNote, feature_category: :code_review_workflow do
   end
 
   describe "#to_be_resolved?" do
+    subject { build_stubbed(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+
     context "when not resolvable" do
       before do
         allow(subject).to receive(:resolvable?).and_return(false)
@@ -294,6 +298,8 @@ RSpec.describe Note, ResolvableNote, feature_category: :code_review_workflow do
 
   describe "#unresolve!" do
     context "when not resolvable" do
+      subject { build_stubbed(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+
       before do
         allow(subject).to receive(:resolvable?).and_return(false)
       end
@@ -345,6 +351,8 @@ RSpec.describe Note, ResolvableNote, feature_category: :code_review_workflow do
       end
 
       context "when not resolved" do
+        subject { build_stubbed(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+
         it "returns false" do
           expect(subject.unresolve!).to be_falsey
         end

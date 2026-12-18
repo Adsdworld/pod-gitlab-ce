@@ -505,7 +505,7 @@ RSpec.describe 'Environments Deployments query', feature_category: :continuous_d
           expect(deployment['userPermissions']['updateDeployment'])
             .to eq(Ability.allowed?(user, :update_deployment, deployment_in_record))
           expect(deployment['userPermissions']['destroyDeployment'])
-            .to eq(Ability.allowed?(user, :destroy_deployment, deployment_in_record))
+            .to eq(Ability.allowed?(user, :delete_deployment, deployment_in_record))
         end
       end
     end

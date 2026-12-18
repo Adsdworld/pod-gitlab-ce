@@ -228,4 +228,53 @@ RSpec.describe Gitlab::Metrics::Subscribers::RailsCache do
       end
     end
   end
+
+  describe 'store label' do
+    using RSpec::Parameterized::TableSyntax
+
+    before do
+      allow(subscriber).to receive(:current_transaction).and_return(transaction)
+    end
+
+    def store_label_for(store)
+      event = double(:event, duration: 15.2, payload: { store: store })
+      labels = nil
+      allow(transaction).to receive(:increment) { |_name, _value, l| labels = l }
+
+      subscriber.cache_fetch_hit(event)
+
+      labels[:store]
+    end
+
+    where(:store, :expected) do
+      'ActiveSupport::Cache::RedisCacheStore' | 'RedisCacheStore'
+      'MemoryStore'                           | 'MemoryStore'
+      :'Gitlab::SymbolStore'                  | 'SymbolStore'
+      nil                                     | nil
+    end
+
+    with_them do
+      it 'matches the last segment of the store name on every event' do
+        expect(store_label_for(store)).to eq(expected)
+        expect(store_label_for(store)).to eq(expected)
+      end
+    end
+
+    it 'keeps a separate name per store' do
+      expect(store_label_for('Gitlab::FirstStore')).to eq('FirstStore')
+      expect(store_label_for('Gitlab::SecondStore')).to eq('SecondStore')
+      expect(store_label_for('Gitlab::FirstStore')).to eq('FirstStore')
+    end
+
+    it 'does not allocate a new store name per event' do
+      allow(transaction).to receive(:increment)
+      hit = double(:event, duration: 15.2, payload: { store: store })
+      subscriber.cache_fetch_hit(hit)
+
+      names = Array.new(3) { subscriber.send(:extract_store_name, hit) }
+
+      expect(names.map(&:object_id).uniq.size).to eq(1)
+      expect(names.first).to be_frozen
+    end
+  end
 end

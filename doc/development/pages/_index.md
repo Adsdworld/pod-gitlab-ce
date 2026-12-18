@@ -41,7 +41,7 @@ If instead of editing your `/etc/hosts` you'd prefer to use a DNS wildcard, you 
 
 Create a `gitlab-pages.conf` in the root of the GitLab Pages site, like:
 
-```toml
+```ini
 # Default port is 3010, but you can use any other
 listen-http=:3010
 

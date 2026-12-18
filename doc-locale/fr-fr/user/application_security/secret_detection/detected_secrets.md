@@ -110,7 +110,7 @@ Les règles de détection des secrets sont mises à jour dans l'[ensemble de rè
 
 Si vous souhaitez ajouter une nouvelle règle de détection des secrets, vous pouvez [proposer de nouvelles règles de détection](pipeline/configure.md#propose-new-detection-rules) pour tous les utilisateurs GitLab, ou [personnaliser les ensembles de règles](pipeline/configure.md#customize-analyzer-rulesets) pour votre projet spécifique.
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 <!-- vale gitlab_base.Spelling = NO -->
 <!-- vale gitlab_base.SentenceSpacing = NO -->
 
@@ -333,4 +333,4 @@ Si vous souhaitez ajouter une nouvelle règle de détection des secrets, vous po
 
 <!-- vale gitlab_base.SentenceSpacing = YES -->
 <!-- vale gitlab_base.Spelling = YES -->
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->

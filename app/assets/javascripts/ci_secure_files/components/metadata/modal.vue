@@ -1,6 +1,6 @@
 <script>
 import { GlModal, GlSprintf } from '@gitlab/ui';
-import { __, s__, createDateTimeFormat } from '~/locale';
+import { s__, createDateTimeFormat } from '~/locale';
 import Tracking from '~/tracking';
 import MetadataTable from './table.vue';
 
@@ -37,10 +37,6 @@ export default {
       type: String,
       required: true,
     },
-  },
-  i18n: {
-    metadataLabel: __('View File Metadata'),
-    metadataModalTitle: s__('SecureFiles|%{name} Metadata'),
   },
   metadataModalId: 'metadataModalId',
   methods: {
@@ -119,7 +115,7 @@ export default {
 <template>
   <gl-modal :ref="modalId" :modal-id="modalId" title-tag="h4" category="primary" hide-footer>
     <template #modal-title>
-      <gl-sprintf :message="$options.i18n.metadataModalTitle">
+      <gl-sprintf :message="s__('SecureFiles|%{name} Metadata')">
         <template #name>{{ name }}</template>
       </gl-sprintf>
     </template>

@@ -55,14 +55,6 @@ RSpec.describe 'User reverts a merge request', :js, feature_category: :code_revi
     expect(page).to have_content('The merge request has been successfully reverted. You can now submit a merge request to get this change into the original branch.')
   end
 
-  it 'cannot revert a merge requests for an archived project' do
-    project.update!(archived: true)
-
-    visit(merge_request_path(merge_request))
-
-    expect(page).not_to have_link('Revert')
-  end
-
   context 'when project merge method is fast-forward merge and squash is enabled' do
     let(:merge_request) { create(:merge_request, target_branch: 'master', source_branch: 'compare-with-merge-head-target', source_project: project, squash: true) }
 

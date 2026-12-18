@@ -270,7 +270,7 @@ weekends pulls foreign keys from this table and attempts to validate them.
 
 FK_NAME = :fk_be5624bf37
 
-# TODO: FK to be validated synchronously in issue or merge request
+# @todo FK to be validated synchronously in https://gitlab.com/gitlab-org/gitlab/-/issues/XXXXX
 def up
   # `some_column` can be an array of columns, and is not mandatory if `name` is supplied.
   # `name` takes precedence over other arguments.
@@ -317,17 +317,15 @@ asynchronous example.
 ```ruby
 # in db/post_migrate/
 
-  FK_NAME = :fk_be5624bf37
+FK_NAME = :fk_be5624bf37
 
-  def up
-    validate_foreign_key :ci_builds, :some_column, name: FK_NAME
-  end
-
-  def down
-    # Can be safely a no-op if we don't roll back the inconsistent data.
-  end
+def up
+  validate_foreign_key :ci_builds, :some_column, name: FK_NAME
 end
 
+def down
+  # Can be safely a no-op if we don't roll back the inconsistent data.
+end
 ```
 
 ##### Partitioned tables also need the foreign key on the parent table
@@ -579,6 +577,22 @@ To replace a foreign key:
 
 Every foreign key must define an `ON DELETE` clause, and in 99% of the cases
 this should be set to `CASCADE`.
+
+When you add a foreign key to a table that a destroy service deletes, such as `projects` or
+`namespaces`, record how the service removes the dependent rows:
+
+- If a method of the service deletes or nullifies the rows, declare it with
+  `handles_removal_of :table, by: :method_name`.
+- If a `dependent:` option on the owner model's association removes the rows, declare
+  `handles_removal_of :table, by: :dependent`.
+- If the cascade is the intended cleanup, add the key to
+  `spec/support/database/destroy_service_foreign_keys_todo.yml` with a comment that explains why.
+
+For a `handles_removal_of` declaration, create rows in each declared table in the service's spec
+and add `it_behaves_like 'a service that removes its handles_removal_of rows'`.
+Define `removal_service`, the service to run, and `removal_parent`, the record that the service deletes.
+When `execute` takes arguments, define `removal_execute_args`.
+When a later step deletes the record, define a `finish_removal` method that runs it.
 
 ## Indexes
 

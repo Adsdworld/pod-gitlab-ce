@@ -125,90 +125,106 @@ describe('PersonalAccessTokenStatistics', () => {
       await waitForPromises();
     });
 
-    it('emits filter event when active tokens filter button is clicked', async () => {
-      await findFilterButtons().at(0).vm.$emit('click');
+    describe('when active tokens filter button is clicked', () => {
+      beforeEach(async () => {
+        await findFilterButtons().at(0).vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('filter')).toEqual([
-        [
+      it('emits filter event', () => {
+        expect(wrapper.emitted('filter')).toEqual([
           [
-            {
-              type: 'state',
-              value: {
-                data: 'ACTIVE',
-                operator: '=',
+            [
+              {
+                type: 'state',
+                value: {
+                  data: 'ACTIVE',
+                  operator: '=',
+                },
               },
-            },
+            ],
           ],
-        ],
-      ]);
+        ]);
+      });
     });
 
-    it('emits filter event when expiring soon filter button is clicked', async () => {
-      await findFilterButtons().at(1).vm.$emit('click');
+    describe('when expiring soon filter button is clicked', () => {
+      beforeEach(async () => {
+        await findFilterButtons().at(1).vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('filter')).toEqual([
-        [
+      it('emits filter event', () => {
+        expect(wrapper.emitted('filter')).toEqual([
           [
-            {
-              type: 'state',
-              value: {
-                data: 'ACTIVE',
-                operator: '=',
+            [
+              {
+                type: 'state',
+                value: {
+                  data: 'ACTIVE',
+                  operator: '=',
+                },
               },
-            },
-            {
-              type: 'expires',
-              value: {
-                data: '2025-01-21',
-                operator: '<',
+              {
+                type: 'expires',
+                value: {
+                  data: '2025-01-21',
+                  operator: '<',
+                },
               },
-            },
+            ],
           ],
-        ],
-      ]);
+        ]);
+      });
     });
 
-    it('emits filter event when revoked tokens filter button is clicked', async () => {
-      await findFilterButtons().at(2).vm.$emit('click');
+    describe('when revoked tokens filter button is clicked', () => {
+      beforeEach(async () => {
+        await findFilterButtons().at(2).vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('filter')).toEqual([
-        [
+      it('emits filter event', () => {
+        expect(wrapper.emitted('filter')).toEqual([
           [
-            {
-              type: 'revoked',
-              value: {
-                data: true,
-                operator: '=',
+            [
+              {
+                type: 'revoked',
+                value: {
+                  data: true,
+                  operator: '=',
+                },
               },
-            },
+            ],
           ],
-        ],
-      ]);
+        ]);
+      });
     });
 
-    it('emits filter event when expired tokens filter button is clicked', async () => {
-      await findFilterButtons().at(3).vm.$emit('click');
+    describe('when expired tokens filter button is clicked', () => {
+      beforeEach(async () => {
+        await findFilterButtons().at(3).vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('filter')).toEqual([
-        [
+      it('emits filter event', () => {
+        expect(wrapper.emitted('filter')).toEqual([
           [
-            {
-              type: 'revoked',
-              value: {
-                data: false,
-                operator: '=',
+            [
+              {
+                type: 'revoked',
+                value: {
+                  data: false,
+                  operator: '=',
+                },
               },
-            },
-            {
-              type: 'state',
-              value: {
-                data: 'INACTIVE',
-                operator: '=',
+              {
+                type: 'state',
+                value: {
+                  data: 'INACTIVE',
+                  operator: '=',
+                },
               },
-            },
+            ],
           ],
-        ],
-      ]);
+        ]);
+      });
     });
   });
 });

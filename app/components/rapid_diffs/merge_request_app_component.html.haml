@@ -12,7 +12,7 @@
             if (linkedFileCodeReviewId && id === linkedFileCodeReviewId) return;
             const style = document.createElement('style');
             style.dataset.viewedFileStyle = id;
-            style.textContent = `:where(diff-file[data-code-review-id="${CSS.escape(id)}"]) [data-file-body] { display: none; }`;
+            style.textContent = `:where(diff-file[data-code-review-id="${CSS.escape(id)}"]) { --rd-diff-file-body-content-visibility: hidden; }`;
             document.head.appendChild(style);
           });
         }

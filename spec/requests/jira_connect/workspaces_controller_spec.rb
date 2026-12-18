@@ -47,6 +47,10 @@ RSpec.describe JiraConnect::WorkspacesController, :with_current_organization, fe
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['workspaces'].size).to eq(2)
         end
+
+        it 'renders the relevant data as JSON' do
+          expect(json_response['workspaces']).to include(*expected_response['workspaces'])
+        end
       end
 
       context 'with valid query params' do

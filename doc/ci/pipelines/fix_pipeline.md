@@ -64,7 +64,7 @@ a GitLab Duo Chat feature to troubleshoot single-job failures.
 ## Prerequisites
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../user/duo_agent_platform/_index.md#prerequisites).
-- Turn on **Allow foundational flows** and **Fix CI/CD Pipeline** [for the top-level group](../../user/duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select {{< ui text="FoundationalFlow|Fix CI/CD Pipeline" >}} under {{< ui text="DuoAgentPlatform|Foundational flows" >}} [for the top-level group](../../user/duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 - Have the Developer, Maintainer, or Owner role for the project.
 - Have an existing failed pipeline.
 - [Configure push rules to allow a service account](../../user/duo_agent_platform/troubleshooting.md#configure-push-rules-to-allow-a-service-account).
@@ -82,20 +82,16 @@ a GitLab Duo Chat feature to troubleshoot single-job failures.
 
 To fix the CI/CD pipeline in a merge request:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Code** > **Merge requests** and open your merge request.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Navigation|Code" >}} > {{< ui text="Merge requests" >}} and open your merge request.
 1. Use one of these methods to fix the pipeline:
-   - Select the **Overview** tab and, under the failing pipeline, select
-     **Fix pipeline with Duo**.
-   - Select the **Pipelines** tab and, in the rightmost column, select
-     **Fix pipeline with Duo** ({{< icon name="tanuki-ai" >}}).
+   - Select the {{< ui text="Overview" >}} tab and, under the failing pipeline, select
+     {{< ui text="Pipeline|Fix pipeline with Duo" >}}.
+   - Select the {{< ui text="Pipelines" >}} tab and, in the rightmost column, select
+     {{< ui text="Fix pipeline with Duo" >}} ({{< icon name="tanuki-ai" >}}).
    - In the GitLab Duo sidebar, open a new or existing Agentic Chat conversation.
      Ask Agentic Chat to fix the pipeline.
-1. To monitor progress, in the left sidebar, select **AI** > **Sessions**.
-
-   If you are in Agentic Chat, you can also do the following:
-   - See the progress in the Chat conversation.
-   - Select **View Agent Session** in the conversation.
+1. To monitor progress, in the left sidebar, select {{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Sessions" >}}.
 
 When the session is complete, the flow adds code suggestions to the merge request,
 or a comment describes possible next steps.
@@ -104,10 +100,10 @@ or a comment describes possible next steps.
 
 To fix a CI/CD pipeline that is not associated with a merge request:
 
-1. Select **Build** > **Pipelines**.
+1. Select {{< ui text="Navigation|Build" >}} > {{< ui text="Pipelines" >}}.
 1. Select your failing pipeline.
-1. In the upper-right corner, select **Fix pipeline with Duo**.
-1. To monitor progress, select **AI** > **Sessions**.
+1. In the upper-right corner, select {{< ui text="Fix pipeline with Duo" >}}.
+1. To monitor progress, select {{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Sessions" >}}.
 
 ## Use `AGENTS.md` to customize the flow
 
@@ -151,6 +147,55 @@ If a pipeline fails because of a database migration:
   of attempting a fix.
 ```
 
+### Customize the comment on new merge requests
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/6348) in GitLab 19.3.
+
+{{< /history >}}
+
+When the flow creates a merge request, the flow posts one comment on that merge request.
+The comment mentions the assignee, explains why the merge request exists, and suggests next steps.
+
+To change the comment, add instructions to `AGENTS.md`.
+You can customize the following:
+
+- Whether the flow posts the comment.
+- The next steps, to match the review and merge process for your project.
+- The wording, tone, and language.
+- Extra content, such as a checklist, more sections, or links to a contribution guide
+  or an escalation process.
+
+Instructions in `AGENTS.md` cannot change the following:
+
+- The flow posts no more than one comment, and only on the merge request the flow created.
+- The comment explains why the merge request exists and does not summarize the code changes.
+- The comment links to the failed pipeline and, if the pipeline is associated with
+  a merge request, to that merge request.
+- The comment ends with the `Powered by Duo Fix Pipeline` footer.
+- The comment mentions only the assignee of the merge request.
+
+For example, to match the comment to your review process:
+
+```markdown
+## Fix pipeline merge request comment
+
+When the Fix Pipeline flow comments on a merge request it opens:
+
+- Replace the "What to do next" guidance with: "Review the fix, then request a review from
+  a maintainer of the affected area. Do not merge your own fix."
+- Add a link to the contribution guide: https://gitlab.example.com/my-group/my-project/-/blob/main/CONTRIBUTING.md
+```
+
+To turn off the comment:
+
+```markdown
+## Fix pipeline merge request comment
+
+Do not post a comment on merge requests that the Fix Pipeline flow opens.
+```
+
 ## Known issues
 
 - The AI gateway processes only the last 150 KiB of job logs. If your job produces extensive
@@ -183,7 +228,7 @@ To work around this issue, try the following:
 
 ### Session failed to start
 
-The session for the Fix CI/CD Pipeline Flow fails, and on the session page (**AI** > **Sessions**),
+The session for the Fix CI/CD Pipeline Flow fails, and on the session page ({{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Sessions" >}}),
 the `Session failed to start` alert appears.
 
 Two pipelines are involved: the pipeline that failed, and the
@@ -195,7 +240,7 @@ For causes and how to resolve them, see
 
 ### Fix pipeline with Duo button does not appear
 
-You meet the [prerequisites](#prerequisites), but the **Fix pipeline with Duo** button
+You meet the [prerequisites](#prerequisites), but the {{< ui text="Fix pipeline with Duo" >}} button
 does not appear.
 
 This issue occurs because the button depends on settings across three separate pages (GitLab
@@ -205,9 +250,10 @@ A setting turned on at one level does not guarantee it is on at every level belo
 To resolve this issue, recheck each requirement:
 
 - [GitLab Duo](../../user/duo_agent_platform/turn_on_off.md#turn-gitlab-duo-on-or-off) or
-  [GitLab Duo Core](../../user/duo_agent_platform/turn_on_off.md#turn-gitlab-duo-core-on-or-off) is turned on.
+  [GitLab Duo Core](../../user/duo_agent_platform/turn_on_off.md#turn-gitlab-duo-core-on-or-off) is turned on
+  for the instance, or {{< ui text="DuoAgentPlatform|Seatless access" >}} is turned on for the top-level group.
 - The [Agent Platform is turned on](../../user/duo_agent_platform/turn_on_off.md#turn-gitlab-duo-agent-platform-on-or-off).
-- **Allow foundational flows** and **Fix CI/CD Pipeline** are turned on for the top-level group
+- {{< ui text="DuoAgentPlatform|Flow execution" >}} and the {{< ui text="FoundationalFlow|Fix CI/CD Pipeline" >}} flow are turned on for the top-level group
   and, on GitLab Self-Managed, the instance.
 
 ## Give feedback

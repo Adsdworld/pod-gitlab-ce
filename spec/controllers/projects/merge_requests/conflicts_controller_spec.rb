@@ -180,7 +180,7 @@ RSpec.describe Projects::MergeRequests::ConflictsController, feature_category: :
     end
   end
 
-  context 'POST resolve_conflicts' do
+  context 'for POST resolve_conflicts' do
     let!(:original_head_sha) { merge_request_with_conflicts.diff_head_sha }
 
     before do

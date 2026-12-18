@@ -11,7 +11,7 @@ module API
         include Slack::Concerns::VerifiesRequest
         include Slack::Concerns::LimitsWorkspaceRequests
 
-        feature_category :integrations
+        feature_category :external_agents
 
         before do
           Gitlab::ApplicationContext.push(client_type: 'integration', client_name: 'slack')

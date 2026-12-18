@@ -17,32 +17,34 @@ RSpec.describe Emails::Issues, feature_category: :team_planning do
   end
 
   describe "#import_issues_csv_email" do
-    subject { Notify.import_issues_csv_email(user.id, project.id, @results) }
+    def import_issues_csv_email(results)
+      Notify.import_issues_csv_email(user.id, project.id, results)
+    end
 
     it "shows number of successful issues imported" do
-      @results = { success: 165, error_lines: [], parse_error: false }
+      results = { success: 165, error_lines: [], parse_error: false }
 
-      expect(subject).to have_body_text "165 issues imported"
+      expect(import_issues_csv_email(results)).to have_body_text "165 issues imported"
     end
 
     it "shows error when file is invalid" do
-      @results = { success: 0, error_lines: [], parse_error: true }
+      results = { success: 0, error_lines: [], parse_error: true }
 
-      expect(subject).to have_body_text "Error parsing CSV"
+      expect(import_issues_csv_email(results)).to have_body_text "Error parsing CSV"
     end
 
     it "shows line numbers with errors" do
-      @results = { success: 0, error_lines: [23, 34, 58], parse_error: false }
+      results = { success: 0, error_lines: [23, 34, 58], parse_error: false }
 
-      expect(subject).to have_body_text "23, 34, 58"
+      expect(import_issues_csv_email(results)).to have_body_text "23, 34, 58"
     end
 
     it "shows issuable errors with column" do
-      @results = { success: 0, error_lines: [], parse_error: false,
-                   preprocess_errors:
-                     { milestone_errors: { missing: { header: 'Milestone', titles: %w[15.10 15.11] } } } }
+      results = { success: 0, error_lines: [], parse_error: false,
+                  preprocess_errors:
+                    { milestone_errors: { missing: { header: 'Milestone', titles: %w[15.10 15.11] } } } }
 
-      expect(subject).to have_body_text(
+      expect(import_issues_csv_email(results)).to have_body_text(
         'Could not find the following milestone values in ' \
           "#{project.full_name} or its parent groups: 15.10, 15.11"
       )

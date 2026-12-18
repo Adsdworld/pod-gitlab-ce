@@ -64,6 +64,7 @@ export default {
       isCheckingConnection: false,
       urlValidationState: null,
       isProjectPathValid: false,
+      isValidatingProjectPath: false,
       isUsernameTouched: false,
       isPasswordTouched: false,
     };
@@ -154,6 +155,9 @@ export default {
     },
     onProjectFieldsValidate(val) {
       this.isProjectPathValid = val;
+    },
+    onProjectFieldsLoading(isLoading) {
+      this.isValidatingProjectPath = isLoading;
     },
   },
   csrf,
@@ -290,6 +294,7 @@ export default {
         <shared-project-creation-fields
           :namespace="namespace"
           @on-validate-project-fields="onProjectFieldsValidate"
+          @on-project-fields-loading="onProjectFieldsLoading"
         />
       </template>
 
@@ -299,6 +304,7 @@ export default {
           category="primary"
           variant="confirm"
           :disabled="isSubmitDisabled"
+          :loading="isValidatingProjectPath"
           data-testid="import-project-by-url-button"
         >
           {{ __('Create project') }}

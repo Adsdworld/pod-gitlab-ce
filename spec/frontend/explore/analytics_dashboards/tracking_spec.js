@@ -6,8 +6,10 @@ import { Tracker } from '~/tracking/tracker';
 import waitForPromises from 'helpers/wait_for_promises';
 import {
   EVENT_VIEW_DASHBOARD,
+  EVENT_VIEW_DASHBOARD_BY_ORGANIZATION,
   scopeTypeOf,
   trackDashboardEvent,
+  trackOrganizationDashboardEvent,
 } from '~/explore/analytics_dashboards/tracking';
 
 jest.mock('~/sentry/sentry_browser_wrapper');
@@ -133,6 +135,83 @@ describe('Explore analytics dashboards tracking', () => {
       mock.onPost(TRACK_EVENTS_URL).reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
       trackDashboardEvent(EVENT_VIEW_DASHBOARD, [group]);
+      await waitForPromises();
+
+      expect(Sentry.captureException).toHaveBeenCalled();
+    });
+  });
+
+  describe('trackOrganizationDashboardEvent', () => {
+    let mock;
+
+    const postedEvents = () => JSON.parse(mock.history.post[0].data).events;
+
+    beforeEach(() => {
+      mock = new MockAdapter(axios);
+      mock.onPost(TRACK_EVENTS_URL).reply(HTTP_STATUS_OK);
+      window.gon = { ...window.gon, current_user_id: 1, api_version: 'v4' };
+      jest.spyOn(Tracker, 'enabled').mockReturnValue(true);
+    });
+
+    afterEach(() => {
+      mock.restore();
+      window.gl = undefined;
+    });
+
+    it('sends one event with no namespace or project', async () => {
+      trackOrganizationDashboardEvent(EVENT_VIEW_DASHBOARD_BY_ORGANIZATION, {
+        label: 'dap_impact',
+        property: 'Overview',
+      });
+      await waitForPromises();
+
+      expect(postedEvents()).toEqual([
+        {
+          event: EVENT_VIEW_DASHBOARD_BY_ORGANIZATION,
+          additional_properties: {
+            label: 'dap_impact',
+            property: 'Overview',
+            view_id: expect.any(String),
+          },
+          send_to_snowplow: true,
+        },
+      ]);
+    });
+
+    it.each([true, false])(
+      'sends to Snowplow only when the tracker is enabled (%s)',
+      async (enabled) => {
+        Tracker.enabled.mockReturnValue(enabled);
+
+        trackOrganizationDashboardEvent(EVENT_VIEW_DASHBOARD_BY_ORGANIZATION);
+        await waitForPromises();
+
+        expect(postedEvents()[0].send_to_snowplow).toBe(enabled);
+      },
+    );
+
+    it('sends nothing without a signed-in user', async () => {
+      window.gon.current_user_id = undefined;
+
+      trackOrganizationDashboardEvent(EVENT_VIEW_DASHBOARD_BY_ORGANIZATION);
+      await waitForPromises();
+
+      expect(mock.history.post).toHaveLength(0);
+    });
+
+    it('sends nothing when only Duo events may be sent', async () => {
+      window.gl = { onlySendDuoEvents: true, duoEvents: [] };
+
+      trackOrganizationDashboardEvent(EVENT_VIEW_DASHBOARD_BY_ORGANIZATION);
+      await waitForPromises();
+
+      expect(mock.history.post).toHaveLength(0);
+    });
+
+    it('reports a failed request to Sentry', async () => {
+      mock.onPost(TRACK_EVENTS_URL).reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+      trackOrganizationDashboardEvent(EVENT_VIEW_DASHBOARD_BY_ORGANIZATION);
       await waitForPromises();
 
       expect(Sentry.captureException).toHaveBeenCalled();

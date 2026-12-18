@@ -5,7 +5,7 @@ module Environments
     attr_reader :ref
 
     def execute(environment)
-      unless can?(current_user, :stop_environment, environment)
+      unless Ability.allowed?(current_user, :stop_environment, environment)
         return ServiceResponse.error(
           message: 'Unauthorized to stop the environment',
           payload: { environment: environment }

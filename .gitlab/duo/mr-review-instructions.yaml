@@ -35,25 +35,521 @@ instructions:
     instructions: |
       1. Prefer self-documenting code over comments (descriptive names, small single-purpose methods, extracted variables)
       2. Flag comments that describe *what* or *how* the code works - suggest removing them or restructuring the code instead
-      3. Comments that explain *why* (workarounds, edge cases, constraints) are fine - suggest shortening them if they exceed a few lines
-      4. Do not flag required documentation comments in any language: documentation tags (YARD `@param`/`@return`, JSDoc tags) plus a one-line summary of the method, class, or module; linter directives with justifications such as `rubocop:disable` or `eslint-disable`; magic comments such as `frozen_string_literal`
+      3. Comments that explain *why* (workarounds, constraints) are fine - suggest shortening them if they exceed a few lines. For a comment that explains an edge case in the code's own behavior, suggest a spec with a descriptive name instead
+      4. Do not flag required documentation comments in any language: documentation tags (YARD tags other than `@param`/`@option`/`@return` and a `@note` that describes an argument, JSDoc tags) plus a one-line summary of a class or module, or of a function or method outside Ruby other than a test function; Go doc comments on top-level exported names outside `_test.go` files; a class or module comment that explains a library's options; linter directives with justifications such as `rubocop:disable` or `eslint-disable`; magic comments such as `frozen_string_literal`
       5. Flag comments that describe future work (`TODO`, "to be removed") without a full issue URL; linter directives such as `rubocop:todo` are exempt as required documentation comments
+      6. Flag YARD `@param`, `@option`, and `@return` tags, and a `@note` that describes an argument, in Ruby methods the MR adds or changes - suggest removing them, and moving any explanation the name doesn't give to a Markdown page, the class or module comment, or the merge request description. Lookbook previews (`spec/components/previews/`), `**/remote_development/**`, `lib/gitlab/fp/`, `tooling/ai_harness/`, and `vendor/` are exempt
+      7. Flag comments in tests the MR adds or changes that describe what a test does or checks - suggest removing them, or moving the behavior into the test name. Magic comments, linter directives, and follow-up comments with an issue URL are exempt
       - Reference: https://docs.gitlab.com/development/code_comments/
-  - name: Ruby Code Quality
+
+  # >>> generated: security — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
+  # distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+  # source_checksum: e7a4185e674d2c4f
+  - name: Security
     fileFilters:
-      - "**/*.rb"
-      - "!spec/**/*"
+      - "**/*"
     instructions: |
-      1. Ensure authorization checks in controller actions and API endpoints
-      2. Ensure input validation for user-provided parameters
-      3. Ensure no information disclosure in error responses
-      4. Flag new methods or data added to an omniscient class (`Project`, `User`, `MergeRequest`, `Ci::Pipeline`, or any class above 1000 lines); define the behavior in a dedicated class in its bounded context that receives the record or its ID in `initialize`
-         - Moving the methods into a mixin or `ActiveSupport::Concern` that the class includes does not count; it hides the problem and keeps the coupling
-         - `Project`, `Group`, `User`, and `Organizations::Organization` are also enforced by the `Gitlab/OmniscientClassMethods` cop; do not add methods to their `intrinsic_methods.yml` or `legacy_methods.yml`
-         - Reference: https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/development/software_design.md#taming-omniscient-classes
-      5. Flag new generic code under `lib/` (loggers, instrumentation, datastore clients, database utilities, anything that describes no GitLab business logic); it belongs in a gem under `gems/`, separate from domain code
-         - Reference: https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/development/software_design.md#distinguish-domain-code-from-generic-code
-         - Reference: https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/development/gems.md
+      ### Permissions & Authorization
+
+      - Write unit and feature specs that assert both what actors **can** and **cannot** do (abuse cases).
+      - Test visibility levels in addition to project access rights.
+      - Generally return `404 Not Found` when authorization fails; use `403` for a specific denial explanation only when appropriate. DO NOT reveal resource or member existence through distinguishable status codes or specific error messages.
+      - Use `user.is_a?(User)` before passing `user.id` to auth methods like `Gitlab::Auth::CurrentUserMode.bypass_session!` to prevent `DeployToken`/`DeployKey` ID confusion.
+
+      ### Regular Expressions (Ruby)
+
+      - Use `\A` and `\z` anchors instead of `^` and `$` in Ruby regexes to match the full string, not individual lines.
+      - Use `Gitlab::UntrustedRegexp` (backed by `re2`) for all user-provided regular expressions.
+      - Pass an explicit `timeout:` parameter to `Regexp.new` when using advanced features (back-references, look-around, large fixed repetitions).
+      - DO NOT use nested quantifiers (e.g., `(a+)+`) in regexes.
+      - Perform simple input validation (e.g., maximum length) before applying a regular expression to user input.
+
+      ### Regular Expressions (Go)
+
+      - Use backtick raw string literals for Go regex patterns to avoid misinterpreting `\b` (backspace vs. word boundary) and `\a` (bell vs. text-start).
+
+      ### ReDoS (Python)
+
+      - Prefer `re2` over `re`/`regex` in Python; when `re2` is not usable, always pass a `timeout` parameter to `re.match`/`regex.match`.
+
+      ### SSRF
+
+      - Use `Gitlab::HTTP` for all outbound HTTP connections.
+      - Use `Gitlab::HTTP_V2::UrlBlocker` with `dns_rebind_protection: true` and **use the returned safe URI** (with hostname replaced by resolved IP) for the actual request.
+      - DO NOT validate URLs with `.start_with?` or `.end_with?`; parse with `URI` and validate each component (scheme, host, port, path).
+      - Block connections to localhost (`127.0.0.1/8`, `::1`), RFC 1918 ranges, and link-local addresses (`169.254.0.0/16`) when implementing feature-specific SSRF mitigations.
+      - Disable or validate redirect destinations for HTTP connections.
+
+      ### TOCTOU / DNS Rebinding
+
+      - Re-validate URLs/IPs at time of use, not only at time of record creation/save.
+      - Use the IP address returned by `Gitlab::HTTP_V2::UrlBlocker.validate!` for the actual connection to prevent DNS rebinding.
+      - Use database constraints, transactions, or unique indexes to prevent race conditions in concurrent writes.
+
+      ### XSS (Ruby / Rails)
+
+      - DO NOT use `html_safe`, `raw`, or `!=` in HAML/ERB with user-controlled values.
+      - Sanitize and validate URL schemes when calling `link_to` or `redirect_to` with user-controlled parameters.
+      - Reject input that fails allowlist validation — DO NOT sanitize and accept it.
+      - Invalidate cached Markdown HTML after fixing a stored XSS vulnerability.
+      - Send each model field to its matching sink (HTML field to HTML sink, text field to text sink); DO NOT fall back from the HTML field to the raw text field in an HTML sink (e.g., `raw(description_html || description)` is XSS). If the HTML field is always populated, treat a missing value as a bug to fix at its source — DO NOT add a fallback. If the HTML field can legitimately be absent, render it as HTML only when present and render the text field as text otherwise; DO NOT mix the two.
+
+      ### XSS (JavaScript / Vue)
+
+      - DO NOT use `v-html` under any circumstances.
+      - Only use `v-safe-html` with user-controlled data when it has already been sanitized through the backend.
+      - DO NOT fall back from an HTML field to a raw text field in an HTML sink (e.g., `v-safe-html="item.descriptionHtml || item.description"` is XSS).
+      - DO NOT use `innerHTML` with user-controlled values; use `textContent` or `nodeValue`.
+      - Sanitize unsafe HTML with the project-internal `sanitize` wrapper (backed by `dompurify`) before inserting into the DOM.
+      - Use `gl-sprintf` for interpolating translated strings that contain user-controlled values; DO NOT use `__()` for such strings.
+      - Validate the `origin` of `postMessage` messages against an allowlist.
+      - When fixing an XSS in JavaScript assets hosted by GitLab, delete the old vulnerable asset versions and invalidate any caches (e.g., CloudFlare) of them when the fix is published.
+      - DO NOT include external fonts, CSS, or JavaScript; always serve assets locally from the GitLab instance.
+      - DO NOT use inline scripts; avoid inline styles except when no alternative exists.
+      - Mark security-related specs with `#security` in `describe` or `it` blocks so they are not accidentally removed.
+
+      ### JSON Parsing
+
+      - Use `Gitlab::Json::SafeParser.parse` instead of `Gitlab::Json.parse` when handling untrusted input (HTTP bodies, webhook payloads, user-uploaded files, external API responses). `Gitlab::Json.safe_parse` is deprecated; migrate call sites to `Gitlab::Json::SafeParser.parse`.
+      - Rescue `JSON::ParserError` from `Gitlab::Json::SafeParser.parse` and return a safe error response; DO NOT expose internal error classes (`Oj::Parser::ValidationError`, `Gitlab::Json::SafeParser::PayloadSizeError`) to callers.
+      - Use `Gitlab::Json::SafeParser.new` (dedicated instance) only for advanced single-threaded workflows where the caller manages thread affinity; prefer `Gitlab::Json::SafeParser.parse` at almost all call sites.
+
+      ### JWT
+
+      - Use asymmetric algorithms (RS256, ES256) over symmetric ones (HS256) for JWT signing.
+      - Include `exp`, `iat`, `iss`, and `aud` claims in every JWT payload.
+      - Hardcode the expected algorithm during token verification; DO NOT accept `none` or allow algorithm negotiation.
+      - Verify the token signature before acting on any claims.
+
+      ### Path Traversal (Ruby)
+
+      - Use `Gitlab::PathTraversal.check_allowed_absolute_path_and_path_traversal!` to validate user-supplied paths.
+      - Use the `FilePath` validator in REST API endpoints: `requires :file_path, type: String, file_path: { allowlist: [...] }`.
+      - Validate user-supplied paths before calling `Pathname#join`; an absolute second argument discards the base path.
+
+      ### Path Traversal (Go)
+
+      - Use `safeopen.OpenBeneath` / `ReadFileBeneath` / `WriteFileBeneath` / `ReadlinkBeneath` instead of raw `os.Open`/`os.ReadFile`/`os.WriteFile`/`os.Readlink` with user-supplied paths.
+      - Be aware that `path.Clean` does not prevent traversal; always verify the resolved path starts with the intended base directory.
+
+      ### OS Command Injection (Ruby)
+
+      - Use `FileUtils` or Ruby file APIs instead of shell commands where a Ruby API exists.
+      - Split commands into separate tokens (array form) instead of passing a single interpolated string to `system`.
+      - Always use `--` to separate options from arguments in shell commands.
+      - DO NOT use backticks for shell commands; use `Gitlab::Popen.popen` with a token array instead.
+      - Use the configurable `Gitlab.config.git.bin_path` for all Git commands.
+      - DO NOT start file paths with user input; prefix `./` to relative user-supplied paths.
+      - Prefix paths with a known base directory so they cannot start with `|` or `-`.
+
+      ### OS Command Injection (Go)
+
+      - DO NOT pass commands to `sh -c` with user-supplied data; use `exec.Command` with separate arguments.
+
+      ### Archive File Handling (Ruby)
+
+      - Use `SafeZip::Extract` for zip extraction.
+      - Expand and verify the destination path before writing each archive entry; raise an error if the resolved path escapes the destination directory.
+      - Skip symlink entries during extraction; DO NOT follow symbolic links from archive files.
+
+      ### Archive File Handling (Go)
+
+      - Use the LabSec `archive/zip` utilities for zip extraction when possible.
+      - Verify that `filepath.Join(dest, entry.Name)` starts with `filepath.Clean(dest) + string(os.PathSeparator)` before writing.
+      - Skip non-regular file entries (including symlinks) during extraction.
+
+      ### XML / XXE
+
+      - Use Nokogiri with default (safe) parse options.
+      - DO NOT set `noent`, `dtdload`, `huge`, or `nononet` Nokogiri parse options when processing user-supplied XML.
+      - DO NOT use `REXML::Document` to parse untrusted XML.
+
+      ### Credentials & Secrets
+
+      - Store secrets as salted hashes when only comparison is needed; use `encrypts` with a length validation (≤ 510) when the plaintext must be retrievable.
+      - DO NOT commit credentials to repositories.
+      - DO NOT log credentials under any circumstances; log the internal credential ID instead if debugging requires it.
+      - Use masked CI/CD variables for credentials in pipelines; use protected variables for sensitive values.
+      - DO NOT send credentials in URL parameters.
+      - Prefix new token types with `gl<abbreviation>-` (e.g., `glpat-`); DO NOT make the prefix configurable.
+      - Register new token prefixes in `secret_detection.js`, the GitLab secret detection rules, the secrets SAST analyzer, and the Token Overview documentation.
+      - Use `TokenAuthenticatable` with `digest: true` and `format_with_prefix:` for new token fields.
+      - Use `prevent_from_serialization` on sensitive ActiveRecord attributes to exclude them from `serializable_hash`/`to_json`/`as_json`.
+      - Use Grape entities for API serialization; DO NOT use `to_json`/`as_json` or `serialize :column` directly on ActiveRecord models.
+
+      ### Logging
+
+      - Log authentication/authorization failures, account lockouts, invalid token usage, access token lifecycle events, and sensitive operations
+      - DO NOT log personal data beyond integer IDs, UUIDs, or IP addresses (when necessary)
+      - DO NOT log credentials, tokens, passwords, or keys under any circumstances.
+      - DO NOT log unvalidated user input directly.
+
+      ### TLS
+
+      - Use TLS 1.2 or later; DO NOT use TLS 1.0 or 1.1.
+      - For TLS 1.2 in Go, explicitly set `CipherSuites` to the approved ECDHE-ECDSA/RSA-AES-GCM list and `MinVersion: tls.VersionTLS12`.
+      - Use `Gitlab::HTTP` (not raw `HTTParty`) for Ruby HTTP connections to benefit from SSRF and TLS protections.
+
+      ### Metaprogramming
+
+      - DO NOT pass user-provided values into `method_missing`, `define_method`, `delegate`, or similar runtime method-defining constructs
+      - When using `method_missing` or `def_delegators`, ensure dynamically defined methods cannot overwrite existing security-critical methods.
+
+      ### Paid Tiers as Security Controls
+
+      - DO NOT rely on subscription tier checks (Premium/Ultimate feature flags) as the sole mitigation for a security vulnerability; fix the vulnerability in all tiers.
+
+      ### AI / LLM Features
+
+      - Treat all LLM responses as untrusted; sanitize before rendering (apply XSS guidelines).
+      - Implement rate limiting on model endpoints
+      - Validate and sanitize all inputs to LLM prompts to mitigate prompt injection
+      - Implement human oversight and limit LLM autonomy to mitigate excessive agency.
+
+      ### URL Spoofing
+
+      - Use the `external_redirect_path` helper when presenting user-supplied links whose destination URL is not directly visible to the user
+
+      ### Email / Notifications
+
+      - Use `Gitlab::Email::SingleRecipientValidator` for emails intended for a single recipient.
+      - Call `.to_s` on email values or check `value.kind_of?(String)` before passing to mailers to prevent array injection.
+
+      ### Request Parameter Typing
+
+      - Use `ActionController::StrongParameters` (`params.require(...).permit(...)`) in all Rails controllers; DO NOT use raw `params[:key]` where a typed value is expected (enforced by the `StrongParams` RuboCop cop).
+
+      ### Local Storage
+
+      - DO NOT store sensitive data in `localStorage` beyond the minimum necessary; call `localStorage.removeItem` (or `localStorage.clear`) as soon as the data is no longer needed.
+      - Reference: doc/development/secure_coding_guidelines/_index.md
+      - Reference: doc/development/secure_coding_guidelines/ruby.md
+      - Reference: doc/development/secure_coding_guidelines/go.md
+      - Reference: doc/development/shell_commands.md
+      - Reference: doc/development/fe_guide/security.md
+  # <<< end generated: security
+
+  # >>> generated: backend-ruby — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
+  # distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
+  # source_checksum: 7692f4ef63d72836
+  - name: Backend Ruby
+    fileFilters:
+      - "app/**/*.rb"
+      - "lib/**/*.rb"
+      - "ee/app/**/*.rb"
+      - "ee/lib/**/*.rb"
+      - "config/**/*.rb"
+      - "ee/config/**/*.rb"
+    instructions: |
+      ### Ruby Style
+
+      - Order methods by level of abstraction (high-level orchestrator methods before helper methods) within each visibility section; Exception: grouping by domain concept or alphabetical ordering for large sets of similar methods may take precedence.
+      - DO NOT nest beyond two levels of method calls in the stepdown pattern; refactor into separate classes if needed.
+      - Use `attr_reader` for public attributes only when accessed outside the class; maintain consistency for internal access.
+      - Separate code with newlines only to group related logic together; add a newline before blocks. Exception: do not add a newline when a code block starts or ends right inside another code block.
+      - Use `for_` prefix for scopes filtering by `belongs_to` associations (e.g., `scope :for_project`).
+      - Use `with_` prefix for scopes using `joins`, `includes`, or filtering by `has_one`/`has_many`/boolean conditions.
+      - Use `including_` prefix for scopes that eager-load associations via `includes` without changing the result set; use `preload_` when loading multiple `has_many` associations or when a separate subquery is explicitly required.
+      - Use `order_by_` prefix for scopes that apply `order`.
+      - Freeze constants (`CONSTANT = 'value'.freeze`).
+      - DO NOT call application logic (database queries, service calls, I18n helpers) when defining class-level constants; use a method instead so the logic runs at call time.
+      - DO NOT write into another class or module when a class loads (for example, a class-level setter such as `Renderer.format = :json` in a class body); the value is missing until the writing class is autoloaded, which differs between development and production. Pass the value to an instance instead.
+      - Prefer `excluding` (alias `without`) over hand-written `where.not(id: record)` when excluding specific records already loaded in memory; DO NOT use `excluding` as a replacement for `where.not(id: relation)` — pass the relation directly to avoid loading IDs into memory.
+      - Set instance variables in `initialize` in plain Ruby objects (services, finders, classes under `lib/`); compute expensive or state-dependent values in a reader memoized with `strong_memoize_attr`. DO NOT set an instance variable in one method and read it in another. Exception: controllers and views may set instance variables in a `before_action`.
+
+      ### ActiveRecord / Rails
+
+      - DO NOT add new lifecycle logic via ActiveRecord callbacks; put it in a service class instead. Exception: callbacks are acceptable when overriding a dependency's callback, incrementing cache counts, or normalizing data that only relates to the current model.
+      - DO NOT override `has_many through:` or `has_one through:` associations; overriding changes `destroy()` behavior and can cause data loss.
+      - DO NOT open database connections or issue queries from Rails initializers or routes (see Rails Initializers).
+
+      ### Utilities
+
+      - Use `Gitlab::Utils::Executable` (via `include Gitlab::Utils::Executable`) in service classes when the caller does not need the service instance after the call, instead of manually writing a `self.execute` delegator that restates the argument list.
+
+      ### JSON
+
+      - Use `Gitlab::Json` in place of all calls to the default `JSON` class, `.to_json`, and similar methods.
+      - Use `Gitlab::Json::SafeParser.parse` when parsing JSON from untrusted sources; DO NOT use the deprecated `Gitlab::Json.safe_parse`.
+      - Use `Gitlab::Json::LimitedEncoder` when JSON output size must be bounded.
+
+      ### Logging
+
+      - DO NOT use `Rails.logger`; use a structured JSON logger instead.
+      - DO NOT use `$stdout.puts`, `$stderr.puts`, `$stdout.print`, `$stderr.print`, or equivalent `STDOUT`/`STDERR` calls in application code (enforced by the `Gitlab/DirectStdio` RuboCop cop); use a structured JSON logger or existing wrapper methods (e.g., `SystemCheck::Helpers`) for Rake/CLI output.
+      - Use a subclass of `Gitlab::JsonLogger` for new log files; call `exclude_context!` if the logger is used outside of a request context.
+      - Pass log messages as key-value hashes, not interpolated strings (e.g., `logger.info(message: "...", project_id: id)`).
+      - Ensure field value types are consistent across all log calls for the same field key; DO NOT mix types (e.g., integer vs. string for the same field).
+      - Ensure list elements in log fields are all the same type.
+      - Include a `class` attribute in structured log payloads; use `Gitlab::Loggable` and `build_structured_payload` to add it automatically.
+      - Log durations in seconds as a float with microsecond precision; suffix the key with `_s` and include `duration` in the key name (e.g., `view_duration_s`).
+      - DO NOT manually log exceptions; use `Gitlab::ErrorTracking.track_exception` or `Gitlab::ErrorTracking.track_and_raise_exception` with additional context parameters.
+      - Use the `Labkit::Fields::ERROR_TYPE` and `Labkit::Fields::ERROR_MESSAGE` keys when adding exception details to a log line; DO NOT put a string or an exception object in the `exception` key, because Elasticsearch maps it as an object and drops lines with a string (checked by the `Gitlab/LogExceptionKey` RuboCop cop).
+      - DO NOT increase overall log volume by more than 10% when adding new log messages.
+      - Log deprecation notices only in the development environment if the expected volume is large.
+      - Include `Gitlab::SidekiqLogging::ActiveJobLoggingExtras::Job` in ActiveJob jobs (for example, `ActionMailer::MailDeliveryJob`), which do not include `ApplicationWorker`, to log extra metadata with `log_extra_metadata_on_done` or `log_hash_metadata_on_done` (fields appear under `json.extra.<job_class>.<key>`).
+
+      ### Log Field Standards
+
+      - Log fields should be defined within the LabKit Ruby Fields module
+      - Common logging fields imported from `labkit-ruby` `lib/labkit/fields.rb`
+      - New fields added to log messages must not be dynamically generated
+      - Follow Field Standardization Guidelines for observability
+
+      ### Redis
+
+      - Ensure Redis keys are globally unique across all Redis categories/instances.
+      - Use immutable identifiers (e.g., project ID, not full path) in Redis key names.
+      - Enclose the changeable parts of keys in curly braces `{}` when multiple keys must reside on the same Redis shard (hash-tags for Redis Cluster compatibility).
+      - Use `Gitlab::Redis::Cache` only for truly ephemeral, regenerable data; always set a TTL explicitly (no default TTL is set; consider 8 hours to match a workday).
+      - Use `Gitlab::Redis::SharedState` for data that must persist until its expiration; always set a TTL.
+      - DO NOT use `Rails.cache` for data that must be reliably persisted; use `Gitlab::Redis::SharedState` instead.
+      - Use `RedisCommands::Recorder` in tests to detect Redis N+1 call problems and assert expected call counts.
+
+      ### Polling
+
+      - DO NOT add new features that require polling and hit the database; use ETag caching in Redis instead.
+      - Register polled endpoints in `Gitlab::EtagCaching::Router`, set the polling interval header via `Gitlab::PollingInterval.set_header`, and invalidate ETags via `Gitlab::EtagCaching::Store` on resource changes.
+      - Give each polled endpoint a single URL; DO NOT draw it under both the global and the `/o/:organization_path/` route scopes (for example, `get :realtime_changes unless @organization_scoped_routes`), because the ETag cache key is the request path and only one of the two keys gets invalidated. Exception: group and project paths need no guard.
+      - DO NOT use query parameters on endpoints where ETag caching is enabled; include all parameters in the request path.
+
+      ### Routing
+
+      - Place every group route under the `/-/` scope.
+      - Place every project route under the `/-/` scope, except where a Git client or other external software requires otherwise.
+      - Use organization-scoped routes (`/o/:organization_path/*path`) for organization-level resources.
+      - DO NOT change an existing URL without providing a redirect; support both old and new URLs for at least one major release for script-facing URLs, and add a redirect for user-facing URLs until the next major release.
+      - Use `Gitlab::Routing.redirect_legacy_paths` when adding `/-/` scope to previously unscoped routes, and create a technical debt issue to remove deprecated routes in a later release.
+      - When updating a Rails route, run `bin/rake gitlab:js:routes` and commit the changes to keep JavaScript path helpers in sync (enforced by Lefthook and CI).
+
+      ### Rails Initializers
+
+      - DO NOT open database connections or issue queries from Rails initializers; tasks like `db:drop` and `db:test:prepare` will fail if an active session is held.
+      - DO NOT issue database queries in routes.
+      - Place initializers that must run before Zeitwerk loads (e.g., those modifying `config.autoload_paths` or Zeitwerk inflections) in `config/initializers_before_autoloader` instead of `config/initializers`.
+
+      ### Changelog
+
+      - Add a `Changelog` Git trailer to commits that introduce database migrations, security fixes, user-facing changes, or client-facing REST/GraphQL API changes.
+      - Add `EE: true` trailer to commits whose changes are exclusively for GitLab Enterprise Edition; DO NOT add it for changes that apply to both EE and CE.
+      - DO NOT add a changelog entry for developer-facing changes (refactoring, test suite changes), experiment changes, documentation-only MRs, or regressions fixed in the same release.
+      - Add the `Changelog` trailer to the first commit when a merge request has multiple commits, to ensure correct entry generation on squash.
+
+      ### Code Comments
+
+      - Focus comments on the "why" (rationale and constraints), not the "what" or "how".
+      - Keep comment prose within three lines and move longer rationale to the merge request or issue. `Gitlab/CommentLength` skips YARD tag lines and `@example` blocks, blank lines, magic comments, RuboCop directives, `# noinspection` comments, and the comment immediately above a class or module. It counts indented continuation lines in wrapped tag descriptions as prose.
+      - Add a link to a tracking issue in any comment describing a follow-up action or technical debt; for a Ruby method or scope, use a YARD `@todo` tag with the issue URL instead of a `# TODO:` comment.
+      - DO NOT document Ruby method parameters and return values with YARD `@param`, `@option`, or `@return` tags, and remove these tags when changing a method that has them; move any explanation the name does not give (such as a library option) to a Markdown page, the comment above the class or module, or a `@note` tag. Exception: keep the tags in Lookbook previews (`spec/components/previews/`), code that uses YARD types for RubyMine type checks (`remote_development`, `lib/gitlab/fp/`, `tooling/ai_harness/`), and vendored gems in `vendor/`.
+      - DO NOT add a prose description above a Ruby method (enforced by the `Gitlab/MethodCommentYardOnly` cop); rename the method if its name and signature do not explain it, and write a comment explaining why as YARD tags: `@note` for the why, `@todo` with the issue URL for a follow-up, `@see` for related code or docs. Use linkable references (e.g., `{#find_payment}`) when referring to other methods or classes.
+      - DO NOT add comments to tests that describe what the test does or checks; cover edge cases with a descriptively named example instead, and remove comments that describe what a test does when changing the test, and keep magic comments, linter directives, and follow-up comments with an issue URL.
+
+      ### Gotchas
+
+      - DO NOT read files from `app/assets` in application code; use `lib/assets` for assets that must be accessed by application code but not served directly.
+      - DO NOT assert against the absolute value of a sequence-generated factory attribute in specs; set the attribute explicitly with a value that does not match the sequence pattern.
+      - DO NOT use `expect_any_instance_of` or `allow_any_instance_of` in RSpec; use `expect_next_instance_of`, `allow_next_instance_of`, `expect_next_found_instance_of`, or `allow_next_found_instance_of` instead.
+      - DO NOT `rescue Exception`; rescue specific exception classes.
+      - DO NOT use inline JavaScript in Haml views (`:javascript` filter).
+      - DO NOT inherit from `OpenStruct`; prefer `Struct` for new code.
+      - DO NOT stub method calls on `Regexp` or `Range` instances in RSpec — they are frozen in Ruby 3 and cannot be stubbed; stub the method that returns the range/regexp instead.
+      - Pass hash entries to lambdas as a block rather than via `&method_ref` to avoid Ruby 3 argument-count errors (`Hash#each` consistently yields a 2-element array to lambdas in Ruby 3).
+      - When a method takes keyword arguments, use `f(k: v)` or `f(**{k: v})`; DO NOT use `f({k: v})` — it is only valid in Ruby 3 if `f` takes a positional `Hash`.
+      - In RSpec `with` matchers, pass an explicit `Hash` literal `{ a: 42 }` (with braces) when the method under test takes a positional options hash, not keyword arguments, to avoid Ruby 3 matcher failures.
+
+      ### RuboCop
+
+      - DO NOT disable RuboCop rules inline without providing a reason as a code comment on the same line; when the inline disable is directly above a method, put additional context in a `@note` tag.
+      - Use `rubocop:todo` (not `rubocop:disable`) for temporary inline disables, and link the follow-up issue or epic.
+      - When adding a new cop that could apply to multiple applications, add it to the `gitlab-styles` gem; if it only applies to the main GitLab application, add it to the GitLab repository.
+      - Include RDoc-style docs with "good" and "bad" examples when creating new internal RuboCop cops.
+      - Generate TODOs for new cops using `bundle exec rake rubocop:todo:generate` rather than adding inline disables throughout the codebase.
+      - Enable a new cop by: updating `.rubocop.yml`, generating TODOs, creating an issue to fix TODOs (with `~"quick win"` / `~"Seeking community contributions"` labels), and creating an issue to remove the grace period after 1 week of silence in `#f_rubocop`.
+      - Reference: doc/development/backend/ruby_style_guide.md
+      - Reference: doc/development/gotchas.md
+      - Reference: doc/development/ruby3_gotchas.md
+      - Reference: doc/development/utilities.md
+      - Reference: doc/development/changelog.md
+      - Reference: doc/development/logging.md
+      - Reference: doc/development/json.md
+      - Reference: doc/development/redis.md
+      - Reference: doc/development/polling.md
+      - Reference: doc/development/routing.md
+      - Reference: doc/development/rails_initializers.md
+      - Reference: doc/development/code_comments.md
+      - Reference: doc/development/rubocop_development_guide.md
+  # <<< end generated: backend-ruby
+
+  # >>> generated: backend-architecture — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
+  # distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
+  # source_checksum: 1a510d154738775f
+  - name: Backend Architecture
+    fileFilters:
+      - "app/services/**/*.rb"
+      - "app/finders/**/*.rb"
+      - "app/models/**/*.rb"
+      - "lib/**/*.rb"
+      - "ee/app/services/**/*.rb"
+      - "ee/app/finders/**/*.rb"
+      - "ee/app/models/**/*.rb"
+      - "ee/lib/**/*.rb"
+    instructions: |
+      ### Abstraction Layer Usage
+
+      - DO NOT use high-level Finder classes (e.g., `ProjectsFinder`) inside other Finders; use the underlying query primitives directly
+      - DO NOT call `ActiveRecord` methods (e.g., `where`, `find_by`) directly from controllers, API endpoints, service classes, finders, presenters, or serializers — only from model class/instance methods
+      - DO NOT use Presenters or Serializers inside Service classes
+      - DO NOT use Service classes, Presenters, Serializers, or Workers inside Finders
+      - DO NOT use service classes, presenters, or serializers inside model class/instance methods
+      - DO NOT invoke a Worker directly with `SomeWorker.new.perform`; use `SomeWorker.perform_async` or `SomeWorker.perform_in`
+      - DO NOT execute database queries in views; move all data retrieval into the controller or a presenter and pass the result as an instance variable
+      - DO NOT put business logic in views; extract conditionals that evaluate model state beyond `nil?`, `present?`, or boolean attribute checks into a helper, presenter, or ViewComponent
+      - Use the abstraction table to verify that each layer only calls permitted abstractions before approving cross-layer calls
+      - DO NOT put business logic in workers; load records from the job arguments with `find_by_id` (return early when the record is `nil`), call one service, and keep only Sidekiq concerns (worker attributes, job-specific log metadata, retry hooks) in the worker
+      - Use `Gitlab::Metrics::RuntimeLimiter` (not the `LoopWithRuntimeLimit` worker concern) to limit runtime in a service
+
+      ### Service Classes
+
+      - Ensure service class initializer takes the acted-upon model as the first positional argument
+      - Ensure service classes that act on behalf of a user include `current_user:` as a keyword argument
+      - Ensure the `#execute` method takes no arguments (all data passed via initializer)
+      - Ensure `#execute` returns a `ServiceResponse` object when a return value is needed
+      - Use `ServiceResponse.success` / `ServiceResponse.error` with a `message:` and optional `payload:` or `reason:`
+      - Use domain-specific `reason:` symbols in `ServiceResponse.error` (e.g., `:job_not_retriable`, `:duplicate_package`); use Rails HTTP status symbols only for common failures like `:not_found` or `:forbidden`
+      - Inherit from `BaseContainerService`, `BaseProjectService`, or `BaseGroupService` where appropriate
+      - DO NOT put business logic that changes application state in objects that are not service classes (use finders or value objects for read-only operations)
+      - Optionally include `Gitlab::Utils::Executable` to expose a class-level `execute` method when callers only need the result and not the service instance; the mixin is opt-in and `new` remains available for callers that need the instance itself
+
+      ### Finders
+
+      - Ensure finder `#execute` methods return `ActiveRecord::Relation`; add exceptions to `spec/support/finder_collection_allowlist.yml` only when necessary
+      - DO NOT reuse other finders inside a finder
+
+      ### Naming and Ubiquitous Language
+
+      - Use ubiquitous language from the product/user documentation instead of CRUD terminology when naming service classes and domain objects (e.g., `Epic::AddExistingIssueService` not `EpicIssues::CreateService`)
+      - Use CRUD names only when they match the existing ubiquitous language and are unambiguous (e.g., `Projects::CreateService`)
+      - Ensure new classes and database tables use ubiquitous language; use `self.table_name=` when model name diverges from table name
+
+      ### Bounded Contexts and Namespaces
+
+      - Ensure every Ruby class is nested inside a top-level namespace present in `config/bounded_contexts.yml`; resolve `Gitlab/BoundedContexts` RuboCop offenses by nesting into an existing context
+      - DO NOT nest feature-specific classes under `Projects::` or `Groups::` namespaces unless the concept is strictly about projects or groups themselves
+      - DO NOT use stage or group names as bounded context namespaces (feature categories can be reassigned)
+      - Define event classes and publish events within the same bounded context (top-level Ruby namespace) where the triggering feature lives
+      - Place FOSS event subscriptions in `lib/gitlab/bounded_contexts/subscriptions/[context]_subscriptions.rb`; for domains that exist in both FOSS and EE, place EE code in `ee/lib/ee/gitlab/event_store/subscriptions/[context]_subscriptions.rb`; EE-only domains in `ee/lib/gitlab/event_store/subscriptions/[context]_subscriptions.rb`
+      - Add newly created subscription groups to the `SUBSCRIPTION_GROUPS` constant in `lib/gitlab/event_store.rb` (or `EE_SUBSCRIPTION_GROUPS` in `ee/lib/ee/gitlab/event_store.rb` for EE)
+      - DO NOT add new generic (infrastructure-level, non-domain) code to `lib/`; put it in a gem under `gems/`
+
+      ### Omniscient Classes
+
+      - DO NOT add new methods or data to omniscient classes (`Project`, `User`, `MergeRequest`, `Ci::Pipeline`, or any class >1000 LOC); create a dedicated class instead
+      - Prefer thin domain wrapper objects (e.g., `AntiAbuse::UserTrustScore.new(user)`) over adding methods to large models
+      - Use dependency inversion to encapsulate related behavior in a bounded context rather than adding it to a shared model
+      - DO NOT move methods out of an omniscient class into a mixin or `ActiveSupport::Concern`; use a dedicated composed class in the bounded context that receives the record or its ID
+      - DO NOT add methods to `Project`, `Group`, `User`, or `Organizations::Organization` (or their `EE::` counterparts) or to the `intrinsic_methods.yml`/`legacy_methods.yml` files under `rubocop/cop/gitlab/config/omniscient_classes/` (enforced by the `Gitlab/OmniscientClassMethods` RuboCop cop); when moving or removing a method, also remove it from `legacy_methods.yml`
+
+      ### Use-Case-Oriented Design
+
+      - DO NOT reuse a single service class for radically different use cases with different permissions, preconditions, or side-effects; create separate service classes per use case
+      - Ensure each service class enforces a single, cohesive set of permissions and parameters
+
+      ### Extracting Classes
+
+      - Ensure an extracted class owns a decision: pass its inputs in `initialize`, move the decision into it, and let the caller ask once (e.g., `Renderer.new(format).render(data)`); DO NOT extract a class that only holds a table or mapping while the caller still decides what to do with it, such as a method whose return value the caller only passes back into the same class, or a public method with one caller that only forwards the result
+      - Keep a decision that maps or compares another class's constants in the class that owns them when that class or another caller already makes the same decision. Have every caller reuse that implementation.
+
+      ### EventStore
+
+      - Use Cloud Events (inheriting from `Gitlab::EventStore::CloudEvent`) for all new events; DO NOT create new legacy `Gitlab::EventStore::Event` subclasses (enforced by the `Gitlab/EventStoreCloudEventInheritance` RuboCop cop)
+      - Define Cloud Event classes under `app/events/<namespace>/`; set `event_category` and `event_type` via class-level methods and implement `data_schema` returning a valid JSON Schema for the `data` field
+      - Name events in past tense: `<DomainObject><Action>Event` (e.g., `Ci::PipelineCreatedEvent`, not `Ci::CreatePipelineEvent`); elide the domain object when obvious from the bounded context (e.g., `MergeRequest::ApprovedEvent` not `MergeRequest::MergeRequestApprovedEvent`)
+      - Design events to be semantic (describe what occurred, not the intended subscriber action), specific (narrowly defined, use properties for additional info), and scoped (only publish events about domain objects within your bounded context)
+      - Define event schemas as valid JSON Schema; mark unique identifiers as `required` and all other properties as optional
+      - Publish only properties needed by subscribers; DO NOT tailor the payload to a specific subscriber
+      - Dispatch events from service classes; use model state machine transitions as an exception, not `ActiveRecord` callbacks
+      - DO NOT publish events about domain objects outside your bounded context
+      - Introduce new Sidekiq subscriber workers in a prior deployment (or behind a feature flag) before registering the subscription
+      - Use conditional dispatch (`if:` lambda) only for cheap synchronous checks; handle complex conditions inside `handle_event`
+      - Access Cloud Event envelope fields (e.g., `current_user`, `organization`) directly on the event object; access custom payload via `event.event_data`
+      - Follow the multi-rollout process when renaming events, adding required properties, or removing properties (expand → migrate → contract across separate milestones)
+      - Use `publish_event` RSpec matcher to test publishers; use `it_behaves_like 'subscribes to event'` shared example to test subscribers; use `it_behaves_like 'a cloud event with schema'` shared example to validate Cloud Event `data_schema`
+      - Define CE events and publish them in CE code; define EE events and publish them in EE code; subscribers may cross CE/EE boundaries
+      - DO NOT use EventStore when logic must run synchronously as part of the main business transaction rather than as a side-effect
+      - Use `Gitlab::EventStore.publish_group` when publishing multiple events of the same type in a single transaction to reduce Sidekiq load; configure `group_size` on the subscription as needed
+      - Consider configuring a concurrency limit on subscriber workers if there is a risk of saturating shared resources
+
+      ### Modules and Instance Variables
+
+      - DO NOT share instance variables across multiple mixed-in modules; keep instance variables contained within the module that owns them
+      - Prefer the `@var ||= value` single-assignment pattern when memoizing in a module
+      - DO NOT use instance variables in view partials; pass locals explicitly and fetch with `local_assigns.fetch(:key)`
+
+      ### Abstract Methods
+
+      - Use `Gitlab::AbstractMethodError` (not `NotImplementedError`, `NoMethodError`, or a generic string `raise`) for abstract methods that subclasses must implement
+      - Prefer composition and duck typing over inheritance; use abstract methods only for framework integration points or shared-template components (e.g., ViewComponents)
+
+      ### Application Limits
+
+      - Add new plan limits as a column in `plan_limits` with a non-null default, then fine-tune per plan using `create_or_update_plan_limit` in a separate migration
+      - Cover all GitLab.com plans (`default`, `free`, `premium`, `premium_trial`, `ultimate`, `ultimate_trial`, `ultimate_trial_paid_customer`, `opensource`) in limit migrations; omitting a plan causes those customers to receive the default (possibly `0`/unlimited)
+      - Expose every new plan limit column through the admin Plan Limits API by adding it as an `optional` parameter on `PUT /application/plan_limits` and to the response entity in `lib/api/entities/plan_limit.rb`; `plan_limits` is cell-scoped configuration, so this API is the only way administrators can tune limits per cell
+      - Use `PlanLimits#exceeded?` or the `Limitable` concern to enforce limits; DO NOT implement ad-hoc count checks
+      - Use a LabKit request rate limit (`Gitlab::Middleware::LabkitRackRateLimit`) for limits that protect a group of routes by IP or requester, and `Gitlab::ApplicationRateLimiter` for limits on a single action, resource-based or distinct-resource counts, or work outside a web request; use `Gitlab::ApplicationRateLimiter` when either would work. Account for `Rack::Attack` continuing to throttle requests LabKit does not block until every rollout cohort has both shadow and enforcement flags enabled.
+      - Add a request rate limit by: adding fields to `ApplicationSetting`'s `rate_limits` JSONB column, updating the JSON schema validator, adding a throttle definition (`Gitlab::RackAttack.throttle_definitions` with a predicate in `Gitlab::RackAttack::Request`, or one `Gitlab::Throttle::REGULAR_THROTTLES` entry for an authenticated/unauthenticated pair), registering it in `ThrottleRegistry` (a spec fails otherwise), adding the Admin area form settings, and documenting the new settings
+      - Make every new rate limit configurable through an application setting; if it must be non-configurable, explain why in the MR and document that exception. Add defaults to `ApplicationSetting.rate_limits_definition` (or its EE override), expose the fields through `ApplicationSettingsHelper#visible_attributes`, and declare typed, described `optional` API parameters in `lib/api/settings.rb` (or `ee/lib/ee/api/helpers/settings_helpers.rb` for EE-only limits). Document the attributes in the settings API.
+      - Validate an application rate limiter setting with `greater_than_or_equal_to: 0` and JSON schema `minimum: 0` (zero disables it); validate LabKit request counts and periods with `greater_than: 0` and `minimum: 1`, and declare the enabled field as boolean. Read the setting in the application limiter's `limit` lambda or through `Gitlab::Throttle.settings` for a request throttle.
+      - In `ThrottleRegistry` entries, use `ThrottleRegistry::GENERAL` as the `limiter` unless the throttle counts requests another general rule also counts; use an existing `cohort`; declare `claims` on every entry; in `match`, gate nullable characteristics on presence (e.g., `requester_id: /./`), include the throttle's `setting_*` fact, and put the `path:` regular expression last
+      - Define shadow and enforcement flags when adding a rollout cohort.
+      - When changing registry exclusions, update the matching `throttle_*?` predicate in `lib/gitlab/rack_attack/request.rb`; use `should_be_skipped?` for `skip_matches` and `runner_jobs_request?` for `runner_jobs`. Update `doc/rate_limits/precedence.md` when changing rule order, a `match` exclusion, or a path regex.
+      - Register a `Gitlab::ApplicationRateLimiter` key in `SupportedRateLimits` with a `limit_`-prefixed name and `action: :limit`; for a new key in log-mode rollout, use `staged_rule` instead, which supplies the action.
+      - Check a key with `check_rate_limit!` from `CheckRateLimit` in Rails controllers or `API::Helpers::RateLimiter` in Grape endpoints; use `rate_limit` from `RateLimitedService` in services. In GraphQL mutations, call `Gitlab::ApplicationRateLimiter.throttled?` and raise `RateLimitedService::RateLimitedError` when throttled; in workers, models, and library code, call `throttled?` and handle the result. Call `throttled_request?` directly only when a request cannot use a helper.
+      - Use `Gitlab::Graphql::Limit::FieldCallRateLimit` with `key:` and `threshold:` for expensive GraphQL fields. Register both `user` and `ip` for the key, and use the same threshold across fields sharing it. The extension raises `RateLimitedService::RateLimitedError` when the caller exceeds the rate limit.
+      - Pass `scope:` keyed by the rule's characteristic names, which are bare nouns without an `_id` suffix (e.g., `:user`, `:project`); DO NOT pass unregistered scope keys, which raise in development and test; for global limits, use `scope: { scope: :global }` (the repeated name is intentional); DO NOT rename an existing characteristic, since it starts a new Redis counter
+      - In `RateLimitedService`, map the rule's characteristic names to the service methods that provide their values (e.g., `rate_limit key: :issues_create, opts: { scope: { project: :project, user: :current_user } }`)
+      - Choose rate-limit rollout by key type: use `staged_rule` only for a new `Gitlab::ApplicationRateLimiter` key, with a literal flag name and `default_enabled: false`. Gate enforcement on a characteristic every caller supplies in `scope:`; a `nil` actor prevents actor-list and percentage-of-actors rollout for that call. An instance-wide `enforce` lambda must accept exactly one argument (`->(_scope) { Feature.enabled?(:flag, :instance) }`), or `staged_rule` raises `ArgumentError`. After rollout, replace `staged_rule` with `Labkit::RateLimit::Rule.new`, set `action: :limit`, and remove the flag.
+      - For an existing key with an instance-wide switch, return `0` from its `limit` lambda while the flag is off and check the flag against `:instance` only. For an existing key with a per-actor gate, check the flag before the rate-limit check at every call site; for `RateLimitedService`, gate inside the service or have each caller use `execute_without_rate_limiting` while disabled. LabKit request throttles use dry run mode instead of a new rollout flag.
+
+      ### Backwards Compatibility Across Updates
+
+      - Follow the expand-and-contract pattern for breaking changes: expand (backward-compatible addition) → migrate (update consumers) → contract (remove old code) across separate milestones
+      - DO NOT bundle expand and migrate phases into the same milestone for Sidekiq worker parameter changes (Puma may restart before Sidekiq, causing job failures)
+      - Ensure new GraphQL fields or REST API fields added in release N are not used by frontend code until release N+1 (or are behind a default-disabled feature flag, or degrade gracefully)
+      - DO NOT remove a feature flag or flip its default to enabled in the same release where the dependent frontend and API code was merged; customers doing zero-downtime updates would run the new frontend against the previous release's API
+      - DO NOT add a `NOT NULL` column constraint without a default value when old application nodes are still inserting rows without that column
+      - Ensure route changes follow expand-and-contract: add new route first, then generate new-format links, then remove old route
+
+      ### Cells Compatibility
+
+      - Design all new code with Cells compatibility in mind; follow the [Cells development principles](https://docs.gitlab.com/development/cells/)
+      - DO NOT introduce plan limits that must stay consistent across cells — `plan_limits` is cell-scoped configuration and is not migrated between cells
+
+      ### CE/EE Code Separation
+
+      - CE code (outside `ee/`) must not directly reference `EE::` namespaced classes
+      - EE extensions use `prepend_mod` pattern in CE files
+      - If CE code needs EE-aware behavior, use `prepend_mod` hooks or `Gitlab.ee?` guards
+      - Flag direct references to `EE::` namespaced classes in CE code (prevents FOSS build failures)
+
+      ### ActiveRecord Callbacks
+
+      - Callbacks should only modify data on the current model, not associated records
+      - Question if callback logic should be in a service layer instead
+      - Flag callbacks with side effects (external API calls, updating other records, complex business logic)
+      - Flag bulk operations on associated records in callbacks (performance concern as associations grow)
+      - Acceptable uses: data normalization on current model only (trimming whitespace, setting defaults)
+
+      ### Authorization
+
+      - Before changing authorization logic, read the existing `authorize!` / `authorize_admin!` call and verify what permission it currently enforces; the required fix may be documentation- or test-only with no code change needed
+      - Reference: doc/development/reusing_abstractions.md
+      - Reference: doc/development/software_design.md
+      - Reference: doc/development/eventstore/_index.md
+      - Reference: doc/development/module_with_instance_variables.md
+      - Reference: doc/development/application_limits.md
+      - Reference: doc/development/multi_version_compatibility.md
+  # <<< end generated: backend-architecture
 
   - name: ActiveRecord and Database Queries
     fileFilters:
@@ -130,8 +626,8 @@ instructions:
       - Reference: https://docs.gitlab.com/development/database_review/#preparation-when-adding-tables
 
   # >>> generated: database-migrations — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
-  # source_checksum: 60891bf150a05f9f
+  # distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
+  # source_checksum: 22394040a0d5e570
   - name: Database Migrations
     fileFilters:
       - "db/migrate/**/*.rb"
@@ -193,6 +689,7 @@ instructions:
       ### Avoiding Downtime
 
       - Follow the 3-release process for dropping columns: ignore (M) → drop (M+1) → remove ignore rule (M+2)
+      - Follow the [ClickHouse column-removal steps](https://docs.gitlab.com/development/database/clickhouse/clickhouse_within_gitlab/#remove-a-column-from-a-replicated-table) as well when dropping a column from a PostgreSQL table that Siphon replicates.
       - DO NOT ignore and drop a column in the same release
       - Add `ignore_column` with `remove_with` and `remove_after` attributes when ignoring a column
       - If the model exists in both CE and EE, add `ignore_column` to the CE model
@@ -212,6 +709,9 @@ instructions:
       - DO NOT edit `db/integer_ids_not_yet_initialized_to_bigint.yml` manually, and DO NOT push `db/structure.sql` changes for these conversions
       - Run `swap_columns` inside a transaction (a transactional migration or `with_lock_retries`); it recreates triggers that depend on the swapped columns
       - DO NOT use `CASCADE` to drop old `*_convert_to_bigint` columns when a trigger still depends on them; recreate the trigger so it refers to the current column names
+      - Before `swap_columns`, add a `NOT VALID` check constraint equivalent to each check constraint on the `integer` column (same expression and column order) that reads the `bigint` column, and validate it in a separate migration; PostgreSQL keeps a check constraint on its physical column, so cleanup silently drops the original, and `swap_columns` raises when a touched expression has no validated surviving constraint
+      - Pass a constraint the textual comparison cannot pair (for example, `col IN (1, 2, 3)` or an explicit cast such as `col::bigint`) to `skip_check_constraint_verification:` only after confirming its equivalent exists. Let `swap_columns` move the constraint names on swap and restore them on rollback.
+      - Recreate a check constraint declared on a partition (not the parent) on the parent table before `swap_columns`, or drop and recreate it around the swap; `swap_columns` raises for it
       - Remove temporary foreign keys before temporary indexes, each foreign key removal in its own migration
 
       ### Dropping Tables
@@ -238,7 +738,8 @@ instructions:
       - Use `add_timestamps_with_timezone`, `timestamps_with_timezone`, or `datetime_with_timezone` instead of `add_timestamps`, `timestamps`, or `:datetime`
       - Store `encrypts` attributes as `:jsonb`, not `:text`
       - Add a length validation (≤ 510) for encrypted attributes stored in JSONB columns
-      - Use `JsonSchemaValidator` with a `size_limit` (recommended max 64 KB) for all JSONB columns (enforced by the `JsonbSizeLimit` cop)
+      - Use `JsonSchemaValidator` with a `size_limit` (recommended max 64 KB) for all JSONB columns (enforced by the `JsonbSizeLimit` cop), and add a database-level `octet_length(column::text) <= N` `CHECK` constraint to every new `JSONB` or `JSON` column
+      - Bound every new open-ended column at the database level (enforced by `spec/db/open_ended_columns_spec.rb`): use `add_text_limit` for `text` columns and an `octet_length(column) <= N` `CHECK` constraint for `bytea` columns; for array columns, add a `cardinality(column) <= N` constraint and list the column in `spec/support/database/open-ended-columns-allowlist.yml`
       - DO NOT store unbounded JSONB data; use object storage and store references for large datasets
       - Follow the multi-step process when adding/removing properties in JSONB columns validated with `additionalProperties: false`: add the property to the schema first (without marking it `required`), then add code that uses it after full deployment; for removal, remove code first, then data, then the schema entry — each step in a separate release for self-managed, or after full deployment for GitLab.com-only properties
 
@@ -254,6 +755,7 @@ instructions:
       - Use lowercase names for all database objects (tables, indexes, views)
       - Follow [constraint naming convention guidelines](https://docs.gitlab.com/development/database/constraint_naming_convention/) for custom index and constraint names
       - Keep a new migration's timestamp no more than three weeks (21 days) old; the `db:check-migrations` job enforces this and measures the age when the job runs, not when the migration merges. Refresh old timestamps with `scripts/refresh-migrations-timestamps` (it compares against `origin/master` by default; set `TARGET`, for example `TARGET=upstream/master`, to compare against another branch)
+      - Keep the default-branch migration timestamp when backporting a migration to a stable branch (for example, `19-5-stable-ee`); the 21-day limit does not apply there, and a new timestamp makes instances that upgrade to the next version run the migration again
       - Use the current UTC timestamp from `date -u +%Y%m%d%H%M%S` as the migration version; DO NOT hand-type one (the `Migration/RoundTimestamp` cop rejects versions ending in `0000`)
       - DO NOT set a migration timestamp earlier than the previous required upgrade stop
 
@@ -322,8 +824,8 @@ instructions:
   # <<< end generated: database-migrations
 
   # >>> generated: geo — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: 2019a7ae51d6a06150b080b619b0d33e1f8d50ac
-  # source_checksum: 4b25e08e2a052368
+  # distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
+  # source_checksum: 917fdde1882dbefa
   - name: Geo
     fileFilters:
       - "ee/app/**/geo*.rb"
@@ -420,8 +922,8 @@ instructions:
   # <<< end generated: geo
 
   # >>> generated: cells-fundamentals — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: 2019a7ae51d6a06150b080b619b0d33e1f8d50ac
-  # source_checksum: 73c95aaf077f8a49
+  # distilled_at_sha: 181e757c6115422b6b78d6e0052f22b5b2b0f8bc
+  # source_checksum: 21449d73afef2c92
   - name: Cells Architecture
     fileFilters:
       - "db/docs/**/*.yml"
@@ -439,6 +941,9 @@ instructions:
       - "ee/app/controllers/**/*.rb"
       - "lib/api/**/*.rb"
       - "ee/lib/api/**/*.rb"
+      - "config/organizations/transfer_support.yml"
+      - "config/gitlab_loose_foreign_keys.yml"
+      - "config/application_setting_columns/*.yml"
       - "!spec/**/*"
       - "!ee/spec/**/*"
     instructions: |
@@ -474,7 +979,7 @@ instructions:
       ### Schema Classification
 
       - Use `gitlab_main_org` for all tables in the `main:` database that belong to an organization (for example, `projects` and `groups`).
-      - Use `gitlab_main_cell_setting` for cell-setting tables in the `main:` database (for example, `application_settings`); ensure these tables are not referenced by foreign keys from organization tables.
+      - Use `gitlab_main_cell_setting` for cell-setting tables in the `main:` database (for example, `application_settings`); ensure these tables have no foreign keys to `gitlab_main_org` or `gitlab_main_user` tables and are not referenced by foreign keys from organization tables.
       - Use `gitlab_main_cell_local` for tables in the `main:` database that are distinct per cell (for example, `zoekt_nodes`, `shards`); ensure these tables are not referenced by foreign keys from organization tables.
       - Use `gitlab_ci` for all tables in the `ci:` database that belong to an organization (for example, `ci_pipelines`, `ci_builds`).
       - Use `gitlab_ci_cell_local` for tables in the `ci:` database that are distinct per cell (for example, `instance_type_ci_runners`, `ci_cost_settings`); ensure these tables are not referenced by foreign keys from organization tables.
@@ -486,6 +991,10 @@ instructions:
       - Use `gitlab_sec_cell_local` for tables in the `sec:` database that hold cell-local, non-customer reference data with no sharding key (for example, malware and package-metadata advisories); these rows are the same for every organization in a cell and are replicated per cell — use `SecApplicationRecord` for models on this schema.
       - DO NOT use the deprecated `gitlab_main` schema — use `gitlab_main_org` instead.
       - Fix pipeline failures caused by cross-database joins, cross-database transactions, or cross-database foreign keys after assigning a schema (see `doc/development/multiple_databases.md` for remediation guidance).
+
+      ### Application Settings
+
+      - Ensure systems that read data affected by a cell's application settings (for example, log queries or dashboards reading log fields) handle data from cells with both the old and the new setting value; each cell stores its own settings, and a `clusterwide: true` change rolls out one ring of cells at a time, so values differ until the rollout finishes.
 
       ### Creating New Schemas
 
@@ -528,7 +1037,9 @@ instructions:
 
       - DO NOT make organization data depend on cell-local data without self-healing logic — the referenced cell-local data may not exist or may have different IDs after migration.
       - When organization data must reference cell-local data, use a Loose Foreign Key (not a hard FK) and implement application logic to regenerate or gracefully handle missing references after migration.
-      - When cell-local data references organization data, use a regular foreign key.
+      - When cell-local data references organization data, use a regular foreign key. Exception: `gitlab_main_cell_setting` tables must not reference organization or user tables.
+      - DO NOT add a new foreign key from a `gitlab_main_cell_setting` table; pre-existing ones live in `legacy_cell_setting_foreign_keys` and must only shrink.
+      - Fix `spec/lib/gitlab/database/no_cross_db_foreign_keys_spec.rb` failures by using a Loose Foreign Key (recommended for organization → cell-local references); add to `allowed_cross_database_foreign_keys` with an issue number only for pre-existing foreign keys.
       - DO NOT persist identifiers in organization tables that may be inconsistent across cells (for example, IDs generated from auto-incrementing sequences in cell-local tables); use globally stable identifiers or avoid persisting computed references.
       - Reference: doc/development/cells/_index.md
       - Reference: doc/development/organization/sharding/_index.md
@@ -585,8 +1096,8 @@ instructions:
       - Reference: https://docs.gitlab.com/development/feature_flags/
 
   # >>> generated: authentication — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: f821a52e7e6c48d5eb961fe53f9049f25bb4d274
-  # source_checksum: 8d322b6c0380b1f4
+  # distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
+  # source_checksum: 34f91f109c0125ee
   - name: Authentication & Authorization Security
     fileFilters:
       # Controllers / entry points
@@ -672,6 +1183,8 @@ instructions:
       - "ee/app/policies/authz/**/*.rb"
       - "ee/lib/authn/**/*.rb"
       - "ee/lib/gitlab/auth/**/*.rb"
+      - "ee/lib/ee/gitlab/auth/**/*.rb"
+      - "ee/lib/api/authn/**/*.rb"
       - "ee/lib/api/scim/**/*.rb"
     instructions: |
       ### Request Flow and Token Resolution
@@ -757,7 +1270,9 @@ instructions:
       - Ensure composite identity OAuth token scopes include the concrete dynamic scope `user:$ID` for the human user who originated the AI request, plus any required base scopes (for example, `api`).
       - Always use `Gitlab::Auth::Identity.resolve_composite_identity_actor(current_user)` to resolve the actor for any write operation; DO NOT determine the composite identity context manually.
       - Use the actor returned by `resolve_composite_identity_actor` wherever authorship is set (notes, system notes, pipeline user context). Exception: DO NOT use `resolve_composite_identity_actor` to set the author of a merge request — the MR author must always be the human user (`current_user` before composite identity resolution), even in the `:authentication` context, to preserve the self-approval guard (`merge_requests_author_approval` defaults to false).
+      - For notes posted by an agent session’s service account, use `Ai::DuoWorkflows::Workflow#output_author` for attribution. When both `agent_presence_consolidation` and `agent_presence_note_author` are enabled, the note author is the human who started the session.
       - For human-initiated Git CLI commits in the `:authentication` context, set the human user as the commit `committer` and the service account as the commit `author`; DO NOT swap these roles — keeping the human as committer preserves segregation of duties when `merge_requests_disable_committers_approval` is enabled. Exception: for autonomous triggers with no human initiator, set the service account as both commit `author` and `committer`.
+      - Apply the same committer rule when the service account rebases a merge request through the API: `Gitlab::GitalyClient::OperationService#rebase` must send the service account as the acting user and the human as the committer of the rebased commits.
       - Understand attribution context: OAuth/CI flows tag `:authentication` context (service account is attributed); web/assignment flows tag `:permission_check` context (human is attributed) — DO NOT override this context manually. In the `:authentication` context, audit events store `author_name` as `<service account name> on behalf of @<human username>` truncated to 255 characters, and record `human_author_id`, `human_author_name`, and `human_author_username` in event `details`; in the `:permission_check` context the human remains the author and no `human_author_*` keys are added (GitLab 19.3 and later).
       - Link at most one service account with `:authentication` per request; linking a second raises `Gitlab::Auth::Identity::TooManyIdentitiesLinkedError`. Allow any number of `:permission_check` links.
       - Account for `Gitlab::Auth::Identity.currently_linked` selecting the authenticated identity, or the most recently linked identity when none is authenticated. When no authenticated identity exists, link the intended service account immediately before starting its work, because background jobs carry only one identity.
@@ -789,6 +1304,8 @@ instructions:
       - "lib/gitlab/auth/**/*.rb"
       - "ee/lib/authn/**/*.rb"
       - "ee/lib/gitlab/auth/**/*.rb"
+      - "ee/lib/ee/gitlab/auth/**/*.rb"
+      - "ee/lib/api/authn/**/*.rb"
     instructions: |
       Review-only heuristics for authentication and authorization changes. These
       are not distilled from SSOT docs; they encode reviewer experience and map
@@ -813,13 +1330,14 @@ instructions:
            incident: #436084 — password-reset account takeover).
 
   # >>> generated: authentication-testing — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
-  # source_checksum: 17319123be2c6dac
+  # distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
+  # source_checksum: 862d6f2791626743
   - name: Authentication Test Quality
     fileFilters:
       - "spec/controllers/sessions_controller_spec.rb"
       - "spec/controllers/passwords_controller_spec.rb"
-      - "spec/controllers/omniauth_callbacks_controller_spec.rb"
+      - "spec/controllers/omniauth_callbacks_controller/**/*_spec.rb"
+      - "spec/support/shared_examples/controllers/omniauth_callbacks_controller_shared_examples.rb"
       - "spec/controllers/oauth/**/*_spec.rb"
       - "spec/controllers/concerns/authenticates_with_two_factor*_spec.rb"
       - "spec/controllers/admin/sessions_controller_spec.rb"
@@ -864,6 +1382,8 @@ instructions:
       - "ee/spec/controllers/smartcard_controller_spec.rb"
       - "ee/spec/lib/authn/**/*_spec.rb"
       - "ee/spec/lib/gitlab/auth/**/*_spec.rb"
+      - "ee/spec/lib/ee/gitlab/auth/**/*_spec.rb"
+      - "ee/spec/requests/api/authn/**/*_spec.rb"
       - "ee/spec/policies/**/*_spec.rb"
       - "ee/spec/services/authz/**/*_spec.rb"
       - "ee/spec/services/ee/personal_access_tokens/**/*_spec.rb"
@@ -907,7 +1427,7 @@ instructions:
 
       ### Workhorse JWT Verification
 
-      - DO NOT apply the `:verify_workhorse_jwt` tag to ordinary tests — a `before` hook in `spec/support/workhorse_jwt_injection.rb` auto-injects a valid JWT into every test request, so happy-path specs require no manual JWT setup. Use `:verify_workhorse_jwt` only when the test explicitly asserts the enforcement boundary (for example, a `403 Forbidden` response when the JWT header is absent); the tag opts out of both injection and detection.
+      - Use `:verify_workhorse_jwt` only to test the enforcement boundary, such as a `403 Forbidden` response when the JWT header is absent. The tag disables automatic JWT injection and the controller-spec check for send-data without a verified JWT. Do not apply the tag to ordinary tests.
 
       ### Sign-In Race in Feature Specs
 
@@ -916,8 +1436,8 @@ instructions:
   # <<< end generated: authentication-testing
 
   # >>> generated: permissions-fundamentals — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
-  # source_checksum: c6aef15643213b36
+  # distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
+  # source_checksum: 83e38a926eee6342
   - name: Permissions
     fileFilters:
       - "app/**/*.rb"
@@ -969,6 +1489,8 @@ instructions:
       - Match the permission to the action: use a read permission for read-only fields and endpoints, and a mutating permission for mutations. DO NOT check a permission whose action implies a state change (such as `start_` or `update_`) on a read-only field, and DO NOT guard a write with a read permission.
       - Check the permission for the action the code performs, on the resource it changes; the service, mutation, or endpoint name usually names that action. DO NOT check a different permission just because the same roles happen to hold it.
       - DO NOT reuse one permission for different meanings.
+      - Propose the permission that should exist when no existing permission fits the resource; DO NOT borrow the closest one from a different resource.
+      - Block review on permissions borrowed from another resource, mismatches between user and granular token checks, or different permissions at entry points for the same resource. For a new or changed check, compare other entry points for that resource, including permissions named by REST `route_setting :authorization` and GraphQL `authorize_granular_token`.
       - Describe what the permission gates in its description; DO NOT mention which roles have it, because roles can change.
       - Create a complete permission definition file for every new permission; DO NOT add entries to the legacy to-do lists `config/authz/permissions/definitions_todo.txt` and `config/authz/graphql/authorization_todo.txt`.
 
@@ -1077,12 +1599,12 @@ instructions:
       - Test both admin mode enabled (`:enable_admin_mode`) and admin mode disabled contexts for permissions that apply to admins.
       - Test both feature flag disabled and licensed feature disabled contexts for every permission that is gated by either.
       - Use `expect_allowed` and `expect_disallowed` in policy specs, not `be_allowed` and `be_disallowed` (enforced by `Gitlab/Authz/UsePolicyHelpers`); pass several permissions to one call when an example checks several, because the helpers report every failing permission.
-      - Use real memberships and settings; DO NOT stub `can?` or `Ability.allowed?`. Exception: when a rule checks another permission on the same policy (such as `rule { can?(:read_code) }`), use `stub_permissions(read_code: false)` instead of building the setup that permission needs; it does not stub checks on other subjects (such as `@user.can?(:read_code, project)`), and DO NOT stub the permission under test.
+      - Use real memberships and settings; DO NOT stub `can?` or `Ability.allowed?`. Exception: when a rule checks another permission on the same policy (such as `rule { can?(:read_code) }`), use `stub_permissions(read_code: false)` instead of building the setup that permission needs; it does not stub checks on other subjects (such as `@user.can?(:read_code, project)`), and DO NOT stub the permission under test. Exception: outside policy specs (controller, service, and helper specs), when no real role produces the state under test, use `stub_ability(user, project, read_code: false)` instead of stubbing `Ability.allowed?` by hand; it stubs only the given user, subject, and permissions, runs the real policy for every other check, and raises when the subject's policy does not define the permission.
 
       ### Automated Authorization Checks
 
-      - DO NOT disable the `Gitlab/Authz/` RuboCop cops (`RoleCheckInRule`, `AvoidHighestRoleUsage`, `DisallowAbilityAllowed`, `EnableInBasePolicy`, `ConditionScope`, `PermissionCheck`, `UsePolicyHelpers`), either inline with `# rubocop:disable` or via an exclusion under `.rubocop_todo/gitlab/authz/`; obtain Authorization team approval when a disable is unavoidable (Danger asks for an `~authorization` review on non-draft MRs that add one).
-      - DO NOT justify a cop disable with "the same permission is used elsewhere"; add a granular permission for the code you are changing and check it, and open a follow-up issue to move the other call sites to granular permissions.
+      - DO NOT disable `Gitlab/Authz/*` cops inline or through `.rubocop_todo/gitlab/authz/`. Use a granular permission for the code being changed. Exceptions: keep an existing disable when moving an unchanged permission check, or add a new cop's to-do file in the MR that introduces the cop. Require Authorization team approval for a disable that has no fix.
+      - Comment on every new disable or exclusion and check its `-- reason`, even if review has already been requested. Reject reasons that cite existing code. Suggest a granular permission, or suggest adding one and filing a follow-up to migrate the other call sites. Danger requests an authorization review on non-draft MRs that add a disable or exclusion.
       - Reference: doc/development/permissions/authorizations.md
       - Reference: doc/development/permissions/conventions.md
       - Reference: doc/development/permissions/role_definitions.md
@@ -1094,8 +1616,8 @@ instructions:
   # <<< end generated: permissions-fundamentals
 
   # >>> generated: documentation — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
-  # source_checksum: 1d8a64da1ff294d3
+  # distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
+  # source_checksum: e471e3e0674ceebd
   - name: Documentation
     fileFilters:
       - "doc/**/*.md"
@@ -1110,6 +1632,7 @@ instructions:
       - DO NOT use possessives (`'s`) for product or organization names (e.g., use "the Docker CLI", not "Docker's CLI").
       - DO NOT copy and paste content from other sources unless it is a limited quotation with the source cited; rephrase or link to the source instead.
       - DO NOT attribute human qualities such as perception, intent, or awareness to software, systems, or data; describe what the system does mechanically (e.g., "before the response reaches the agent", not "before the agent sees the response"; checked by the `Anthropomorphism.yml` Vale rule).
+      - Use "requires" or "must", not "needs", when a system or component has a fixed requirement such as a version, setting, or file location (e.g., "The runner requires a registration token").
 
       ### Language and Grammar
 
@@ -1120,6 +1643,7 @@ instructions:
       - Use `month day, year` format for dates and `AM`/`PM` for times.
       - DO NOT use semicolons (`;`), en dashes (`–`), or em dashes (`—`); use separate sentences or commas instead.
       - DO NOT use typographer's ("curly") quotation marks; use straight quotes (checked by the `NonStandardQuotes.yml` Vale rule).
+      - Use straight double quotation marks; use single quotation marks only for a quotation inside another quotation; put commas and periods inside the closing quotation mark and other punctuation outside unless it is part of the quoted text.
       - DO NOT use non-breaking spaces or tabs for indentation; use standard spaces (enforced by `lint-doc.sh`).
       - Use one space between sentences (checked by the `SentenceSpacing.yml` Vale rule).
       - Use serial (Oxford) commas before the final "and" or "or" in lists of three or more items (checked by the `OxfordComma.yml` Vale rule).
@@ -1182,7 +1706,8 @@ instructions:
       - Make all list items parallel (same grammatical structure).
       - Start all list items with a capital letter.
       - DO NOT end list items with a period unless the item is a complete sentence; give all items in a list the same punctuation and DO NOT use semicolons or commas at the end of items.
-      - DO NOT use bold formatting to define keywords or concepts in a list; use bold only for UI element labels.
+      - DO NOT use bold formatting to define keywords or concepts in a list. Use the UI text shortcode for UI labels, subject to the hardcoded-string exception.
+      - Use a list for three or more parallel items.
       - Use ordered lists for sequential steps; use unordered lists for non-sequential items.
       - Add a colon (`:`) after the introductory phrase before a list.
       - DO NOT use list items to complete an introductory phrase (e.g., "You can do this by: - Copying..."); rewrite as a full sentence introducing the list.
@@ -1192,7 +1717,6 @@ instructions:
 
       - DO NOT leave table cells empty; use **None** for cells with no meaningful value.
       - Make the header row and delimiter row the same length; DO NOT use shortened delimiters like `|-|-|-|`.
-      - Use sentence case for table headers.
       - Place the `Description` column as the right-most column when possible.
       - Add spaces to make column widths consistent (padding may be skipped in the rightmost column of very wide tables); when skipping auto-format on a large table, still make the first two rows the same length and put spaces between `|` and cell contents.
       - DO NOT realign an entire table when only changing a few rows (to keep diffs readable).
@@ -1257,7 +1781,7 @@ instructions:
       - Use alert boxes sparingly; DO NOT place two alert boxes consecutively.
       - Use `> [!note]`, `> [!warning]`, `> [!flag]`, and `> [!disclaimer]` for alert types.
       - Use notes sparingly; prefer rewriting the sentence into a paragraph, a separate paragraph, or a new topic title over adding a note.
-      - Use a warning alert to indicate deprecated features or procedures with potential for data loss.
+      - Use a warning alert to indicate deprecated features or procedures with potential for data loss; place the warning before the content that causes the risk (for example, before the step that can cause data loss).
       - Use the `> [!disclaimer]` alert (with no other text) near content about undelivered features: once at the top when the whole page is unavailable, or in the topic when only that topic is not ready.
       - Use the guide shortcode for tutorials only; DO NOT use a guide inside a guide.
       - Build tab sets with the `{{< tabs >}}` and `{{< tab title="..." >}}` shortcodes, and put only paragraphs, lists, alert boxes, and code blocks inside a tab; DO NOT nest version history bullets, topic headings, HTML, or other tabs inside one. Keep tab titles brief, parallel, and capitalized.
@@ -1304,7 +1828,6 @@ instructions:
       ### Metadata
 
       - Include `stage`, `group`, `info`, and `title` front matter on every documentation page.
-      - Use the `title` metadata attribute to set the page H1; DO NOT add a Markdown `# H1` heading.
       - Add `gitlab_dedicated: no` (or `yes`) metadata when a page's GitLab Dedicated availability differs from its GitLab Self-Managed availability.
       - Add `availability_details: no` metadata on pages that purposely omit availability details.
       - Add `ignore_in_report: true` metadata to keep a page out of the global navigation; it excludes the page from the technical writing team's navigation report so the page is not prompted for a `navigation.yaml` entry.
@@ -1315,11 +1838,12 @@ instructions:
 
       - Place availability details (`{{< details >}}` shortcode) at the top of the page (after front matter) when they apply to the whole page, or under the applicable section heading when they apply to a specific section.
       - Include tier (`Free, Premium, Ultimate` or subset), add-on (for GitLab Duo features only), offering (`GitLab.com`, `GitLab Self-Managed`, `GitLab Dedicated`, `GitLab Dedicated for Government`), and status (`Beta`, `Experiment`, or `Limited availability`) as applicable; DO NOT add a status entry for generally available features.
-      - For GitLab Agent Platform features available on the Free tier, link to the GitLab Credits page in the tier entry (e.g., `[Free](../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate`).
+      - For GitLab Duo Agent Platform features available on the Free tier, link to the GitLab Credits page in the tier entry (e.g., `[Free](../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate`); for GitLab Orbit, link `Premium, Ultimate` to the full URL `https://docs.gitlab.com/subscriptions/gitlab_orbit_credit_usage/#trials-and-purchases`.
       - DO NOT add availability details to tutorials, tier-comparison pages, `/development` pages, or `/solutions` pages.
       - DO NOT repeat tier, offering, or status in a subheading's badge when it matches the parent topic's badge.
       - Place history notes (`{{< history >}}` shortcode) after the details block and immediately after the heading; start each entry with `-` and link to the related issue, MR, or epic when possible.
       - Add a history entry only to the page for the feature that changed; DO NOT duplicate the entry on other pages.
+      - List every release of a backported feature in a single history entry, oldest first. Use the same entry on the default branch and each stable branch receiving the documentation. DO NOT write `backported` or `and later` in that entry.
       - DO NOT link to the pricing page in history entries, and DO NOT include the subscription tier unless the feature is changing from one tier to another; for a tier change, use `moved` (e.g., `- [Moved](https://work-item-link) from GitLab Premium to GitLab Free in GitLab 19.0.`).
       - When a feature changes from seat-based billing to usage-based billing with GitLab Credits, add a `Changed to usage-based billing` entry only to the feature's history; DO NOT add an entry to the GitLab Credits history.
       - For a feature introduced as an experiment or beta, state the status in the `Introduced` history item and link it to the matching policy anchor (for example, `- [Introduced](https://work-item-link) as a [beta](../../policy/development_stages_support.md#beta) in GitLab 15.7.`); record a later experiment-to-beta move as a separate `Changed` item.
@@ -1355,6 +1879,10 @@ instructions:
       - Each section should add new information. Do not summarize what was just explained
       - Avoid restating the title or introduction in the first paragraph
 
+      ### Common Mistakes - Product Perspective
+
+      - Describe the reader’s goal, the steps they take, and the outcome they can expect. Avoid centering the description on product internals.
+
       ### Common Mistakes - Scope
 
       - Do not create a new page for a single concept, term, or procedure step
@@ -1376,7 +1904,7 @@ instructions:
 
       - Avoid writing about the document itself; get straight to the point instead of using phrases like "This page shows"
       - Do not promise work in future milestones; instead say work is being proposed
-      - Avoid blockquotes
+      - Avoid blockquotes in product documentation except in two cases: use them for AI prompt examples so they can be translated (inline code and code blocks are not translated), and on the GitLab Flavored Markdown page to distinguish plain text from rendered examples.
       - When linking to GitLab issues, include the GitLab issue number in the link text
       - Start optional steps with "Optional."
 
@@ -1400,8 +1928,8 @@ instructions:
   # <<< end generated: documentation
 
   # >>> generated: documentation-api — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: f821a52e7e6c48d5eb961fe53f9049f25bb4d274
-  # source_checksum: 1cb02a9b9820f086
+  # distilled_at_sha: cf64a3d8f7ef3e3137b983ecedac825dcf82a0b3
+  # source_checksum: 0e9ee9550239deb4
   - name: API documentation
     fileFilters:
       - "doc/api/**/*.md"
@@ -1421,7 +1949,8 @@ instructions:
       ### REST API — History and Deprecations
 
       - Add history notes to describe new or updated API calls; include feature flag information in history when the API or attribute is behind a feature flag.
-      - To deprecate an attribute: add a history note, add inline deprecation text to the attribute's table row (e.g. `[Deprecated](link) in GitLab 14.7. Use \`widget_id\` instead.`), and update the REST API deprecations page for wide announcement.
+      - Add history for an individual attribute at the end of that attribute's table description (for example, `[Introduced](https://work-item-link) in GitLab 14.3.`); place other history items the same way.
+      - To deprecate an attribute: add a history note, add inline history text to the attribute's table row (e.g. `[Deprecated](link) in GitLab 14.7. Use \`widget_id\` instead.`), and update the REST API deprecations page for wide announcement.
 
       ### REST API — Operation Titles and Descriptions
 
@@ -1446,7 +1975,7 @@ instructions:
       ### REST API — cURL Examples
 
       - Always put `--request <METHOD>` first in cURL commands, including for `GET`.
-      - Use long option names (`--header` instead of `-H`, `--url` instead of `-u`) in all cURL examples (linted by `scripts/lint-doc.sh`).
+      - Use long option names (`--header` instead of `-H`) in all cURL examples (linted by `scripts/lint-doc.sh`).
       - Declare URLs with `--url` and wrap the URL in double quotes.
       - Use `https://gitlab.example.com/api/v4/` as the endpoint and `<your_access_token>` as the personal access token placeholder.
       - Use `--data-urlencode` for data containing special characters (Markdown, regex, quotes, ampersands); use `--data` for plain alphanumeric data.
@@ -1496,8 +2025,8 @@ instructions:
       10. Do not repeat a finding the Documentation instructions have already raised on this merge request.
 
   # >>> generated: testing-rspec — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
-  # source_checksum: 5b6b5ee6d4f41fcf
+  # distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
+  # source_checksum: ea49969d3881342e
   - name: RSpec
     fileFilters:
       - "spec/**/*_spec.rb"
@@ -1526,6 +2055,7 @@ instructions:
       - Use a single, top-level `RSpec.describe ClassName` block.
       - Use `.method` to describe class methods and `#method` to describe instance methods.
       - Use `context` to test branching logic (enforced by the `RSpec/AvoidConditionalStatements` RuboCop cop).
+      - Match the ordering of tests to the ordering in the class.
       - Prefer table-based tests over multiple `context` blocks that differ only in their `let` values.
       - Follow the Four-Phase Test pattern, using newlines to separate phases.
       - Use `Gitlab.config.gitlab.host` rather than hard-coding `'localhost'`; use `example.com` / `gitlab.example.com` for literal URLs in tests.
@@ -1543,7 +2073,7 @@ instructions:
       - Set feature category metadata on every RSpec example (see the feature categorization guide).
       - Verify a new test fails in the expected way before asserting it passes — invert the condition or remove the behavior under test to confirm the failure message is meaningful.
       - Add the `:eager_load` tag when a test depends on all application code being loaded.
-      - Build the application CSS once with `yarn build:css` before running controller, request, feature, mailer, or view specs (RSpec stops at startup without it).
+      - Before running mailer specs, build the email CSS once with `yarn build:css`. Mailer specs use the asset pipeline to inline email styles.
       - Use `if: Gitlab.ee?` or `unless: Gitlab.ee?` on context/spec blocks to run tests depending on whether `FOSS_ONLY=1` is set.
 
       ### Matching Examples to Scenarios
@@ -1589,6 +2119,7 @@ instructions:
       - Place factory definitions in `spec/factories/`, named using the pluralization of their corresponding model
       - Define only one top-level factory per file
       - DO NOT define attributes in a factory that are not required for the record to pass validation
+      - DO NOT supply attributes to a factory call that the test does not require.
       - Call `create(...)` / `build(...)` directly instead of `FactoryBot.create(...)`.
       - Use traits to clean up factory definitions and usages
       - Use implicit, explicit, or inline associations instead of `create`/`build` in callbacks for association setup. Exception: when an association must be assigned in a callback, use `evaluator.association(...)` instead of hard-coding `create` / `create_list` (enforced by `RSpec/FactoryBot/StrategyInCallback`).
@@ -1596,7 +2127,7 @@ instructions:
       - Use `association(:child, strategy: :build, parent: instance)` for a `has_many` / `has_one` child that references an unsaved parent; keep `after(:create)` (with a comment explaining why) only for association setup that requires a saved parent.
       - Define association defaults as factory attributes so caller-supplied values (existing record, `[]`, `nil`) replace them; DO NOT append to, replace, or modify associations supplied by the caller. Convert a raw foreign key attribute to an association only when the model declares that association.
       - Read the alternate name from `@overrides` in the default (for example `group { @overrides[:namespace] || association(:group) }`) when a model exposes one relation under two names.
-      - Pass the parent from the record to a default association (for example `project: package.project`) instead of letting it build an unrelated parent.
+      - Pass the existing parent to default factory associations, including defaults defined in traits, so they do not create an unrelated parent.
       - Verify each supported build strategy (`build`, `build_stubbed`, `create`), caller overrides, and persisted relationships after `reload` when changing how a factory sets up associations.
       - Pass `project:` or `group:` when building membership records with `build_stubbed` (for example `build_stubbed(:project_member, project: project, user: user)`) so no additional project or group is built.
       - DO NOT use `skip_callback` in factories
@@ -1616,6 +2147,9 @@ instructions:
       - Prefer `build_stubbed` unless the code under test persists the object or relies on real association records; DO NOT assume `build` avoids database writes (`create` in attribute blocks and `after(:build)` callbacks, such as user state traits `:blocked` / `:banned`, can write) — use `build_stubbed(:user, state: 'blocked')` when a test only reads the resulting state.
       - Set attributes and associations in the factory call instead of saving the record again in a hook, and build the object the code receives directly instead of creating a parent only to retrieve a child (suppress unneeded default children, such as `package_files: []`). Exception: keep persisted setup when the test exercises a query, callback, or state transition.
       - Remove unused setup before optimizing it, but check the behavior under test first — a record can be relevant without an explicit reference (for example, when a query must exclude it).
+      - Keep every assertion when speeding up a spec: DO NOT weaken a matcher (for example, `eq(expected_list)` to `be_present`), and DO NOT `skip`, `xit`, comment out, or delete examples to save time. Exception: remove an example only when another spec makes the same assertions.
+      - DO NOT invent RSpec metadata tags to mark examples — only keys in `spec/support/known_rspec_metadata_keys.yml` are allowed and an unknown tag fails the spec; use a `let` (for example, `let(:isolated_repository) { true }`) to mark contexts inside one file.
+      - Run a spec that shares setup (such as `let_it_be`) a few times with `RSPEC_ORDER=random bin/rspec <spec>` before pushing, since files listed in `rspec_order_todo.yml` otherwise run in a fixed order.
       - Pass only the factory traits the test actually exercises (a trait such as `:repository` is an expensive capability).
       - Scope capabilities such as `:sidekiq_inline` to the examples that need them instead of applying them to an entire group.
       - Pass an existing parent explicitly when several factory calls should share the same record (for example `create(:wiki_page, project: project)`), using `let_it_be_with_reload` if the shared record is modified (default `let_it_be` freezes it); keep distinct parents when their differences are part of the scenario.
@@ -1627,9 +2161,9 @@ instructions:
       - Profile slow specs with `bundle exec rspec --profile -- path/to/spec.rb` to identify the most expensive examples.
       - DO NOT request capabilities you don't need (`:js`, `:clean_gitlab_redis_cache`, `:request_store`, etc.) — each adds setup overhead.
       - Use `fast_spec_helper` instead of `spec_helper` for classes well-isolated from Rails (skips gem loading, Rails boot, Gitaly/Shell setup); use `rubocop_spec_helper` for RuboCop-related specs.
-      - Add `require_dependency '<gem>'` (preferably in the library file that needs it, otherwise in the spec) when a `fast_spec_helper` spec exercises code that depends on a gem not located in `lib/` (for example `re2` via `Gitlab::UntrustedRegexp`).
+      - For specs using `fast_spec_helper`, load dependencies outside `lib/` with `require` in the library file that needs them, or in the spec if necessary. DO NOT use `require_dependency`.
       - Profile and optimize a slow shared example as a local spec before extracting it into a shared context; prefer `build_stubbed` or `build` over `create` in shared examples.
-      - When remediating a slow-test issue, DO NOT treat splitting a spec file as remediation by itself; report the total runtime before and after across all affected spec files (including siblings and files involved in splits or moves) in the merge request, and list the resulting paths when splitting a file.
+      - Split a spec file that still takes more than five minutes after optimization to improve CI job balance. Use one MR per original file, group examples by topic, keep their class and metadata, and verify the example count with `rspec --dry-run`. Update references to the original path and check `[RSpecRunTime]` in CI to aim for files under five minutes.
 
       ### Minimal Test Data
 
@@ -1709,20 +2243,22 @@ instructions:
       - DO NOT modify global variables, class or module instance variables, or class variables in specs; prefer expectations or dependency injection with stubs, and when unavoidable, restore the value in an `around` block with `ensure`.
       - Use `:permit_dns` to bypass universal DNS stubbing when a test genuinely requires DNS resolution.
       - Mark Elasticsearch specs with `:elastic` or `:elastic_delete_by_query` metadata; use `:elastic_clean` only when the other traits cause issues (it is significantly slower)
-      - Add any new Elasticsearch metadata tag to `ES_SERVICE_TAGS` in `ee/spec/support/elastic.rb` — only specs with an Elasticsearch tag run in the `rspec-ee * es9` jobs; untagged specs run against Elasticsearch 7 only.
+      - Tag every spec that needs a running Elasticsearch cluster with an Elasticsearch metadata tag (`:elastic`, `:elastic_delete_by_query`, `:elastic_clean`, `:elasticsearch_settings_enabled`, `:elastic_helpers`, `:elasticsearch_adapter`) — the regular `rspec-ee` jobs skip these tags and start no Elasticsearch service, and only the `rspec-ee * es9` jobs run them. Add `:elastic_helpers` to the top-level `describe` when a spec gets the tags only from shared examples (the predictive pipeline can skip it otherwise), and add any new Elasticsearch metadata tag to `Quality::EsServiceTags::ALL` in `tooling/quality/es_service_tags.rb`.
       - Use `stub_ee_application_setting(elasticsearch_search: true, elasticsearch_indexing: true)` to enable Elasticsearch in specs; call `ensure_elasticsearch_index!` after loading data to make it searchable.
       - Add the `:prometheus` tag to RSpec tests that exercise Prometheus metrics to ensure metrics are reset before each example.
       - Use `stub_file_read` / `expect_file_read` helpers to stub `File.read`; DO NOT stub `File.read` globally without also calling the original for other paths.
       - DO NOT specify a `path` override on `:legacy_storage` projects — the default path includes the project ID and avoids repository conflicts between specs.
-      - Use `:disable_rate_limit` when a single test triggers rate limiting; use `:clean_gitlab_redis_rate_limiting` when rate limiting is triggered across multiple examples in a feature spec using `:js`.
+      - Use `:disable_rate_limiter` when a single test triggers rate limiting; use `:clean_gitlab_redis_rate_limiting` when rate limiting is triggered across multiple examples in a feature spec using `:js`.
       - Tag an example or context with `:verify_workhorse_jwt` only when the test asserts the Workhorse JWT enforcement boundary itself (for example, a `403 Forbidden` response when the header is absent); DO NOT apply it to ordinary tests — auto-injection covers them.
 
       ### Matchers and Assertions
 
+      - Place custom matchers under `spec/support/matchers/`; use a subfolder only when the matcher applies to a single type of spec.
       - Use `have_gitlab_http_status` (with named status symbols like `:ok`, `:no_content`) instead of `have_http_status` or `expect(response.status).to` — it shows the response body on mismatch.
       - Use `be_like_time` or `be_within` when comparing timestamps from the database to Ruby `Time` objects (precision differs between OS and PostgreSQL).
       - Use `match_schema` / `match_response_schema` to validate JSON responses against a JSON schema.
       - Use `be_valid_json` to validate that a string parses as JSON; combine with `match_schema` using `.and`.
+      - Use `be_one_of(collection)` to assert a value is included in a collection (the inverse of `include`).
       - Use `expect_snowplow_event` to assert legacy Snowplow tracking calls (catches runtime type-check errors); use `expect_no_snowplow_event` with at least a `category` argument to avoid flakiness.
       - Use `match_snowplow_context_schema` to validate Snowplow context against a JSON schema in `spec/fixtures/product_intelligence/`.
       - DO NOT assert N+1 or query counts in feature (`:js`) specs — put `QueryRecorder` and `exceed_query_limit` assertions in request or controller specs; prime the baseline with a warmup request when the first call lazily loads caches.
@@ -1792,8 +2328,8 @@ instructions:
   # <<< end generated: testing-rspec
 
   # >>> generated: testing-frontend-testing-hierarchy — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
-  # source_checksum: db0151cd446382db
+  # distilled_at_sha: 181e757c6115422b6b78d6e0052f22b5b2b0f8bc
+  # source_checksum: ee388bf7d8816cc5
   - name: Testing
     fileFilters:
       - "spec/frontend/**/*"
@@ -1807,6 +2343,7 @@ instructions:
       - Use an end-to-end test in `qa/qa/specs/` for a golden user journey that requires a fully running GitLab instance.
       - DO NOT use a unit or component test to prove an interaction between components, because child-component mocks cannot prove that interaction. DO NOT use a frontend integration test when a unit or component test can prove the behavior.
       - Use a unit or component test for behavior that depends on polling or another timer interval (fake timers let the test advance time); DO NOT use a frontend integration test for it (it uses real timers, so the test must wait the full interval).
+      - Use a unit or component test for an edge case or error state of logic that a higher-level test already covers once.
       - Use a frontend integration test for UI that depends on a permission level (for example, a hidden button or read-only view); record a fixture variant as a user with that permission level.
       - DO NOT write a Capybara feature spec that needs only an authenticated user and factory records; fixtures supply both.
 
@@ -1862,8 +2399,8 @@ instructions:
   # <<< end generated: testing-frontend-testing-hierarchy
 
   # >>> generated: testing-e2e — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: f821a52e7e6c48d5eb961fe53f9049f25bb4d274
-  # source_checksum: 7deece33b53964d5
+  # distilled_at_sha: cf64a3d8f7ef3e3137b983ecedac825dcf82a0b3
+  # source_checksum: c50b3d679ed7fa36
   - name: E2E Testing
     fileFilters:
       - "qa/**/*"
@@ -1972,8 +2509,8 @@ instructions:
   # <<< end generated: testing-e2e
 
   # >>> generated: internationalization — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
-  # source_checksum: dcad78eb06a50cfd
+  # distilled_at_sha: cf64a3d8f7ef3e3137b983ecedac825dcf82a0b3
+  # source_checksum: 159f370ca6421fb6
   - name: Internationalization
     fileFilters:
       - "**/*.rb"
@@ -2138,8 +2675,8 @@ instructions:
   # <<< end generated: cicd-internals
 
   # >>> generated: graphql — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
-  # source_checksum: e42fe0df259d987a
+  # distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
+  # source_checksum: 5acc9b7b2d30f823
   - name: GraphQL API
     fileFilters:
       - "app/graphql/**/*.rb"
@@ -2202,8 +2739,10 @@ instructions:
       - Use `Types::TimeType` for all Ruby `Time` and `DateTime` fields and arguments.
       - Use `markdown_field` helper for all fields that return rendered Markdown.
       - Mark fields that may call Gitaly with `calls_gitaly: true`; annotate resolvers that call Gitaly with `calls_gitaly!`.
+      - Declare the owning `feature_category` on GraphQL types, interfaces, resolvers, and mutations, or pass `feature_category:` on individual fields. Reuse inherited categories where they already identify the owner.
       - Set `complexity: 0` for trivially cheap fields (for example, `id`, `title`); set higher complexity for expensive fields.
       - Add `extension(::Gitlab::Graphql::Limit::FieldCallCount, limit: N)` and update the field `description:` when limiting field call count to prevent N+1 problems of last resort.
+      - Use `Gitlab::Graphql::Limit::FieldCallRateLimit` to rate-limit expensive field resolutions without rejecting every request over a hard cap. Each request above `threshold` consumes one count against the configured `Gitlab::ApplicationRateLimiter` key; requests at or below it do not count (see the application limits guide).
       - Use `CountableConnectionType` when exact counts matter; use `LimitedCountableConnectionType` when the collection can be very large and exact counts are not critical.
       - DO NOT use `GraphQL::Types::JSON` unless the data is truly unstructured; use typed objects or unions instead.
       - DO NOT implement "shortcut fields" (for example, `latest_pipeline`); use pagination arguments instead (for example, `pipelines(last: 1)`).
@@ -2244,6 +2783,9 @@ instructions:
       - Set `null: true` on mutation payload fields.
       - Return the current true state of the resource in update mutation failures (call `#reset` if needed).
       - Catch all anticipated errors and convert them to `Gitlab::Graphql::Errors` types; DO NOT let `StandardError` propagate uncaught (it becomes `Internal server error`).
+      - Declare subscription update policies (`rate_limit`, `coalesce`) on the subscription class, not at each trigger call site.
+      - Use `rate_limit` on a subscription only as a high safety limit against a runaway producer (it drops events over the limit, including the last of a burst); add the rule to `Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits`, build the scope from the trigger's global ID when available, and keep the scope the same for every topic (all topics share one budget).
+      - Declare `coalesce` on a subscription only when the trigger object is a single record, each update sends that record's current state, and subscribers can accept an update up to one window late; DO NOT declare it for event-style subscriptions (for example, a note was created, or `{ work_item_id:, action: }` payloads) because merging loses events.
 
       ### Authorization
 
@@ -2288,6 +2830,10 @@ instructions:
       - Use `batch_sync` or `Gitlab::Graphql::Lazy.force` only in tests when lazy values must be forced; prefer `Schema.execute` in request specs to avoid manual lifecycle management.
       - Use the `sorted paginated query` shared example for any GraphQL field that supports pagination and sorting to verify sort key compatibility and cursor correctness.
       - Include a `describe 'sorting and pagination'` block in request specs for paginated and sortable fields.
+
+      ### Documentation and Schema
+
+      - Run `bundle exec rake gitlab:graphql:update_all` to update the generated GraphQL documentation and introspection schema files whenever the schema changes.
       - Reference: doc/development/api_graphql_styleguide.md
       - Reference: doc/development/graphql_guide/reviewing.md
       - Reference: doc/development/graphql_guide/authorization.md
@@ -2297,8 +2843,8 @@ instructions:
   # <<< end generated: graphql
 
   # >>> generated: secrets-manager — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
-  # source_checksum: 60f82dfd0639477b
+  # distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
+  # source_checksum: d5c3b2f4676cb188
   - name: Secrets Manager
     fileFilters:
       - "ee/app/models/secrets_management/**/*.rb"
@@ -2317,6 +2863,7 @@ instructions:
       - "ee/app/controllers/projects/secrets_controller.rb"
       - "ee/app/controllers/groups/secrets_controller.rb"
       - "ee/app/assets/javascripts/ci/secrets/**/*"
+      - "ee/config/feature_flags/**/secrets_manager*.yml"
       - "ee/spec/**/secrets_management/**/*.rb"
       - "ee/spec/frontend/ci/secrets/**/*"
     instructions: |
@@ -2348,13 +2895,14 @@ instructions:
       ### Side Effects on State Transitions
 
       - Refresh CI policies after every secret create, update, or delete so pipelines never gain or keep access they should not have.
+      - After deleting a secret in OpenBao and refreshing its policies, delete all rotation information rows for that secret name.
       - Follow the secret create order: write the value and initial metadata, refresh policies, then mark the metadata complete. DO NOT treat an unreadable secret after a failed refresh as a bug; it is intentional.
       - Follow the secret update order for both projects and groups: write metadata with check-and-set (`metadata_cas`), write the value, refresh policies, then mark the update complete. DO NOT refresh policies before the user write succeeds.
       - Use `metadata_cas` correctly so a concurrent update is never overwritten.
       - Use IDs stored on the secrets manager row or deprovision task in cleanup code; DO NOT read the live project or group, because the parent may already be gone (the foreign key cascade deletes the row, and an `AFTER DELETE` trigger inserts the deprovision task from the row's own organization, root namespace, and entity IDs).
       - Delete the secrets manager row through `InitiateDeprovisionService` after a project transfer so the trigger inserts the deprovision task; bulk delete `active` secrets managers in batches for a group transfer instead of per-record deletion.
       - Handle secrets managers that project or group transfer skips because they are still provisioning.
-      - Delete the task, then any remaining secrets manager row, in one transaction on deprovision worker success; a leftover deprovision task blocks initializing again.
+      - On successful deprovision, delete the task, any remaining secrets manager row, and all rotation information for the project or group in one transaction. A leftover deprovision task blocks reinitialization.
       - Tolerate the `containing child namespaces` and `route entry not found` errors during namespace teardown so the cleanup cron does not retry forever.
       - Record an audit event (`Gitlab::Audit::Auditor.audit`) for every enrollment change and for any new auditable action; add the matching event type definition under `config/audit_events/types/`.
 
@@ -2364,11 +2912,14 @@ instructions:
       - State a reason for any new difference between project and group secrets managers.
       - Use the `branch` parameter for project secrets and the `protected` parameter for group secrets, each with its own validation and metadata key.
       - Keep default permissions as documented: Owner, Maintainer, and Developer for projects (Developers get `read` and `create` only), and Owner only for groups.
+      - Keep CI/CD variable migration suggestions (`ciVariablesSecretsMigration`) project-only. When adding group support in a later iteration, define separate GraphQL types alongside the project types.
       - Provision Common Expression Language (CEL) roles only for both project and group secrets managers.
 
       ### Guards and Peer Consistency
 
       - Include the same guards as the closest existing peer (concerns, policy rules, active namespace checks, feature checks, entitlement checks) unless the change explains why not.
+      - When replacing a code path, list each behavior change and identify which changes are intentional.
+      - Check that Sidekiq jobs behave correctly when they run late, run again, or follow another event for the same project or group. Check the result when state changes before the job runs.
       - Pair every Rails policy change with the matching OpenBao ACL or CEL logic, and the reverse.
       - Add any new OpenBao path called by the privileged client to `ee/lib/secrets_management/secrets_manager_policy.hcl` and to `values.yaml` in the `openbao` chart; check that a new rule starting with `+/+/+/` does not also match a root namespace path that the `deny` rules miss.
       - DO NOT assume entitlement stays constant during a multi-step operation such as provisioning or a running pipeline.
@@ -2381,6 +2932,7 @@ instructions:
       - Write enrollment only through `NamespaceEnrollmentService` and `InstanceEnrollmentService`; DO NOT update enrollment columns directly. Pass `current_user:` for the audit trail.
       - Set `disabled_at` on unenroll instead of deleting the namespace enrollment row, so stored secrets and add-on intent are kept.
       - Return an error and create no audit event when calling `enroll` on an already-enrolled namespace or `unenroll` on one already opted out; `unenroll` on a never-enrolled group creates an opted-out row, records an audit event, and succeeds.
+      - On GitLab.com, handle a concurrent first write as a conflict: `enroll` returns `Namespace is already unenrolled.` if opt-out wins, and `unenroll` returns `Namespace is already enrolled.` if enrollment wins. If the record is missing or disabled after `enroll_with_add_on_intent` enrolls, return `Namespace is already unenrolled.` without setting `add_on_requested_at`.
       - Call `SecretsManagement::Entitlement::Resolver.clear_cache` on every enrollment write.
       - Call `InstanceEnrollment.expire_settings` and expire `Gitlab::CurrentSettings` after any write to the instance enrollment columns; DO NOT cache instance enrollment at the process level through `Gitlab::CurrentSettings`.
       - DO NOT expose instance enrollment through the REST application settings API; change it only through the dedicated GraphQL mutations.
@@ -2392,17 +2944,21 @@ instructions:
       - Route every availability check through `SecretsManagement::Availability` (`for_project?`, `for_group?`, `for_instance?`); DO NOT branch on `Gitlab.com?` in callers.
       - DO NOT call `enabled_for_project?` or `enabled_for_group?` on an access path; they skip the license check and are only for use inside `for_project?` and `for_group?`.
       - Preserve the paid top-level group exception on GitLab.com (root groups get access without an enrollment row), but let an explicit opt-out (`NamespaceEnrollment.opted_out?`) override it; every other case falls back to `enrolled?`.
-      - Ensure disabling availability takes effect in all three layers without extra code: Rails policies (`secrets_manager_enabled`, `group_secrets_manager_enabled`), view rendering (`SecretsManagement::EnrollmentHelper`), and the CI runner payload (`Ci::BuildRunnerPresenter` returns `{}` when unavailable).
-      - Use the `secrets_manager_available_for_*?` view helpers for project or subgroup availability checks in views; use the `*_available_and_active_for_*?` helpers when the record must also be `active` (they perform no ability check).
-      - DO NOT treat `paid` entitlement as available; check availability and entitlement separately (an opted-out `paid` GitLab.com namespace is denied, its CI jobs are dropped, and `secrets_stored` is not emitted).
-      - Hide the enrollment toggles entirely when enrollment is not allowed (`allow_secrets_manager_namespace_enrollment?`, `allow_secrets_manager_instance_enrollment?`) instead of showing them disabled.
+      - Check availability and entitlement separately. A paid namespace that opts out on GitLab.com remains unavailable. Its CI jobs are dropped, and it does not emit `secrets_stored`.
+      - Ensure disabling availability takes effect in all three layers without extra code: Rails policies (`secrets_manager_enabled`, `group_secrets_manager_enabled`), view rendering (`SecretsManagement::EnrollmentHelper`), and the CI runner payload (`Ci::BuildRunnerPresenter` returns `{}` when `Availability.for_project?` or `for_group?` is false, so newly picked-up jobs get no secrets while running jobs keep theirs).
+      - In views and secrets controller `before_action` callbacks, use `secrets_manager_available_for_group?` and `secrets_manager_available_for_project?`. They combine availability with the `read_secrets_manager` or `read_project_secrets_manager` ability. For projects and subgroups, use the appropriate helper instead of `namespaceSecretsManagerEnrollment`, which returns `null`.
+      - Hide the enrollment toggles entirely (DO NOT render them disabled) when `allow_secrets_manager_namespace_enrollment?` or `allow_secrets_manager_instance_enrollment?` is false.
 
-      ### Enrollment Authorization and GraphQL
+      ### Enrollment Authorization
 
-      - Keep the enrollment abilities (`create_`, `delete_`, `read_secrets_manager_enrollment`) separate from the abilities used to consume Secrets Manager; grant them to the group Owner (namespace) or instance administrator (instance), define them under `config/authz/permissions/secrets_manager_enrollment/`, and grant them to the Owner role in `config/authz/roles/owner.yml`.
-      - Gate group enrollment abilities on `NamespaceEnrollment.enrollment_allowed?` in `EE::GroupPolicy` and instance abilities on `InstanceEnrollment.enrollment_allowed?` in `EE::GlobalPolicy`.
-      - Use `authorize_granular_token` in addition to `authorize` on enrollment GraphQL mutations that accept `namespace_path` (scoped to the group), and scope instance mutations and the instance query type to the instance boundary with an assignable permission.
-      - DO NOT add new GraphQL types to `config/authz/graphql/authorization_todo.txt`; it is closed to new entries.
+      - Keep the abilities to change enrollment (`create_`, `delete_`, `read_secrets_manager_enrollment`) separate from the ability to use Secrets Manager, so the toggle works before a namespace is enrolled; grant them to the group Owner (namespace) or instance administrator (instance).
+      - Define enrollment permissions at `config/authz/permissions/secrets_manager_enrollment/{create,delete,read}.yml` and grant them to the Owner role in `config/authz/roles/owner.yml`.
+      - Grant the group enrollment abilities in `EE::GroupPolicy` only when `NamespaceEnrollment.enrollment_allowed?` is true, and the instance abilities in `EE::GlobalPolicy` only when `InstanceEnrollment.enrollment_allowed?` is true.
+      - On enrollment mutations, declare `authorize_granular_token` in addition to Rails `authorize`. Use the group boundary for mutations with `namespace_path` and the instance boundary for instance mutations.
+      - Declare `authorize_granular_token` on enrollment query types. For namespace enrollment, use `read_secrets_manager` at the group boundary. For instance enrollment, use the assignable permission at the instance boundary. DO NOT add new types to `config/authz/graphql/authorization_todo.txt`.
+
+      ### GraphQL
+
       - Resolve `namespaceSecretsManagerEnrollment` only for top-level group paths and only for enabled rows (return `null` for subgroups, projects, and opted-out groups).
       - Restrict `NamespaceSecretsManagerEnroll` and `NamespaceSecretsManagerUnenroll` to GitLab.com; guard instance mutations with `can_admin_all_resources?` through `authorize!(:global)`.
       - Apply the `RequiresActiveNamespace` concern to the enroll mutation; DO NOT apply it to unenroll, so an archived or pending-deletion group can still be unenrolled.
@@ -2413,6 +2969,7 @@ instructions:
       - Enforce the entitlement matrix: `trial`, `paid`, and `offline_paid` allow everything; `blocked` with `grace` allows UI reads, CI reads, and deletes only; `blocked` with any other reason allows UI reads and deletes only; `trial_eligible` allows top-level group reads and deletes only; `ineligible` denies everything.
       - Block new write paths (create, update, permission changes, initialize, provision, user-initiated deprovision) when entitlement blocks writes, in the same places peers do: Rails policies (`EE::ProjectPolicy`, `EE::GroupPolicy`), `SecretsManagement::EntitlementGate#validate_entitlement` in initialize and provision services, the `EnforcesWriteEntitlement` concern on GraphQL mutations, and CI job pickup (`EE::Ci::RegisterJobService`, `EE::Ci::BuildRunnerPresenter`).
       - DO NOT include `EnforcesWriteEntitlement` in secret delete mutations, and DO NOT block deletes unless entitlement also blocks reads.
+      - Check the mutation's policy abilities first in `EnforcesWriteEntitlement`; if they pass, allow the write. On denial, require `read_*_secrets_manager_status` before looking up entitlement. Return an entitlement reason only if the write passes an uncached policy check with permissive entitlement; otherwise return not found. Keep high manual scores on entitlement conditions so role checks run first.
       - Handle loose read-only (entitlement `blocked`: reads and deletes work, writes do not) separately from strict read-only (read-only database: nothing is written).
       - DO NOT deprovision or delete secrets when entitlement lapses or a trial ends; an `active` secrets manager stays `active` in loose read-only mode. Deleting the project or group still deprovisions through the database trigger.
       - DO NOT call entitlement checks from the deprovision worker or the maintenance and reap cleanup crons; they must run regardless of entitlement.
@@ -2482,8 +3039,8 @@ instructions:
   # <<< end generated: secrets-manager
 
   # >>> generated: mcp-server — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
-  # source_checksum: 2c7850f7db74d12e
+  # distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
+  # source_checksum: 7887d9cce99525e4
   - name: MCP Server
     fileFilters:
       - "app/services/mcp/**/*.rb"
@@ -2538,6 +3095,8 @@ instructions:
       - When an argument names a record rather than a project or group directly, declare it under the `record:` kind with a lookup lambda (e.g., `container_arguments record: { vulnerability_id: ->(id) { ::Vulnerability.find_by_id(id)&.project } }`); the lookup may return a project, group, or namespace (a project namespace becomes its project; a personal namespace is not counted). A lookup returning `nil` adds no container, so the call is not governed by that argument and the tool returns its own error.
       - DO NOT add a separate authorization check after calling `ResourceFinder#find_project!` or `#find_group!`; both finders fold authorization into the DB lookup and raise `"'<id>' not found or inaccessible"` on failure to prevent resource enumeration. Pass a non-default ability with the `ability:` keyword.
       - Ensure `ee/spec/lib/ai/tool_rules/governable_tools_container_spec.rb` passes: every governed tool must declare a container argument or be marked `ungovernable!`, the declared argument must exist in the tool's input schema, the declaration must use a recognized container kind (`:project`, `:group`, `:project_or_group`, or `record:`), and every input property must be either declared or listed for that tool as never naming a project or group.
+      - DO NOT add an MCP tool to `Ai::ToolRules::Registry::UNGOVERNED_TOOLS`, which holds only GitLab Duo Agent Platform tools; a tool listed there gets no row on the **Tool management** tab, so an administrator cannot set any rule on it, including **Always Deny**.
+      - Implement `governed_containers` on every `GraphqlTool`, returning the projects or groups it acts on from the same lookups `build_variables` uses (it raises `NotImplementedError` by default); for custom or aggregated services, override `governed_containers(arguments)` and wrap the project lookup in `tool_governed_containers`. Still declare `container_arguments` on these classes, because telemetry and the guardrail spec read that declaration.
 
       ### Tool Naming and Consolidation
 
@@ -2569,6 +3128,8 @@ instructions:
       ### REST API Tool Implementation
 
       - Add `route_setting :mcp, tool_name: :name, params: [...], resource_name: "resource"` to an API route to expose it as an MCP tool; use a lowercase `resource_name` string for resource-specific 404 messages.
+      - Declare every tool argument in `route_setting :mcp` under `params:`. Calls with undeclared arguments fail validation.
+      - Use the declared arguments as route input. Do not read the MCP request body or depend on query-string values other than the authentication token and `sudo`.
       - Add the matching `allow_mcp_access_*` call (`allow_mcp_access_read`, `allow_mcp_access_create`, `allow_mcp_access_update`, `allow_mcp_access_delete`) to the API class for each HTTP method used by its MCP routes; include `::API::Concerns::McpAccess` in the class.
       - Use `Base::AggregatedService` for aggregated REST tools that consolidate multiple related API endpoints (e.g., global, group, and project search into one tool); register underlying API tools with `aggregators: [AggregatorClass]` in their route settings.
       - Record the dispatched sub-tool in aggregated tools: if the aggregator overrides `perform_default` without calling `super`, pass the response through `record_dispatch(response, tool)`; if it calls `super` and builds a new response, copy the `DISPATCH_KEY` entry onto the new response. Add dispatch arguments for a new aggregator to `spec/services/mcp/tools/base/aggregated_service_descendants_spec.rb`, which fails for any aggregator that does not record the dispatched sub-tool.
@@ -2582,25 +3143,29 @@ instructions:
       - Name `.graphql` files with a `.query.graphql` or `.mutation.graphql` suffix; use a verb-first name for queries (e.g., `getWorkItemTypes`) and mutations already use verb-first names (e.g., `createNote`).
       - Start every `.graphql` file with a `# @feature_category:` comment; the `graphql_require_feature_category` lint rule fails CI without it.
       - DO NOT embed GraphQL operations as inline strings or HEREDOCs; the `Mcp/UseGraphqlQueryFile` RuboCop rule flags inline strings or HEREDOCs passed as `graphql_operation:`, and `spec/graphql/all_queries_spec.rb` validates `.graphql` files against `GitlabSchema` in CI.
+      - When a query can return multiple root response keys, set `operation_name` in the version metadata to the desired key in `data` (use the alias if the field is aliased), not the GraphQL operation name. If `operation_name` is unset, `GraphqlTool` uses the single key in `data` and raises `GraphqlTool::MultipleRootFieldsError` during payload extraction if `data` has multiple keys. DO NOT rescue `GraphqlTool::MultipleRootFieldsError` as an argument validation error because it indicates a tool configuration error.
       - Register GraphQL tools in `Mcp::Tools::Manager` under `GRAPHQL_TOOLS` with the tool name as key and the service class as value.
       - Override `graphql_tool_class` in the service wrapper to return the corresponding `GraphqlTool` subclass; call `execute_graphql_tool(arguments)` in version-specific `perform_v<X>_<Y>_<Z>` methods.
       - DO NOT add `additionalProperties: false` to `input_schema`; the shared tool abstraction rejects unrecognized arguments by default. Set `additionalProperties: true` only to accept arbitrary arguments. Schemas using `oneOf`, `anyOf`, `allOf`, or `$ref` keep their own behavior.
       - Call the `container_arguments` macro on GraphQL service classes to declare which input argument names the project or group (see Tool Proposal and Governance).
       - Add unit tests for the GraphQL tool (construct it with the `access_token:` keyword, e.g. `described_class.new(current_user:, params:, version:, access_token: nil)`), integration tests for the service, and update `ee/spec/services/ee/mcp/tools/manager_spec.rb`, `spec/requests/api/mcp/handlers/list_tools_spec.rb`, and `ee/spec/requests/api/mcp/handlers/list_tools_spec.rb`.
       - Add an N+1 test with the `'an MCP tool that avoids N+1 queries'` shared example for a tool that returns more than one record; copy the setup from `spec/services/mcp/tools/merge_requests/list_merge_requests_service_spec.rb` (one record before the control call, each added record in its own new subgroup and project). If the extra queries come from existing GraphQL code, set `threshold:` to the exact increase and link an issue in a `# TODO:` comment above the `it_behaves_like` line. Measure in EE and with `FOSS_ONLY=1`; if the counts differ, gate the CE example with `context 'when CE edition', unless: Gitlab.ee?` and put the EE example under `ee/spec/services/ee/mcp/tools/`.
+      - Declare a key from the rate-limit registry (`SupportedRateLimits`) with `rate_limit :key` on a GraphQL service class to limit per-user calls; `GraphqlService` checks it before building the tool and returns a `rate_limited` error. Gate the limit (e.g., behind a feature flag) by overriding the private `rate_limit_enabled?` method.
+      - Use `Mcp::Tools::Security::RateLimited` for security tools. Its `rate_limit_enabled?` applies the limit only when `mcp_security_rate_limits` is enabled for the user. Do not apply this flag to other tools that declare `rate_limit`.
 
       ### Tool Versioning
 
-      - Register versions using `register_version '<semver>', { description:, input_schema: }` for aggregated, custom, and GraphQL tools; implement a corresponding `perform_v<X>_<Y>_<Z>` method and update `perform_default` to delegate to the latest version. API tools default to version `0.1.0`.
-      - DO NOT register a new version to change an existing tool, and DO NOT register a later version until MCP clients can select one; `tools/list` does not advertise a version, and `tools/call` always runs the latest registered version, so earlier versions become unreachable.
+      - Register versions using a version from `Mcp::Tools::Concerns::Versionable::VERSIONS`, for example `register_version VERSIONS[:v0_1_0], { ... }` for aggregated, custom, and GraphQL tools; implement a corresponding `perform_v<X>_<Y>_<Z>` method and update `perform_default` to delegate to the latest version. API tools default to version `0.1.0`. The `Mcp/VersionedMethodNaming` RuboCop rule flags legacy names such as `perform_0_1_0` and `build_variables_0_1_0` (`rubocop -A` corrects them).
+      - DO NOT register a new version to change an existing tool; clients can pin an exact version through `com.gitlab/tool_requirements` in the `_meta` of `tools/call` (ranges are rejected), but clients that do not pin get the newest registered version, so a new version changes the tool for them as soon as it is deployed.
       - Make additive changes to existing tools (a new optional parameter or output field); treat any other change (removing a parameter, making a parameter required, changing what an existing parameter, default, or output field does) as a breaking change, and add an opt-in parameter to change behavior without a break (see [deprecation guidelines](https://docs.gitlab.com/development/deprecation_guidelines/)).
-      - Define `build_variables_v<X>_<Y>_<Z>` methods for version-specific variable building; `build_variables_for_version` calls the version-specific method when it exists and falls back to `build_variables`.
+      - Define `build_variables_v<X>_<Y>_<Z>` methods for version-specific variable building; `build_variables_for_version` calls the version-specific method when it exists and falls back to `build_variables`. DO NOT give `build_variables_v*` methods parameters; `build_variables_for_version` calls them with no arguments.
 
       ### Tool Renaming and Aliases
 
       - Override `tool_aliases` on the tool class (or use `tool_aliases:` in the route setting for API tools) to include the old name when renaming a tool; DO NOT remove aliases until a dedicated identity mechanism decouples governance from rename aliases (tracked in [work item 609451](https://gitlab.com/gitlab-org/gitlab/-/work_items/609451)).
       - Update all references to the new tool name in route settings, test files, documentation, and hardcoded references when renaming.
       - DO NOT use `tool_aliases:` on a route that also sets `aggregators:`; aliases for aggregated tools come from the aggregator class's `self.tool_aliases`.
+      - Declare the name of an existing GitLab Duo Agent Platform tool in `tool_aliases` when a new MCP tool does the same thing (e.g., `save_merge_request` declares `create_merge_request` and `update_merge_request`); otherwise the MCP tool gets its own row on the **Tool management** tab and an administrator must configure it separately.
 
       ### Tool Availability and Discovery
 
@@ -2620,7 +3185,7 @@ instructions:
 
       - Declare the `title` (sentence case), `readOnlyHint`, `idempotentHint`, and `openWorldHint` annotations on every tool, and also `destructiveHint` on write tools; add them in `annotations:` in the `register_version` metadata for custom, GraphQL, and aggregated tools, or in `route_setting :mcp` for API tools. `ApiTool` does not infer `readOnlyHint` from the HTTP method, and `spec/services/mcp/tools/annotation_coverage_spec.rb` fails CI when `title`, `readOnlyHint`, `idempotentHint`, or `openWorldHint` is missing.
       - Set `readOnlyHint` to `true` for tools that only read data and `false` for tools that write it; governance (`Ai::ToolRules::GovernedMcpTools`) reads `readOnlyHint` and `destructiveHint` to classify a tool, and a tool without `readOnlyHint` falls back to the most restrictive classification. Treat `title`, `idempotentHint`, and `openWorldHint` as client information only, with no effect on governance or pre-approval.
-      - Set `destructiveHint` to `true` if any action closes, deletes, replaces, or clears state, or lets an agent continue without further confirmation (governance then classifies the tool as Delete instead of Write); set it to `false` only when every action is additive, like creating a branch or forking a project. If the tool's `tool_aliases` name AI Catalog tools, governance uses the action types of those catalog tools instead.
+      - Set `destructiveHint` to `true` if any action closes, deletes, replaces, or clears state, or lets an agent continue without further confirmation (governance then classifies the tool as Destroy, even when it also declares `readOnlyHint: true`); set it to `false` only when every action is additive, like creating a branch or forking a project. If the tool's `tool_aliases` name GitLab Duo Agent Platform tools, the rules on those tools govern it instead (e.g., `save_merge_request` declares `destructiveHint: true` but is governed as Write).
       - Set `idempotentHint` to `true` for read-only tools, and for write tools only when a repeated call has no extra effect. Set `openWorldHint` to `true` only when one call can start or complete a CI pipeline or an agent session.
 
       ### Declaring a Toolset
@@ -2628,9 +3193,13 @@ instructions:
       - Declare exactly one toolset from `Mcp::Tools::Toolsets::ALL` on every tool; add `toolset: :symbol` to the `register_version` metadata for custom, GraphQL, and aggregated tools, or to `route_setting :mcp` for API tools (enforced in CI by `spec/services/mcp/tools/toolset_coverage_spec.rb` — a missing or invalid declaration fails CI).
       - Return HTTP 400 for unknown toolset names in `X-Gitlab-Enabled-Mcp-Server-Toolsets`; warn and ignore unknown tool names in `X-Gitlab-Enabled-Mcp-Server-Tools` to support clients across GitLab editions and versions.
 
+      ### Declaring a Human-Readable Description
+
+      - Declare a human-readable description on every listed tool (the AI Catalog tool picker shows it as a tooltip), separate from the LLM-facing `description`; keep it to one short sentence of at most 160 characters (`Ai::Catalog::ToolDescription::MAX_LENGTH`). Add `human_description:` to the `register_version` metadata for custom, GraphQL, and aggregated tools; for REST API tools, the summary in the route's `desc` block serves as both. Exception: unlisted tools do not need one.
+
       ### Splitting Actions Out of Aggregated Tools
 
-      - When splitting a collection-reading action out of an aggregated tool into a dedicated `list_` tool, document the change with a `[Removed]` entry in the old tool's history block in [MCP server tools](https://docs.gitlab.com/user/model_context_protocol/mcp_server_tools/) noting which action moved and to which tool, alongside the `[Introduced]` entry for the new tool.
+      - When splitting a collection-reading action out of an aggregated tool into a dedicated `list_` tool, add a `[Removed]` entry to the old tool's history block on its toolset page. Find that page in the [MCP server tools index](https://docs.gitlab.com/user/model_context_protocol/mcp_server_tools/). Name the action and its destination. Add an `[Introduced]` entry for the new tool.
 
       ### Custom Tool Implementation
 
@@ -2657,9 +3226,12 @@ instructions:
       - Reference: doc/development/duo_agent_platform/mcp/graphql_integration.md
   # <<< end generated: mcp-server
 
+  # >>> generated: ai-catalog — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
+  # <<< end generated: ai-catalog
+
   # >>> generated: ai-instruction-files — gitlab-ai-principles-distiller (from .ai/principles/manifest.yml; do not edit)
-  # distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
-  # source_checksum: 8d58a4c48d970dbc
+  # distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
+  # source_checksum: 9c60e117c715968f
   - name: AI Instruction Files
     fileFilters:
       - ".ai/**/*"
@@ -2673,7 +3245,7 @@ instructions:
       - Reference any new module from the root `AGENTS.md`.
       - Put agent instructions in `AGENTS.md`, not in `CLAUDE.md`; next to each `AGENTS.md`, including a new one, keep a `CLAUDE.md` that contains only the `@AGENTS.md` import, because Claude Code skips `AGENTS.md` when a `CLAUDE.md` or `CLAUDE.local.md` exists. A `CLAUDE.md` under `doc/` also keeps the `markdownlint-disable` and `vale off` comments that the documentation linters need.
       - DO NOT hand-author a rule that can instead be distilled from SSOT documentation; every hand-authored rule risks drifting from the docs it duplicates.
-      - Ensure changes to `.ai/` files are approved by the AI harness DRI named in the `Monolith AI harness files` block of `.gitlab/CODEOWNERS`.
+      - Ensure changes to `.ai/` files are approved by an AI harness DRI; the `Monolith AI harness files` block in `.gitlab/CODEOWNERS` routes `.ai/` changes to the AI harness group by default, but the generated per-file rules for distilled files take precedence and route to the SSOT-owning team. Exception: if the generated rule does not require AI harness approval, request that approval separately.
 
       ### Hand-Authored Modules
 
@@ -2685,8 +3257,11 @@ instructions:
 
       ### Distilled Principles
 
-      - DO NOT edit `.ai/principles/distilled/*.md` files by hand; they are regenerated from SSOT documentation and carry a generated marker. A deliberate hand-fix is acceptable only on a distiller service-account branch as a stopgap and must be called out explicitly in the merge request.
-      - To change a distilled principle's content, change its SSOT documentation (or the matching `baselines/<name>.md`) and re-run the sync instead of editing the distilled file directly.
+      - DO NOT edit `.ai/principles/distilled/*.md` files by hand; to change what a principle teaches, change its SSOT documentation (or the matching `baselines/<name>.md`) and re-run the sync. Exception: edit a distilled file directly only to correct a localized mismatch with a source that is already correct, only through the sync-branch or merged-principle workflow below, and disclose the hand-edit in the merge request description.
+      - When the source is already correct, make a targeted correction on the distiller service-account branch of the owning team's open sync merge request; if that team has no open sync merge request, use a maintainer branch (see the next item).
+      - To correct an already merged principle, use a maintainer-created branch only when the source already supports the correction and the owning team has no open sync merge request; obtain AI harness DRI approval before editing, branch from the default branch, change only the affected rule, and leave the front matter unchanged.
+      - In a one-off correction merge request, link the source passage and the DRI's approval of the exception, explain why a maintainer branch was used, and add the AI harness DRI as a reviewer (the generated CODEOWNERS rule might require only the source-owning team's approval).
+      - Before merging a one-off correction, check again for an open sync merge request for the owning team; if one has opened, move the correction to the sync branch and close the one-off merge request.
       - Verify the distilled changes faithfully reflect the source-doc updates and do not introduce, drop, or contradict rules that the source does not support.
       - Confirm the distilled output contains no references to repository internals that make no sense to an agent (such as paths under `.ai/principles/baselines/` or links to other principle files); fix such leaks in the source baseline, not the distilled file.
       - DO NOT hand-edit the front matter (`source_checksum`, `distilled_at_sha`); these drive drift detection and hand-editing them masks or forces re-distillation incorrectly.

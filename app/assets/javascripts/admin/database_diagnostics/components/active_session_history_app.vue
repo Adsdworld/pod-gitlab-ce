@@ -34,16 +34,14 @@ import ChartSkeletonLoader from '~/vue_shared/components/resizable_chart/skeleto
 import {
   activeSessionHistoryErrorMessage,
   activeSessionHistoryNumberFields,
+  assertJson,
+  busiestBuckets,
   formatActiveSessions,
   formatShareOfLoad,
 } from '../utils';
 import ActiveSessionHistoryChart from './active_session_history_chart.vue';
+import ActiveSessionHistoryDrawer from './active_session_history_drawer.vue';
 import ActiveSessionHistoryQueries from './active_session_history_queries.vue';
-
-// Anything but this endpoint's JSON, such as a sign-in page, is an error.
-const assertJson = (data, key) => {
-  if (typeof data?.[key] !== 'boolean') throw new Error();
-};
 
 const MINUTE_MS = 60 * 1000;
 // The endpoint reads pg_ash's rollups, for up to 24 hours starting up to 30 days back.
@@ -55,10 +53,16 @@ const MAX_RANGE_DAYS = 2;
 const LOOKBACK_DAYS = 30;
 const { ONE_HOUR, FOUR_HOURS, TWELVE_HOURS, ONE_DAY } = TIME_RANGE_OPTIONS_VALUES;
 
+// The queries behind a wait event type come from raw samples, so the endpoint
+// reads at most 5 minutes of them.
+const SLICE_MINUTES = 5;
+const SLICE_MS = SLICE_MINUTES * MINUTE_MS;
+
 export default {
   name: 'ActiveSessionHistoryApp',
   components: {
     ActiveSessionHistoryChart,
+    ActiveSessionHistoryDrawer,
     ActiveSessionHistoryQueries,
     ChartSkeletonLoader,
     DatetimeRangePicker,
@@ -84,6 +88,7 @@ export default {
       timelines: null,
       timelinesError: null,
       resultsTabIndex: 0,
+      selection: null,
       dateRange: { value: ONE_HOUR, startDate: null, endDate: null },
       now: new Date(),
     };
@@ -154,6 +159,12 @@ export default {
 
       return localeDateFormat.asDateTimeWithTimezone.formatRange(new Date(from), new Date(to));
     },
+    windowStart() {
+      return new Date(this.summary.window.from).getTime();
+    },
+    windowEnd() {
+      return new Date(this.summary.window.to).getTime();
+    },
     timeRangeLabel() {
       return sprintf(s__('DatabaseDiagnostics|Time range: %{timeRange}'), {
         timeRange: this.timeRange,
@@ -178,7 +189,8 @@ export default {
         ]),
       }));
     },
-    // pg_ash reads hourly rollups when the window starts before its oldest minute rollup.
+    // pg_ash reads hourly rollups when the window starts before its oldest minute
+    // rollup, and minutes are needed to find the queries behind a wait event type.
     hasMinutes() {
       const [first, second] = this.timelines?.[this.waitEventTypes[0]] ?? [];
 
@@ -203,7 +215,7 @@ export default {
   },
   // Reads still running when the tab closes must not start more, and the browser stops
   // waiting for them.
-  beforeDestroy() {
+  beforeUnmount() {
     this.abortController?.abort();
   },
   methods: {
@@ -239,6 +251,7 @@ export default {
 
       this.isLoading = true;
       this.error = null;
+      this.selection = null;
       this.timelines = null;
       this.timelinesError = null;
 
@@ -300,6 +313,51 @@ export default {
         );
       }
     },
+    clampStart(from) {
+      return Math.min(Math.max(from, this.windowStart), this.windowEnd - SLICE_MS);
+    },
+    select(waitEventType, from, isBusiest) {
+      const start = this.clampStart(from);
+
+      this.selection = { waitEventType, from: start, to: start + SLICE_MS, isBusiest };
+    },
+    showBusiestQueries(waitEventType) {
+      const [{ bucket_start: from }] = busiestBuckets(this.timelines[waitEventType], SLICE_MINUTES);
+
+      this.select(waitEventType, new Date(from).getTime(), true);
+    },
+    onChartSelect({ time, waitEventType, visibleWaitEventTypes }) {
+      const from = this.clampStart(time - Math.floor(SLICE_MINUTES / 2) * MINUTE_MS);
+      const type = waitEventType ?? this.busiestWaitEventType(from, visibleWaitEventTypes);
+
+      if (type) this.select(type, from, false);
+    },
+    moveSelection(direction) {
+      const { waitEventType, from } = this.selection;
+
+      this.select(waitEventType, from + direction * SLICE_MS, false);
+    },
+    viewQueriesLabel(waitEventType) {
+      return sprintf(s__('DatabaseDiagnostics|View queries for %{waitEventType}'), {
+        waitEventType,
+      });
+    },
+    busiestWaitEventType(from, waitEventTypes) {
+      const to = from + SLICE_MS;
+      const load = (type) =>
+        this.timelines[type]
+          .filter(({ bucket_start: bucketStart }) => {
+            const time = new Date(bucketStart).getTime();
+            return time >= from && time < to;
+          })
+          .reduce((sum, { avg_aas: avg }) => sum + (avg ?? 0), 0);
+      const [busiest] = waitEventTypes
+        .map((type) => ({ type, load: load(type) }))
+        .filter((item) => item.load > 0)
+        .sort((a, b) => b.load - a.load);
+
+      return busiest?.type ?? null;
+    },
   },
   helpPath: helpPagePath('administration/monitoring/performance/_index.md', {
     anchor: 'active-session-history',
@@ -329,6 +387,9 @@ export default {
           'DatabaseDiagnostics|See what the main database waited on in a time range, and which queries caused the load.',
         )
       }}
+      <gl-link :href="$options.helpPath" target="_blank">{{
+        s__('DatabaseDiagnostics|What is active session history?')
+      }}</gl-link>
       <gl-experiment-badge class="!gl-ml-2" />
     </p>
 
@@ -478,6 +539,11 @@ export default {
                     'DatabaseDiagnostics|An average of 1 means one session was running or waiting for the whole minute, or two sessions for half of it.',
                   )
                 }}
+                {{
+                  s__(
+                    'DatabaseDiagnostics|Select a point in the chart to see the queries behind that wait event type at that time.',
+                  )
+                }}
               </template>
             </template>
             <template #body>
@@ -493,11 +559,30 @@ export default {
                   <gl-button variant="link" @click="loadTimelines">{{ __('Retry') }}</gl-button>
                 </div>
               </div>
-              <active-session-history-chart
-                v-else-if="timelines"
-                :series="chartSeries"
-                :hourly="isHourly"
-              />
+              <template v-else-if="timelines">
+                <active-session-history-chart
+                  :series="chartSeries"
+                  :hourly="isHourly"
+                  :selection="selection"
+                  @select="onChartSelect"
+                />
+                <p
+                  v-if="isHourly"
+                  class="gl-mb-0 gl-mt-3 gl-text-sm gl-text-subtle"
+                  data-testid="hourly-note"
+                >
+                  {{
+                    s__(
+                      'DatabaseDiagnostics|This time range starts before the oldest minute summary in pg_ash, so the chart shows hours and cannot show queries.',
+                    )
+                  }}
+                  {{
+                    s__(
+                      'DatabaseDiagnostics|Choose a time range that starts later, or wait until pg_ash has more than an hour of minute summaries.',
+                    )
+                  }}
+                </p>
+              </template>
               <!-- Close to the chart's 400px height, so the tabs below barely move when it loads. -->
               <chart-skeleton-loader v-else class="gl-min-h-48" />
             </template>
@@ -505,6 +590,17 @@ export default {
 
           <gl-tabs v-model="resultsTabIndex">
             <gl-tab :title="s__('DatabaseDiagnostics|Wait event types')">
+              <!-- Its space is kept while the timelines load, so the table below does not move. -->
+              <p
+                v-if="!isHourly"
+                :class="{ 'gl-invisible': !hasMinutes }"
+                class="gl-my-4 gl-text-sm gl-text-subtle"
+                data-testid="select-wait-event-type-hint"
+              >
+                {{
+                  s__('DatabaseDiagnostics|Select a wait event type to see the queries behind it.')
+                }}
+              </p>
               <gl-table-lite
                 :items="summary.wait_event_types"
                 :fields="$options.waitEventTypeFields"
@@ -517,6 +613,17 @@ export default {
                   <col v-for="field in fields" :key="field.key" :class="field.columnClass" />
                 </template>
 
+                <template #cell(wait_event_type)="{ item }">
+                  <gl-button
+                    variant="link"
+                    :disabled="!hasMinutes"
+                    :aria-label="viewQueriesLabel(item.wait_event_type)"
+                    data-testid="view-queries"
+                    @click="showBusiestQueries(item.wait_event_type)"
+                  >
+                    {{ item.wait_event_type }}
+                  </gl-button>
+                </template>
                 <template #cell(pct)="{ item }">{{ formatShareOfLoad(item.pct) }}</template>
                 <template #cell(avg_aas)="{ item }">{{
                   formatActiveSessions(item.avg_aas)
@@ -555,5 +662,13 @@ export default {
         </template>
       </div>
     </div>
+
+    <active-session-history-drawer
+      :selection="selection"
+      :has-previous="Boolean(selection) && selection.from > windowStart"
+      :has-next="Boolean(selection) && selection.to < windowEnd"
+      @move="moveSelection"
+      @close="selection = null"
+    />
   </section>
 </template>

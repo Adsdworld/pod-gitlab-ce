@@ -273,6 +273,8 @@ RSpec.describe Gitlab::Kas::Client, feature_category: :deployment_management do
         expect(Gitlab::Agent::Entity::GitalyInfo).to receive(:new)
           .with(Gitlab::GitalyClient.connection_data(project.repository_storage).merge(features: gitaly_features))
           .and_return(gitaly_info)
+        expect(Gitlab::GitalyClient).to receive(:connection_data)
+          .with(project.repository_storage, container: project).and_call_original
 
         expect(Gitlab::Agent::ConfigurationProject::Rpc::ListAgentConfigFilesRequest).to receive(:new)
           .with(repository: repository, gitaly_info: gitaly_info)

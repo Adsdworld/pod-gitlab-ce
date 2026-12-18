@@ -50,6 +50,11 @@ module Mutations
         required: false,
         description: 'Information required to resolve discussions in a noteable, when the work item is created.',
         prepare: ->(attributes, _ctx) { attributes.to_h }
+      argument :escalation_status_widget,
+        ::Types::WorkItems::Widgets::EscalationStatusInputType,
+        required: false,
+        experiment: { milestone: '19.7' },
+        description: 'Input for escalation status widget.'
       argument :hierarchy_widget,
         ::Types::WorkItems::Widgets::HierarchyCreateInputType,
         required: false,
@@ -123,7 +128,6 @@ module Mutations
 
         check_feature_available!(container, type, params)
         widget_params = extract_widget_params!(type, params, container)
-        widget_params = prepare_widget_params(widget_params, type, container)
 
         if widget_params.dig(:description_widget, :task_list_toggle)
           raise Gitlab::Graphql::Errors::ArgumentError,
@@ -146,11 +150,6 @@ module Mutations
       end
 
       private
-
-      # Overridden on EE
-      def prepare_widget_params(widget_params, _type, _container)
-        widget_params
-      end
 
       # Overridden on EE
       def check_feature_available!(container, type, params)

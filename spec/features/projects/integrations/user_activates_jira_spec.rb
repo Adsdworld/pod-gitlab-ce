@@ -24,14 +24,12 @@ RSpec.describe 'User activates Jira', :js, feature_category: :integrations do
         expect(page).to have_current_path(edit_project_settings_integration_path(project, :jira), ignore_query: true)
       end
 
-      unless Gitlab.ee?
-        it 'adds Jira link to sidebar menu' do
-          within_testid('super-sidebar') do
-            click_button 'Plan'
-            expect(page).to have_link(exact_text: 'Jira', href: url)
-            expect(page).not_to have_link('Jira issues')
-            expect(page).not_to have_link('Open Jira')
-          end
+      it 'adds Jira link to sidebar menu', unless: Gitlab.ee? do
+        within_testid('super-sidebar') do
+          click_button 'Plan'
+          expect(page).to have_link(exact_text: 'Jira', href: url)
+          expect(page).not_to have_link('Jira issues')
+          expect(page).not_to have_link('Open Jira')
         end
       end
     end

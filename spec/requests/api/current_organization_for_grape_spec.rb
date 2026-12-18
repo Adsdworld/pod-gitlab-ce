@@ -20,6 +20,12 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
     end
   end
 
+  let_it_be(:group) { create(:group, :public, organization: user_organization) }
+  let_it_be(:pat) { create(:personal_access_token, user: user) }
+  let_it_be(:project_deploy_token) { create(:deploy_token, projects: [project], read_package_registry: true) }
+  let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+  let_it_be(:build) { create(:ci_build, :running, pipeline: pipeline, user: user) }
+
   def expect_logged_organization_id(expected_id)
     expect(::API::API::LOG_FORMATTER).to receive(:call) do |_severity, _datetime, _, data|
       expect(data.stringify_keys).to include('meta.organization_id' => expected_id)
@@ -34,8 +40,6 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
 
   describe 'X-GitLab-Organization-ID header' do
     it 'takes precedence over the authenticated user' do
-      pat = create(:personal_access_token, user: user)
-
       expect_logged_organization_id(header_organization.id)
 
       get api("/projects/#{project.id}", personal_access_token: pat),
@@ -43,11 +47,47 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
 
       expect(response).to have_gitlab_http_status(:ok)
     end
+
+    context 'when the header names no organization' do
+      it 'returns 404 instead of falling back to the user organization' do
+        expect(::Current).not_to receive(:organization=)
+
+        get api("/projects/#{project.id}", personal_access_token: pat),
+          headers: { 'X-GitLab-Organization-ID' => non_existing_record_id.to_s }
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+
+      where(header_value: %w[0 -1 abc])
+
+      with_them do
+        it 'returns 404 for a malformed ID' do
+          get api("/projects/#{project.id}", personal_access_token: pat),
+            headers: { 'X-GitLab-Organization-ID' => header_value }
+
+          expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
+
+      it 'returns 404 for an anonymous request' do
+        get api('/projects'), headers: { 'X-GitLab-Organization-ID' => non_existing_record_id.to_s }
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
+
+    it 'still resolves a private organization the user does not belong to' do
+      private_organization = create(:organization, :private)
+      expect_logged_organization_id(private_organization.id)
+
+      get api("/projects/#{project.id}", personal_access_token: pat),
+        headers: { 'X-GitLab-Organization-ID' => private_organization.id.to_s }
+
+      expect(response).to have_gitlab_http_status(:ok)
+    end
   end
 
   describe 'Personal Access Token' do
-    let_it_be(:pat) { create(:personal_access_token, user: user) }
-
     it 'resolves to the user organization (via private_token query param)' do
       expect_logged_organization_id(user_organization.id)
 
@@ -74,7 +114,6 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
   end
 
   describe 'Group access token' do
-    let_it_be(:group) { create(:group, :public, organization: user_organization) }
     let_it_be(:group_bot) do
       create(:user, :project_bot, organizations: [user_organization]).tap do |bot|
         bot.update!(organization: user_organization)
@@ -113,7 +152,10 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
   end
 
   describe 'OAuth bearer token' do
-    let_it_be(:oauth_token) { create(:oauth_access_token, resource_owner: user, scopes: 'api') }
+    let_it_be(:oauth_token) do
+      create(:oauth_access_token, resource_owner: user, scopes: 'api',
+        application: create(:oauth_application, owner: user))
+    end
 
     it 'resolves to the user organization (via Authorization header)' do
       expect_logged_organization_id(user_organization.id)
@@ -126,9 +168,6 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
   end
 
   describe 'CI job token' do
-    let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
-    let_it_be(:build) { create(:ci_build, :running, pipeline: pipeline, user: user) }
-
     # /projects/:id/merge_requests is one of the few endpoints that opts in
     # via route_setting :authentication, job_token_allowed: true.
     let(:path) { "/projects/#{project.id}/merge_requests" }
@@ -154,18 +193,15 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
     # The PyPI simple index routes opt into deploy token authentication via
     # route_setting :authentication, deploy_token_allowed: true.
     it 'resolves to the organization of the project the token belongs to' do
-      deploy_token = create(:deploy_token, projects: [project], read_package_registry: true)
-
       expect_logged_organization_id(project_organization.id)
 
       get api("/projects/#{project.id}/packages/pypi/simple"),
-        headers: { 'Deploy-Token' => deploy_token.token }
+        headers: { 'Deploy-Token' => project_deploy_token.token }
 
       expect(response).to have_gitlab_http_status(:ok)
     end
 
     it 'resolves to the organization of the group the token belongs to' do
-      group = create(:group, :public, organization: user_organization)
       deploy_token = create(:deploy_token, :group, groups: [group], read_package_registry: true)
 
       expect_logged_organization_id(user_organization.id)
@@ -177,13 +213,11 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
     end
 
     it 'lets the X-GitLab-Organization-ID header take precedence over the token' do
-      deploy_token = create(:deploy_token, projects: [project], read_package_registry: true)
-
       expect_logged_organization_id(header_organization.id)
 
       get api("/projects/#{project.id}/packages/pypi/simple"),
         headers: {
-          'Deploy-Token' => deploy_token.token,
+          'Deploy-Token' => project_deploy_token.token,
           'X-GitLab-Organization-ID' => header_organization.id.to_s
         }
 
@@ -254,10 +288,8 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
       end
 
       context 'when an organization is already assigned' do
-        let(:other_organization) { create(:organization) }
-
         before do
-          allow(::Current).to receive_messages(organization_assigned: true, organization: other_organization)
+          allow(::Current).to receive_messages(organization_assigned: true, organization: header_organization)
         end
 
         it 'does not overwrite the assigned organization' do
@@ -272,10 +304,9 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
 
     context 'when downloading artifacts via a dependent job' do
       let_it_be(:artifacts_job) { create(:ci_build, :success, :artifacts, pipeline: job_pipeline, user: user) }
-      let_it_be(:dependent_job) { create(:ci_build, :running, pipeline: job_pipeline, user: user) }
 
       subject(:download_artifacts) do
-        get api("/jobs/#{artifacts_job.id}/artifacts"), params: { token: dependent_job.token }
+        get api("/jobs/#{artifacts_job.id}/artifacts"), params: { token: job.token }
       end
 
       it 'resolves to the job project organization' do
@@ -322,11 +353,9 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
     end
 
     it 'falls back to the default organization on a single public group' do
-      public_group = create(:group, :public, organization: project_organization)
-
       expect_logged_organization_id(default_organization.id)
 
-      get api("/groups/#{public_group.id}")
+      get api("/groups/#{group.id}")
 
       expect(response).to have_gitlab_http_status(:ok)
     end
@@ -366,18 +395,13 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
     end
 
     it 'rejects a deploy token on an endpoint that requires a user with 401' do
-      deploy_token = create(:deploy_token, projects: [project])
-
       get api('/personal_access_tokens'),
-        headers: { 'Deploy-Token' => deploy_token.token }
+        headers: { 'Deploy-Token' => project_deploy_token.token }
 
       expect(response).to have_gitlab_http_status(:unauthorized)
     end
 
     it 'rejects a job token on an endpoint that does not opt into job tokens with 401' do
-      pipeline = create(:ci_pipeline, project: project)
-      build = create(:ci_build, :running, pipeline: pipeline, user: user)
-
       # /personal_access_tokens does not declare job_token_allowed.
       get api('/personal_access_tokens', job_token: build.token)
 
@@ -421,6 +445,14 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
   end
 
   describe 'Cluster agent token (KAS)' do
+    let_it_be(:agent_organization) { create(:organization) }
+    let_it_be(:agent_project) { create(:project, organization: agent_organization) }
+    let_it_be(:agent_token) do
+      create(:cluster_agent_token,
+        agent: create(:cluster_agent, project: agent_project, created_by_user: user),
+        created_by_user: user)
+    end
+
     let(:jwt_secret) { SecureRandom.random_bytes(Gitlab::Kas::SECRET_LENGTH) }
     let(:jwt_token) do
       JWT.encode(
@@ -435,10 +467,6 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
     end
 
     it 'resolves to the organization of the agent project' do
-      agent_organization = create(:organization)
-      agent_project = create(:project, organization: agent_organization)
-      agent_token = create(:cluster_agent_token, agent: create(:cluster_agent, project: agent_project))
-
       expect_logged_organization_id(agent_organization.id)
 
       get api('/internal/kubernetes/verify_project_access'),
@@ -452,12 +480,8 @@ RSpec.describe 'Current.organization resolution in Grape API', feature_category:
     end
 
     context 'when an organization is already assigned' do
-      let(:other_organization) { create(:organization) }
-      let(:agent_project) { create(:project) }
-      let(:agent_token) { create(:cluster_agent_token, agent: create(:cluster_agent, project: agent_project)) }
-
       before do
-        allow(::Current).to receive_messages(organization_assigned: true, organization: other_organization)
+        allow(::Current).to receive_messages(organization_assigned: true, organization: header_organization)
       end
 
       it 'does not overwrite the assigned organization' do

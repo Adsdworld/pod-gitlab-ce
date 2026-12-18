@@ -13,7 +13,10 @@ module Packages
 
         raise ArgumentError, 'project is required' unless project
         raise ArgumentError, 'ref is required' unless ref
-        raise ArgumentError, "ref #{ref} not found" unless project.repository.find_tag(ref) || project.repository.find_branch(ref)
+
+        return if project.repository.find_tag(ref) || project.repository.find_branch(ref)
+
+        raise ArgumentError, "ref #{ref} not found"
       end
 
       def execute_async

@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe 'Static Object External Storage Content Security Policy', feature_category: :web_ide do
   let_it_be(:user) { create(:user) }
 
-  shared_context 'disable feature' do
+  shared_context 'with feature disabled' do
     before do
       allow_any_instance_of(ApplicationSetting).to receive(:static_objects_external_storage_url).and_return(nil)
     end

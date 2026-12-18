@@ -245,6 +245,27 @@ RSpec.describe Deployments::LinkMergeRequestsService, feature_category: :continu
 
         expect(deploy.merge_requests).to match_array([merge_request_1, merge_request_2])
       end
+
+      it 'does not reference merge_requests in the diff-table statements', :aggregate_failures do
+        recorder = ActiveRecord::QueryRecorder.new { link_merge_requests_for_range }
+
+        diff_table_statements = recorder.log.grep(/\bmerge_request_diffs\b/)
+
+        expect(diff_table_statements).not_to be_empty
+        expect(diff_table_statements.grep(/\bmerge_requests\b/)).to be_empty
+      end
+
+      context 'when feature flag link_merge_requests_by_head_commit_sha_without_cross_join is disabled' do
+        before do
+          stub_feature_flags(link_merge_requests_by_head_commit_sha_without_cross_join: false)
+        end
+
+        it "links merge requests by the HEAD commit sha of the MR's diff" do
+          link_merge_requests_for_range
+
+          expect(deploy.merge_requests).to match_array([merge_request_1, merge_request_2])
+        end
+      end
     end
 
     context "when merge request is fast-forward merged and commits are squashed" do

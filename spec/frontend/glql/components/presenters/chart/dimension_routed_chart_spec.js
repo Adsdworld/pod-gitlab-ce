@@ -12,8 +12,9 @@ const METRIC_Y = { key: 'y', label: 'Y', name: 'y', type: 'metric' };
 describe('DimensionRoutedChart', () => {
   let wrapper;
 
-  const createComponent = (props = {}) => {
+  const createComponent = (props = {}, provide = {}) => {
     wrapper = shallowMountExtended(DimensionRoutedChart, {
+      provide,
       propsData: {
         displayType: 'someChart',
         fields: [DIM_A, METRIC_X],
@@ -259,5 +260,31 @@ describe('DimensionRoutedChart', () => {
 
       expect(findPageData()).toBe('a0,a1');
     });
+  });
+
+  describe('fitting the dashboard tile', () => {
+    const FILL_CLASSES = ['gl-flex', 'gl-grow', 'gl-flex-col', 'gl-min-h-31'];
+
+    it('fills the tile for a column chart inside a dashboard panel', () => {
+      createComponent({ displayType: 'columnChart' }, { fitChartToPanel: true });
+
+      expect(wrapper.classes()).toEqual(expect.arrayContaining(FILL_CLASSES));
+      expect(findOneDimensionSlot().element.parentElement.classList).toContain('gl-grow');
+    });
+
+    it('leaves a column chart alone outside a dashboard panel', () => {
+      createComponent({ displayType: 'columnChart' });
+
+      expect(wrapper.classes()).toEqual([]);
+    });
+
+    it.each(['lineChart', 'areaChart', 'barChart'])(
+      'leaves a %s alone inside a dashboard panel',
+      (displayType) => {
+        createComponent({ displayType }, { fitChartToPanel: true });
+
+        expect(wrapper.classes()).toEqual([]);
+      },
+    );
   });
 });

@@ -31,10 +31,48 @@ RSpec.describe 'Setting assignees of an alert', feature_category: :incident_mana
 
   let(:mutation_response) { graphql_mutation_response(:alert_set_assignees) }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :update_alert do
+  it_behaves_like 'authorizing granular token permissions for GraphQL', [:update_alert, :read_alert] do
     let(:user) { current_user }
     let(:boundary_object) { project }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:mutation) do
+      graphql_mutation(:alert_set_assignees, { project_path: project.full_path, iid: alert.iid.to_s }.merge(input),
+        'errors alert { iid }')
+    end
+
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'with update_alert and read_alert' do
+      let(:permissions) { [:update_alert, :read_alert] }
+
+      it 'returns the alert', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response.dig('alert', 'iid')).to eq(alert.iid.to_s)
+      end
+    end
+
+    context 'with only update_alert' do
+      let(:permissions) { [:update_alert] }
+
+      it 'sets the assignee without returning the alert', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response['alert']).to be_nil
+        expect(alert.reload.assignees).to contain_exactly(current_user)
+      end
+    end
   end
 
   it 'updates the assignee of the alert' do

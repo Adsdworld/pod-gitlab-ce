@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::MobilePush::Recipient, feature_category: :notifications do
+RSpec.describe Gitlab::MobilePush::Recipient, feature_category: :mobile do
   let(:user) { create(:user) }
 
   subject(:recipient) { described_class.new(user) }

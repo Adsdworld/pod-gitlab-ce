@@ -20,7 +20,7 @@
         = forks_sort_direction_button(sort_value)
 
     - if current_user && can?(current_user, :fork_project, @project)
-      - if current_user.already_forked?(@project) && current_user.forkable_namespaces.size < 2
+      - if current_user.already_forked?(@project) && !current_user.has_groups_allowing_project_creation?
         = link_button_to namespace_project_path(current_user, current_user.fork_of(@project)), title: _('Go to your fork'), class: '@md/panel:gl-ml-3', variant: :confirm, icon: 'fork' do
           = _('Fork')
       - else

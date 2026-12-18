@@ -130,4 +130,23 @@ RSpec.describe Enums::Sbom, feature_category: :dependency_management do
       end
     end
   end
+
+  describe '.split_namespaced_name' do
+    where(:name, :purl_type, :expected) do
+      'androidx.activity/activity-compose' | 'maven'  | ['androidx.activity', 'activity-compose']
+      '@babel/core'                        | 'npm'    | ['@babel', 'core']
+      'github.com/gorilla/mux'             | 'golang' | ['github.com/gorilla', 'mux']
+      'rails'                              | 'gem'    | [nil, 'rails']
+      'trailing/'                          | 'npm'    | [nil, 'trailing/']
+      '/leading'                           | 'npm'    | [nil, '/leading']
+      'apk/curl'                           | 'apk'    | [nil, 'apk/curl']
+      'group/name'                         | nil      | [nil, 'group/name']
+    end
+
+    with_them do
+      it 'returns the group and the name' do
+        expect(described_class.split_namespaced_name(name, purl_type)).to eq(expected)
+      end
+    end
+  end
 end

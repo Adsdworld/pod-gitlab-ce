@@ -64,7 +64,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::Throttling::RecoveryService, feature_c
       before do
         allow(decider).to receive(:execute).and_return(
           Gitlab::SidekiqMiddleware::Throttling::Decider::Decision.new(false,
-            Gitlab::SidekiqMiddleware::Throttling::Strategy::None)
+            Gitlab::SidekiqMiddleware::Throttling::Strategy::None, 'no_throttle_signal')
         )
       end
 
@@ -81,6 +81,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::Throttling::RecoveryService, feature_c
         expect(Sidekiq.logger).to receive(:info).with(
           message: "Recovering concurrency limit for #{worker_name}",
           recovery_strategy: "GradualRecovery",
+          recovery_reason: 'no_throttle_signal',
           class: worker_name,
           previous_concurrency_limit: 10,
           new_concurrency_limit: 11,
@@ -115,6 +116,71 @@ RSpec.describe Gitlab::SidekiqMiddleware::Throttling::RecoveryService, feature_c
 
           recovery_service.execute
         end
+      end
+    end
+  end
+
+  context 'when the recovering process has no positive max limit', :clean_gitlab_redis_queues_metadata do
+    let(:concurrency_limit_service) { Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService }
+    let(:tracker) { Gitlab::SidekiqMiddleware::Throttling::Tracker.new(worker_name) }
+
+    before do
+      allow_next_instance_of(Gitlab::SidekiqMiddleware::Throttling::Decider) do |decider|
+        allow(decider).to receive(:execute).and_return(
+          Gitlab::SidekiqMiddleware::Throttling::Decider::Decision.new(false,
+            Gitlab::SidekiqMiddleware::Throttling::Strategy::None)
+        )
+      end
+
+      concurrency_limit_service.set_current_limit!(worker_name, limit: 10)
+      tracker.record
+    end
+
+    shared_examples 'skips recovery' do
+      it 'keeps the stored adaptive limit and the throttled-list entry', :aggregate_failures do
+        recovery_service.execute
+
+        expect(concurrency_limit_service.new(worker_name).stored_adaptive_limit).to eq(10)
+        expect(Gitlab::SidekiqMiddleware::Throttling::Tracker.throttled_workers).to include(worker_name)
+      end
+    end
+
+    context 'when sidekiq_concurrency_limit_middleware is disabled' do
+      before do
+        stub_feature_flags(sidekiq_concurrency_limit_middleware: false)
+      end
+
+      it_behaves_like 'skips recovery'
+
+      it 'does not leave the worker unlimited once the middleware is re-enabled' do
+        recovery_service.execute
+
+        stub_feature_flags(sidekiq_concurrency_limit_middleware: true)
+
+        expect(concurrency_limit_service.current_limit(worker_name)).to eq(10)
+      end
+    end
+
+    context 'when the worker is paused' do
+      before do
+        TestWorker.concurrency_limit -> { -1 }
+      end
+
+      it_behaves_like 'skips recovery'
+    end
+
+    context 'when the worker limit is changed to unlimited' do
+      before do
+        TestWorker.concurrency_limit -> { 0 }
+      end
+
+      it 'releases the adaptive cap and stops tracking the worker', :aggregate_failures do
+        expect(concurrency_limit_service.current_limit(worker_name)).to eq(10)
+
+        recovery_service.execute
+
+        expect(concurrency_limit_service.current_limit(worker_name)).to eq(0)
+        expect(Gitlab::SidekiqMiddleware::Throttling::Tracker.throttled_workers).not_to include(worker_name)
       end
     end
   end

@@ -120,8 +120,10 @@ func NewProxy(myURL *url.URL, version string, roundTripper http.RoundTripper, op
 }
 
 func chainDirector(rp *httputil.ReverseProxy, nextDirector func(*http.Request)) {
-	previous := rp.Director
-	rp.Director = func(r *http.Request) {
+	//lint:ignore SA1019 migration tracked in https://gitlab.com/gitlab-org/gitlab/-/work_items/633871
+	previous := rp.Director //nolint:staticcheck
+	//lint:ignore SA1019 migration tracked in https://gitlab.com/gitlab-org/gitlab/-/work_items/633871
+	rp.Director = func(r *http.Request) { //nolint:staticcheck
 		previous(r)
 		nextDirector(r)
 	}

@@ -813,7 +813,7 @@ Vous devez configurer les variables préremplies comme autorisées à l'aide de 
 
 Pour recréer une stratégie d'exécution des pipelines :
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 
 1. Dans la barre supérieure, sélectionnez **Rechercher ou aller à** et trouvez votre groupe.
 1. Dans la barre latérale gauche, sélectionnez **Sécurisation** > **Politiques**.
@@ -826,7 +826,7 @@ Pour recréer une stratégie d'exécution des pipelines :
 1. Dans le **Mode .yaml**, collez le contenu de l'ancienne politique.
 1. Sélectionnez **Mettre à jour via une requête de fusion** et fusionnez le merge request généré.
 
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->
 
 ## Garantir l'exécution des politiques critiques pour la sécurité {#ensuring-that-security-critical-policies-execute}
 

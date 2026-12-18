@@ -13,7 +13,7 @@ export default {
 
 <template>
   <div class="gl-flex gl-items-center">
-    <h1 class="gl-heading-2"><slot></slot></h1>
+    <h1 class="gl-heading-2"><slot /></h1>
     <div class="gl-mb-5 gl-ml-4">
       <gl-icon name="kubernetes-agent" variant="subtle" />
       <gl-sprintf :message="s__('KubernetesDashboard|Agent %{name} ID #%{id}')">

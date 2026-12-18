@@ -21,6 +21,10 @@ FactoryBot.define do
       status { -1 }
     end
 
+    trait :canceled do
+      status { -2 }
+    end
+
     trait :with_configuration do
       configuration { association(:import_offline_configuration, offline_export: instance) }
     end

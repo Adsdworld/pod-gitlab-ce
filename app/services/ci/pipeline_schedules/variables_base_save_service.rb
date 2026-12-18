@@ -10,6 +10,7 @@ module Ci
 
         return forbidden_to_update_pipeline_schedule unless allowed_to_update_pipeline_schedule?
         return forbidden_to_save_variables unless allowed_to_save_variables?
+        return variables_over_limit if adding_over_the_limit?
 
         if variable.save
           ServiceResponse.success(payload: variable)
@@ -32,6 +33,19 @@ module Ci
         pipeline_schedule.errors.add(:base, authorize_message)
 
         ServiceResponse.error(payload: pipeline_schedule, message: [authorize_message], reason: :forbidden)
+      end
+
+      # @note This path saves a variable without saving the schedule, so the schedule's count validation does not run.
+      def adding_over_the_limit?
+        variable.new_record? && pipeline_schedule.reject_variables_over_limit?
+      end
+
+      def variables_over_limit
+        message = pipeline_schedule.variables_limit_message
+
+        variable.errors.add(:base, message)
+
+        ServiceResponse.error(payload: variable, message: [message])
       end
 
       def allowed_to_save_variables?

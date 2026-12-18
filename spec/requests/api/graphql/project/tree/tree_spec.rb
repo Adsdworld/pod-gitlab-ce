@@ -338,6 +338,36 @@ RSpec.describe 'getting a tree in a project', feature_category: :source_code_man
     end
   end
 
+  context 'with the repository read rate limit', :clean_gitlab_redis_rate_limiting do
+    let_it_be(:other_user) { create(:user, developer_of: project) }
+
+    let(:fields) { %(tree(path: "#{path}", ref: "#{ref}") { trees { nodes { name } } }) }
+
+    before do
+      stub_application_setting(repository_read_request_limit: 1)
+      stub_feature_flags(enforce_repository_read_rate_limit: current_user)
+    end
+
+    it 'throttles the user the flag is enabled for after the limit', :aggregate_failures do
+      post_graphql(query, current_user: current_user)
+
+      expect_graphql_errors_to_be_empty
+
+      post_graphql(query, current_user: current_user)
+
+      expect_graphql_errors_to_include(Gitlab::ApplicationRateLimiter.throttled_error_message)
+    end
+
+    it 'does not throttle a user the flag is not enabled for', :aggregate_failures do
+      3.times do
+        post_graphql(query, current_user: other_user)
+
+        expect_graphql_errors_to_be_empty
+        expect(graphql_data_at(:project, :repository, :tree, :trees, :nodes)).to be_present
+      end
+    end
+  end
+
   context 'when current user is nil' do
     it 'returns empty project' do
       post_graphql(query, current_user: nil)

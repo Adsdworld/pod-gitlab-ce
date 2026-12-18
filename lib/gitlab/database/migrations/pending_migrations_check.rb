@@ -33,11 +33,7 @@ module Gitlab
               end
             end
 
-            migrations.reject { |migration| post_deployment_migration?(migration) }
-          end
-
-          def post_deployment_migration?(migration)
-            migration.filename.to_s.match?(POST_DEPLOYMENT_PATH_REGEX)
+            migrations.reject { |migration| Migrations.post_deployment?(migration.filename) }
           end
         end
       end

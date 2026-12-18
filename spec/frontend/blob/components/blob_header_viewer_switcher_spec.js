@@ -1,7 +1,8 @@
-import { GlButtonGroup, GlButton } from '@gitlab/ui';
+import { GlButtonGroup, GlButton, GlTooltip } from '@gitlab/ui';
 import { nextTick } from 'vue';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import { mockTracking } from 'helpers/tracking_helper';
+import { trimText } from 'helpers/text_helper';
 import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import BlobHeaderViewerSwitcher from '~/blob/components/blob_header_viewer_switcher.vue';
 import InlineBlamePopover from '~/blob/components/inline_blame_popover.vue';
@@ -53,6 +54,7 @@ describe('Blob Header Viewer Switcher', () => {
   const findSimpleViewerButton = () => wrapper.findComponent('[data-viewer="simple"]');
   const findRichViewerButton = () => wrapper.findComponent('[data-viewer="rich"]');
   const findBlameButton = () => wrapper.findComponentByTestId('blame-button');
+  const findBlameTooltip = () => wrapper.findComponent(GlTooltip);
   const findInlineBlamePopover = () => wrapper.findComponent(InlineBlamePopover);
   const findUserCalloutDismisser = () => wrapper.findComponent(UserCalloutDismisser);
 
@@ -109,23 +111,32 @@ describe('Blob Header Viewer Switcher', () => {
       expect(wrapper.emitted('input')).toBe(undefined);
     });
 
-    it('emits an event when a Rich Viewer button is clicked', async () => {
-      createComponent();
-      expect(findSimpleViewerButton().props('selected')).toBe(true);
+    describe('when a Rich Viewer button is clicked', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      findRichViewerButton().vm.$emit('click');
-      await nextTick();
+      it('emits an event', async () => {
+        expect(findSimpleViewerButton().props('selected')).toBe(true);
 
-      expect(wrapper.emitted('input')).toEqual([[RICH_BLOB_VIEWER]]);
+        findRichViewerButton().vm.$emit('click');
+        await nextTick();
+
+        expect(wrapper.emitted('input')).toEqual([[RICH_BLOB_VIEWER]]);
+      });
     });
 
-    it('emits an event when a Simple Viewer button is clicked', async () => {
-      createComponent({ value: RICH_BLOB_VIEWER, showViewerToggles: true });
+    describe('when a Simple Viewer button is clicked', () => {
+      beforeEach(async () => {
+        createComponent({ value: RICH_BLOB_VIEWER, showViewerToggles: true });
 
-      findSimpleViewerButton().vm.$emit('click');
-      await nextTick();
+        findSimpleViewerButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('input')).toEqual([[SIMPLE_BLOB_VIEWER]]);
+      it('emits an event', () => {
+        expect(wrapper.emitted('input')).toEqual([[SIMPLE_BLOB_VIEWER]]);
+      });
     });
   });
 
@@ -160,13 +171,26 @@ describe('Blob Header Viewer Switcher', () => {
     expect(wrapper.emitted('preload-blame')).toHaveLength(1);
   });
 
-  it('emits an event when the Blame button is clicked', async () => {
-    createComponent({ showBlameToggle: true });
+  describe('when the Blame button is clicked', () => {
+    beforeEach(async () => {
+      trackingSpy = mockTracking(undefined, undefined, jest.spyOn);
+      createComponent({ showBlameToggle: true });
 
-    findBlameButton().trigger('click');
-    await nextTick();
+      findBlameButton().trigger('click');
+      await nextTick();
+    });
 
-    expect(wrapper.emitted('blame')).toHaveLength(1);
+    it('emits an event', () => {
+      expect(wrapper.emitted('blame')).toHaveLength(1);
+    });
+
+    it('emits a tracking event', () => {
+      expect(trackingSpy).toHaveBeenCalledWith(
+        undefined,
+        'open_blame_viewer_on_blob_page',
+        expect.any(Object),
+      );
+    });
   });
 
   it('sets aria-pressed on the Blame button based on viewer state', () => {
@@ -174,23 +198,46 @@ describe('Blob Header Viewer Switcher', () => {
     expect(findBlameButton().attributes('aria-pressed')).toBe('false');
   });
 
-  it('sets aria-pressed to true on the Blame button when blame is active', () => {
-    createComponent({ showBlameToggle: true, value: 'blame' });
-    expect(findBlameButton().attributes('aria-pressed')).toBe('true');
+  describe('when blame is active', () => {
+    beforeEach(() => {
+      createComponent({ showBlameToggle: true, value: 'blame' });
+    });
+
+    it('sets aria-pressed to true on the Blame button', () => {
+      expect(findBlameButton().attributes('aria-pressed')).toBe('true');
+    });
   });
 
-  it('emits a tracking event when the Blame button is clicked', async () => {
-    trackingSpy = mockTracking(undefined, wrapper.element, jest.spyOn);
-    createComponent({ showBlameToggle: true });
+  describe('Blame keyboard shortcut', () => {
+    describe('when keyboard shortcuts are enabled', () => {
+      beforeEach(() => {
+        window.gon.keyboard_shortcuts_enabled = true;
+        createComponent({ showBlameToggle: true });
+      });
 
-    findBlameButton().trigger('click');
-    await nextTick();
+      it('sets aria-keyshortcuts on the Blame button', () => {
+        expect(findBlameButton().attributes('aria-keyshortcuts')).toBe('b');
+      });
 
-    expect(trackingSpy).toHaveBeenCalledWith(
-      undefined,
-      'open_blame_viewer_on_blob_page',
-      expect.any(Object),
-    );
+      it('shows the shortcut in the Blame button tooltip', () => {
+        expect(trimText(findBlameTooltip().text())).toBe('Display blame info b');
+      });
+    });
+
+    describe('when keyboard shortcuts are disabled', () => {
+      beforeEach(() => {
+        window.gon.keyboard_shortcuts_enabled = false;
+        createComponent({ showBlameToggle: true });
+      });
+
+      it('does not set aria-keyshortcuts on the Blame button', () => {
+        expect(findBlameButton().attributes('aria-keyshortcuts')).toBeUndefined();
+      });
+
+      it('shows only the description in the Blame button tooltip', () => {
+        expect(trimText(findBlameTooltip().text())).toBe('Display blame info');
+      });
+    });
   });
 
   describe('viewer toggles', () => {
@@ -202,9 +249,14 @@ describe('Blob Header Viewer Switcher', () => {
   });
 
   describe('inline blame popover', () => {
-    it('does not render the popover when the Blame toggle is hidden', () => {
-      createComponent({ showBlameToggle: false });
-      expect(findUserCalloutDismisser().exists()).toBe(false);
+    describe('when the Blame toggle is hidden', () => {
+      beforeEach(() => {
+        createComponent({ showBlameToggle: false });
+      });
+
+      it('does not render the popover', () => {
+        expect(findUserCalloutDismisser().exists()).toBe(false);
+      });
     });
 
     it('renders UserCalloutDismisser with the correct feature name', async () => {
@@ -221,18 +273,28 @@ describe('Blob Header Viewer Switcher', () => {
       expect(targetElement()).toBe(findBlameButton().element);
     });
 
-    it('calls dismiss when the popover emits dismiss', async () => {
-      createComponent({ showBlameToggle: true });
-      await nextTick();
-      findInlineBlamePopover().vm.$emit('dismiss');
-      expect(mockDismiss).toHaveBeenCalled();
+    describe('when the popover emits dismiss', () => {
+      beforeEach(async () => {
+        createComponent({ showBlameToggle: true });
+        await nextTick();
+        findInlineBlamePopover().vm.$emit('dismiss');
+      });
+
+      it('calls dismiss', () => {
+        expect(mockDismiss).toHaveBeenCalled();
+      });
     });
 
-    it('does not render the popover when the callout has been dismissed', async () => {
-      mockShouldShowCallout = false;
-      createComponent({ showBlameToggle: true });
-      await nextTick();
-      expect(findInlineBlamePopover().exists()).toBe(false);
+    describe('when the callout has been dismissed', () => {
+      beforeEach(async () => {
+        mockShouldShowCallout = false;
+        createComponent({ showBlameToggle: true });
+        await nextTick();
+      });
+
+      it('does not render the popover', () => {
+        expect(findInlineBlamePopover().exists()).toBe(false);
+      });
     });
   });
 });

@@ -66,6 +66,9 @@ Access is gated only by who can run ChatOps commands in production.
 
 This is the self-serve process for onboarding beta customers.
 It is gated behind the `create_org_from_group_settings` organization flag which supports the group actor.
+For a TLG in the default organization, the `create_linked_org_from_group_settings` organization flag (group actor)
+and the `org_linked_group` organization flag (organization actor) instead show a flow that creates an organization
+linked to the TLG, without transferring it.
 This allows a group owner to create and confirm an organization for their TLG from Settings -> General -> Advanced.
 This is how the flow works:
 

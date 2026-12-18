@@ -14,7 +14,10 @@ import pipelineStatusUpdatedSubscription from '~/repository/subscriptions/pipeli
 import projectPathQuery from '~/repository/queries/project_path.query.graphql';
 import refQuery from '~/repository/queries/ref.query.graphql';
 import { FORK_UPDATED_EVENT } from '~/repository/constants';
+import { markRepositoryContent } from '~/repository/utils/performance';
 import { mockPipelineStatusUpdatedResponse, createCommitData } from '../mock_data';
+
+jest.mock('~/repository/utils/performance');
 
 Vue.use(VueApollo);
 
@@ -169,7 +172,7 @@ describe('Repository last commit component', () => {
     });
   });
 
-  describe('beforeDestroy', () => {
+  describe('beforeUnmount', () => {
     it('unbinds `epicsListScrolled` event listener via eventHub', () => {
       jest.spyOn(eventHub, '$off').mockImplementation(() => {});
 
@@ -345,6 +348,41 @@ describe('Repository last commit component', () => {
       wrapper.destroy();
 
       expect(unsubscribeMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('timing', () => {
+    const commitMeasure = {
+      mark: 'repository-last-commit-rendered',
+      treeMeasure: 'Repository File List: Last commit',
+      blobMeasure: 'Repository File Viewer: Last commit',
+    };
+
+    it('marks the commit after it renders', async () => {
+      const rendered = [];
+      markRepositoryContent.mockImplementationOnce(() => rendered.push(findCommitInfo().exists()));
+
+      createComponent();
+      await waitForPromises();
+
+      expect(markRepositoryContent).toHaveBeenCalledWith(undefined, commitMeasure);
+      expect(rendered).toEqual([true]);
+    });
+
+    it('marks once per path, not on refetches', async () => {
+      createComponent();
+      await waitForPromises();
+
+      eventHub.$emit(FORK_UPDATED_EVENT);
+      await waitForPromises();
+
+      expect(mockResolver).toHaveBeenCalledTimes(2);
+      expect(markRepositoryContent).toHaveBeenCalledTimes(1);
+
+      await wrapper.setProps({ currentPath: 'another-path' });
+      await waitForPromises();
+
+      expect(markRepositoryContent).toHaveBeenCalledTimes(2);
     });
   });
 

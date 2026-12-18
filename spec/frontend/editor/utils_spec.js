@@ -22,8 +22,6 @@ jest.mock('~/editor/monaco_yaml_worker?worker', () => jest.fn());
 describe('Source Editor utils', () => {
   let el;
 
-  const originalMatchMedia = window.matchMedia;
-
   const stubColorPreferences = ({
     mode,
     light = DEFAULT_THEME,
@@ -36,12 +34,8 @@ describe('Source Editor utils', () => {
     window.gon.user_color_mode = mode;
     window.gon.user_color_scheme = light;
     window.gon.user_dark_color_scheme = dark;
-    window.matchMedia = jest.fn().mockReturnValue({ matches: prefersDark });
+    jest.spyOn(window, 'matchMedia').mockReturnValue({ matches: prefersDark });
   };
-
-  afterEach(() => {
-    window.matchMedia = originalMatchMedia;
-  });
 
   describe('clearDomElement', () => {
     beforeEach(() => {

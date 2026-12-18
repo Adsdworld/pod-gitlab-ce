@@ -200,7 +200,7 @@ RSpec.shared_examples 'dependency endpoint success' do |user_type, status, add_m
       let(:expected_response) { Marshal.dump(%w[result result]) }
 
       it 'returns successfully', :aggregate_failures do
-        service_result = double('DependencyResolverService', execute: ServiceResponse.success(payload: 'result'))
+        service_result = instance_double(Packages::Rubygems::DependencyResolverService, execute: ServiceResponse.success(payload: 'result'))
 
         expect(Packages::Rubygems::DependencyResolverService).to receive(:new).with(project, anything, gem_name: 'foo').and_return(service_result)
         expect(Packages::Rubygems::DependencyResolverService).to receive(:new).with(project, anything, gem_name: 'bar').and_return(service_result)
@@ -212,7 +212,7 @@ RSpec.shared_examples 'dependency endpoint success' do |user_type, status, add_m
       end
 
       it 'rejects if the service fails', :aggregate_failures do
-        service_result = double('DependencyResolverService', execute: ServiceResponse.error(message: 'rejected', http_status: :bad_request))
+        service_result = instance_double(Packages::Rubygems::DependencyResolverService, execute: ServiceResponse.error(message: 'rejected', http_status: :bad_request))
 
         expect(Packages::Rubygems::DependencyResolverService).to receive(:new).with(project, anything, gem_name: 'foo').and_return(service_result)
 

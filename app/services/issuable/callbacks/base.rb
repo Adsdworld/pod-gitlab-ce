@@ -4,7 +4,6 @@ module Issuable
   module Callbacks
     class Base
       Error = Class.new(StandardError)
-      include Gitlab::Allowable
 
       def self.execute_without_params?
         false
@@ -34,7 +33,7 @@ module Issuable
       end
 
       def has_permission?(permission)
-        can?(current_user, permission, issuable)
+        Ability.allowed?(current_user, permission, issuable)
       end
 
       def raise_error(message)

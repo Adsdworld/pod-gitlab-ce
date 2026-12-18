@@ -81,7 +81,14 @@ module Types
     field :work_item_note_deleted,
       subscription: ::Subscriptions::Notes::Deleted, null: true,
       description: 'Triggered when a note is deleted.',
-      experiment: { milestone: '15.9' }
+      experiment: { milestone: '15.9' },
+      directives: granular_scope_directive(
+        permissions: :read_note,
+        boundaries: [
+          { boundary_argument: :noteable_id, boundary: :resource_parent, boundary_type: :project },
+          { boundary_argument: :noteable_id, boundary: :resource_parent, boundary_type: :group }
+        ]
+      )
 
     field :work_item_note_updated,
       subscription: ::Subscriptions::Notes::Updated, null: true,
@@ -97,7 +104,14 @@ module Types
       subscription: Subscriptions::WorkItems::NamespaceWorkItemChanges,
       null: true,
       description: 'Triggered when a work item in a namespace is created, updated, or deleted.',
-      experiment: { milestone: '19.3' }
+      experiment: { milestone: '19.3' },
+      directives: granular_scope_directive(
+        permissions: :read_work_item,
+        boundaries: [
+          { boundary_argument: :namespace_id, boundary: :project, boundary_type: :project },
+          { boundary_argument: :namespace_id, boundary: :itself, boundary_type: :group }
+        ]
+      )
 
     field :work_item_saved_view_updated,
       subscription: Subscriptions::WorkItems::SavedViewUpdated,

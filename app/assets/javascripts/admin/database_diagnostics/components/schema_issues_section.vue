@@ -170,7 +170,7 @@ export default {
           <div
             v-for="subsection in section.subsections"
             :key="subsection.key"
-            class="gl-rounded-base gl-border-1 gl-border-solid gl-border-orange-200 gl-bg-orange-50"
+            class="gl-rounded-base gl-border-1 gl-border-solid gl-border-orange-200 gl-bg-feedback-warning"
           >
             <!-- Show subsection only if it has issues -->
             <div v-if="subsection.issues.length > 0" class="gl-p-3">
@@ -222,7 +222,7 @@ export default {
         <!-- Regular sections without subsections -->
         <div
           v-else
-          class="gl-rounded-base gl-border-1 gl-border-solid gl-border-orange-200 gl-bg-orange-50 gl-p-3"
+          class="gl-rounded-base gl-border-1 gl-border-solid gl-border-orange-200 gl-bg-feedback-warning gl-p-3"
         >
           <div class="gl-mb-2">
             <h5 class="gl-heading-5 !gl-mb-0">

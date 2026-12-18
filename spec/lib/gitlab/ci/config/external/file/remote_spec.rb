@@ -720,29 +720,6 @@ RSpec.describe Gitlab::Ci::Config::External::File::Remote, feature_category: :pi
         expect(remote_file.error_message).to eq(error_message)
       end
     end
-
-    context 'when the ci_remote_include_max_response_size feature flag is disabled' do
-      before do
-        stub_feature_flags(ci_remote_include_max_response_size: false)
-      end
-
-      it 'reads the full response and returns the YAML size error' do
-        process
-
-        expect(remote_file.content).to eq(remote_file_content)
-        expect(remote_file.error_message).to eq(error_message)
-      end
-
-      context 'with cache', :use_clean_rails_memory_store_caching do
-        let(:params) { { remote: location, cache: true } }
-
-        it 'caches the response body' do
-          process
-
-          expect(Rails.cache.read("ci-remote-include::#{location}")).to eq(remote_file_content)
-        end
-      end
-    end
   end
 
   describe 'when the response is exactly the maximum YAML size' do
@@ -819,6 +796,19 @@ RSpec.describe Gitlab::Ci::Config::External::File::Remote, feature_category: :pi
       it 'caches the content with parsed TTL' do
         expect(Rails.cache).to receive(:fetch)
           .with("ci-remote-include::#{location}", expires_in: 30.minutes, skip_nil: true)
+          .and_call_original
+
+        remote_file.preload_content
+        expect(remote_file.content).to eq(remote_file_content)
+      end
+    end
+
+    context 'with cache duration longer than the maximum' do
+      let(:cache_value) { '1 week' }
+
+      it 'caches the content for the maximum TTL' do
+        expect(Rails.cache).to receive(:fetch)
+          .with("ci-remote-include::#{location}", expires_in: 1.day, skip_nil: true)
           .and_call_original
 
         remote_file.preload_content

@@ -120,7 +120,7 @@ describe('Pipeline Editor Validate Tab', () => {
       expect(findDisabledCtaTooltip().exists()).toBe(false);
     });
 
-    it('popover is set to render when hovering over help icon', () => {
+    it('configures the help popover to open on hover and focus', () => {
       expect(findPopover().props('target')).toBe('validate-pipeline-help');
       expect(findPopover().props('container')).toBe('pipeline-source-selector');
       expect(findPopover().props('triggers')).toBe('hover focus');

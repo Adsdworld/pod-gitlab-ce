@@ -602,11 +602,7 @@ RSpec.describe API::GroupExport, :aggregate_failures, :clean_gitlab_redis_rate_l
       end
 
       context 'when the export was started by another user' do
-        let_it_be(:other_user) { create(:user) }
-
-        before_all do
-          group.add_owner(other_user)
-        end
+        let_it_be(:other_user) { create(:user, owner_of: group) }
 
         it 'returns not_found when a relation was specified' do
           get api(status_path, other_user), params: { relation: 'labels' }

@@ -42,7 +42,7 @@ module SystemCheck
               end
             end
           end
-        rescue Errno::ECONNREFUSED => e
+        rescue Gitlab::Auth::Ldap::ConnectionFailedError => e
           say Rainbow("Could not connect to the LDAP server: #{e.message}").red
         end
       end

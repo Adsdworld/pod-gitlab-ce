@@ -11,6 +11,11 @@ module Ci
     include Lockable
     include Presentable
 
+    ignore_columns %i[
+      verification_state verification_started_at verification_retry_at verified_at
+      verification_retry_count verification_checksum verification_failure
+    ], remove_with: '19.9', remove_after: '2027-01-21'
+
     FILE_SIZE_LIMIT = 10.megabytes.freeze
     EXPIRATION_DATE = 1.week.freeze
 
@@ -28,14 +33,16 @@ module Ci
     }.freeze
 
     belongs_to :project, class_name: "Project", inverse_of: :pipeline_artifacts
-    belongs_to :pipeline, class_name: "Ci::Pipeline", inverse_of: :pipeline_artifacts
+    belongs_to :pipeline,
+      class_name: "Ci::Pipeline",
+      foreign_key: [:pipeline_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :pipeline_artifacts
 
     validates :pipeline, :project, :file_format, :file, presence: true
     validates :file_store, presence: true, inclusion: { in: ObjectStorage::SUPPORTED_STORES }
     validates :size, presence: true, numericality: { less_than_or_equal_to: -> { FILE_SIZE_LIMIT } }
     validates :file_type, presence: true
-
-    partitionable scope: :pipeline
 
     mount_file_store_uploader Ci::PipelineArtifactUploader
 

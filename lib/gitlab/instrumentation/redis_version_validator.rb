@@ -42,7 +42,6 @@ module Gitlab
       # Callers allowed to use newer commands. Move each one to Gitlab::Redis::Compat before its gate is on by default.
       ALLOWED_CALLERS = {
         'ee/lib/anti_abuse/identity_verification/arkose_fail_open.rb' => 'GitLab.com only',
-        'ee/app/models/ci/test_balancing/queue.rb' => 'parallel_test_balancing flag',
         'lib/banzai/filter/diagram_proxy_post_filter.rb' => 'diagram proxy setting, opt-in',
         'lib/gitlab/ci/redundant_pipelines/candidate_cache/store.rb' => 'ci_redundant_pipeline_candidates_cache flag',
         'lib/gitlab/collaborative_editing/document_store.rb' => 'wiki_collaborative_editing flag',

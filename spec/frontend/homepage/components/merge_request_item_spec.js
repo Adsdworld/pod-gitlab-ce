@@ -57,12 +57,15 @@ describe('MergeRequestItem', () => {
       expect(wrapper.text()).not.toContain('Priya Raman');
     });
 
-    it('emits click when the row is clicked', () => {
-      findLink().element.addEventListener('click', (e) => e.preventDefault(), { once: true });
+    describe('when the row is clicked', () => {
+      beforeEach(() => {
+        findLink().element.addEventListener('click', (e) => e.preventDefault(), { once: true });
+        findLink().trigger('click');
+      });
 
-      findLink().trigger('click');
-
-      expect(wrapper.emitted('click')).toHaveLength(1);
+      it('emits click', () => {
+        expect(wrapper.emitted('click')).toHaveLength(1);
+      });
     });
   });
 
@@ -98,14 +101,18 @@ describe('MergeRequestItem', () => {
       expect(wrapper.text()).toContain('Priya Raman');
     });
 
-    it('renders no author and no separator when the merge request has no author', () => {
-      createComponent({
-        mergeRequest: buildMergeRequest(1, { author: null }),
-        showAuthor: true,
+    describe('when the merge request has no author', () => {
+      beforeEach(() => {
+        createComponent({
+          mergeRequest: buildMergeRequest(1, { author: null }),
+          showAuthor: true,
+        });
       });
 
-      expect(wrapper.text()).not.toContain('\u00b7');
-      expect(wrapper.text()).toContain('Acme Corp / Web App');
+      it('renders no author and no separator', () => {
+        expect(wrapper.text()).not.toContain('\u00b7');
+        expect(wrapper.text()).toContain('Acme Corp / Web App');
+      });
     });
   });
 

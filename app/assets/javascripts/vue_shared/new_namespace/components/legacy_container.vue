@@ -23,7 +23,7 @@ export default {
     }
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.source) {
       this.$el.firstChild.classList.remove('active');
       this.source.appendChild(this.$el.firstChild);

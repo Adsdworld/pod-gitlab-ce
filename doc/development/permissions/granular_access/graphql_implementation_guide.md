@@ -68,6 +68,21 @@ When implementing granular PAT authorization, name permissions based on what the
 - Mutation `Mutations::Issues::Create` → creates an issue → permission name is `create_issue`
 - Type `ProjectType` → represents reading project data → permission name is `read_project`
 
+#### Check the same permission for users
+
+Check the same permissions for users as for tokens.
+Pass them to `authorize` on the type, mutation, or resolver, or to `authorize:` on the field:
+
+```ruby
+authorize :update_issue
+authorize_granular_token permissions: :update_issue, boundary_argument: :project_path, boundary_type: :project
+```
+
+`bundle exec rake gitlab:permissions:validate` fails when a type, mutation, or field declares
+different permissions in `authorize` and in its granular token directive.
+The entries in `config/authz/graphql/permission_mismatch_todo.txt` existed before the check was added.
+Do not add entries to it.
+
 #### Common Patterns
 
 - **Object types**: Use a `read_resource` permission that covers all fields on the type
@@ -115,7 +130,7 @@ Use the `authorize_granular_token` method to declare permissions on types and mu
 **Method Signature:**
 
 ```ruby
-authorize_granular_token(permissions:, boundary_type: nil, boundary: nil, boundary_argument: nil, boundaries: nil, skip_reason: nil)
+authorize_granular_token(permissions:, boundary_type: nil, boundary: nil, boundary_argument: nil, boundaries: nil, skip_reason: nil, per_target: false)
 ```
 
 **Parameters:**
@@ -128,6 +143,7 @@ authorize_granular_token(permissions:, boundary_type: nil, boundary: nil, bounda
 | `boundary_argument` | Symbol representing the argument name containing the boundary path (for example, `:project_path`). |
 | `boundaries` | Array of boundary hashes for resources that support multiple boundary types. Each hash requires a `boundary_type` key and can include `boundary` or `boundary_argument`. For more details, see [Multiple boundaries](#multiple-boundaries). |
 | `skip_reason` | Symbol declaring that a type intentionally opts out of granular-token authorization. Use instead of `permissions:` and a boundary, not alongside them. For more details, see [Skip authorization with `skip_reason`](#skip-authorization-with-skip_reason). |
+| `per_target` | Set to `true` on a mutation whose targets can belong to several projects or groups. Use with `boundary_type` only. For more details, see [Mutations with targets in several boundaries](#mutations-with-targets-in-several-boundaries). |
 | `assignable_when` | Optional. Array of condition symbols the current user must meet for the permission to be offered in the token creation UI. Applies to every boundary declared by the call, including every entry in `boundaries:`. Any hash inside `boundaries:` can also set its own `assignable_when`, which adds conditions for that boundary only. Not a security control. For more details, see [Tag conditionally available types and mutations](#tag-conditionally-available-types-and-mutations). |
 
 **For object types:**
@@ -246,6 +262,35 @@ For an instance runner, `runner.owner` returns a `User`, so neither the project 
 directive matches, and the standalone `instance` boundary applies.
 For more details, see [Multiple boundaries](graphql_architecture.md#multiple-boundaries).
 
+#### Mutations with targets in several boundaries
+
+A bulk mutation can take a list of IDs whose records belong to different projects or groups,
+so no single argument names the boundary. Declare such a mutation with `per_target: true`
+and the `boundary_type` of its targets, without `boundary` or `boundary_argument`:
+
+```ruby
+class BulkSeverityOverride < BaseMutation
+  authorize_granular_token permissions: :update_vulnerability_severity, boundary_type: :project,
+    per_target: true
+
+  def resolve(vulnerability_ids:, **)
+    authorize_granular_token_targets!(projects_of(vulnerability_ids))
+
+    # ...
+  end
+end
+```
+
+The token is not checked before the mutation resolves.
+In `resolve`, the mutation must check the token on the project or group of every target, before it changes anything:
+
+- `authorize_granular_token_targets!(containers)` raises when the token does not cover one of the projects or groups.
+- `granular_token_permits?(container)` returns `true` or `false`.
+  Use it when the mutation skips or reports a denied target instead of failing.
+
+Both also deny a legacy token on a target whose top-level group enforces fine-grained tokens.
+`BaseMutation` raises an error when a mutation that declares `per_target: true` resolves without calling either method.
+
 #### Traversal between authorized types
 
 When a field on an authorized type returns another type that also declares
@@ -321,6 +366,11 @@ the new assignable permission to tokens that hold the parent's.
 For more information, see
 [Removing raw permissions from an assignable permission](assignable_permissions.md#removing-raw-permissions-from-an-assignable-permission).
 
+If the fields that return the type check different permissions for the user, no single declared
+permission fits all of them. Keep `skip_reason: :parent_authorizes` on the type, and give every
+field that returns it from a type with its own directive a directive with the permission of
+that field's user check.
+
 The `gitlab:permissions:validate` Rake task checks the fields that do not run the check
 at runtime, and the declared permission:
 
@@ -337,8 +387,8 @@ at runtime, and the declared permission:
 - A field without its own directive that returns an interface or union needs all possible types
   to declare the same permission. Otherwise, give the field its own directive.
 
-Types that a type with its own directive returns, but that have not declared a permission yet,
-are listed in `config/authz/graphql/authorization_todo.txt` as `parent_authorizes:` entries.
+Types that a type with its own directive returns through a field without its own directive,
+but that have not declared a permission yet, are listed in `config/authz/graphql/authorization_todo.txt` as `parent_authorizes:` entries.
 Do not add new entries.
 
 #### Tag conditionally available types and mutations

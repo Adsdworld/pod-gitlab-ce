@@ -139,18 +139,18 @@ module Ci
     def downstream_project_accessible?
       downstream_project.present? &&
         downstream_project.organization_id == project.organization_id &&
-        can?(current_user, :read_project, downstream_project)
+        Ability.allowed?(current_user, :read_project, downstream_project)
     end
 
     def can_create_downstream_pipeline?(target_ref)
       allowed_to_manage_source_pipeline? &&
-        can?(current_user, :create_pipeline, downstream_project) &&
+        Ability.allowed?(current_user, :create_pipeline, downstream_project) &&
         can_write_ref?(target_ref)
     end
 
     def allowed_to_manage_source_pipeline?
-      can?(current_user, :update_pipeline, project) ||
-        can?(current_user, :create_bot_pipeline, project)
+      Ability.allowed?(current_user, :update_pipeline, project) ||
+        Ability.allowed?(current_user, :create_bot_pipeline, project)
     end
 
     def can_write_ref?(target_ref)

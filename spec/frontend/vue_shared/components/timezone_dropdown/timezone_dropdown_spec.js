@@ -51,7 +51,7 @@ describe('Deploy freeze timezone dropdown', () => {
       await createComponent('');
     });
 
-    it('renders all timezones when search term is empty', () => {
+    it('renders all timezones', () => {
       expect(findAllDropdownItems()).toHaveLength(timezoneDataFixture.length);
     });
   });
@@ -72,11 +72,16 @@ describe('Deploy freeze timezone dropdown', () => {
       expect(findEmptyResultsItem().exists()).toBe(false);
     });
 
-    it('updates the dropdown when a new time zone is passed in', async () => {
-      const newTimezone = 'Europe/Paris';
-      wrapper.setProps({ value: newTimezone });
-      await nextTick();
-      expect(findDropdown().props('toggleText')).toBe('[UTC+2] Paris');
+    describe('when a new time zone is passed in', () => {
+      beforeEach(async () => {
+        const newTimezone = 'Europe/Paris';
+        wrapper.setProps({ value: newTimezone });
+        await nextTick();
+      });
+
+      it('updates the dropdown', () => {
+        expect(findDropdown().props('toggleText')).toBe('[UTC+2] Paris');
+      });
     });
 
     describe('Custom events', () => {
@@ -101,8 +106,9 @@ describe('Deploy freeze timezone dropdown', () => {
       await createComponent('', 'Berlin');
     });
 
-    it('renders empty selections', () => {
-      expect(findDropdown().props('toggleText')).toBe('Select timezone');
+    it('shows the initial value as the dropdown label without selecting an option', () => {
+      expect(findDropdown().props('toggleText')).toBe('Berlin');
+      expect(findDropdown().props('selected')).toEqual([]);
     });
 
     it('preserves initial value in the associated input', () => {
@@ -127,26 +133,49 @@ describe('Deploy freeze timezone dropdown', () => {
     });
   });
 
-  describe('when the value prop is cleared after selection', () => {
-    it('resets to the placeholder when no default option is set', async () => {
-      await createComponent('', 'Europe/Berlin');
-      expect(findDropdown().props('toggleText')).toBe('[UTC+2] Berlin');
+  describe('clearing the value prop after selection', () => {
+    describe('with no default option', () => {
+      beforeEach(async () => {
+        await createComponent('', 'Europe/Berlin');
+      });
 
-      wrapper.setProps({ value: '' });
-      await nextTick();
+      it('shows the selected time zone as the dropdown label', () => {
+        expect(findDropdown().props('toggleText')).toBe('[UTC+2] Berlin');
+      });
 
-      expect(findDropdown().props('toggleText')).toBe('Select timezone');
+      describe('when the value prop is cleared', () => {
+        beforeEach(async () => {
+          wrapper.setProps({ value: '' });
+          await nextTick();
+        });
+
+        it('resets to the placeholder', () => {
+          expect(findDropdown().props('toggleText')).toBe('Select timezone');
+        });
+      });
     });
 
-    it('resets to the default option when defaultText is set', async () => {
+    describe('with defaultText set', () => {
       const defaultText = 'System default';
-      await createComponent('', 'Europe/Berlin', { defaultText });
-      expect(findDropdown().props('toggleText')).toBe('[UTC+2] Berlin');
 
-      wrapper.setProps({ value: '' });
-      await nextTick();
+      beforeEach(async () => {
+        await createComponent('', 'Europe/Berlin', { defaultText });
+      });
 
-      expect(findDropdown().props('toggleText')).toBe(defaultText);
+      it('shows the selected time zone as the dropdown label', () => {
+        expect(findDropdown().props('toggleText')).toBe('[UTC+2] Berlin');
+      });
+
+      describe('when the value prop is cleared', () => {
+        beforeEach(async () => {
+          wrapper.setProps({ value: '' });
+          await nextTick();
+        });
+
+        it('resets to the default option', () => {
+          expect(findDropdown().props('toggleText')).toBe(defaultText);
+        });
+      });
     });
   });
 
@@ -181,41 +210,49 @@ describe('Deploy freeze timezone dropdown', () => {
       expect(findDropdownItemByIndex(0).text()).not.toBe(defaultText);
     });
 
-    it('shows the no results message when a search matches nothing', async () => {
-      await createComponent('does not exist', '', { defaultText });
+    describe('when a search matches no time zone', () => {
+      beforeEach(async () => {
+        await createComponent('does not exist', '', { defaultText });
+      });
 
-      expect(findEmptyResultsItem().exists()).toBe(true);
+      it('shows the no results message', () => {
+        expect(findEmptyResultsItem().exists()).toBe(true);
+      });
     });
 
-    it('submits a blank value when the default option is selected', async () => {
-      await createComponent('', 'Europe/Berlin', { defaultText });
+    describe('when the default option is selected', () => {
+      beforeEach(async () => {
+        await createComponent('', 'Europe/Berlin', { defaultText });
 
-      findDropdown().vm.$emit('select', defaultText);
-      await nextTick();
+        findDropdown().vm.$emit('select', defaultText);
+        await nextTick();
+      });
 
-      expect(findDropdown().props('toggleText')).toBe(defaultText);
-      expect(findHiddenInput().element.value).toBe('');
+      it('submits a blank value', () => {
+        expect(findDropdown().props('toggleText')).toBe(defaultText);
+        expect(findHiddenInput().element.value).toBe('');
+      });
+
+      it('emits a blank sentinel', () => {
+        expect(wrapper.emitted('input')).toEqual([[{ formattedTimezone: '', identifier: '' }]]);
+      });
     });
 
-    it('emits a blank sentinel when the default option is selected', async () => {
-      await createComponent('', 'Europe/Berlin', { defaultText });
+    describe.each(['', null])('when the value is %p', (value) => {
+      beforeEach(async () => {
+        await createComponent('', value, { defaultText });
+      });
 
-      findDropdown().vm.$emit('select', defaultText);
-
-      expect(wrapper.emitted('input')).toEqual([[{ formattedTimezone: '', identifier: '' }]]);
-    });
-
-    it.each(['', null])('selects the default option when the value is %p', async (value) => {
-      await createComponent('', value, { defaultText });
-
-      expect(findDropdown().props('toggleText')).toBe(defaultText);
-      expect(findHiddenInput().element.value).toBe('');
+      it('selects the default option', () => {
+        expect(findDropdown().props('toggleText')).toBe(defaultText);
+        expect(findHiddenInput().element.value).toBe('');
+      });
     });
 
     it('preserves an unrecognized initial value instead of clearing it', async () => {
       await createComponent('', 'Berlin', { defaultText });
 
-      expect(findDropdown().props('toggleText')).toBe('Select timezone');
+      expect(findDropdown().props('toggleText')).toBe('Berlin');
       expect(findHiddenInput().element.value).toBe('Berlin');
     });
   });

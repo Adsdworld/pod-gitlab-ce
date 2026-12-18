@@ -186,9 +186,6 @@ export default {
       this.search = query;
     },
   },
-  i18n: {
-    emptySearchResult: __('No matches found'),
-  },
   emptyNameSpace: {
     id: undefined,
     fullPath: s__('ProjectsNew|Select a group or namespace'),
@@ -207,7 +204,7 @@ export default {
       toggle-class="gl-w-full"
       :toggle-id="toggleId"
       :toggle-aria-labelled-by="toggleAriaLabelledBy"
-      :no-results-text="$options.i18n.emptySearchResult"
+      :no-results-text="__('No matches found')"
       class="project-destination-select gl-w-full gl-max-w-full"
       @show="trackDropdownShow"
       @shown="handleDropdownShown"

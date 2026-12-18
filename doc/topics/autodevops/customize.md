@@ -132,10 +132,10 @@ If you use buildpacks, the forwarded variables are available automatically as en
 
 If you use a Dockerfile:
 
-1. To activate the experimental Dockerfile syntax, add the following to your Dockerfile:
+1. To use a Dockerfile syntax version that supports secret mounts, add the following to the top of your Dockerfile:
 
    ```dockerfile
-   # syntax = docker/dockerfile:experimental
+   # syntax=docker/dockerfile:1
    ```
 
 1. To make secrets available in any `RUN $COMMAND` in the `Dockerfile`, mount
@@ -146,8 +146,8 @@ If you use a Dockerfile:
    ```
 
 When `AUTO_DEVOPS_BUILD_IMAGE_FORWARDED_CI_VARIABLES` is set, Auto DevOps
-enables the experimental [Docker BuildKit](https://docs.docker.com/build/buildkit/)
-feature to use the `--secret` flag.
+enables [Docker BuildKit](https://docs.docker.com/build/buildkit/)
+to use the `--secret` flag.
 
 ## Custom Helm chart
 

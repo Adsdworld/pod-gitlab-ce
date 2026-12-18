@@ -3,7 +3,7 @@
 - statistics_empty_buttons = @project.empty_repo_statistics_buttons
 - statistics_buttons = @project.statistics_buttons
 
-%aside.project-page-sidebar{ data: { testid: 'project-page-sidebar' } }
+.project-page-sidebar{ data: { testid: 'project-page-sidebar' } }
   .project-page-sidebar-block.home-panel-home-desc.gl-py-4.gl-border-b.gl-border-b-subtle
     %h2.gl-text-base.gl-font-bold.gl-leading-reset.gl-text-heading.gl-m-0.gl-mb-1= s_('ProjectPage|Project information')
     - if can?(current_user, :read_project, @project)

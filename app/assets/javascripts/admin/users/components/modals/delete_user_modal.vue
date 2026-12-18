@@ -60,7 +60,7 @@ export default {
   mounted() {
     eventHub.$on(EVENT_OPEN_DELETE_USER_MODAL, this.onOpenEvent);
   },
-  destroyed() {
+  unmounted() {
     eventHub.$off(EVENT_OPEN_DELETE_USER_MODAL, this.onOpenEvent);
   },
   methods: {

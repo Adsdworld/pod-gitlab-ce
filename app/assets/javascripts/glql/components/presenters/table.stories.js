@@ -1,4 +1,8 @@
 import { MOCK_FIELDS, MOCK_ISSUES } from 'jest/glql/mock_data';
+import {
+  dashboardThemeArgTypes,
+  withDashboardTheme,
+} from '~/explore/analytics_dashboards/stories_decorators';
 import TablePresenter from './table.vue';
 import { withTrendColumn } from './utils/table';
 
@@ -67,7 +71,9 @@ const TREND_COMPARISON_DATA = {
 export default {
   component: TablePresenter,
   title: 'glql/components/presenters/table',
+  decorators: [withDashboardTheme()],
   argTypes: {
+    ...dashboardThemeArgTypes,
     data: { control: false, description: 'Query result, as `{ nodes: [] }`.' },
     fields: { control: false, description: 'Fields the query selected, one column each.' },
     loading: {

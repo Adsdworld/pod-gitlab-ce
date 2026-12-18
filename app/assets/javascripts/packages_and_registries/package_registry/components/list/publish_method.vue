@@ -1,6 +1,5 @@
 <script>
 import { GlIcon, GlLink } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 
 export default {
@@ -25,10 +24,6 @@ export default {
       return this.pipeline?.sha?.substring(0, 8);
     },
   },
-  i18n: {
-    COPY_COMMIT_SHA: __('Copy commit SHA'),
-    MANUALLY_PUBLISHED: s__('PackageRegistry|Manually published'),
-  },
 };
 </script>
 
@@ -48,7 +43,7 @@ export default {
 
       <clipboard-button
         :text="pipeline.sha"
-        :title="$options.i18n.COPY_COMMIT_SHA"
+        :title="__('Copy commit SHA')"
         category="tertiary"
         size="small"
       />
@@ -56,7 +51,7 @@ export default {
 
     <template v-else>
       <span data-testid="manually-published">
-        {{ $options.i18n.MANUALLY_PUBLISHED }}
+        {{ s__('PackageRegistry|Manually published') }}
       </span>
     </template>
   </div>

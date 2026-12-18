@@ -88,15 +88,16 @@ module Ci
         :job_definition,
         :error_job_messages,
         user: [:followers, :followees],
-        downstream_pipeline: [project: [:route, { namespace: :route }]],
+        downstream_pipeline: [{ project: [:route, { namespace: :route }] }],
         project: [:namespace]
       )
     end
 
+    # Keep `partition_id` first to match `Ci::Build.clone_accessors`; bridges have no job variables.
     def self.clone_accessors
-      %i[pipeline project ref tag name allow_failure stage_idx
+      %i[partition_id pipeline project ref tag name allow_failure stage_idx
         when environment description protected needs_attributes
-        scheduling_type ci_stage partition_id resource_group].freeze
+        scheduling_type ci_stage resource_group].freeze
     end
 
     def retryable?
@@ -231,7 +232,13 @@ module Ci
     def yaml_for_downstream
       strong_memoize(:yaml_for_downstream) do
         includes = options&.dig(:trigger, :include)
-        YAML.dump('include' => includes) if includes
+        next unless includes
+
+        if Feature.enabled?(:ci_yaml_dumper_quote_disallowed_scalars, project)
+          ::Gitlab::Ci::Config::Yaml::Dumper.dump('include' => includes)
+        else
+          YAML.dump('include' => includes)
+        end
       end
     end
 

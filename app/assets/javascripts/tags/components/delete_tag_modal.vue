@@ -53,7 +53,7 @@ export default {
       btn.addEventListener('click', this.deleteTagBtnListener.bind(this, btn));
     }
   },
-  destroyed() {
+  unmounted() {
     eventHub.$off('openModal', this.openModal);
     for (const btn of document.querySelectorAll('.js-delete-tag-button')) {
       btn.removeEventListener('click', this.deleteTagBtnListener.bind(this, btn));

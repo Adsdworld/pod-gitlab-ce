@@ -84,9 +84,6 @@ module ShardingKeySpecHelpers
     # The constraint for some tables does not follow this convention hence the custom search below.
     convalidated = true
     regex = case ([table_name] + column_names.sort)
-            when %w[events group_id personal_namespace_id project_id]
-              '\\ACHECK \\(\\(\\(group_id IS NOT NULL\\) OR \\(project_id IS NOT NULL\\) ' \
-                'OR \\(personal_namespace_id IS NOT NULL\\)\\)\\)\\Z'
             when %w[protected_branches namespace_id project_id]
               '\\ACHECK \\(\\(\\(project_id IS NULL\\) <> \\(namespace_id IS NULL\\)\\)\\)\\Z'
             when %w[protected_environments group_id project_id]

@@ -1,6 +1,6 @@
 ---
 stage: Application Security Testing
-group: Static Analysis
+group: Code Scanning
 info: Any user with at least the Maintainer role can merge updates to this content. For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
 title: Security scanner integration
 ---
@@ -146,8 +146,7 @@ regardless of the individual machine the scanner runs on.
 Depending on the CI/CD infrastructure,
 the CI/CD may have to fetch the Docker image every time the job runs.
 For the scanning job to run fast and avoid wasting bandwidth, Docker images should be as small as
-possible. You should aim for 50 MB or smaller. If that isn't possible, try to keep it below 1.46 GB,
-which is the size of a DVD-ROM.
+possible. You should aim for 50 MB or smaller. If that isn't possible, try to keep it below 1.46 GB.
 
 If the scanner requires a fully functional Linux environment,
 it is recommended to use a [Debian](https://www.debian.org/intro/about) "slim" distribution or [Alpine Linux](https://www.alpinelinux.org/).

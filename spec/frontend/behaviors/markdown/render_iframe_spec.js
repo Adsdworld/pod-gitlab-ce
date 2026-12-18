@@ -41,9 +41,6 @@ describe('Embedded iframe renderer', () => {
   beforeEach(() => {
     window.gon = {
       iframe_rendering_providers: iframeProviders(),
-      features: {
-        allowIframesInMarkdown: true,
-      },
     };
   });
 
@@ -214,7 +211,7 @@ describe('Embedded iframe renderer', () => {
     });
   });
 
-  describe("when the src does not match the provider's src template", () => {
+  describe("with a src that does not match the provider's src template", () => {
     it.each`
       description                            | src                                                | providerId
       ${"another provider's src"}            | ${YOUTUBE_EMBED_URL}                               | ${'figma'}
@@ -235,33 +232,18 @@ describe('Embedded iframe renderer', () => {
     });
   });
 
-  it('does not render an embedded iframe when the feature flag is not enabled for the project or group', () => {
-    mountEmbed();
+  describe('when the instance-wide setting is disabled', () => {
+    beforeEach(() => {
+      mountEmbed();
 
-    window.gon.features.allowIframesInMarkdown = false;
+      window.gon.iframe_rendering_providers = null;
 
-    renderAllIframes();
+      renderAllIframes();
+    });
 
-    expect(findEmbeddedIframes()).toHaveLength(0);
-  });
-
-  it('does not render an embedded iframe when the instance-wide setting is disabled', () => {
-    mountEmbed();
-
-    window.gon.iframe_rendering_providers = null;
-
-    renderAllIframes();
-
-    expect(findEmbeddedIframes()).toHaveLength(0);
-  });
-
-  it('does not render an embedded iframe on a page that pushes no feature flags', () => {
-    mountEmbed();
-
-    delete window.gon.features;
-
-    expect(() => renderAllIframes()).not.toThrow();
-    expect(findEmbeddedIframes()).toHaveLength(0);
+    it('does not render an embedded iframe', () => {
+      expect(findEmbeddedIframes()).toHaveLength(0);
+    });
   });
 
   describe('dimensions', () => {
@@ -356,13 +338,13 @@ describe('Embedded iframe renderer', () => {
           'https://www.youtube.com/embed/{v}/{v}';
       });
 
-      it('derives the view URL when the captures agree', () => {
+      it('derives the view URL for agreeing captures', () => {
         expect(iframeEmbedFor(`${YOUTUBE_EMBED_URL}/FIWD2qvNQHM`, 'youtube').viewUrl).toBe(
           YOUTUBE_URL,
         );
       });
 
-      it('returns null when the captures disagree', () => {
+      it('returns null for disagreeing captures', () => {
         expect(iframeEmbedFor(`${YOUTUBE_EMBED_URL}/other`, 'youtube')).toBeNull();
       });
     });

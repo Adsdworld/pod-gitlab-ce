@@ -162,6 +162,34 @@ RSpec.describe 'Merge request > User posts diff notes', :js, feature_category: :
     end
   end
 
+  context 'when the repository uses the SHA256 object format' do
+    let(:feature_branch) { 'feature' }
+    let(:project) do
+      create(
+        :project,
+        :custom_repo,
+        object_format: Repository::FORMAT_SHA256,
+        files: { 'README.md' => 'Test' }
+      ).tap do |p|
+        p.repository.create_file(p.creator, 'foo', 'bar', message: 'Add foo', branch_name: feature_branch)
+      end
+    end
+
+    let(:merge_request) do
+      create(:merge_request, source_project: project, source_branch: feature_branch, target_branch: 'master')
+    end
+
+    before do
+      visit diffs_project_merge_request_path(project, merge_request, view: 'inline')
+    end
+
+    it 'allows commenting on a diff line' do
+      should_allow_commenting(line_by_number('foo', 'new', 1))
+
+      expect(merge_request.notes.diff_notes.last.position.head_sha.length).to eq(64)
+    end
+  end
+
   context 'when cancelling the comment addition' do
     before do
       visit diffs_project_merge_request_path(project, merge_request, view: 'inline')

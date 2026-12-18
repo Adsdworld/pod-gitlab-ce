@@ -20,6 +20,7 @@ export default {
   components: { GlStackedColumnChart, FormattedTooltipContent },
   inject: {
     getVisualizationTitle: { default: () => () => '' },
+    fitChartToPanel: { default: false },
   },
   props: {
     data: {
@@ -58,6 +59,9 @@ export default {
   computed: {
     visualizationTitle() {
       return this.getVisualizationTitle();
+    },
+    chartHeight() {
+      return this.fitChartToPanel ? 'auto' : null;
     },
     chart() {
       return buildStackedByDimension({
@@ -139,6 +143,7 @@ export default {
     :bars="shown.bars"
     :option="chartOptions"
     :accessible-title="visualizationTitle"
+    :height="chartHeight"
     presentation="stacked"
     :include-legend-avg-max="false"
   >

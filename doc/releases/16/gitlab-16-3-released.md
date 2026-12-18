@@ -553,7 +553,7 @@ We’ve released two improvements in GitLab 16.3:
 This builds on previous expansions and improvements [released in GitLab 16.2](gitlab-16-2-released.md#improved-sast-vulnerability-tracking).
 We’re tracking further improvements, including expansion to more languages, better handling of more language constructs, and improved tracking for Python and Ruby, in [epic 5144](https://gitlab.com/groups/gitlab-org/-/epics/5144).
 
-These changes are included in [updated versions](https://docs.gitlab.com/#sast-analyzer-updates) of GitLab SAST [analyzers](../../user/application_security/sast/analyzers.md).
+These changes are included in [updated versions](#sast-analyzer-updates) of GitLab SAST [analyzers](../../user/application_security/sast/analyzers.md).
 Your project’s vulnerability findings are updated with new tracking signatures after the project is scanned with the updated analyzers.
 You don’t have to take action to receive this update unless you’ve [pinned SAST analyzers to a specific version](../../user/application_security/sast/_index.md).
 

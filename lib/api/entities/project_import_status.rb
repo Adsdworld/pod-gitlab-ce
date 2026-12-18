@@ -29,9 +29,7 @@ module API
       end
 
       expose :stats, documentation: { type: 'Hash' } do |project, _options|
-        if project.github_import?
-          ::Gitlab::GithubImport::ObjectCounter.summary(project)
-        end
+        ::Gitlab::GithubImport::ObjectCounter.summary(project) if project.github_import?
       end
     end
   end

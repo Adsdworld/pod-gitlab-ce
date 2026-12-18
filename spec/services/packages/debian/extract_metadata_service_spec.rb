@@ -5,22 +5,23 @@ require 'spec_helper'
 RSpec.describe Packages::Debian::ExtractMetadataService, feature_category: :package_registry do
   let(:service) { described_class.new(package_file) }
 
-  subject { service.execute }
+  subject(:metadata) { service.execute }
 
   RSpec.shared_context 'with Debian package file' do |trait|
     let(:package_file) { create(:debian_package_file, trait) }
   end
 
-  RSpec.shared_examples 'Test Debian ExtractMetadata Service' do |expected_file_type, expected_architecture, expected_fields|
-    it "returns file_type #{expected_file_type.inspect}, architecture #{expected_architecture.inspect} and fields #{expected_fields.nil? ? '' : 'including '}#{expected_fields.inspect}",
+  RSpec.shared_examples 'Test Debian ExtractMetadata Service' do |file_type, architecture, fields|
+    it "returns file_type #{file_type.inspect}, architecture #{architecture.inspect} " \
+      "and fields #{fields.nil? ? '' : 'including '}#{fields.inspect}",
       :aggregate_failures do
-      expect(subject[:file_type]).to eq(expected_file_type)
-      expect(subject[:architecture]).to eq(expected_architecture)
+      expect(metadata[:file_type]).to eq(file_type)
+      expect(metadata[:architecture]).to eq(architecture)
 
-      if expected_fields.nil?
-        expect(subject[:fields]).to be_nil
+      if fields.nil?
+        expect(metadata[:fields]).to be_nil
       else
-        expect(subject[:fields]).to include(**expected_fields)
+        expect(metadata[:fields]).to include(**fields)
       end
     end
   end
@@ -30,7 +31,8 @@ RSpec.describe Packages::Debian::ExtractMetadataService, feature_category: :pack
   context 'with valid file types' do
     where(:case_name, :trait, :expected_file_type, :expected_architecture, :expected_fields) do
       'with source'     | :source    | :source    | nil     | nil
-      'with dsc'        | :dsc       | :dsc       | nil     | { 'Binary' => 'sample-dev, libsample0, sample-udeb, sample-ddeb' }
+      'with dsc'        | :dsc       | :dsc       | nil     | { 'Binary' =>
+                                                                'sample-dev, libsample0, sample-udeb, sample-ddeb' }
       'with deb'        | :deb       | :deb       | 'amd64' | { 'Multi-Arch' => 'same' }
       'with udeb'       | :udeb      | :udeb      | 'amd64' | { 'Package' => 'sample-udeb' }
       'with ddeb'       | :ddeb      | :ddeb      | 'amd64' | { 'Package' => 'sample-ddeb' }
@@ -78,7 +80,7 @@ RSpec.describe Packages::Debian::ExtractMetadataService, feature_category: :pack
 
       it 'raises an error' do
         expect do
-          subject
+          metadata
         end.to raise_error(described_class::ExtractionError,
           "unsupported file extension for file #{package_file.file_name}")
       end
@@ -90,7 +92,7 @@ RSpec.describe Packages::Debian::ExtractMetadataService, feature_category: :pack
 
     it 'raises an error' do
       expect do
-        subject
+        metadata
       end.to raise_error(described_class::ExtractionError,
         "unsupported file extension for file #{package_file.file_name}")
     end
@@ -100,7 +102,7 @@ RSpec.describe Packages::Debian::ExtractMetadataService, feature_category: :pack
     let(:package_file) { create(:conan_package_file) }
 
     it 'raises an error' do
-      expect { subject }.to raise_error(described_class::ExtractionError, 'invalid package file')
+      expect { metadata }.to raise_error(described_class::ExtractionError, 'invalid package file')
     end
   end
 
@@ -118,9 +120,9 @@ RSpec.describe Packages::Debian::ExtractMetadataService, feature_category: :pack
       let(:package_file) { build(:debian_package_file, ext) }
 
       if params[:error]
-        it { expect { subject }.to raise_error(described_class::ExtractionError, 'invalid package file') }
+        it { expect { metadata }.to raise_error(described_class::ExtractionError, 'invalid package file') }
       else
-        it { expect { subject }.not_to raise_error }
+        it { expect { metadata }.not_to raise_error }
       end
     end
   end

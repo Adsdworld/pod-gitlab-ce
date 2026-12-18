@@ -1,5 +1,6 @@
 import { GlAlert, GlEmptyState, GlKeysetPagination } from '@gitlab/ui';
 import { mount, shallowMount } from '@vue/test-utils';
+import { createMockSubscription } from 'mock-apollo-client';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -14,6 +15,7 @@ import JobsTableTabs from '~/ci/jobs_page/components/jobs_table_tabs.vue';
 import JobsFilteredSearch from '~/ci/common/private/jobs_filtered_search/app.vue';
 import JobsSkeletonLoader from '~/ci/admin/jobs_table/components/jobs_skeleton_loader.vue';
 import * as urlUtils from '~/lib/utils/url_utility';
+import IndexLayout from '~/vue_shared/components/index_layout.vue';
 import {
   mockJobsResponsePaginated,
   mockJobsResponseEmpty,
@@ -43,6 +45,7 @@ describe('Job table app', () => {
 
   const countSuccessHandler = jest.fn().mockResolvedValue(mockJobsCountResponse);
 
+  const findIndexLayout = () => wrapper.findComponent(IndexLayout);
   const findSkeletonLoader = () => wrapper.findComponent(JobsSkeletonLoader);
   const findTable = () => wrapper.findComponent(JobsTable);
   const findTabs = () => wrapper.findComponent(JobsTableTabs);
@@ -81,14 +84,14 @@ describe('Job table app', () => {
   };
 
   describe('loading state', () => {
-    it('should display skeleton loader when loading', () => {
+    it('should display skeleton loader while the jobs are loading', () => {
       createComponent();
 
       expect(findSkeletonLoader().exists()).toBe(true);
       expect(findTable().exists()).toBe(false);
     });
 
-    it('when switching tabs only the skeleton loader should show', () => {
+    it('shows only the skeleton loader after switching tabs', () => {
       createComponent();
 
       findTabs().vm.$emit('fetch-jobs-by-status', null);
@@ -104,6 +107,13 @@ describe('Job table app', () => {
       await waitForPromises();
     });
 
+    it('renders the index layout with a screen reader only heading', () => {
+      expect(findIndexLayout().props()).toMatchObject({
+        heading: 'Jobs',
+        pageHeadingSrOnly: true,
+      });
+    });
+
     it('should display the jobs table with data', () => {
       expect(findTable().exists()).toBe(true);
       expect(findSkeletonLoader().exists()).toBe(false);
@@ -117,7 +127,7 @@ describe('Job table app', () => {
       expect(successHandler).toHaveBeenCalledTimes(2);
     });
 
-    it('avoids refetch jobs query when scope has not changed', async () => {
+    it('avoids refetching the jobs query if the scope has not changed', async () => {
       expect(successHandler).toHaveBeenCalledTimes(1);
 
       await findTabs().vm.$emit('fetch-jobs-by-status', null);
@@ -125,7 +135,7 @@ describe('Job table app', () => {
       expect(successHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('should refetch jobs count query when the amount jobs and count do not match', async () => {
+    it('refetches the jobs count query if the amount of jobs and the count do not match', async () => {
       expect(countSuccessHandler).toHaveBeenCalledTimes(1);
 
       // after applying filter a new count is fetched
@@ -166,7 +176,7 @@ describe('Job table app', () => {
     });
 
     it('should show an alert if there is an error fetching the jobs count data', async () => {
-      createComponent({ handler: successHandler, countHandler: failedHandler });
+      createComponent({ handler: successHandler, countHandler: failedHandler, mountFn: mount });
 
       await waitForPromises();
 
@@ -260,7 +270,7 @@ describe('Job table app', () => {
       });
     });
 
-    it('refetches jobs query when filtering', async () => {
+    it('refetches jobs query after filtering', async () => {
       createComponent();
 
       expect(successHandler).toHaveBeenCalledTimes(1);
@@ -270,7 +280,7 @@ describe('Job table app', () => {
       expect(successHandler).toHaveBeenCalledTimes(2);
     });
 
-    it('refetches jobs count query when filtering', async () => {
+    it('refetches jobs count query after filtering', async () => {
       createComponent();
 
       expect(countSuccessHandler).toHaveBeenCalledTimes(1);
@@ -280,30 +290,38 @@ describe('Job table app', () => {
       expect(countSuccessHandler).toHaveBeenCalledTimes(2);
     });
 
-    it('filters jobs by name when user inputs raw text', async () => {
-      createComponent();
+    describe('when user inputs raw text', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      await findFilteredSearch().vm.$emit('filter-jobs-by-search', ['rspec-job']);
+        await findFilteredSearch().vm.$emit('filter-jobs-by-search', ['rspec-job']);
+      });
 
-      expect(successHandler).toHaveBeenCalledWith({
-        fullPath: 'gitlab-org/gitlab',
-        name: 'rspec-job',
-        statuses: null,
-        sources: null,
-        kind: 'BUILD',
-        ...DEFAULT_PAGINATION,
+      it('filters jobs by name', () => {
+        expect(successHandler).toHaveBeenCalledWith({
+          fullPath: 'gitlab-org/gitlab',
+          name: 'rspec-job',
+          statuses: null,
+          sources: null,
+          kind: 'BUILD',
+          ...DEFAULT_PAGINATION,
+        });
       });
     });
 
-    it('updates URL query string when filtering jobs by status', async () => {
-      createComponent();
+    describe('when filtering jobs by status', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      jest.spyOn(urlUtils, 'updateHistory');
+        jest.spyOn(urlUtils, 'updateHistory');
 
-      await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockFailedSearchToken]);
+        await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockFailedSearchToken]);
+      });
 
-      expect(urlUtils.updateHistory).toHaveBeenCalledWith({
-        url: `${TEST_HOST}/?statuses=FAILED&kind=BUILD`,
+      it('updates URL query string', () => {
+        expect(urlUtils.updateHistory).toHaveBeenCalledWith({
+          url: `${TEST_HOST}/?statuses=FAILED&kind=BUILD`,
+        });
       });
     });
 
@@ -424,30 +442,38 @@ describe('Job table app', () => {
       });
     });
 
-    it('updates URL query string when filtering jobs by source', async () => {
-      createComponent();
+    describe('when filtering jobs by source', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      jest.spyOn(urlUtils, 'updateHistory');
+        jest.spyOn(urlUtils, 'updateHistory');
 
-      await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockPushSourceToken]);
+        await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockPushSourceToken]);
+      });
 
-      expect(urlUtils.updateHistory).toHaveBeenCalledWith({
-        url: `${TEST_HOST}/?sources=${mockJobSource}&kind=BUILD`,
+      it('updates URL query string', () => {
+        expect(urlUtils.updateHistory).toHaveBeenCalledWith({
+          url: `${TEST_HOST}/?sources=${mockJobSource}&kind=BUILD`,
+        });
       });
     });
 
-    it('updates URL query string when filtering jobs by source and status', async () => {
-      createComponent();
+    describe('when filtering jobs by source and status', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      jest.spyOn(urlUtils, 'updateHistory');
+        jest.spyOn(urlUtils, 'updateHistory');
 
-      await findFilteredSearch().vm.$emit('filter-jobs-by-search', [
-        mockFailedSearchToken,
-        mockPushSourceToken,
-      ]);
+        await findFilteredSearch().vm.$emit('filter-jobs-by-search', [
+          mockFailedSearchToken,
+          mockPushSourceToken,
+        ]);
+      });
 
-      expect(urlUtils.updateHistory).toHaveBeenCalledWith({
-        url: `${TEST_HOST}/?statuses=FAILED&sources=${mockJobSource}&kind=BUILD`,
+      it('updates URL query string', () => {
+        expect(urlUtils.updateHistory).toHaveBeenCalledWith({
+          url: `${TEST_HOST}/?statuses=FAILED&sources=${mockJobSource}&kind=BUILD`,
+        });
       });
     });
 
@@ -517,26 +543,34 @@ describe('Job table app', () => {
         });
       });
 
-      it('updates URL query string when filtering jobs by name', async () => {
-        jest.spyOn(urlUtils, 'updateHistory');
+      describe('when filtering jobs by name', () => {
+        beforeEach(async () => {
+          jest.spyOn(urlUtils, 'updateHistory');
 
-        await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockJobName]);
+          await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockJobName]);
+        });
 
-        expect(urlUtils.updateHistory).toHaveBeenCalledWith({
-          url: `${TEST_HOST}/?name=${mockJobName}&kind=BUILD`,
+        it('updates URL query string', () => {
+          expect(urlUtils.updateHistory).toHaveBeenCalledWith({
+            url: `${TEST_HOST}/?name=${mockJobName}&kind=BUILD`,
+          });
         });
       });
 
-      it('updates URL query string when filtering jobs by name and status', async () => {
-        jest.spyOn(urlUtils, 'updateHistory');
+      describe('when filtering jobs by name and status', () => {
+        beforeEach(async () => {
+          jest.spyOn(urlUtils, 'updateHistory');
 
-        await findFilteredSearch().vm.$emit('filter-jobs-by-search', [
-          mockFailedSearchToken,
-          mockJobName,
-        ]);
+          await findFilteredSearch().vm.$emit('filter-jobs-by-search', [
+            mockFailedSearchToken,
+            mockJobName,
+          ]);
+        });
 
-        expect(urlUtils.updateHistory).toHaveBeenCalledWith({
-          url: `${TEST_HOST}/?statuses=FAILED&name=${mockJobName}&kind=BUILD`,
+        it('updates URL query string', () => {
+          expect(urlUtils.updateHistory).toHaveBeenCalledWith({
+            url: `${TEST_HOST}/?statuses=FAILED&name=${mockJobName}&kind=BUILD`,
+          });
         });
       });
 
@@ -802,6 +836,38 @@ describe('Job table app', () => {
         await waitForPromises();
 
         expect(emptySubHandler).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when a job is processed', () => {
+      const jobs = mockJobsResponsePaginated.data.project.jobs.nodes;
+      let mockSubscription;
+
+      const emitJob = async (ciJobProcessed) => {
+        mockSubscription.next({ data: { ciJobProcessed } });
+        await waitForPromises();
+      };
+
+      beforeEach(async () => {
+        mockSubscription = createMockSubscription();
+        createComponent({ subHandler: jest.fn().mockReturnValue(mockSubscription) });
+        await waitForPromises();
+      });
+
+      it('adds a new job to the top of the table', async () => {
+        const newJob = { ...jobs[0], id: 'gid://gitlab/Ci::Build/9999', name: 'new-job' };
+
+        await emitJob(newJob);
+
+        expect(findTable().props('jobs')).toHaveLength(jobs.length + 1);
+        expect(findTable().props('jobs')[0]).toMatchObject({ id: newJob.id, name: 'new-job' });
+      });
+
+      it('updates a listed job in place', async () => {
+        await emitJob({ ...jobs[1], status: 'CANCELED' });
+
+        expect(findTable().props('jobs')).toHaveLength(jobs.length);
+        expect(findTable().props('jobs')[1]).toMatchObject({ id: jobs[1].id, status: 'CANCELED' });
       });
     });
   });

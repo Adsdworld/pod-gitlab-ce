@@ -16,7 +16,7 @@ class ProjectStatistics < ApplicationRecord
   counter_attribute_after_commit do |project_statistics|
     project_statistics.refresh_storage_size!
 
-    Namespaces::ScheduleAggregationWorker.perform_async(project_statistics.namespace_id)
+    Namespaces::ScheduleAggregationWorker.schedule_for(project_statistics.namespace)
   end
 
   after_commit :refresh_storage_size!, on: :update, if: -> { storage_size_components_changed? }
@@ -142,8 +142,18 @@ class ProjectStatistics < ApplicationRecord
   end
 
   # Build artifacts & packages are not included in the project export
-  def export_size
-    storage_size - build_artifacts_size - packages_size
+  def export_size(excluded_relations: [])
+    excluded_columns = Array.wrap(excluded_relations).map(&:to_s).filter_map do |relation|
+      case relation
+      when Projects::ImportExport::RelationExport::LFS_OBJECTS_RELATION then :lfs_objects_size
+      when Projects::ImportExport::RelationExport::UPLOADS_RELATION then :uploads_size
+      end
+    end
+
+    # Only subtract components that storage_size actually counts (uploads are not counted on SaaS)
+    excluded_size = (excluded_columns & storage_size_components).sum { |column| self[column] }
+
+    storage_size - build_artifacts_size - packages_size - excluded_size
   end
 
   private
@@ -162,7 +172,7 @@ class ProjectStatistics < ApplicationRecord
 
   def schedule_namespace_aggregation_worker
     run_after_commit do
-      Namespaces::ScheduleAggregationWorker.perform_async(project.namespace_id)
+      Namespaces::ScheduleAggregationWorker.schedule_for(project.namespace)
     end
   end
 

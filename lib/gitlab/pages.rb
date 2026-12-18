@@ -11,7 +11,7 @@ module Gitlab
 
     class UniqueDomainGenerationFailure < StandardError
       def initialize(msg = "Can't generate unique domain for GitLab Pages")
-        super(msg)
+        super
       end
     end
 

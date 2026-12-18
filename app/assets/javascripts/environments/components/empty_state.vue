@@ -12,13 +12,18 @@ export default {
     GlSprintf,
     EmptyResult,
   },
-  inject: ['newEnvironmentPath'],
+  inject: ['newEnvironmentPath', 'canCreateEnvironment'],
   props: {
     helpPath: {
       type: String,
       required: true,
     },
     hasTerm: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    canSetupReviewApp: {
       type: Boolean,
       required: false,
       default: false,
@@ -51,6 +56,7 @@ export default {
     </template>
     <template v-if="!hasTerm" #actions>
       <gl-button
+        v-if="canCreateEnvironment"
         class="gl-mx-2 gl-mb-3"
         :href="newEnvironmentPath"
         variant="confirm"
@@ -59,6 +65,7 @@ export default {
         {{ s__('Environments|Create an environment') }}
       </gl-button>
       <gl-button
+        v-if="canSetupReviewApp"
         class="gl-mx-2 gl-mb-3"
         data-testid="enable-review-button"
         @click="$emit('enable-review')"

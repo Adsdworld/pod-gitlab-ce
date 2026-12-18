@@ -52,12 +52,15 @@ module Notifications
 
         skip_reason = recipient.skip_reason
         return record_todo_outcome(skip_reason) if skip_reason
+        # A user who lost access keeps the to-do for Todo::WAIT_FOR_DELETE, and
+        # the push names its target. Before the hold, so it brings no summary.
+        return record_todo_outcome(:skipped_todo_unreadable) unless Ability.allowed?(todo.user, :read_todo, todo)
 
         # Before the rate limiter on purpose: a skipped push must not spend
         # the user's hourly budget, and the limiter's own "You have new to-dos"
         # summary must stay quiet outside working hours too.
         now = Time.current
-        return hold_for_working_hours(recipient, now) unless recipient.deliver_now?(now)
+        return hold_for_working_hours(todo, recipient, now) unless recipient.deliver_now?(now)
 
         subscriptions = recipient.subscriptions
         @subscription_count += subscriptions.size
@@ -71,10 +74,11 @@ module Notifications
 
       # Put on the wake-up list, scored with the next window start. The same
       # `now` as the check, so a tick across the start cannot hold the user
-      # until the following day.
-      def hold_for_working_hours(recipient, now)
+      # until the following day. The to-do id lets the summary check whether
+      # it is still pending when the window opens.
+      def hold_for_working_hours(todo, recipient, now)
         resume_at = recipient.next_window_start(now)
-        ::Gitlab::MobilePush::WorkingHoursHold.record(recipient.user.id, resume_at) if resume_at
+        ::Gitlab::MobilePush::WorkingHoursHold.record(recipient.user.id, resume_at, todo_ids: [todo.id]) if resume_at
         record_todo_outcome(:skipped_outside_working_hours)
       end
 
@@ -126,7 +130,7 @@ module Notifications
       end
 
       def payload_for(todo, subscription)
-        mode = subscription.id_only_payload? ? :id_only : :full
+        mode = subscription.effective_payload_mode
 
         @payloads ||= {}
         @payloads[[todo.id, mode]] ||= ::Gitlab::MobilePush::Payload.new(todo, mode: mode)

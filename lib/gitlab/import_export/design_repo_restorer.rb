@@ -7,7 +7,7 @@ module Gitlab
 
       override :repository
       def repository
-        @repository ||= importable.design_repository
+        @repository ||= ::DesignManagement.repository_for(importable)
       end
 
       # `restore` method is handled in super class

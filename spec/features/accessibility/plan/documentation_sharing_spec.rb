@@ -70,7 +70,7 @@ RSpec.describe 'Accessibility: Documentation Sharing', :js, feature_category: :w
         expect(page).to be_axe_clean.within('#content-body').skipping :'link-in-text-block'
 
         click_on 'Wiki actions'
-        expect(page).to be_axe_clean.within_testid('page-heading-actions')
+        expect(page).to be_axe_clean.within('.panel-header-inner-actions')
           .skipping :'aria-allowed-role', :list, :listitem, :'nested-interactive'
 
         click_button 'Edit'
@@ -82,7 +82,7 @@ RSpec.describe 'Accessibility: Documentation Sharing', :js, feature_category: :w
         find_by_testid('text-styles').click
 
         expect(page).to be_axe_clean.within('#content-body')
-          .skipping :'aria-allowed-attr', :'aria-input-field-name', :'aria-prohibited-attr', :'aria-valid-attr-value'
+          .skipping :'aria-input-field-name', :'aria-prohibited-attr', :'aria-valid-attr-value'
       end
     end
   end
@@ -98,6 +98,17 @@ RSpec.describe 'Accessibility: Documentation Sharing', :js, feature_category: :w
         click_button 'Edit page options'
 
         expect(page).to be_axe_clean.within_testid('wiki-form-actions')
+      end
+    end
+
+    context 'when editing a page' do
+      it 'passes axe automated accessibility testing for the panel actions' do
+        expect(page).to have_css('[data-testid="wiki-page-content"]')
+
+        click_button 'Edit'
+
+        expect(page).to have_button('Save changes')
+        expect(page).to be_axe_clean.within('.js-panel-actions-portal-target')
       end
     end
 

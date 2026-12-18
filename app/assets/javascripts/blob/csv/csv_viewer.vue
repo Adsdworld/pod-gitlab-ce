@@ -54,13 +54,10 @@ export default {
   methods: {
     handleParsedData(parsed) {
       const rows = parsed.data.slice(0, MAX_ROWS_TO_RENDER);
-      let cellCount = 0;
-      const firstRowOverBudget = rows.findIndex((row) => {
-        cellCount += row.length;
-        return cellCount > MAX_CELLS_TO_RENDER;
-      });
+      // GlTable takes its columns from the first row, so every row renders that many cells.
+      const columnCount = Math.max(rows[0]?.length ?? 0, 1);
 
-      this.items = firstRowOverBudget === -1 ? rows : rows.slice(0, firstRowOverBudget);
+      this.items = rows.slice(0, Math.floor(MAX_CELLS_TO_RENDER / columnCount));
       this.isTooLarge = this.items.length < parsed.data.length;
 
       if (parsed.errors.length) {

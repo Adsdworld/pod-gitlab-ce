@@ -85,6 +85,36 @@ sequenceDiagram
         gl3 -->> gl2: "Clients uses Gitaly 18.2.0"
 ```
 
+### Verify that the `gitaly` gem supports a new request field
+
+When you review a GitLab merge request that sends a new field in a Gitaly request, verify that
+the `gitaly` gem used by GitLab defines that field.
+
+To verify the field:
+
+1. Check out the merge request branch and start a Rails console.
+1. Create an instance of the request class for the RPC. For example, to check for the
+   `ignore_revisions_blob` field in a `RawBlame` request, run:
+
+   ```ruby
+   Gitaly::RawBlameRequest.new
+   ```
+
+   The output lists the fields that the loaded `gitaly` gem defines for the request:
+
+   ```ruby
+   => <Gitaly::RawBlameRequest: revision: "", path: "", range: "", ignore_revisions_blob: "">
+   ```
+
+1. Check the output for the new field:
+
+   - If the field is listed, the loaded `gitaly` gem supports it.
+   - If the field is missing, check the `gitaly` version in `Gemfile.lock`:
+     - If that version predates the Gitaly change, the merge request must also update the
+       `gitaly` gem.
+     - Otherwise, your local bundle might use an older version. Run `bundle install`, restart
+       the Rails console, and try again.
+
 ## Gitaly-Related Test Failures
 
 If your test-suite is failing with Gitaly issues, as a first step, try running:

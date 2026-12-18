@@ -13,9 +13,7 @@ class SyncBigintIndexIssuesOnLastEditedById < Gitlab::Database::Migration[2.3]
   def up
     return if skip_migration?
 
-    # rubocop:disable Migration/PreventIndexCreation -- Bigint migration
     add_concurrent_index TABLE_NAME, [BIGINT_COLUMN], name: bigint_index_name(INDEX_NAME)
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

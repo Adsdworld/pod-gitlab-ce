@@ -44,13 +44,18 @@ module Gitlab
       private
 
       def object_kind
-        # To prevent a breaking change, ensure we use `issue` for work items of type issue or ticket.
+        # To prevent a breaking change, ensure we use `issue` for work item types that used to be issues.
         # https://gitlab.com/gitlab-org/gitlab/-/issues/517947
-        if issuable.is_a?(WorkItem) && (issuable.work_item_type.issue? || issuable.work_item_type.ticket?)
+        if issuable.is_a?(WorkItem) && issue_object_kind_base_types.include?(issuable.work_item_type.base_type)
           "issue"
         else
           issuable.class.name.underscore
         end
+      end
+
+      # @note Overridden in EE.
+      def issue_object_kind_base_types
+        %w[issue ticket]
       end
 
       def event_type
@@ -88,3 +93,5 @@ module Gitlab
     end
   end
 end
+
+Gitlab::DataBuilder::Issuable.prepend_mod

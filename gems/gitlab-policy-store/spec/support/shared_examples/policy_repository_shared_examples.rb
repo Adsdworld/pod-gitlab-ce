@@ -294,6 +294,12 @@ RSpec.shared_examples 'a policy repository' do
       it "accepts every value in #{attribute}'s vocabulary" do
         vocabulary.each do |value|
           organization_wide = attributes.merge(attribute => value, name: "#{attribute} #{value}", namespace_id: nil)
+          # The tool call trigger accepts only tool call and custom rules, block and ask_user, in enforce mode.
+          if value == Gitlab::PolicyStore::Triggers::AI_AGENT_TOOL_CALL_REQUESTED
+            tool_call_rule = { 'type' => 'ai_tool_call_control',
+                               'value' => { 'target' => 'command', 'blocked_patterns' => ['npm publish'] } }
+            organization_wide.merge!(rules: [tool_call_rule], actions: [{ 'type' => 'block' }], mode: 'enforce')
+          end
 
           expect(repository.create(organization_wide)).to have_attributes(attribute => value)
         end
@@ -647,10 +653,14 @@ RSpec.shared_examples 'a policy repository' do
         custom_rule = { 'type' => 'custom', 'value' => "package governance\n\nallow := true\n" }
         rules = [custom_rule, { 'type' => 'environment', 'value' => { 'tiers' => ['production'] } }]
 
-        expect(Gitlab::PolicyStore::RegoValidator).to receive(:validate!).with('rules[0]', custom_rule['value']).ordered
+        allow(Gitlab::PolicyStore::RegoValidator).to receive(:check!).and_call_original
+        expect(Gitlab::PolicyStore::RegoValidator).to receive(:check!)
+          .with('rules[0]', custom_rule['value'], trigger: trigger_type).ordered.and_call_original
         expect(Gitlab::PolicyStore::RegoValidator).to receive(:validate!)
-          .with(Gitlab::PolicyStore::RegoValidator::MERGED_PROGRAM_FIELD, /\Apackage governance\n/).ordered
-        expect(Gitlab::PolicyStore::RegoValidator).not_to receive(:validate!).with('rules[1]', anything)
+          .with(Gitlab::PolicyStore::RegoValidator::MERGED_PROGRAM_FIELD, /\Apackage governance\n/,
+            trigger: trigger_type)
+          .ordered.and_call_original
+        expect(Gitlab::PolicyStore::RegoValidator).not_to receive(:check!).with('rules[1]', anything)
         expect(Gitlab::PolicyStore::RegoValidator).not_to receive(:validate!).with(:scope_rego, anything)
 
         repository.create(attributes.merge(scope_rego: nil, rules: rules))
@@ -662,7 +672,7 @@ RSpec.shared_examples 'a policy repository' do
     it 'applies the changes and bumps the version by one', :aggregate_failures do
       created = repository.create(attributes)
 
-      updated = repository.update(created.id, name: 'Renamed policy', mode: 'enforce')
+      updated = repository.update(created.id, name: 'Renamed policy', mode: 'enforce').policy
 
       expect(updated).to be_a(Gitlab::PolicyStore::Policy)
       expect(updated).to have_attributes(
@@ -671,6 +681,32 @@ RSpec.shared_examples 'a policy repository' do
         mode: 'enforce',
         version: created.version + 1
       )
+    end
+
+    it 'reports the supplied attributes it changed, leaving out restated and derived ones', :aggregate_failures do
+      created = repository.create(minimal_attributes)
+
+      result = repository.update(created.id, name: 'Renamed policy', mode: 'enforce', description: created.description)
+
+      expect(result).to be_a(Gitlab::PolicyStore::UpdateResult)
+      expect(result.changed_attribute_names).to match_array(%i[name mode])
+      expect(result.policy.scope_rego).not_to eq(created.scope_rego)
+      expect(repository.update(created.id, name: 'Renamed policy').changed_attribute_names).to be_empty
+
+      rescoped = repository.update(created.id, policy_scope: { 'compliance_frameworks' => [{ 'id' => 7 }] })
+      authored = repository.update(created.id, scope_rego: "package gitlab.scope\n\n# hand written")
+
+      expect(rescoped.changed_attribute_names).to contain_exactly(:policy_scope)
+      expect(rescoped.policy.scope_rego).not_to eq(result.policy.scope_rego)
+      expect(authored.changed_attribute_names).to contain_exactly(:scope_rego)
+    end
+
+    it 'leaves out a supplied attribute that compiles back to its stored value' do
+      created = repository.create(minimal_attributes)
+
+      result = repository.update(created.id, scope_rego: '', mode: 'enforce')
+
+      expect(result.changed_attribute_names).to contain_exactly(:mode)
     end
 
     it 'applies changes to every part of the policy payload' do
@@ -682,7 +718,7 @@ RSpec.shared_examples 'a policy repository' do
         rules: [{ 'type' => 'environment', 'value' => { 'tiers' => ['staging'] } }],
         actions: [{ 'type' => 'send_bot_message' }],
         mode: 'warn',
-        lifecycle_state: 'disabled')
+        lifecycle_state: 'disabled').policy
 
       expect(updated).to have_attributes(
         description: 'Rewritten',
@@ -698,7 +734,7 @@ RSpec.shared_examples 'a policy repository' do
       created = repository.create(attributes)
 
       updated = repository.update(created.id,
-        rules: [{ 'type' => 'environment', 'value' => { 'tiers' => ['staging'] } }])
+        rules: [{ 'type' => 'environment', 'value' => { 'tiers' => ['staging'] } }]).policy
 
       expect(updated.rules.first['rego']).to include('input.environment.tier in {"staging"}')
     end
@@ -709,7 +745,7 @@ RSpec.shared_examples 'a policy repository' do
       updated = repository.update(created.id, rules: [
         { 'type' => 'environment', 'value' => { 'tiers' => ['staging'] } },
         { 'type' => 'custom', 'value' => "package governance\n\nallow := true\n" }
-      ])
+      ]).policy
 
       expect(updated.rules).to all(include('rego'))
     end
@@ -718,7 +754,8 @@ RSpec.shared_examples 'a policy repository' do
       created = repository.create(attributes)
 
       updated = repository.update(created.id,
-        rules: [{ 'type' => 'environment', 'value' => { 'tiers' => ['staging'] }, 'rego' => 'package attacker' }])
+        rules: [{ 'type' => 'environment', 'value' => { 'tiers' => ['staging'] }, 'rego' => 'package attacker' }]
+      ).policy
 
       expect(updated.rules.first['rego']).to include('package governance')
     end
@@ -774,7 +811,7 @@ RSpec.shared_examples 'a policy repository' do
         created = repository.create(attributes.merge(attribute => at_limit))
         stub_const("#{port}::ENTRY_COUNT_LIMITS", port::ENTRY_COUNT_LIMITS.merge(attribute => limit - 1))
 
-        expect(repository.update(created.id, name: 'Renamed policy').name).to eq('Renamed policy')
+        expect(repository.update(created.id, name: 'Renamed policy').policy.name).to eq('Renamed policy')
       end
     end
 
@@ -818,7 +855,7 @@ RSpec.shared_examples 'a policy repository' do
                                                              'value' => { 'names' => names } }]))
 
       expect(JSON.generate(created.rules.first).bytesize).to be > port::ENTRY_SIZE_LIMIT
-      expect(repository.update(created.id, name: 'Renamed policy').name).to eq('Renamed policy')
+      expect(repository.update(created.id, name: 'Renamed policy').policy.name).to eq('Renamed policy')
     end
 
     it 'raises ValidationError when an update compiles to more than the engine evaluates' do
@@ -837,7 +874,7 @@ RSpec.shared_examples 'a policy repository' do
       stub_const("#{port}::MAX_COMPILED_RULES_BYTES", 100)
 
       expect(Gitlab::PolicyStore::RuleProgramMerger.new(created.rules).merge.bytesize).to be > 100
-      expect(repository.update(created.id, name: 'Renamed policy').name).to eq('Renamed policy')
+      expect(repository.update(created.id, name: 'Renamed policy').policy.name).to eq('Renamed policy')
     end
 
     it 'accepts a replacement whose merged program is exactly at the maximum' do
@@ -845,7 +882,7 @@ RSpec.shared_examples 'a policy repository' do
       stub_const("#{port}::MAX_COMPILED_RULES_BYTES", 100)
       at_maximum = [{ 'type' => 'custom', 'value' => custom_rego_of(100) }]
 
-      updated = repository.update(created.id, rules: at_maximum)
+      updated = repository.update(created.id, rules: at_maximum).policy
 
       expect(Gitlab::PolicyStore::RuleProgramMerger.new(updated.rules).merge.bytesize).to eq(100)
     end
@@ -853,13 +890,13 @@ RSpec.shared_examples 'a policy repository' do
     it 'clears the rules of a policy, since an empty program is nothing for the engine to size' do
       created = repository.create(attributes)
 
-      expect(repository.update(created.id, rules: []).rules).to eq([])
+      expect(repository.update(created.id, rules: []).policy.rules).to eq([])
     end
 
     it 'leaves a compiled rule alone when an update touches nothing but name' do
       created = repository.create(attributes)
 
-      updated = repository.update(created.id, name: 'Renamed policy')
+      updated = repository.update(created.id, name: 'Renamed policy').policy
 
       expect(updated.rules).to eq(created.rules)
     end
@@ -867,7 +904,7 @@ RSpec.shared_examples 'a policy repository' do
     it 'leaves the version alone when an update resends the compiled rules array' do
       created = repository.create(attributes)
 
-      updated = repository.update(created.id, rules: created.rules)
+      updated = repository.update(created.id, rules: created.rules).policy
 
       expect(updated.version).to eq(created.version)
     end
@@ -875,7 +912,7 @@ RSpec.shared_examples 'a policy repository' do
     it 'leaves attributes the caller did not supply untouched' do
       created = repository.create(attributes)
 
-      updated = repository.update(created.id, name: 'Renamed policy')
+      updated = repository.update(created.id, name: 'Renamed policy').policy
 
       expect(updated).to have_attributes(
         description: created.description,
@@ -892,7 +929,7 @@ RSpec.shared_examples 'a policy repository' do
         id: created.id,
         organization_id: created.organization_id,
         namespace_id: created.namespace_id,
-        name: 'Renamed policy')
+        name: 'Renamed policy').policy
 
       expect(updated).to have_attributes(
         id: created.id,
@@ -906,7 +943,7 @@ RSpec.shared_examples 'a policy repository' do
     it 'ignores a stale version, because update does not do optimistic locking' do
       created = repository.create(attributes)
 
-      expect(repository.update(created.id, version: 99, name: 'Renamed policy'))
+      expect(repository.update(created.id, version: 99, name: 'Renamed policy').policy)
         .to have_attributes(version: created.version + 1)
     end
 
@@ -969,14 +1006,16 @@ RSpec.shared_examples 'a policy repository' do
     it "accepts an update that restates the policy's own name" do
       created = repository.create(attributes)
 
-      expect(repository.update(created.id, name: created.name, mode: 'enforce'))
+      expect(repository.update(created.id, name: created.name, mode: 'enforce').policy)
         .to have_attributes(name: created.name, mode: 'enforce')
     end
 
     it 'accepts string keys for the changes' do
       created = repository.create(attributes)
 
-      expect(repository.update(created.id, 'name' => 'Renamed policy')).to have_attributes(name: 'Renamed policy')
+      updated = repository.update(created.id, 'name' => 'Renamed policy').policy
+
+      expect(updated).to have_attributes(name: 'Renamed policy')
     end
 
     it 'rejects an attribute that is neither updatable nor a known immutable one' do
@@ -996,7 +1035,7 @@ RSpec.shared_examples 'a policy repository' do
     it 'ignores immutable attributes rather than rejecting them, so a whole policy can be handed back' do
       created = repository.create(attributes)
 
-      updated = repository.update(created.id, created.to_h.merge(name: 'Renamed policy'))
+      updated = repository.update(created.id, created.to_h.merge(name: 'Renamed policy')).policy
 
       expect(updated).to have_attributes(
         id: created.id,
@@ -1009,20 +1048,20 @@ RSpec.shared_examples 'a policy repository' do
     it 'leaves the version alone when the change set touches nothing' do
       created = repository.create(attributes)
 
-      expect(repository.update(created.id, {})).to have_attributes(version: created.version)
+      expect(repository.update(created.id, {}).policy).to have_attributes(version: created.version)
     end
 
     it 'leaves the version alone when every supplied value matches what is stored' do
       created = repository.create(attributes)
 
-      expect(repository.update(created.id, name: created.name, mode: created.mode))
+      expect(repository.update(created.id, name: created.name, mode: created.mode).policy)
         .to have_attributes(version: created.version)
     end
 
     it 'leaves the version alone when a caller resends a whole policy unchanged' do
       created = repository.create(attributes)
 
-      expect(repository.update(created.id, created.to_h)).to have_attributes(version: created.version)
+      expect(repository.update(created.id, created.to_h).policy).to have_attributes(version: created.version)
     end
 
     port::NON_NULLABLE_ATTRIBUTES.each do |attribute|
@@ -1078,11 +1117,98 @@ RSpec.shared_examples 'a policy repository' do
         it "parses nothing on #{change}" do
           created = repository.create(attributes.merge(stored_overrides))
 
-          expect(Gitlab::PolicyStore::RegoValidator).not_to receive(:validate!)
+          expect(Gitlab::PolicyStore::RegoValidator).not_to receive(:check!)
 
           repository.update(created.id, changes)
         end
       end
+    end
+  end
+
+  describe 'the per-trigger limit of active policies' do
+    let(:limit_error) do
+      "trigger_type #{trigger_type} already has the maximum of 2 active policies in this policy's hierarchy"
+    end
+
+    def create_policy(name, **overrides)
+      repository.create(minimal_attributes.merge(name: name, **overrides))
+    end
+
+    def active_policy_count
+      repository.list(organization_id: organization_id, lifecycle_state: 'active').items.size
+    end
+
+    before do
+      stub_const("#{port.name}::MAX_ACTIVE_POLICIES_PER_TRIGGER", 2)
+    end
+
+    context 'when the hierarchy holds the limit' do
+      before do
+        create_policy('First')
+        create_policy('Second', namespace_id: namespace_id)
+      end
+
+      it 'refuses to create another active policy, and stores nothing', :aggregate_failures do
+        expect { create_policy('Third', namespace_id: namespace_id) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, limit_error)
+
+        expect(active_policy_count).to eq(2)
+      end
+
+      it 'counts the given hierarchy the way list matches namespace_ids' do
+        expect { repository.create(minimal_attributes.merge(name: 'Third'), [nil, namespace_id]) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, limit_error)
+      end
+
+      it 'ignores the policies of namespaces outside the given hierarchy' do
+        policy = repository.create(minimal_attributes.merge(name: 'Third'), [nil])
+
+        expect(policy.lifecycle_state).to eq('active')
+      end
+
+      it 'creates a disabled policy' do
+        expect(create_policy('Third', lifecycle_state: 'disabled').lifecycle_state).to eq('disabled')
+      end
+
+      it 'creates an active policy on another trigger' do
+        expect(create_policy('Third', trigger_type: other_trigger_type).trigger_type).to eq(other_trigger_type)
+      end
+
+      it 'refuses to enable a disabled policy' do
+        disabled = create_policy('Third', lifecycle_state: 'disabled')
+
+        expect { repository.update(disabled.id, lifecycle_state: 'active') }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, limit_error)
+      end
+
+      it 'refuses to move an active policy onto the trigger' do
+        other = create_policy('Third', trigger_type: other_trigger_type)
+
+        expect { repository.update(other.id, trigger_type: trigger_type) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, limit_error)
+      end
+
+      it 'updates a policy already counted, restating that it is active', :aggregate_failures do
+        first = repository.list(organization_id: organization_id, namespace_ids: [nil]).items.first
+
+        updated = repository.update(first.id, name: 'Renamed', lifecycle_state: 'active').policy
+
+        expect(updated.name).to eq('Renamed')
+      end
+    end
+
+    it 'ignores disabled policies' do
+      create_policy('First')
+      create_policy('Second', lifecycle_state: 'disabled')
+
+      expect(create_policy('Third').lifecycle_state).to eq('active')
+    end
+
+    it 'ignores the policies of another organization' do
+      create_policy('First', organization_id: other_organization_id)
+      create_policy('Second', organization_id: other_organization_id)
+
+      expect(create_policy('Third').organization_id).to eq(organization_id)
     end
   end
 
@@ -1132,7 +1258,7 @@ RSpec.shared_examples 'a policy repository' do
     it 'isolates the policy update returned', :aggregate_failures do
       created = repository.create(tamperable_attributes)
 
-      expect_tampering_not_to_reach_storage(repository.update(created.id, description: 'Rewritten'), created.id)
+      expect_tampering_not_to_reach_storage(repository.update(created.id, description: 'Rewritten').policy, created.id)
     end
 
     it 'isolates the policy find returned', :aggregate_failures do
@@ -1453,6 +1579,164 @@ RSpec.shared_examples 'a policy repository' do
         expect(
           repository.list(organization_id: organization_id, lifecycle_state: 'active', ids: [disabled_policy.id])
         ).to be_empty
+      end
+    end
+  end
+
+  describe 'violation_details' do
+    def setting_rule(setting, value)
+      { 'type' => 'setting_validation', 'value' => { 'setting' => setting, 'value' => value } }
+    end
+
+    def settings_attributes(*rules)
+      minimal_attributes.merge(rules: rules)
+    end
+
+    let(:visibility_detail) { { path: 'project.settings.visibility', expected: 'private' } }
+
+    it 'stores the details the rules report and returns them on read', :aggregate_failures do
+      created = repository.create(settings_attributes(setting_rule('visibility', 'private')))
+
+      expect(created.violation_details).to eq([visibility_detail])
+      expect(repository.find(created.id).violation_details).to eq([visibility_detail])
+    end
+
+    it 'is empty for a policy without rules' do
+      expect(repository.create(minimal_attributes).violation_details).to eq([])
+    end
+
+    it 'ignores a caller-supplied value' do
+      created = repository.create(minimal_attributes.merge(violation_details: [{ path: 'project.archived' }]))
+
+      expect(created.violation_details).to eq([])
+    end
+
+    it 'is recomputed when the rules change' do
+      created = repository.create(settings_attributes(setting_rule('visibility', 'private')))
+
+      updated = repository.update(created.id, rules: [setting_rule('request_access_enabled', false)]).policy
+
+      expect(updated.violation_details).to eq([{ path: 'project.settings.request_access_enabled', expected: false }])
+    end
+
+    it 'raises ValidationError naming the rule whose value the trigger schema refuses' do
+      expect { repository.create(settings_attributes(setting_rule('visibility', 'secret'))) }
+        .to raise_error(Gitlab::PolicyStore::ValidationError, /\Arules\[0\] is invalid: .*settings\.visibility/)
+    end
+
+    it 'validates replacement rules against the stored trigger' do
+      created = repository.create(settings_attributes(setting_rule('visibility', 'private')))
+
+      expect { repository.update(created.id, rules: [setting_rule('visibility', 'secret')]) }
+        .to raise_error(Gitlab::PolicyStore::ValidationError, /\Arules\[0\] is invalid/)
+    end
+
+    it 'stores the details derived again for a valid trigger change' do
+      created = repository.create(settings_attributes(setting_rule('visibility', 'private')))
+
+      updated = repository.update(created.id, trigger_type: 'project.scheduled_settings_drift_check').policy
+
+      expect(updated).to have_attributes(
+        trigger_type: 'project.scheduled_settings_drift_check', violation_details: [visibility_detail]
+      )
+    end
+
+    it 'keeps the stored details on an update that leaves the rules and trigger alone' do
+      created = repository.create(settings_attributes(setting_rule('visibility', 'private')))
+
+      expect(repository.update(created.id, name: 'Renamed policy').policy.violation_details).to eq([visibility_detail])
+    end
+
+    it 'revalidates the stored rules against a new trigger' do
+      created = repository.create(settings_attributes(setting_rule('visibility', 'private')))
+
+      expect { repository.update(created.id, trigger_type: 'deployment_requested') }
+        .to raise_error(Gitlab::PolicyStore::ValidationError, /\Arules\[0\] is invalid: .*deployment_requested/)
+    end
+
+    context 'when the policy writes settings back' do
+      def set_setting
+        [{ 'type' => 'set_setting' }]
+      end
+
+      def custom_rule(details)
+        {
+          'type' => 'custom',
+          'value' => "package governance\n\nviolation contains {\"msg\": \"m\", \"details\": #{details}} if input.a\n"
+        }
+      end
+
+      def writing_attributes(*rules)
+        settings_attributes(*rules).merge(actions: set_setting)
+      end
+
+      def declared_rule
+        custom_rule('{"path": "project.settings.squash_option", "expected": "never"}')
+      end
+
+      def computed_rule
+        custom_rule('{"path": "project.settings.squash_option", "expected": input.want}')
+      end
+
+      it 'stores the constant demands of custom Rego' do
+        created = repository.create(writing_attributes(declared_rule))
+
+        expect(created.violation_details).to eq([{ path: 'project.settings.squash_option', expected: 'never' }])
+      end
+
+      it 'refuses custom Rego whose expected value is computed' do
+        expect { repository.create(writing_attributes(computed_rule)) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, /path and expected value as constants/)
+      end
+
+      it 'refuses custom Rego whose path is computed, naming the rule and location' do
+        rule = custom_rule('{"path": input.path, "expected": "never"}')
+
+        expect { repository.create(writing_attributes(rule)) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError,
+            /\Arules\[0\] is invalid: details `path` is computed \(at \d+:\d+\)\. A policy with a/)
+      end
+
+      it 'accepts the same Rego in a policy that does not write' do
+        expect(repository.create(settings_attributes(computed_rule)).violation_details)
+          .to eq([{ path: 'project.settings.squash_option' }])
+      end
+
+      it 'accepts custom Rego whose path is computed in a policy that does not write' do
+        rule = custom_rule('{"path": input.path, "expected": "never"}')
+
+        expect(repository.create(settings_attributes(rule)).violation_details).to eq([])
+      end
+
+      it 'refuses custom Rego whose details the engine cannot read, naming the rule and location' do
+        checked = Gitlab::PolicyStore::RegoValidator::Checked.new(
+          violation_details: [],
+          detail_issues: [
+            { message: 'details `expected` is computed', location: '3:75', path: 'project.settings.squash_option' },
+            { message: 'details is not an object', location: '', path: nil }
+          ]
+        )
+        allow(Gitlab::PolicyStore::RegoValidator).to receive(:check!).and_return(checked)
+
+        message = 'rules[0] is invalid: details `expected` is computed (at 3:75); ' \
+          'rules[0] is invalid: details is not an object. A policy with a'
+
+        expect { repository.create(writing_attributes(computed_rule)) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, /\A#{Regexp.escape(message)}/)
+      end
+
+      it 'refuses rules that expect different values for one path' do
+        attributes = writing_attributes(setting_rule('squash_option', 'never'), setting_rule('squash_option', 'always'))
+
+        expect { repository.create(attributes) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, /different values for project\.settings\.squash_option/)
+      end
+
+      it 'checks the stored rules when an update adds the write action' do
+        created = repository.create(settings_attributes(computed_rule))
+
+        expect { repository.update(created.id, actions: set_setting) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, /path and expected value as constants/)
       end
     end
   end

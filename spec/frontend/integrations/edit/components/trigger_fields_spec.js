@@ -26,7 +26,7 @@ describe('TriggerFields', () => {
 
     wrapper = mountExtended(TriggerFields, {
       propsData: { ...defaultProps, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

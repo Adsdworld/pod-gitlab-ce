@@ -1050,11 +1050,7 @@ RSpec.describe API::Environments, feature_category: :continuous_delivery do
     end
 
     context "as a developer" do
-      let(:developer) { create(:user) }
-
-      before do
-        project.add_developer(developer)
-      end
+      let(:developer) { create(:user, developer_of: project) }
 
       it_behaves_like "delete stopped review environments" do
         let(:current_user) { developer }

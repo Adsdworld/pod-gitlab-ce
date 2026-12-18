@@ -1,12 +1,15 @@
 import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu';
 import { nextTick } from 'vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { useMockResizeObserver } from 'helpers/mock_dom_observer';
 import BubbleMenu from '~/content_editor/components/bubble_menus/bubble_menu.vue';
 import { createTestEditor } from '../../test_utils';
 
 jest.mock('@tiptap/extension-bubble-menu');
 
 describe('content_editor/components/bubble_menus/bubble_menu', () => {
+  const { trigger: triggerResize } = useMockResizeObserver();
+
   let wrapper;
   let tiptapEditor;
   const pluginKey = 'key';
@@ -69,11 +72,30 @@ describe('content_editor/components/bubble_menus/bubble_menu', () => {
           strategy: 'absolute',
         },
         maxWidth: '400px',
+        aria: { expanded: false },
         ...tippyOptions,
       }),
     });
 
     expect(tiptapEditor.registerPlugin).toHaveBeenCalledWith(pluginInitializationResult);
+  });
+
+  describe('when tippyOptions sets aria.expanded', () => {
+    const getAriaOptions = () => BubbleMenuPlugin.mock.calls[0][0].tippyOptions.aria;
+
+    beforeEach(async () => {
+      createWrapper({ tippyOptions: { aria: { content: 'describedby', expanded: true } } });
+
+      await nextTick();
+    });
+
+    it('forces aria.expanded to false', () => {
+      expect(getAriaOptions().expanded).toBe(false);
+    });
+
+    it('keeps the other aria options', () => {
+      expect(getAriaOptions().content).toBe('describedby');
+    });
   });
 
   it('does not render default slot by default', async () => {
@@ -105,6 +127,31 @@ describe('content_editor/components/bubble_menus/bubble_menu', () => {
 
     it('emits show event', () => {
       expect(wrapper.emitted('show')).toEqual([[onShowArgs]]);
+    });
+  });
+
+  describe('when the editor resizes', () => {
+    const tippyInstance = { popperInstance: { update: jest.fn() } };
+
+    beforeEach(async () => {
+      createWrapper({});
+
+      await nextTick();
+
+      invokeTippyEvent('onShow', tippyInstance);
+    });
+
+    it('updates the menu position while the menu is shown', () => {
+      triggerResize(tiptapEditor.view.dom);
+
+      expect(tippyInstance.popperInstance.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not update the menu position after the menu is hidden', () => {
+      invokeTippyEvent('onHidden', tippyInstance);
+      triggerResize(tiptapEditor.view.dom);
+
+      expect(tippyInstance.popperInstance.update).not.toHaveBeenCalled();
     });
   });
 

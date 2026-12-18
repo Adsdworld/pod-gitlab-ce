@@ -27,7 +27,7 @@ module CreatesCommit
     if user_access(target_project).can_push_to_branch?(branch_name_or_ref)
       @project_to_commit_into = target_project
       @different_project = false
-      @branch_name ||= @ref
+      @branch_name ||= default_branch_name(target_project)
     else
       @project_to_commit_into = current_user.fork_of(target_project)
       @different_project = true
@@ -37,11 +37,12 @@ module CreatesCommit
       @branch_name ||= generated_branch_name(@project_to_commit_into)
     end
 
-    @start_branch ||= @ref || @branch_name
+    assign_start_ref
 
     commit_params = @commit_params.merge(
       start_project: @project_to_commit_into,
       start_branch: @start_branch,
+      start_sha: @start_sha,
       source_project: @project,
       target_project: target_project,
       branch_name: @branch_name
@@ -144,6 +145,8 @@ module CreatesCommit
           mr_message =
             if @different_project # rubocop:disable Gitlab/ModuleWithInstanceVariables
               _("You can now submit a merge request to get this change into the original project.")
+            elsif @start_sha # rubocop:disable Gitlab/ModuleWithInstanceVariables -- set by assign_start_ref
+              _("You can now submit a merge request to get this change into the default branch.")
             else
               _("You can now submit a merge request to get this change into the original branch.")
             end
@@ -170,10 +173,15 @@ module CreatesCommit
       merge_request: {
         target_project_id: @project_to_commit_into.default_merge_request_target.id,
         source_branch: @branch_name,
-        target_branch: @start_branch
+        target_branch: merge_request_target_branch
       },
       **new_merge_request_extra_params
     )
+  end
+
+  # Commits started from a commit SHA have no start branch, so target the default branch.
+  def merge_request_target_branch
+    @start_branch || @project_to_commit_into.default_merge_request_target.default_branch
   end
   # rubocop:enable Gitlab/ModuleWithInstanceVariables
 
@@ -196,7 +204,7 @@ module CreatesCommit
         .find_by(
           source_project_id: @project_to_commit_into,
           source_branch: @branch_name,
-          target_branch: @start_branch)
+          target_branch: merge_request_target_branch)
   end
   strong_memoize_attr :merge_request_exists?
   # rubocop: enable CodeReuse/ActiveRecord
@@ -216,4 +224,23 @@ module CreatesCommit
   def branch_name_or_ref
     @branch_name || @ref # rubocop:disable Gitlab/ModuleWithInstanceVariables
   end
+
+  # rubocop:disable Gitlab/ModuleWithInstanceVariables -- reads and sets the commit state that create_commit shares
+  def commit_sha_ref?
+    Gitlab::Git.commit_id?(@ref.to_s) && !@project.repository.branch_exists?(@ref)
+  end
+
+  def default_branch_name(project)
+    commit_sha_ref? ? generated_branch_name(project) : @ref
+  end
+
+  # Commits made at a commit SHA start a new branch from that commit.
+  def assign_start_ref
+    if !@different_project && commit_sha_ref?
+      @start_sha = @ref
+    else
+      @start_branch ||= @ref || @branch_name
+    end
+  end
+  # rubocop:enable Gitlab/ModuleWithInstanceVariables
 end

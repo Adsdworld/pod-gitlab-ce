@@ -25,7 +25,7 @@ RSpec.describe 'profiles/accounts/show', feature_category: :user_profile do
         allow(user).to receive(:can_be_removed?).and_return(true)
         allow(view)
           .to receive(:can?)
-          .with(user, :destroy_user, user)
+          .with(user, :delete_user, user)
           .and_return(true)
 
         render
@@ -41,7 +41,7 @@ RSpec.describe 'profiles/accounts/show', feature_category: :user_profile do
         allow(user).to receive(:can_be_removed?).and_return(true)
         allow(view)
           .to receive(:can?)
-          .with(user, :destroy_user, user)
+          .with(user, :delete_user, user)
           .and_return(false)
 
         render
@@ -61,7 +61,7 @@ RSpec.describe 'profiles/accounts/show', feature_category: :user_profile do
         allow(user).to receive_messages(can_be_removed?: true, can_remove_self?: false)
         allow(view)
           .to receive(:can?)
-          .with(user, :destroy_user, user)
+          .with(user, :delete_user, user)
           .and_return(false)
 
         render
@@ -83,7 +83,7 @@ RSpec.describe 'profiles/accounts/show', feature_category: :user_profile do
         allow(user).to receive_messages(can_be_removed?: false, solo_owned_groups: [group])
         allow(view)
           .to receive(:can?)
-          .with(user, :destroy_user, user)
+          .with(user, :delete_user, user)
           .and_return(true)
 
         render
@@ -110,7 +110,7 @@ RSpec.describe 'profiles/accounts/show', feature_category: :user_profile do
         allow(user).to receive_messages(can_be_removed?: false, solo_owned_organizations: [organization])
         allow(view)
           .to receive(:can?)
-          .with(user, :destroy_user, user)
+          .with(user, :delete_user, user)
           .and_return(true)
       end
 

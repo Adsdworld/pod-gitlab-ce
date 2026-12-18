@@ -72,8 +72,10 @@ describe('MlExperimentsIndex', () => {
     const resolver = jest.fn().mockResolvedValue(MockExperimentsEmptyQueryResult);
     beforeEach(() => createWrapper({ resolver }));
 
-    it('displays empty state when no experiment', () => {
-      expect(findEmptyState().exists()).toBe(true);
+    describe('when no experiment', () => {
+      it('displays empty state', () => {
+        expect(findEmptyState().exists()).toBe(true);
+      });
     });
 
     it('does not show table', () => {
@@ -149,35 +151,39 @@ describe('MlExperimentsIndex', () => {
     });
 
     describe('experiment creator column', () => {
-      it('displays creator avatars and links when creator is not null', () => {
-        expect(
-          findColumnInRow(firstRow, creatorColumn).findComponent(GlAvatarLink).attributes(),
-        ).toMatchObject({
-          href: firstExperiment.creator.webUrl,
-          title: firstExperiment.creator.name,
-        });
-        expect(
-          findColumnInRow(firstRow, creatorColumn).findComponent(GlAvatar).props(),
-        ).toMatchObject({ src: firstExperiment.creator.avatarUrl });
+      describe('when creator is not null', () => {
+        it('displays creator avatars and links', () => {
+          expect(
+            findColumnInRow(firstRow, creatorColumn).findComponent(GlAvatarLink).attributes(),
+          ).toMatchObject({
+            href: firstExperiment.creator.webPath,
+            title: firstExperiment.creator.name,
+          });
+          expect(
+            findColumnInRow(firstRow, creatorColumn).findComponent(GlAvatar).props(),
+          ).toMatchObject({ src: firstExperiment.creator.avatarUrl });
 
-        expect(
-          findColumnInRow(secondRow, creatorColumn).findComponent(GlAvatarLink).attributes(),
-        ).toMatchObject({
-          href: secondExperiment.creator.webUrl,
-          title: secondExperiment.creator.name,
+          expect(
+            findColumnInRow(secondRow, creatorColumn).findComponent(GlAvatarLink).attributes(),
+          ).toMatchObject({
+            href: secondExperiment.creator.webPath,
+            title: secondExperiment.creator.name,
+          });
+          expect(
+            findColumnInRow(secondRow, creatorColumn).findComponent(GlAvatar).props(),
+          ).toMatchObject({ src: secondExperiment.creator.avatarUrl });
         });
-        expect(
-          findColumnInRow(secondRow, creatorColumn).findComponent(GlAvatar).props(),
-        ).toMatchObject({ src: secondExperiment.creator.avatarUrl });
       });
 
-      it('does not display creator avatar and links when creator is null', () => {
-        expect(findColumnInRow(thirdRow, creatorColumn).findComponent(GlAvatarLink).exists()).toBe(
-          false,
-        );
-        expect(findColumnInRow(thirdRow, creatorColumn).findComponent(GlAvatar).exists()).toBe(
-          false,
-        );
+      describe('when creator is null', () => {
+        it('does not display creator avatar and links', () => {
+          expect(
+            findColumnInRow(thirdRow, creatorColumn).findComponent(GlAvatarLink).exists(),
+          ).toBe(false);
+          expect(findColumnInRow(thirdRow, creatorColumn).findComponent(GlAvatar).exists()).toBe(
+            false,
+          );
+        });
       });
     });
 

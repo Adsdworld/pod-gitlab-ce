@@ -29,7 +29,7 @@ describe('TriggerField', () => {
 
     wrapper = shallowMount(TriggerField, {
       propsData: { ...defaultProps, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

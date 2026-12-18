@@ -12,12 +12,6 @@ export default {
     MrWidget,
     GlDisclosureDropdown,
   },
-  i18n: {
-    apiError: s__(
-      'SecurityReports|Failed to get security report information. Please reload the page or try again later.',
-    ),
-    scansHaveRun: s__('SecurityReports|Security scans have run'),
-  },
   props: {
     mr: {
       type: Object,
@@ -89,7 +83,7 @@ export default {
       return this.artifacts.length > 0;
     },
     summary() {
-      return { title: this.$options.i18n.scansHaveRun };
+      return { title: s__('SecurityReports|Security scans have run') };
     },
     listboxOptions() {
       return this.artifacts
@@ -148,7 +142,11 @@ export default {
     v-if="hasSecurityReports"
     :level="level"
     :has-error="hasError"
-    :error-text="$options.i18n.apiError"
+    :error-text="
+      s__(
+        'SecurityReports|Failed to get security report information. Please reload the page or try again later.',
+      )
+    "
     :status-icon-name="$options.icons.warning"
     :widget-name="$options.name"
     :is-collapsible="false"

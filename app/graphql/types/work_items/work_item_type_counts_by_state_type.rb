@@ -7,6 +7,8 @@ module Types
       graphql_name 'WorkItemTypeCountsByState'
       description 'Represents work item counts for the work item type'
 
+      authorize_granular_token parent_authorizes: :read_work_item
+
       field :work_item_type, ::Types::WorkItems::TypeType, null: false,
         description: 'Work item type.'
 

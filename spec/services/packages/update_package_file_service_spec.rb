@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_registry do
+RSpec.describe Packages::UpdatePackageFileService, :aggregate_failures, feature_category: :package_registry do
   let_it_be(:another_package) { create(:generic_package) }
   let_it_be(:old_file_name) { 'old_file_name.txt' }
   let_it_be(:new_file_name) { 'new_file_name.txt' }
@@ -15,6 +15,8 @@ RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_re
     subject(:execute) { service.execute }
 
     shared_examples 'updating package file with valid parameters' do
+      def expect_storage_calls; end
+
       context 'with both parameters set' do
         it 'updates the package file accordingly' do
           expect { subject }
@@ -22,6 +24,8 @@ RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_re
             .and change { another_package.package_files.count }.from(0).to(1)
             .and change { package_file.package_id }.from(package.id).to(another_package.id)
             .and change { package_file.file_name }.from(old_file_name).to(new_file_name)
+
+          expect_storage_calls
         end
       end
 
@@ -34,6 +38,8 @@ RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_re
             .and not_change { another_package.package_files.count }
             .and not_change { package_file.package_id }
             .and change { package_file.file_name }.from(old_file_name).to(new_file_name)
+
+          expect_storage_calls
         end
       end
 
@@ -46,16 +52,22 @@ RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_re
             .and change { another_package.package_files.count }.from(0).to(1)
             .and change { package_file.package_id }.from(package.id).to(another_package.id)
             .and not_change { package_file.file_name }
+
+          expect_storage_calls
         end
       end
     end
 
     shared_examples 'not updating package with invalid parameters' do
+      def expect_storage_calls; end
+
       context 'with blank parameters' do
         let(:params) { {} }
 
         it 'raise an argument error' do
           expect { subject }.to raise_error(ArgumentError, 'package_id and file_name are blank')
+
+          expect_storage_calls
         end
       end
 
@@ -64,6 +76,8 @@ RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_re
 
         it 'raise an argument error' do
           expect { subject }.to raise_error(ArgumentError, 'package_file not persisted')
+
+          expect_storage_calls
         end
       end
     end
@@ -77,8 +91,13 @@ RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_re
 
       it_behaves_like 'updating package file with valid parameters' do
         before do
-          expect(package_file).to receive(:remove_previously_stored_file).and_call_original
-          expect(package_file).not_to receive(:move_in_object_storage)
+          allow(package_file).to receive(:remove_previously_stored_file).and_call_original
+          allow(package_file).to receive(:move_in_object_storage)
+        end
+
+        def expect_storage_calls
+          expect(package_file).to have_received(:remove_previously_stored_file).once
+          expect(package_file).not_to have_received(:move_in_object_storage)
         end
       end
 
@@ -105,14 +124,23 @@ RSpec.describe Packages::UpdatePackageFileService, feature_category: :package_re
 
       it_behaves_like 'updating package file with valid parameters' do
         before do
-          expect(package_file).not_to receive(:remove_previously_stored_file)
-          expect(package_file).to receive(:move_in_object_storage).and_call_original
+          allow(package_file).to receive(:remove_previously_stored_file)
+          allow(package_file).to receive(:move_in_object_storage).and_call_original
+        end
+
+        def expect_storage_calls
+          expect(package_file).to have_received(:move_in_object_storage).once
+          expect(package_file).not_to have_received(:remove_previously_stored_file)
         end
       end
 
       it_behaves_like 'not updating package with invalid parameters' do
         before do
-          expect(package_file.file.file).not_to receive(:copy_to)
+          allow(package_file.file.file).to receive(:copy_to)
+        end
+
+        def expect_storage_calls
+          expect(package_file.file.file).not_to have_received(:copy_to)
         end
       end
 

@@ -71,5 +71,19 @@ RSpec.describe 'Sidekiq::Worker', feature_category: :shared do
     let(:operation) { mailer_class.test_mail.deliver_later }
 
     it_behaves_like 'a forbiddable operation within a transaction'
+
+    context 'with the Sidekiq adapter used in production' do
+      before do
+        allow(ActionMailer::MailDeliveryJob).to receive(:queue_adapter)
+          .and_return(ActiveJob::QueueAdapters::SidekiqAdapter.new)
+      end
+
+      # The Sidekiq adapter reports `enqueue_after_transaction_commit? == true`; deferring would hide these jobs
+      it 'does not defer the job until the transaction commits' do
+        ApplicationRecord.transaction do
+          expect { operation }.to raise_error(Sidekiq::Worker::EnqueueFromTransactionError)
+        end
+      end
+    end
   end
 end

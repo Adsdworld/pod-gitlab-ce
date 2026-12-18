@@ -57,9 +57,12 @@ module Users
       scan_coverage_recommendation_banner: 46, # EE-only
       post_trial_usage_card: 47, # EE-only
       orbit_turned_on_alert: 48, # EE-only
-      blsa_whats_new_spotlight: 49, # EE-only
+      # 49 removed in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271124
       gitlab_credits_expiring_alert: 50, # EE-only
-      gitlab_credits_expired_alert: 51 # EE-only
+      gitlab_credits_expired_alert: 51, # EE-only
+      blsa_mythos_access_spotlight: 52, # EE-only
+      trial_first_steps_checklist: 53, # EE-only
+      blsa_fable_selection_spotlight: 54 # EE-only
     }
 
     validates :group, presence: true

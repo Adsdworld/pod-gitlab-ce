@@ -17,12 +17,15 @@
     .table-holder
       %table.table.b-table.gl-table.b-table-stacked-md.ssh-keys-list
         %thead
+          %th= s_('Profiles|Type')
           %th= s_('Profiles|Usage type')
           %th= s_('Profiles|Created')
           %th= s_('Profiles|Last used')
           %th= s_('Profiles|Expires')
         %tbody
           %tr
+            %td{ data: { label: s_('Profiles|Type'), testid: 'type' } }
+              = ssh_key_type_and_size(@key)
             %td{ data: { label: s_('Profiles|Usage type'), testid: 'usage' } }
               = ssh_key_usage_types.invert[@key.usage_type]
             %td{ data: { label: s_('Profiles|Created'), testid: 'created' } }

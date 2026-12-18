@@ -22,10 +22,10 @@ describe('WorkItemErrorTracking component', () => {
   let wrapper;
 
   const stackTraceNodes =
-    errorTrackingQueryResponseWithStackTrace.data.namespace.workItem.widgets[0].stackTrace.nodes;
+    errorTrackingQueryResponseWithStackTrace.data.namespace.workItem.features.errorTracking
+      .stackTrace.nodes;
   const queryResponse = getErrorTrackingQueryResponse({
     nodes: stackTraceNodes,
-    withFeatures: true,
   });
   const queryHandler = jest.fn().mockResolvedValue(queryResponse);
 
@@ -55,7 +55,6 @@ describe('WorkItemErrorTracking component', () => {
     expect(queryHandler).toHaveBeenCalledWith({
       fullPath: 'group/project',
       iid: '12345',
-      useWorkItemFeatures: true,
     });
   });
 
@@ -77,11 +76,7 @@ describe('WorkItemErrorTracking component', () => {
 
   it('renders "not found" message when query returns a NOT_FOUND status', async () => {
     createComponent({
-      handler: jest
-        .fn()
-        .mockResolvedValue(
-          getErrorTrackingQueryResponse({ status: 'NOT_FOUND', withFeatures: true }),
-        ),
+      handler: jest.fn().mockResolvedValue(getErrorTrackingQueryResponse({ status: 'NOT_FOUND' })),
     });
     await waitForPromises();
 
@@ -90,9 +85,7 @@ describe('WorkItemErrorTracking component', () => {
 
   it('renders "error" message when query returns an ERROR status', async () => {
     createComponent({
-      handler: jest
-        .fn()
-        .mockResolvedValue(getErrorTrackingQueryResponse({ status: 'ERROR', withFeatures: true })),
+      handler: jest.fn().mockResolvedValue(getErrorTrackingQueryResponse({ status: 'ERROR' })),
     });
     await waitForPromises();
 

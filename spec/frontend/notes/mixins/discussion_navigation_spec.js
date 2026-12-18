@@ -78,7 +78,7 @@ describe('Discussion navigation mixin', () => {
     useLegacyDiffs();
     useDiscussions().discussions = createDiscussions();
     useNotes().setCurrentDiscussionId.mockReturnValue();
-    wrapper = shallowMount(createComponent(), { pinia });
+    wrapper = shallowMount(createComponent(), { global: { plugins: [pinia] } });
   });
 
   afterEach(() => {
@@ -175,7 +175,7 @@ describe('Discussion navigation mixin', () => {
       useLegacyDiffs();
       useDiscussions().discussions = createDiscussions();
       useNotes().setCurrentDiscussionId.mockReturnValue();
-      wrapper = shallowMount(createComponent(), { pinia });
+      wrapper = shallowMount(createComponent(), { global: { plugins: [pinia] } });
     };
 
     describe.each`
@@ -250,7 +250,7 @@ describe('Discussion navigation mixin', () => {
       useLegacyDiffs();
       useDiscussions().discussions = createDiscussions();
       useNotes().setCurrentDiscussionId.mockReturnValue();
-      wrapper = shallowMount(createComponent(), { pinia });
+      wrapper = shallowMount(createComponent(), { global: { plugins: [pinia] } });
 
       await wrapper.vm.jumpToNextDiscussion();
       await nextTick();
@@ -297,7 +297,7 @@ describe('Discussion navigation mixin', () => {
       useLegacyDiffs();
       useDiscussions().discussions = createDiscussions();
       useNotes().setCurrentDiscussionId.mockReturnValue();
-      wrapper = shallowMount(createComponent(), { pinia });
+      wrapper = shallowMount(createComponent(), { global: { plugins: [pinia] } });
 
       // Legacy strategy: contentTop = 0, first resolvable (a) at y=100
       // visibleOffset = 100, isActive = false → returns a

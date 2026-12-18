@@ -31,13 +31,33 @@ RSpec.describe 'shared/groups_projects/_self_or_ancestor_archived_notice.html.ha
       context 'when self or ancestors archived' do
         let_it_be(:banner_message) { 'sample message' }
         let_it_be(:banner_message_mobile) { 'sample mobile message' }
+        let(:action) { nil }
 
         before do
           allow(context).to receive(:self_or_ancestors_archived?).and_return(true)
           allow(view).to receive_messages(
             archived_banner_message: banner_message,
-            archived_banner_message_mobile: banner_message_mobile
+            archived_banner_message_mobile: banner_message_mobile,
+            archived_banner_action: action
           )
+        end
+
+        it 'renders no action for people who cannot unarchive' do
+          render 'shared/groups_projects/self_or_ancestor_archived_notice', context: context
+
+          expect(rendered).to have_no_css('.gl-alert-actions')
+        end
+
+        context 'when the user can unarchive' do
+          let(:action) { { text: 'Unarchive group', path: '/groups/acme/-/edit#unarchive-settings' } }
+
+          it 'renders the action as the alert button' do
+            render 'shared/groups_projects/self_or_ancestor_archived_notice', context: context
+
+            expect(rendered).to have_css('.gl-alert-actions a.gl-alert-action.btn-default',
+              text: 'Unarchive group')
+            expect(rendered).to have_link('Unarchive group', href: '/groups/acme/-/edit#unarchive-settings')
+          end
         end
 
         it 'renders alert with desktop banner message hidden on mobile' do

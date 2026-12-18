@@ -1,11 +1,12 @@
 <script>
-import { GlAvatar, GlLoadingIcon, GlIcon, GlBadge } from '@gitlab/ui';
+import { GlAvatar, GlLoadingIcon, GlIcon, GlBadge, GlTruncate } from '@gitlab/ui';
 import { escape } from 'lodash-es';
 import { getAdaptiveStatusColor } from '~/lib/utils/color_utils';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import { isUserBusy } from '~/set_status_modal/utils';
 import { REFERENCE_TYPES } from '~/content_editor/constants/reference_types';
 import { NOTEABLE_ROLE_LABELS } from '~/vue_shared/constants';
+import { splitAtFoldedMatch } from '~/labels/utils';
 import { s__ } from '~/locale';
 
 export default {
@@ -15,6 +16,7 @@ export default {
     GlLoadingIcon,
     GlIcon,
     GlBadge,
+    GlTruncate,
   },
 
   directives: {
@@ -145,8 +147,8 @@ export default {
       return this.nodeType === REFERENCE_TYPES.EMOJI;
     },
 
-    isDuoCodeReviewDepth() {
-      return this.nodeProps.referenceType === REFERENCE_TYPES.DUO_CODE_REVIEW_DEPTH;
+    isDuoCodeReviewLevel() {
+      return this.nodeProps.referenceType === REFERENCE_TYPES.DUO_CODE_REVIEW_LEVEL;
     },
 
     shouldSelectFirstItem() {
@@ -189,7 +191,7 @@ export default {
 
     getText(item) {
       if (this.isEmoji) return item.emoji.e;
-      if (this.isDuoCodeReviewDepth) return `${this.char}${item.name}`;
+      if (this.isDuoCodeReviewLevel) return `${this.char}${item.name}`;
 
       switch (this.isReference && this.nodeProps.referenceType) {
         case REFERENCE_TYPES.USER:
@@ -336,8 +338,26 @@ export default {
       return [item.username, this.avatarSubLabel(item), badgeLabels].filter(Boolean).join('\n');
     },
 
+    groupParentPath(item) {
+      return item.username.slice(0, item.username.lastIndexOf('/') + 1);
+    },
+
+    groupLeafPath(item) {
+      return item.username.slice(item.username.lastIndexOf('/') + 1);
+    },
+
+    countLabel(item) {
+      return item.count && !item.mentionsDisabled ? `(${item.count})` : '';
+    },
+
+    // The group's path already shows its hierarchy, so the row only adds the member count.
+    memberSecondaryLabel(item) {
+      return item.type === 'Group' ? this.countLabel(item) : this.avatarSubLabel(item);
+    },
+
     avatarSubLabel(item) {
-      return item.count && !item.mentionsDisabled ? `${item.name} (${item.count})` : item.name;
+      const count = this.countLabel(item);
+      return count ? `${item.name} ${count}` : item.name;
     },
 
     highlight(text) {
@@ -347,6 +367,15 @@ export default {
             (match) => `<strong class="!gl-text-default">${match}</strong>`,
           )
         : escape(text);
+    },
+
+    // Labels match without Latin accents, so `eco` highlights `Éco` too.
+    highlightLabel(title) {
+      const parts = splitAtFoldedMatch(title, this.query);
+      if (!parts) return escape(title);
+
+      const [before, match, after] = parts.map((part) => escape(part));
+      return `${before}<strong class="!gl-text-default">${match}</strong>${after}`;
     },
 
     userBadges(item) {
@@ -413,9 +442,31 @@ export default {
                     <span
                       class="content-editor-suggestions-member-names gl-grid gl-min-w-0 gl-items-baseline gl-gap-2"
                     >
-                      <span class="gl-truncate gl-font-bold">{{ item.username }}</span>
-                      <span class="content-editor-suggestions-secondary-text gl-truncate"
-                        ><span class="gl-sr-only">, </span>{{ avatarSubLabel(item) }}</span
+                      <span
+                        v-if="item.type === 'Group' && groupParentPath(item)"
+                        class="gl-flex gl-min-w-0"
+                      >
+                        <gl-truncate
+                          :text="groupParentPath(item)"
+                          position="start"
+                          class="content-editor-suggestions-secondary-text gl-min-w-0"
+                        /><span
+                          class="gl-shrink-0 gl-font-bold"
+                          data-testid="member-primary-text"
+                          >{{ groupLeafPath(item) }}</span
+                        >
+                      </span>
+                      <span
+                        v-else
+                        class="gl-truncate gl-font-bold"
+                        data-testid="member-primary-text"
+                        >{{ item.username }}</span
+                      >
+                      <span
+                        v-if="memberSecondaryLabel(item)"
+                        class="content-editor-suggestions-secondary-text gl-truncate"
+                        data-testid="member-secondary-text"
+                        ><span class="gl-sr-only">, </span>{{ memberSecondaryLabel(item) }}</span
                       >
                     </span>
                     <template v-for="badge in userBadges(item)">
@@ -483,7 +534,7 @@ export default {
                   <gl-icon class="gl-mr-2" :name="item.iconName" :size="12" />
                   <span v-safe-html:[$options.safeHtmlConfig]="highlight(item.name)"></span>
                 </span>
-                <span v-if="isDuoCodeReviewDepth">
+                <span v-if="isDuoCodeReviewLevel">
                   <span class="gl-font-bold">{{ item.header }}</span>
                   <small class="gl-text-subtle">{{ item.description }}</small>
                 </span>
@@ -506,7 +557,7 @@ export default {
                     class="dropdown-label-box gl-top-0 gl-mr-3 gl-shrink-0"
                     :style="{ backgroundColor: item.color }"
                   ></span>
-                  <span v-safe-html:[$options.safeHtmlConfig]="highlight(item.title)"></span>
+                  <span v-safe-html:[$options.safeHtmlConfig]="highlightLabel(item.title)"></span>
                 </span>
                 <div v-if="isCommand">
                   <div class="gl-mb-1">

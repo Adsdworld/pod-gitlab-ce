@@ -6,6 +6,8 @@ module Types
       graphql_name 'SecurityScanFeature'
       description 'Security scan feature configuration.'
 
+      authorize_granular_token parent_authorizes: :read_security_setting
+
       field :available,
         GraphQL::Types::Boolean,
         null: false,

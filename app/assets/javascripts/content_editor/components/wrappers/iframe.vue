@@ -65,7 +65,7 @@ export default {
       }
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('mouseup', this.enableInteractiveMode);
   },
   methods: {

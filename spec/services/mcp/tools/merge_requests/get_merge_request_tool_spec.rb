@@ -26,11 +26,11 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestTool, :request_store, f
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('project')
+    it 'does not set an explicit operation name' do
+      expect(tool.operation_name).to be_nil
     end
 
     it 'exposes the built query as the GraphQL operation for version 0.1.0' do
@@ -179,23 +179,30 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestTool, :request_store, f
       end
     end
 
-    context 'when only notes_before is provided' do
-      let(:params) { super().merge(include: ['notes'], notes_before: 'cursor1') }
-
-      it 'defaults notesLast so the page ends at the cursor', :aggregate_failures do
-        variables = tool.build_variables
-
-        expect(variables[:notesBefore]).to eq('cursor1')
-        expect(variables[:notesLast]).to eq(Mcp::Tools::Concerns::CursorPagination::MAX_PAGE_SIZE)
-        expect(variables).not_to have_key(:notesFirst)
+    context 'with notes pagination combinations' do
+      where(:pagination_arguments, :expected_pagination) do
+        [
+          [{}, { notesFirst: 100 }],
+          [{ notes_first: 5, notes_last: 5 }, { notesFirst: 5 }],
+          [{ notes_first: 3, notes_last: 2, notes_after: 'after', notes_before: 'before' },
+            { notesFirst: 3, notesAfter: 'after' }],
+          [{ notes_after: 'after' }, { notesFirst: 100, notesAfter: 'after' }],
+          [{ notes_before: 'before' }, { notesLast: 100, notesBefore: 'before' }],
+          [{ notes_first: nil, notes_last: nil, notes_before: 'before' }, { notesLast: 100, notesBefore: 'before' }],
+          [{ notes_after: 'after', notes_before: 'before' }, { notesFirst: 100, notesAfter: 'after' }],
+          [{ notes_last: 2, notes_after: 'after' }, { notesLast: 2 }],
+          [{ notes_last: 2, notes_after: 'after', notes_before: 'before' }, { notesLast: 2, notesBefore: 'before' }],
+          [{ notes_first: 3, notes_before: 'before' }, { notesFirst: 3 }]
+        ]
       end
-    end
 
-    context 'when notes pagination mixes both directions' do
-      let(:params) { super().merge(include: ['notes'], notes_first: 5, notes_last: 5) }
+      with_them do
+        let(:params) { super().merge(include: ['notes']).merge(pagination_arguments) }
 
-      it 'raises an ArgumentError' do
-        expect { tool.build_variables }.to raise_error(ArgumentError, /not both directions/)
+        it 'passes only the resolved notes pagination to GraphQL' do
+          expect(tool.build_variables.slice(:notesFirst, :notesAfter, :notesLast, :notesBefore))
+            .to eq(expected_pagination)
+        end
       end
     end
 
@@ -267,6 +274,42 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestTool, :request_store, f
     end
   end
 
+  describe 'with lookups recorded by governance' do
+    let_it_be(:other_project) { create(:project, :public) }
+
+    let(:governed_lookups) { Mcp::Tools::Concerns::GovernedLookups::Store.new }
+    let(:tool) do
+      described_class.new(
+        current_user: user, params: params, access_token: nil, governed_lookups: governed_lookups
+      )
+    end
+
+    context 'with a url' do
+      let(:params) { { url: Gitlab::UrlBuilder.build(merge_request) } }
+
+      it 'queries the project governance resolved' do
+        governed_lookups.record(::Project, project.full_path, other_project)
+
+        expect(tool.build_variables[:fullPath]).to eq(other_project.full_path)
+      end
+
+      it 'refuses a project governance could not resolve, without asking GraphQL' do
+        governed_lookups.record(::Project, project.full_path, nil)
+
+        expect { tool.build_variables }
+          .to raise_error(Mcp::Tools::Concerns::ResourceFinder::ResourceNotFoundError)
+      end
+    end
+
+    context 'with a project_id' do
+      it 'queries the project governance resolved' do
+        governed_lookups.record(::Project, project.id.to_s, other_project)
+
+        expect(tool.build_variables[:fullPath]).to eq(other_project.full_path)
+      end
+    end
+  end
+
   describe 'integration' do
     it 'executes the query with the resolved variables' do
       allow(GitlabSchema).to receive(:execute).and_call_original
@@ -295,6 +338,53 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestTool, :request_store, f
       expect(result[:structuredContent]).not_to have_key('approved')
       expect(result[:structuredContent]).not_to have_key('approvedBy')
       expect(result[:structuredContent]).not_to have_key('conflictStatus')
+    end
+
+    context 'with reviewers and labels' do
+      let(:reviewer) { create(:user) }
+      let(:label) { create(:label, project: project, title: 'bug') }
+      let(:mr_with_metadata) do
+        create(:merge_request, source_project: project, target_project: project, source_branch: 'feature-meta',
+          reviewers: [reviewer], labels: [label])
+      end
+
+      let(:params) { { project_id: project.id.to_s, merge_request_iid: mr_with_metadata.iid } }
+
+      it 'returns them without any include', :aggregate_failures do
+        content = tool.execute[:structuredContent]
+
+        expect(content.dig('reviewers', 'nodes').map { |r| r['username'] }).to contain_exactly(reviewer.username)
+        expect(content.dig('labels', 'nodes').map { |l| l['title'] }).to contain_exactly('bug')
+      end
+    end
+
+    context 'with a merge schedule' do
+      let(:merge_after) { Time.utc(2026, 12, 10, 12, 0, 0) }
+      let(:mr_with_schedule) do
+        create(:merge_request, source_project: project, target_project: project, source_branch: 'feature-schedule')
+      end
+
+      let(:params) { { project_id: project.id.to_s, merge_request_iid: mr_with_schedule.iid } }
+
+      before do
+        create(:merge_request_merge_schedule, merge_request: mr_with_schedule, merge_after: merge_after)
+      end
+
+      it 'returns mergeAfter without any include' do
+        content = tool.execute[:structuredContent]
+
+        expect(content['mergeAfter']).to eq(merge_after.iso8601)
+      end
+    end
+
+    it 'returns base metadata fields without any include', :aggregate_failures do
+      content = tool.execute[:structuredContent]
+
+      expect(content['diffHeadSha']).to eq(merge_request.diff_head_sha)
+      expect(content['detailedMergeStatus']).to eq('MERGEABLE')
+      expect(content['mergeAfter']).to be_nil
+      expect(content['reviewers']['nodes']).to eq([])
+      expect(content['labels']['nodes']).to eq([])
     end
 
     context 'when approvals are requested' do
@@ -358,6 +448,44 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestTool, :request_store, f
       end
     end
 
+    context 'when a note has a suggestion' do
+      let_it_be(:suggestion_note) do
+        create(:diff_note_on_merge_request, noteable: merge_request, project: project, author: user)
+      end
+
+      let_it_be(:suggestion) { create(:suggestion, note: suggestion_note) }
+
+      let(:expected_suggestion) do
+        { 'id' => suggestion.id, 'toContent' => suggestion.to_content, 'applied' => false }
+      end
+
+      context 'when notes are requested' do
+        let(:params) { super().merge(include: ['notes']) }
+
+        it 'returns the suggestion id as an integer', :aggregate_failures do
+          result = tool.execute
+          nodes = result[:structuredContent].dig('notes', 'nodes')
+          note = nodes.find { |n| n['id'] == suggestion_note.to_global_id.to_s }
+
+          expect(result[:isError]).to be(false)
+          expect(note['suggestions']['nodes']).to contain_exactly(expected_suggestion)
+        end
+      end
+
+      context 'when discussions are requested' do
+        let(:params) { super().merge(include: ['discussions']) }
+
+        it 'returns the suggestion id as an integer', :aggregate_failures do
+          result = tool.execute
+          notes = result[:structuredContent].dig('discussions', 'nodes').flat_map { |d| d.dig('notes', 'nodes') }
+          note = notes.find { |n| n['id'] == suggestion_note.to_global_id.to_s }
+
+          expect(result[:isError]).to be(false)
+          expect(note['suggestions']['nodes']).to contain_exactly(expected_suggestion)
+        end
+      end
+    end
+
     context 'when the newest notes are requested with notes_last' do
       let(:params) { super().merge(include: ['notes'], notes_last: 2) }
 
@@ -380,6 +508,74 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestTool, :request_store, f
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent]['diffStatsSummary']).to have_key('fileCount')
         expect(result[:structuredContent]['diffStats']).to be_an(Array)
+        expect(result[:structuredContent]['diffsOverflow']).to be(false)
+        expect(result[:structuredContent]).not_to have_key('system_instruction')
+      end
+    end
+
+    context 'when the merge request diff exceeded the diff size limits' do
+      let_it_be(:overflowed_project) { create(:project, :public, :repository) }
+      let(:overflowed_merge_request) do
+        create(:merge_request, source_project: overflowed_project, target_project: overflowed_project)
+      end
+
+      let(:params) do
+        {
+          project_id: overflowed_project.id.to_s,
+          merge_request_iid: overflowed_merge_request.iid,
+          include: ['diffs'],
+          detail: 'full_patch'
+        }
+      end
+
+      before do
+        stub_application_setting(diff_max_lines: 150, diff_max_files: 1000)
+      end
+
+      it 'returns diffsOverflow and a system instruction', :aggregate_failures do
+        result = tool.execute
+        content = result[:structuredContent]
+
+        expect(result[:isError]).to be(false)
+        expect(overflowed_merge_request.merge_request_diff).to be_overflow
+        expect(content['diffsOverflow']).to be(true)
+        expect(content.dig('diffs', 'nodes').size).to be < content['diffStats'].size
+        expect(content['system_instruction']).to eq(described_class::DIFF_OVERFLOW_INSTRUCTION)
+        expect(Gitlab::Json::SafeParser.parse(result[:content].first[:text])).to eq(content)
+      end
+
+      context 'when diffs are paginated' do
+        let(:params) { super().merge(diffs_first: 1) }
+
+        it 'returns a stored patch page and instructions to read the remaining files', :aggregate_failures do
+          result = tool.execute
+          content = result[:structuredContent]
+
+          expect(result[:isError]).to be(false)
+          expect(overflowed_merge_request.merge_request_diff).to be_overflow
+          expect(content['diffsOverflow']).to be(true)
+          expect(content.dig('diffs', 'nodes').size).to eq(1)
+          expect(content.dig('diffs', 'pageInfo', 'hasNextPage')).to be(true)
+          expect(content.dig('diffs', 'pageInfo', 'endCursor')).to be_present
+          expect(content['system_instruction']).to include(
+            'diffs_after', 'hasNextPage', 'a deleted file does not exist there'
+          )
+        end
+      end
+
+      context 'when detail is stats' do
+        let(:params) { super().merge(detail: 'stats') }
+
+        it 'returns the stored overflow signal and instruction without patch text', :aggregate_failures do
+          result = tool.execute
+          content = result[:structuredContent]
+
+          expect(result[:isError]).to be(false)
+          expect(content['diffsOverflow']).to be(true)
+          expect(content['diffStats']).to be_present
+          expect(content).not_to have_key('diffs')
+          expect(content['system_instruction']).to eq(described_class::DIFF_OVERFLOW_INSTRUCTION)
+        end
       end
     end
 
@@ -396,6 +592,23 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestTool, :request_store, f
         expect(nodes.first).to have_key('diff')
         expect(nodes.map { |node| node['diff'] }.join).to include('@@')
         expect(result[:structuredContent].dig('diffs', 'pageInfo')).to have_key('hasNextPage')
+      end
+
+      it 'reports no overflow without a system instruction', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]['diffsOverflow']).to be(false)
+        expect(result[:structuredContent]).not_to have_key('system_instruction')
+      end
+    end
+
+    context 'when diffs are not requested' do
+      it 'omits the system instruction without diffs', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]).not_to have_key('system_instruction')
       end
     end
 

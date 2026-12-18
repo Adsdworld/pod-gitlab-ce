@@ -18,7 +18,7 @@ module ErrorTracking
       end
 
       def map_to_projects(projects)
-        projects.map { map_to_project(_1) }
+        projects.map { |project| map_to_project(project) }
       end
 
       def map_to_project(project)

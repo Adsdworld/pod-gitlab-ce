@@ -4,6 +4,8 @@ module Users
   class NamespaceVisitsController < ApplicationController
     feature_category :navigation
 
+    before_action -> { check_rate_limit!(:track_namespace_visits, scope: { user: current_user }) }, only: :create
+
     def create
       return head :bad_request unless safe_params[:type].present? && safe_params[:id].present?
 

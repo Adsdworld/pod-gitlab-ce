@@ -158,8 +158,8 @@ RSpec.describe Banzai::Filter::FootnoteFilter do
       doc = filter(footnote)
       refs = doc.css('sup > a')
 
-      expect(refs.map { |node| node[:href] }).to eq(['#fn-1-42', '#fn-1-42', '#fn-missing', nil])
-      expect(refs.map { |node| node[:id] }).to eq(%w[fnref-1-42 fnref-1-2-42 fnref-missing fnref-no-href])
+      expect(refs.pluck(:href)).to eq(['#fn-1-42', '#fn-1-42', '#fn-missing', nil])
+      expect(refs.pluck(:id)).to eq(%w[fnref-1-42 fnref-1-2-42 fnref-missing fnref-no-href])
       expect(doc.at_css('section li a')[:href]).to eq('#fnref-1-42')
     end
   end

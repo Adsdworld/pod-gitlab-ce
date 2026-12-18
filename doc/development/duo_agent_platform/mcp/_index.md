@@ -256,7 +256,7 @@ gaining cursor stability, and misleads the caller about the guarantees the endpo
   facet.
 
 **Output IDs (GraphQL-backed tools):** unwrap GIDs to numeric integers in `process_result` for
-resources that tools address by their global numeric ID — groups, projects, and pipelines — so
+resources that tools address by their global numeric ID (groups, projects, and pipelines), so
 the output chains directly back into inputs such as `project_id` or `group_id`
 (`GlobalID.parse(node['id']).model_id.to_i`; see `get_project_tool`, `list_groups_tool`, and
 `list_projects_tool`). Do not unwrap IDs of iid-addressed resources (work items, merge
@@ -287,13 +287,22 @@ route_setting :mcp, tool_name: :get_issue, params: [:id, :issue_iid],
 
 - Adds a `get_issue` tool to the list of tools and enables its execution
 - The tool and parameters description is taken from the OpenAPI route definition
-- The accepted parameters are filtered by the `params` argument. For example, only `id` and `issue_iid` are advertised and accepted
-- When the tool is called, the route code is executed directly with the passed parameters
+- The accepted parameters are filtered by the `params` argument. For example, only `id` and `issue_iid` are advertised and accepted.
+  A call with any other argument fails with a validation error.
+- When the tool is called, the route code is executed directly with the passed parameters.
+  The route does not receive the body of the MCP request. From the query string, the route receives
+  only the token and `sudo` parameters it needs to authenticate.
 - The route runs inside the MCP request, so it does not write its own `api_json.log` line.
   The MCP request is logged once, as a `POST` to `/api/:version/mcp`.
   The tool's `mcp.log` line records its `status` (the HTTP status the route returned),
   duration, and database counters.
 - The optional `resource_name` field provides a resource-specific 404 error message (for example, `"404 Issue Not Found"` instead of a generic `"404 Not Found"`). Use a lowercase string such as `"issue"` or `"merge request"`. The first letter is capitalized in the rendered message.
+- Use the optional `response_fields` array to select fields from MCP responses with a 2xx status and
+  a JSON object or array. Use paths such as `id` and `deployable.pipeline.id`. A path through an
+  array selects fields from each item. Items with no matching fields produce empty objects,
+  which preserve their positions in the array. A path keeps any explicit `null` it reaches
+  and skips missing fields. MCP text content reflects the selected data. If a 2xx response
+  cannot be parsed as a JSON object or array, the tool returns an error without the response body.
 - Declare the required annotations in the `annotations` hash. See [Declaring annotations](#declaring-annotations).
 
 This [merge request](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/203055) provides more examples.
@@ -351,7 +360,7 @@ module Mcp
       include Gitlab::Utils::StrongMemoize
       extend ::Gitlab::Utils::Override
 
-      register_version '0.1.0', {
+      register_version VERSIONS[:v0_1_0], {
         description: 'My example aggregated tool',
         annotations: { title: 'Example title', readOnlyHint: true, idempotentHint: true, openWorldHint: false },
         input_schema: {
@@ -437,6 +446,25 @@ you do not install anything:
 The guidelines are the source of truth.
 If the skill and the guidelines disagree, follow the guidelines and update the skill.
 
+To limit how often each user can call a GraphQL-based tool, declare a key from the
+rate-limit registry (`SupportedRateLimits`) on the service class:
+
+```ruby
+rate_limit :mcp_security_read
+```
+
+`GraphqlService` checks the limit on every call before it builds the GraphQL tool. When the user
+is over the limit, the tool returns a `rate_limited` error result and the GraphQL query does not run.
+
+To gate the limit, for example behind a feature flag, override the private `rate_limit_enabled?`
+method in the service class. It returns `true` by default. When it returns `false`, the limit is
+not checked.
+
+Security tools get their limit from the `Mcp::Tools::Security::RateLimited` concern. The concern
+overrides `rate_limit_enabled?` so the limit applies only when the `mcp_security_rate_limits`
+feature flag is enabled for the user. The flag does not apply to other tools that declare
+`rate_limit`.
+
 #### Declare the namespace that governs the tool
 
 Administrators can set tool rules (Allow, Ask, Deny) on a project or group. To apply a rule
@@ -448,7 +476,46 @@ tool rule ever applies to its calls.
 
 The contract lives in `Mcp::Tools::Concerns::GovernanceContainerResolver`, which every tool
 includes. It exposes a class-level `container_arguments` macro and the `governed_containers`
-method that reads it.
+method that governance calls.
+
+**GraphQL and custom tools look up their own containers.** Governance must find the same
+project or group the tool acts on, so these tools return it from the lookup their execute path
+uses:
+
+- A GraphQL service builds its `GraphqlTool` and calls the tool's `governed_containers`. The tool
+  returns the projects or groups it acts on, from the same lookups `build_variables` uses.
+  `GraphqlTool#governed_containers` raises `NotImplementedError` by default, so every GraphQL
+  tool must implement it.
+- A custom or aggregated service overrides `governed_containers(arguments)` and wraps its own
+  project lookup in `tool_governed_containers`.
+
+```ruby
+class GetMergeRequestTool < Mcp::Tools::Base::GraphqlTool
+  def governed_containers
+    [resolve_target.first]
+  end
+end
+
+class GetJobService < Base::CustomService
+  def governed_containers(arguments)
+    tool_governed_containers(arguments) do |args|
+      @arguments = args || {}
+      [project]
+    end
+  end
+end
+```
+
+`tool_governed_containers` yields the arguments with omitted values removed, the same way
+`execute` removes them, so a call can't avoid a rule by sending `url: ""` or `project_id: 0`.
+It refuses a call that names too many containers, and it adds the containers from the `record:`
+lookups. When the lookup raises, for example because the project doesn't exist or the user
+can't read it, the call is governed by no container and the tool returns its own error.
+
+On these tools, `container_arguments` still declares the `record:` lookups and the arguments
+that name a project or group. Telemetry reads that declaration, because it runs before
+credentials are set, and the guardrail spec checks it. Route-backed tools are governed by the
+declaration alone.
 
 **The default.** Every tool inherits:
 
@@ -509,6 +576,8 @@ identifier the project lookup doesn't claim is offered to the group lookup.
 needs no declaration. `ApiTool` reads `boundary_type` from the route's `route_setting :authorization`
 and maps `:project` and `:group` onto the route's `:id` parameter. When the route sets no
 boundary type, `ApiTool` falls back to the default declaration.
+The `spec/services/mcp/tools/granular_boundary_governance_spec.rb` spec checks that the token boundary
+parameter is a governed container argument for every route-backed tool that is not behind an aggregator.
 
 When a route takes another argument that names a container, declare it on the route with
 `container_arguments:`. `ApiTool` merges it with the boundary-derived kind. `fork_repository`
@@ -521,8 +590,10 @@ route_setting :mcp, tool_name: :fork_repository, toolset: :repository,
     idempotentHint: false, openWorldHint: false },
   container_arguments: {
     record: {
-      namespace_id: ->(id) { ::Namespace.without_project_namespaces.find_by_id(id) },
-      namespace_path: ->(path) { ::Namespace.without_project_namespaces.find_by_full_path(path) }
+      namespace_id: ->(id) { governed_record(::Namespace, id) { ::Namespace.without_project_namespaces.find_by_id(id) } },
+      namespace_path: ->(path) do
+        governed_record(::Namespace, path) { ::Namespace.without_project_namespaces.find_by_full_path(path) }
+      end
     }
   }
 ```
@@ -598,6 +669,25 @@ If this spec fails on your tool, declare the argument that actually carries the 
 group, add the argument to the tool's entry in the list if it never names one, or mark the
 tool `ungovernable!` if nothing on it names a container.
 
+#### Reuse the lookups governance recorded
+
+Governance records the projects and groups it resolves in a per-call store,
+`Mcp::Tools::Concerns::GovernedLookups::Store`, under both their ID and their full path. It
+also records a `record:` lookup that is wrapped in `governed_record`. The tool reads the store
+when it runs, so it doesn't look up the same container again.
+
+- `find_project` and `find_group` in `ResourceFinder` already read the store.
+- Wrap each `record:` lookup in `governed_record(model, id) { ... }`, and read the record the
+  same way when the tool runs.
+- `GraphqlService#build_graphql_tool` passes the store to the tool it builds. When a service
+  builds a tool itself, pass `**recorded_lookups` to `new`.
+- Route-backed tools need no change. `API::Helpers#find_project`, `#find_group`,
+  `#find_namespace`, and `#find_namespace_by_path` read the store from `request.env`.
+
+When no container in the call is governed, governance clears the store and the tool looks
+everything up again. While the `mcp_reuse_governed_lookups` feature flag is off, governance
+also clears the store after it checks the tool rules.
+
 ### Implement a custom tool
 
 For tools with distinct functionality that should remain separate from API exposure, you can define a standalone class (see [this example](https://gitlab.com/gitlab-org/gitlab/-/blob/5d394a38c3dc20a247473d5334d71dab15d26a4b/app/services/mcp/tools/manager.rb#L7) for reference).
@@ -643,6 +733,7 @@ The check fails with an access denied error when the service has no access token
 In service specs, set one with `service.set_cred(current_user: user, access_token: token)`.
 
 Cover the check with the `an MCP custom tool authorizing granular tokens` shared example.
+The shared example also checks that tool rules resolve the token's boundary.
 It requires `service`, `tool_params`, `current_user`, and `boundary_resource`:
 
 ```ruby
@@ -706,13 +797,17 @@ For more information, see [Fine-grained token checks](graphql_integration.md#fin
 ### Modifying an existing tool
 
 Every aggregated API, custom, and GraphQL tool registers its version with `register_version`.
+Pass a version string from `VERSIONS`, such as `VERSIONS[:v0_1_0]`.
+`Mcp::Tools::Concerns::Versionable` defines `VERSIONS`.
 API tools default to version `0.1.0`.
+When a version has no `perform_v<X>_<Y>_<Z>` method, `Versionable` dispatches to the latest registered version's method.
+If that implementation is also absent, dispatch raises `NoMethodError`.
 
 ```ruby
 module Mcp
   module Tools
     class GetServerVersionService < Base::CustomService
-      register_version '0.1.0', {
+      register_version VERSIONS[:v0_1_0], {
         description: 'Get the current version of MCP server.',
         annotations: { title: 'Get MCP server version', readOnlyHint: true, idempotentHint: true,
           openWorldHint: false },
@@ -727,11 +822,6 @@ module Mcp
         data = { version: Gitlab::VERSION, revision: Gitlab.revision }
         formatted_content = [{ type: 'text', text: data[:version] }]
         ::Mcp::Tools::Base::Response.success(formatted_content, data)
-      end
-
-      override :perform_default
-      def perform_default(arguments = {})
-        perform_v0_1_0(arguments)
       end
     end
   end
@@ -910,6 +1000,9 @@ Only these four values are recorded; `Response::Reason::ALL` is the allow-list, 
 anything else falls back to `ERROR`. The reason is stripped from the response before it reaches
 the agent, so adding one never changes what the agent sees.
 
+A `rate_limited` error result from `Response.rate_limited_error` has the reason `ERROR`, but
+`tool_status` records it as `rate_limited`.
+
 Tools that resolve a project or group through `ResourceFinder#find_project!` or
 `#find_group!` get this for free: those raise `ResourceNotFoundError` when the resource
 does not exist and `ResourceForbiddenError` when it exists but the user cannot see it,
@@ -1029,6 +1122,25 @@ For example, GitLab Duo Agent Platform sessions declare `mcp-client` but send th
 All values are reported by the client. Only the name and version are kept. Control characters
 are removed, and each value is truncated to 64 characters.
 
+A client with an `ai_workflows` token can skip `initialize` and send its parameters in the
+`X-Gitlab-Mcp-Deferred-Initialize` header of the next request.
+The parameters are JSON, encoded as standard base64 with padding.
+The server then records the `initialize_mcp_connection` event from the header and writes the
+`initialize` line with `initialize_deferred` set to `true`.
+If the server can't use the header, it still answers the request and writes a
+`deferred_initialize_ignored` line with a `reason` to `mcp.log`.
+
+### Read-only requests
+
+For `tools/list` and `tools/call`, `X-Gitlab-Mcp-Server-Read-Only` accepts only `true` or `false`,
+without regard to case or surrounding whitespace. An omitted header preserves the default behavior.
+Any other explicit value, including an empty value, returns the MCP invalid parameters response
+(HTTP `400`, JSON-RPC code `-32602`) before invoking the handler.
+
+When the header is `true`, the server lists and calls only tools that declare `readOnlyHint: true`
+and don't declare `destructiveHint: true`. A tool that declares both is refused, because
+`destructiveHint: true` takes precedence, as it does in tool governance.
+
 ### Measure toolset adoption
 
 The `list_mcp_tools` event and the `tools_list` line in `mcp.log` record the toolset selection of each
@@ -1038,6 +1150,7 @@ The `list_mcp_tools` event and the `tools_list` line in `mcp.log` record the too
 | --- | --- |
 | `toolset_source` | `default` when the `X-Gitlab-Enabled-Mcp-Server-Toolsets` header is absent or blank, `all` when it includes `all`, and `explicit` otherwise. |
 | `requested_toolsets` | The requested toolset names, sorted, de-duplicated, and comma-separated. Set only when `toolset_source` is `explicit`. |
+| `read_only` | `'true'` when the read-only header restricts listing and calls, otherwise `'false'`. |
 | `tools_header_present` | `'true'` when the `X-Gitlab-Enabled-Mcp-Server-Tools` header names any tools, and `'false'` otherwise. The tool names are not recorded. |
 
 A request with an unknown toolset name fails with `400 Bad Request` and is not recorded,
@@ -1150,7 +1263,7 @@ declaration fails CI rather than surfacing as a governance gap.
 For custom, GraphQL, and aggregated tools, add `annotations` to the `register_version` metadata:
 
 ```ruby
-register_version '0.1.0', {
+register_version VERSIONS[:v0_1_0], {
   annotations: { title: 'Example tool', readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   description: 'Example description',
   # ...
@@ -1179,10 +1292,10 @@ classifies it as Read, Write, or Destroy. The classification also sets the tool'
 
 | Declared annotations    | Classification | Default rule |
 |-------------------------|----------------|--------------|
-| `destructiveHint: true` | Destroy        | Always ask   |
-| `readOnlyHint: true`    | Read           | Always allow |
-| `readOnlyHint: false`   | Write          | Always ask   |
-| None                    | Destroy        | Always ask   |
+| `destructiveHint: true` | Destroy        | Ask          |
+| `readOnlyHint: true`    | Read           | Allow        |
+| `readOnlyHint: false`   | Write          | Ask          |
+| None                    | Destroy        | Ask          |
 
 `destructiveHint: true` takes precedence over `readOnlyHint`, so a tool that declares both is
 classified as Destroy.
@@ -1200,7 +1313,8 @@ Governance applies to every tool the server can call, so an
 [unlisted tool](#hiding-a-tool-from-discovery) stays governed.
 The only exceptions are tools named in `Ai::ToolRules::Registry::UNGOVERNED_TOOLS`, which holds
 only GitLab Duo Agent Platform tools today. An MCP tool added there gets no row on the
-**Tool management** tab, so an administrator can't set any rule on it, including **Always Deny**.
+{{< ui text="AiGovernance|Tool management" >}} tab, so an administrator can't set any rule on it,
+including {{< ui text="AiToolRuleMode|Deny" >}}.
 
 ### Declaring a toolset
 
@@ -1214,7 +1328,7 @@ For custom, GraphQL, and aggregated tools, add `toolset: :symbol` to the `regist
 metadata:
 
 ```ruby
-register_version '0.1.0', {
+register_version VERSIONS[:v0_1_0], {
   toolset: :work_items,
   description: 'Example description',
   annotations: { title: 'Example tool', readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -1237,6 +1351,38 @@ because toolsets are a closed enum. Unknown tool names in `X-Gitlab-Enabled-Mcp-
 logged as a warning and ignored because tool names are an open, evolving set that varies across
 GitLab editions and versions.
 
+### Declaring a human-readable description
+
+Every listed tool must declare a human-readable description, which the AI Catalog tool picker
+shows as a tooltip.
+The human-readable description is separate from `description`, which `tools/list` sends to the LLM.
+Keep the human-readable description to one short sentence of at most 160 characters, the limit set by
+`Ai::Catalog::ToolDescription::MAX_LENGTH`.
+Unlisted tools don't need one.
+
+For custom, GraphQL, and aggregated tools, add `human_description:` to the `register_version`
+metadata:
+
+```ruby
+register_version VERSIONS[:v0_1_0], {
+  toolset: :work_items,
+  human_description: 'Get a work item from a GitLab group or project.',
+  description: 'Get a single work item with its type, dates, assignees, labels, milestone, ' \
+    'and parent. Optionally include its notes or discussions. Identify the work item by url, ' \
+    'or by work_item_iid plus group_id or project_id.',
+  # ...
+}
+```
+
+For REST API tools, the summary in the route's `desc` block is both the human-readable description
+and the `description` that `tools/list` sends to the LLM:
+
+```ruby
+desc 'List all repository branches' do
+  # ...
+end
+```
+
 ### Splitting an action out of an aggregated tool
 
 An aggregated tool that folds several operations behind a parameter (for example, an `action` or
@@ -1245,7 +1391,8 @@ boolean flag) can grow a dedicated `list_` tool for its collection-reading actio
 shape changes (the caller no longer passes the selector parameter), so a tool alias cannot preserve
 behavior. Callers using the old action must migrate to the new tool explicitly.
 
-Document the change with a `[Removed]` entry in the old tool's `{{</* history */>}}` block in
-[MCP server tools](../../../user/model_context_protocol/mcp_server_tools.md), noting which action
-moved and to which tool, alongside the usual `[Introduced]` entry for the new tool. See the
-`list_pipelines` and `manage_pipeline` entries in that page for an example.
+Document the change with a `[Removed]` entry in the old tool's `{{</* history */>}}` block on its
+toolset page, listed in [MCP server tools](../../../user/model_context_protocol/mcp_server_tools.md).
+Note which action moved and to which tool, alongside the usual `[Introduced]` entry for the new tool.
+For an example, see the `list_pipelines` and `manage_pipeline` entries in
+[MCP server CI/CD tools](../../../user/model_context_protocol/mcp_server_tools_ci.md).

@@ -50,6 +50,53 @@ RSpec.describe ::Authz::OauthConsentGrant, feature_category: :permissions do
     end
   end
 
+  describe 'application scopes' do
+    let_it_be(:application) { create(:oauth_application) }
+    let_it_be(:grant) { create(:oauth_consent_grant, application: application) }
+    let_it_be(:later_grant) { create(:oauth_consent_grant, application: application) }
+    let_it_be(:revoked_grant) { create(:oauth_consent_grant, :revoked, application: application) }
+    let_it_be(:duo_session_grant) { create(:oauth_consent_grant, application: application, source: :duo_session) }
+    let_it_be(:other_application_grant) { create(:oauth_consent_grant) }
+
+    describe '.for_application' do
+      it 'returns the grants of the application regardless of status and source' do
+        expect(described_class.for_application(application.id))
+          .to contain_exactly(grant, later_grant, revoked_grant, duo_session_grant)
+      end
+    end
+
+    describe '.active' do
+      it 'returns the authorized grants that are not per-session' do
+        expect(described_class.active).to contain_exactly(grant, later_grant, other_application_grant)
+      end
+    end
+
+    describe '.id_greater_than' do
+      it 'returns the grants after the given ID' do
+        expect(described_class.for_application(application.id).id_greater_than(grant.id))
+          .to contain_exactly(later_grant, revoked_grant, duo_session_grant)
+      end
+    end
+  end
+
+  describe '.lock_for_update' do
+    it 'locks the selected rows' do
+      expect(described_class.lock_for_update.to_sql).to end_with('FOR UPDATE')
+    end
+  end
+
+  describe '.preload_granular_scopes' do
+    let_it_be(:grant) do
+      create(:oauth_consent_grant, boundary: Authz::Boundary.for(:instance), permissions: :create_member_role)
+    end
+
+    it 'preloads the copied scopes' do
+      preloaded = described_class.preload_granular_scopes.find(grant.id)
+
+      expect(preloaded.association(:granular_scopes)).to be_loaded
+    end
+  end
+
   describe '.active_for_user_and_application' do
     let_it_be(:user) { create(:user) }
     let_it_be(:application) { create(:oauth_application) }

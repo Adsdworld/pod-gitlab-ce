@@ -13,28 +13,41 @@ describe('getWatchManager', () => {
     resetWatchManager();
   });
 
-  it('creates new WebSocketWatchManager instance when configuration is provided', () => {
+  describe('when configuration is provided', () => {
     const mockConfig = { url: 'wss://example.com' };
+    let watchManager;
 
-    const watchManager = getWatchManager(mockConfig);
+    beforeEach(() => {
+      watchManager = getWatchManager(mockConfig);
+    });
 
-    expect(WebSocketWatchManager).toHaveBeenCalledWith(mockConfig);
-    expect(watchManager).toBeDefined();
+    it('creates new WebSocketWatchManager instance', () => {
+      expect(WebSocketWatchManager).toHaveBeenCalledWith(mockConfig);
+      expect(watchManager).toBeDefined();
+    });
   });
 
-  it('returns existing instance when called multiple times', () => {
+  describe('when called multiple times', () => {
     const mockConfig = { url: 'wss://example.com' };
+    let firstInstance;
+    let secondInstance;
 
-    const firstInstance = getWatchManager(mockConfig);
-    const secondInstance = getWatchManager();
+    beforeEach(() => {
+      firstInstance = getWatchManager(mockConfig);
+      secondInstance = getWatchManager();
+    });
 
-    expect(WebSocketWatchManager).toHaveBeenCalledTimes(1);
-    expect(firstInstance).toBe(secondInstance);
+    it('returns existing instance', () => {
+      expect(WebSocketWatchManager).toHaveBeenCalledTimes(1);
+      expect(firstInstance).toBe(secondInstance);
+    });
   });
 
-  it('throws error when called without configuration and no existing instance', () => {
-    expect(() => {
-      getWatchManager();
-    }).toThrow('WebSocketWatchManager not initialized. Provide configuration first.');
+  describe('when called without configuration and no existing instance', () => {
+    it('throws error', () => {
+      expect(() => {
+        getWatchManager();
+      }).toThrow('WebSocketWatchManager not initialized. Provide configuration first.');
+    });
   });
 });

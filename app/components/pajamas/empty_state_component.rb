@@ -2,6 +2,8 @@
 
 module Pajamas
   class EmptyStateComponent < Pajamas::Component
+    HEADER_LEVELS = (1..6).to_a.freeze
+
     # @param [Boolean] compact
     # @param [String] title
     # @param [String] svg_path
@@ -12,6 +14,7 @@ module Pajamas
     # @param [String] secondary_button_link
     # @param [Hash] secondary_button_options
     # @param [Hash] empty_state_options
+    # @param [Integer] header_level
     def initialize(
       compact: false,
       title: nil,
@@ -22,7 +25,8 @@ module Pajamas
       secondary_button_text: nil,
       secondary_button_link: nil,
       secondary_button_options: {},
-      empty_state_options: {}
+      empty_state_options: {},
+      header_level: 1
     )
       @compact = compact
       @title = title
@@ -34,6 +38,7 @@ module Pajamas
       @secondary_button_link = secondary_button_link
       @secondary_button_options = secondary_button_options
       @empty_state_options = empty_state_options
+      @header_level = filter_attribute(header_level, HEADER_LEVELS, default: 1)
     end
 
     renders_one :title

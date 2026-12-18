@@ -101,7 +101,7 @@ module Banzai
         unencoded_uri_str = Addressable::URI.unencode(node_src(node))
 
         if unencoded_uri_str == node.content && idn?(uri)
-          node.content = uri.normalize
+          node.content = normalized_uri(uri) || node.content
         end
       end
 
@@ -122,8 +122,16 @@ module Banzai
       def add_malicious_tooltip!(uri, node)
         if idn?(uri) || has_encoded_rtlo?(uri)
           node.add_class('has-tooltip')
-          node.set_attribute('title', uri.normalize)
+          node.set_attribute('title', normalized_uri(uri) || uri.to_s)
         end
+      end
+
+      # Parsing accepts an encoded colon in the host, but normalizing decodes it
+      # into a port separator and raises.
+      def normalized_uri(uri)
+        uri.normalize
+      rescue Addressable::URI::InvalidURIError
+        nil
       end
 
       def add_nofollow!(uri, node)

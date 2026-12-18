@@ -6,10 +6,11 @@ module Gitlab
       include Singleton
       include LogsJobs
 
-      def deferred_log(job)
+      def deferred_log(job, deferral = nil)
         payload = parse_job(job)
         payload['job_status'] = 'concurrency_limit'
         payload['message'] = "#{base_message(payload)}: concurrency_limit: paused"
+        payload.merge!(deferral_fields(deferral)) if deferral
 
         Sidekiq.logger.info payload
       end
@@ -77,6 +78,14 @@ module Gitlab
       end
 
       private
+
+      def deferral_fields(deferral)
+        {
+          'concurrency_limit_deferral_reason' => deferral.reason.to_s,
+          'concurrency_limit_deferral_limit' => deferral.limit,
+          'concurrency_limit_scope_limit' => deferral.scope_limit
+        }.compact
+      end
 
       def parse_serialized_job(serialized_job)
         Gitlab::Json.safe_parse(serialized_job) || {}

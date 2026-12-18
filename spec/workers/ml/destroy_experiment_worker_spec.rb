@@ -10,10 +10,19 @@ RSpec.describe Ml::DestroyExperimentWorker, :aggregate_failures, feature_categor
   let(:worker) { described_class.new }
 
   before do
-    stub_const("Ml::DeleteExperimentRunsService::BATCH_PAUSE", 0)
+    stub_const("Ml::DeleteRunsService::BATCH_PAUSE", 0)
   end
 
   it_behaves_like 'worker with data consistency', described_class, data_consistency: :sticky
+
+  it 'defers on the health of the run and package tables it writes' do
+    expect(described_class.database_health_check_attrs).to include(
+      gitlab_schema: :gitlab_main_org,
+      tables: %i[ml_candidates ml_candidate_latest_metrics ml_candidate_metrics ml_candidate_params
+        ml_candidate_metadata packages_package_files packages_packages],
+      delay_by: 1.minute
+    )
+  end
 
   describe '#perform_work' do
     subject(:perform_work) { worker.perform_work }
@@ -37,6 +46,7 @@ RSpec.describe Ml::DestroyExperimentWorker, :aggregate_failures, feature_categor
         'extra.ml_destroy_experiment_worker.experiment_id' => experiment.id,
         'extra.ml_destroy_experiment_worker.project_id' => project.id,
         'extra.ml_destroy_experiment_worker.deleted_rows' => 21,
+        'extra.ml_destroy_experiment_worker.marked_rows' => 0,
         'extra.ml_destroy_experiment_worker.completed' => true
       )
     end
@@ -84,6 +94,21 @@ RSpec.describe Ml::DestroyExperimentWorker, :aggregate_failures, feature_categor
         described_class.new.perform_work
 
         expect(Ml::Experiment.find_by(id: experiment.id)).to be_nil
+      end
+    end
+
+    context 'when the slice reaches the marking limit' do
+      before do
+        stub_const("Ml::DeleteExperimentRunsService::BATCH_SIZE", 1)
+        stub_const("#{described_class}::MAX_MARKED_ROWS", 2)
+        candidates.each { |candidate| candidate.update!(package: create(:generic_package, project: project)) }
+      end
+
+      it 'stops after the batch that reaches the limit and puts the experiment back in the queue', :freeze_time do
+        expect { perform_work }.to change { experiment.candidates.count }.from(3).to(1)
+
+        expect(experiment.reload.deleted_on).to eq(Time.current)
+        expect(worker.logging_extras).to include('extra.ml_destroy_experiment_worker.marked_rows' => 2)
       end
     end
 

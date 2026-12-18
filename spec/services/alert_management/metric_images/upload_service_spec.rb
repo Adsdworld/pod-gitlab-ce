@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe AlertManagement::MetricImages::UploadService, feature_category: :observability do
+RSpec.describe AlertManagement::MetricImages::UploadService, feature_category: :incident_management do
   subject(:service) { described_class.new(alert, current_user, params) }
 
   let_it_be_with_refind(:project) { create(:project) }
@@ -65,7 +65,8 @@ RSpec.describe AlertManagement::MetricImages::UploadService, feature_category: :
         end
 
         it_behaves_like 'no metric saved, an error given',
-          /File does not have a supported extension. Only png, jpg, jpeg, gif, bmp, tiff, ico, and webp are supported/
+          Regexp.new('File does not have a supported extension. Only png, jpg, jpeg, gif, bmp, ' \
+            'tiff, ico, webp, and avif are supported')
       end
 
       context 'user is guest' do

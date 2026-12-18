@@ -22,6 +22,10 @@ module Operations
         length: 1..255
       validates :user_xids, feature_flag_user_xids: true
 
+      IN_USE_BY_STRATEGY_MESSAGE =
+        'This user list is in use by one or more feature flag strategies and could not be ' \
+          'deleted. Remove the list from all strategies before deleting it.'
+
       before_destroy :ensure_no_associated_strategies
 
       scope :for_name_like, ->(query) do
@@ -36,10 +40,10 @@ module Operations
       private
 
       def ensure_no_associated_strategies
-        if strategies.present?
-          errors.add(:base, 'User list is associated with a strategy')
-          throw :abort # rubocop: disable Cop/BanCatchThrow
-        end
+        return unless strategies.present?
+
+        errors.add(:base, IN_USE_BY_STRATEGY_MESSAGE)
+        throw :abort # rubocop: disable Cop/BanCatchThrow
       end
     end
   end

@@ -6,7 +6,10 @@ FactoryBot.define do
     sequence(:package_name) { |n| "@#{project.root_namespace.path}/package-#{n}" }
     size { 401.bytes }
     status { :default }
-    metadata_version { Packages::Npm::MetadataCache::METADATA_VERSION_WITH_TIME }
+    metadata_version do
+      Packages::Npm::MetadataCache::METADATA_VERSION_WITH_TIME +
+        Packages::Npm::MetadataCache::DIST_INTEGRITY_VERSION_OFFSET
+    end
 
     transient do
       file_fixture { 'spec/fixtures/packages/npm/metadata.json' }

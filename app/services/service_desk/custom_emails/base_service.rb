@@ -8,7 +8,7 @@ module ServiceDesk
       private
 
       def legitimate_user?
-        can?(current_user, :admin_project, project)
+        Ability.allowed?(current_user, :admin_project, project)
       end
 
       def setting?

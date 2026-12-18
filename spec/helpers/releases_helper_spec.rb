@@ -157,7 +157,7 @@ RSpec.describe ReleasesHelper, feature_category: :release_orchestration do
 
             expect(deployment_data['triggerer']['name']).to eq(user.name)
             expect(deployment_data['triggerer']['avatar_url']).to eq(user.avatar_url)
-            expect(deployment_data['triggerer']['web_url']).to eq(user_url(user))
+            expect(deployment_data['triggerer']['web_path']).to eq(user_path(user))
 
             expect(deployment_data['status']).to eq(deployment.status)
             expect(deployment_data['created_at']).to be_present

@@ -58,9 +58,43 @@ RSpec.describe 'Updating an incident timeline event', feature_category: :inciden
 
   let(:mutation_response) { graphql_mutation_response(:timeline_event_update) }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :update_timeline_event do
+  it_behaves_like 'authorizing granular token permissions for GraphQL',
+    [:update_timeline_event, :read_timeline_event, :read_issue] do
     let(:boundary_object) { project }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'with update_timeline_event, read_timeline_event and read_issue' do
+      let(:permissions) { [:update_timeline_event, :read_timeline_event, :read_issue] }
+
+      it 'returns the updated timeline event', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response.dig('timelineEvent', 'note')).to eq(note)
+      end
+    end
+
+    context 'with only update_timeline_event' do
+      let(:permissions) { [:update_timeline_event] }
+
+      it 'updates the timeline event without returning it', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response['timelineEvent']).to be_nil
+        expect(timeline_event.reload.note).to eq(note)
+      end
+    end
   end
 
   it 'updates the timeline event', :aggregate_failures do

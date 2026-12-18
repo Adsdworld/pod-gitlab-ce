@@ -425,6 +425,22 @@ RSpec.describe Projects::UpdateRepositoryStorageService, feature_category: :sour
             expect(new_pool_repository.source_project).to eq(project)
           end
 
+          context 'when the filesystems are the same' do
+            before do
+              allow(Gitlab::GitalyClient).to receive(:filesystem_id).and_return(SecureRandom.uuid)
+            end
+
+            it 'fails the move and keeps the project in the source pool', :aggregate_failures do
+              expect { subject.execute }.to raise_error(ActiveRecord::RecordNotFound)
+              project.reload
+
+              expect(project.repository_storage).to eq(storage_source)
+              expect(project.pool_repository).to eq(pool_repository)
+              expect(pool_repository.reload).to be_ready
+              expect(repository_storage_move.reload).to be_failed
+            end
+          end
+
           context 'when the object pool exists in the new shard but is disconnected' do
             before do
               # Mock the object pool in the destination storage, because we can't create a PoolRepository
@@ -552,6 +568,34 @@ RSpec.describe Projects::UpdateRepositoryStorageService, feature_category: :sour
             end
           end
 
+          context 'when the object pool does not exist on the source shard' do
+            before do
+              allow(Gitlab::Git::ObjectPool).to receive(:new)
+                .with(storage_source, anything, anything, anything)
+                .and_return(object_pool_double_source)
+              allow(object_pool_double_source).to receive_messages(
+                exists?: false,
+                relative_path: "#{pool_repository.disk_path}.git"
+              )
+              allow(::Repositories::ReplicateService).to receive(:new).and_call_original
+              allow(ObjectPool::DestroyWorker).to receive(:perform_async)
+            end
+
+            it 'skips pool replication and removes the project from the stale pool', :aggregate_failures do
+              result = subject.execute
+              project.reload
+
+              expect(result).to be_success
+              expect(::Repositories::ReplicateService).not_to have_received(:new).with(object_pool_repository_double_source)
+              expect(PoolRepository.by_disk_path_and_shard_name(pool_repository.disk_path, storage_destination)).not_to exist
+              expect(project.repository_storage).to eq(storage_destination)
+              expect(project.pool_repository).to be_nil
+              expect(pool_repository.reload).to be_obsolete
+              expect(ObjectPool::DestroyWorker).to have_received(:perform_async).with(pool_repository.id)
+              expect(repository_storage_move.reload).to be_finished
+            end
+          end
+
           context 'when object pool checksum does not match' do
             let(:new_object_pool_checksum) { 'not_match' }
 
@@ -562,6 +606,7 @@ RSpec.describe Projects::UpdateRepositoryStorageService, feature_category: :sour
               allow(Gitlab::Git::ObjectPool).to receive(:new)
                 .with(storage_destination, anything, anything, anything)
                 .and_return(object_pool_double_destination)
+              allow(object_pool_double_source).to receive(:exists?).and_return(true)
               allow(object_pool_repository_double_destination).to receive(:replicate).with(object_pool_repository_double_source, partition_hint: "")
               allow(object_pool_repository_double_destination).to receive(:checksum).and_return(new_object_pool_checksum)
               allow(object_pool_repository_double_source).to receive(:checksum).and_return(old_object_pool_checksum)
@@ -659,12 +704,12 @@ RSpec.describe Projects::UpdateRepositoryStorageService, feature_category: :sour
     context 'with design repository' do
       include_examples 'moves repository to another storage', 'design' do
         let(:project) { create(:project, :small_repo) }
-        let(:repository) { project.design_repository }
+        let(:repository) { DesignManagement.repository_for(project) }
         let(:destination) { storage_destination }
         let(:repository_storage_move) { create(:project_repository_storage_move, :scheduled, container: project, destination_storage_name: destination) }
 
         before do
-          project.design_repository.create_if_not_exists
+          DesignManagement.repository_for(project).create_if_not_exists
         end
       end
     end

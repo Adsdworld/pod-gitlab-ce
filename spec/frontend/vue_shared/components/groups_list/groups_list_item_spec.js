@@ -227,13 +227,17 @@ describe('GroupsListItem', () => {
     );
   });
 
-  it('emits hover-visibility event when visibility icon tooltip is shown', () => {
-    createComponent();
+  describe('when visibility icon tooltip is shown', () => {
+    beforeEach(() => {
+      createComponent();
 
-    const icon = findAvatarLabeled().findComponent(GlIcon);
-    findTooltipByTarget(icon).vm.$emit('shown');
+      const icon = findAvatarLabeled().findComponent(GlIcon);
+      findTooltipByTarget(icon).vm.$emit('shown');
+    });
 
-    expect(wrapper.emitted('hover-visibility')).toEqual([[group.visibility]]);
+    it('emits hover-visibility event', () => {
+      expect(wrapper.emitted('hover-visibility')).toEqual([[group.visibility]]);
+    });
   });
 
   describe('when visibility is not provided', () => {
@@ -308,9 +312,7 @@ describe('GroupsListItem', () => {
 
       const trigger = findStorageSizeTooltipTrigger();
 
-      expect(getBinding(trigger.element, 'gl-tooltip')).toMatchObject({
-        modifiers: { viewport: true },
-      });
+      expect(getBinding(trigger.element, 'gl-tooltip')).toBeDefined();
       expect(trigger.attributes('title')).toBe(
         'Storage includes projects in this group only. Projects in subgroups aren’t included.',
       );

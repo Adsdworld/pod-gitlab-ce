@@ -17,18 +17,6 @@ import SimpleCopyButton from '~/vue_shared/components/simple_copy_button.vue';
 export default {
   i18n: {
     sendEmail: __('Send email'),
-    emailNewMergeRequest: __('Email a new merge request to this project'),
-    createNewMergeRequestByEmail: __('Create new merge request by email'),
-    failedToResetEmail: __('There was an error when resetting email token.'),
-    mergeRequestCreationInstruction: __(
-      'You can create a new merge request inside this project by sending an email to the following email address:',
-    ),
-    emailSubjectDescription: __(
-      'The subject is used as the title of the new merge request, and the message is the description. %{quickActionsLinkStart}Quick actions%{quickActionsLinkEnd} and styling with %{markdownLinkStart}Markdown%{markdownLinkEnd} are supported.',
-    ),
-    privateEmailWarning: __(
-      'This is a %{emailsHelpLinkStart}private email address%{emailsHelpLinkEnd} generated just for you. Anyone who has it can create merge requests as if they were you. If that happens, %{resetLinkStart}reset this token%{resetLinkEnd}.',
-    ),
   },
   name: 'MergeRequestByEmail',
   components: {
@@ -86,7 +74,7 @@ export default {
         } = await axios.put(this.resetPath);
         this.email = newAddress;
       } catch (error) {
-        this.$toast.show(this.$options.i18n.failedToResetEmail);
+        this.$toast.show(__('There was an error when resetting email token.'));
         Sentry.captureException(error);
       } finally {
         this.isResetting = false;
@@ -108,15 +96,19 @@ export default {
       data-testid="email-merge-request-link"
       data-event-tracking="click_email_merge_request_project_merge_requests_list_page"
     >
-      {{ $options.i18n.emailNewMergeRequest }}
+      {{ __('Email a new merge request to this project') }}
     </gl-button>
 
     <gl-modal ref="modal" :modal-id="$options.modalId">
       <template #modal-title>
-        {{ $options.i18n.createNewMergeRequestByEmail }}
+        {{ __('Create new merge request by email') }}
       </template>
       <p>
-        {{ $options.i18n.mergeRequestCreationInstruction }}
+        {{
+          __(
+            'You can create a new merge request inside this project by sending an email to the following email address:',
+          )
+        }}
       </p>
       <gl-form-input-group :value="email" readonly select-on-click class="gl-mb-4">
         <template #append>
@@ -131,7 +123,13 @@ export default {
         </template>
       </gl-form-input-group>
       <p>
-        <gl-sprintf :message="$options.i18n.emailSubjectDescription">
+        <gl-sprintf
+          :message="
+            __(
+              'The subject is used as the title of the new merge request, and the message is the description. %{quickActionsLinkStart}Quick actions%{quickActionsLinkEnd} and styling with %{markdownLinkStart}Markdown%{markdownLinkEnd} are supported.',
+            )
+          "
+        >
           <template #quickActionsLink="{ content }">
             <gl-link :href="quickActionsHelpPath" target="_blank">{{ content }}</gl-link>
           </template>
@@ -141,7 +139,13 @@ export default {
         </gl-sprintf>
       </p>
       <p>
-        <gl-sprintf :message="$options.i18n.privateEmailWarning">
+        <gl-sprintf
+          :message="
+            __(
+              'This is a %{emailsHelpLinkStart}private email address%{emailsHelpLinkEnd} generated just for you. Anyone who has it can create merge requests as if they were you. If that happens, %{resetLinkStart}reset this token%{resetLinkEnd}.',
+            )
+          "
+        >
           <template #emailsHelpLink="{ content }">
             <gl-link :href="emailsHelpPagePath" target="_blank">{{ content }}</gl-link>
           </template>

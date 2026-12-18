@@ -46,6 +46,6 @@ export default {
 
 <template>
   <div v-if="showEmojiList">
-    <slot :filtered-categories="filteredCategories"></slot>
+    <slot :filtered-categories="filteredCategories" />
   </div>
 </template>

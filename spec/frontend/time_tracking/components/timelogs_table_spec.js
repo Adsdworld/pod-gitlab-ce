@@ -2,6 +2,7 @@ import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { GlTable } from '@gitlab/ui';
 import { mountExtended, extendedWrapper } from 'helpers/vue_test_utils_helper';
+import { setLanguage } from 'helpers/locale_helper';
 import { localeDateFormat } from '~/lib/utils/datetime_utility';
 import TimelogsTable from '~/time_tracking/components/timelogs_table.vue';
 import TimelogSourceCell from '~/time_tracking/components/timelog_source_cell.vue';
@@ -194,6 +195,44 @@ describe('TimelogsTable component', () => {
         expect(findRowTimeSpent(0).text()).toBe('10m');
         expect(findRowTimeSpent(1).text()).toBe('1h');
         expect(findRowTimeSpent(2).text()).toBe('27h');
+      });
+
+      it('shows a negative time spent value with a minus sign', () => {
+        mountComponent({ entries: [{ ...timelogsMock[1], timeSpent: -3600 }] });
+
+        expect(findRowTimeSpent(0).text()).toBe('- 1h');
+      });
+
+      describe('when the language is not English', () => {
+        const unit = (value, name) =>
+          new Intl.NumberFormat('de', { style: 'unit', unit: name, unitDisplay: 'short' }).format(
+            value,
+          );
+
+        beforeEach(() => {
+          setLanguage('de');
+        });
+
+        afterEach(() => {
+          setLanguage(null);
+        });
+
+        it('shows the time spent value with localized units', () => {
+          mountComponent();
+
+          expect(findRowTimeSpent(2).text()).toBe(
+            new Intl.ListFormat('de', { type: 'unit', style: 'short' }).format([
+              unit(3, 'day'),
+              unit(3, 'hour'),
+            ]),
+          );
+        });
+
+        it('shows a negative time spent value with a minus sign and localized units', () => {
+          mountComponent({ entries: [{ ...timelogsMock[1], timeSpent: -3600 }] });
+
+          expect(findRowTimeSpent(0).text()).toBe(`- ${unit(1, 'hour')}`);
+        });
       });
     });
 

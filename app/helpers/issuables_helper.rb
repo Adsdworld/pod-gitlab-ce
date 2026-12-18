@@ -103,7 +103,7 @@ module IssuablesHelper
       endpoint: issuable_path(issuable),
       updateEndpoint: "#{issuable_path(issuable)}.json",
       canUpdate: can?(current_user, :"update_#{issuable.to_ability_name}", issuable),
-      canDestroy: can?(current_user, :"destroy_#{issuable.to_ability_name}", issuable),
+      canDestroy: can?(current_user, :"delete_#{issuable.to_ability_name}", issuable),
       isIncidentManagement: issuable.work_item_type&.incident_management? || false,
       isServiceDesk: issuable.work_item_type&.service_desk? || false,
       issuableRef: issuable.to_reference,
@@ -282,7 +282,9 @@ module IssuablesHelper
 
     {
       hasLinkedAlerts: issue.alert_management_alerts.any?,
-      canUpdateTimelineEvent: can?(current_user, :admin_incident_management_timeline_event, issue),
+      canCreateTimelineEvent: can?(current_user, :create_timeline_event, issue),
+      canUpdateTimelineEvent: can?(current_user, :update_timeline_event, issue),
+      canDeleteTimelineEvent: can?(current_user, :delete_timeline_event, issue),
       currentPath: url_for(safe_params),
       currentTab: safe_params[:incident_tab]
     }

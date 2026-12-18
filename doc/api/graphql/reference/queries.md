@@ -769,6 +769,31 @@ Find GitLab Duo Chat messages. This field is a [connection](objects.md#connectio
 | `roles` | [`[AiMessageRole!]`](enums.md#aimessagerole) | Array of roles to fetch. |
 | `threadId` | [`AiConversationThreadID`](scalars.md#aiconversationthreadid) | Global Id of the existing thread.If it is not specified, the last thread for the specified conversation_type will be retrieved. |
 
+## `aiModelBoundary`
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.8.
+
+{{< /history >}}
+
+Model boundary of a group, a project or the instance. Returns `null` and a resource-not-available error if the `model_boundary` feature flag is disabled for the top-level group, or for the instance when `instance` is `true`.
+
+**Returns:** [`AiModelBoundary`](objects.md#aimodelboundary)
+
+### `aiModelBoundary` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `fullPath` | [`ID`](scalars.md#id) | Full path of the group or project. Required unless `instance` is true. |
+| `instance` | [`Boolean`](scalars.md#boolean) | Whether to return the boundary of the instance. Not available on GitLab.com. |
+
 ## `aiModelSelectionNamespaceSettings`
 
 {{< details >}}
@@ -875,6 +900,32 @@ Instance level AI-related data. Admins only.
 
 **Returns:** [`AiInstanceUsageData`](objects.md#aiinstanceusagedata)
 
+## `artifactCentralRoleAssignments`
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.
+
+{{< /history >}}
+
+Direct Artifact Central role assignments on the given resources. Returns only roles assigned on a resource itself, not members who inherit access from a membership on an ancestor namespace, so it is not a complete list of everyone who can access the resource. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
+
+**Returns:** [`ArtifactCentralRoleAssignmentConnection`](objects.md#artifactcentralroleassignmentconnection)
+
+### `artifactCentralRoleAssignments` arguments {.no_toc}
+
+| Name | Type | Description | Default |
+| ---- | ---- | ----------- | ------- |
+| `assigneeIds` | [`[UserID!]`](scalars.md#userid) | Global IDs of users to read direct role assignments on repositories for, at most 20. Cannot be combined with `resourceIds`. The organization owner and admins of the Artifact Central namespace may use it. | `[]` |
+| `resourceIds` | [`[String!]`](scalars.md#string) | UUIDs of the Artifact Central resources to read role assignments for. Empty reads the whole organization, which only the organization owner may do. | `[]` |
+| `roles` | [`[ArtifactCentralRole!]`](enums.md#artifactcentralrole) | Only return assignments for these roles. | `[]` |
+
 ## `artifactRegistryRoleAssignments`
 
 {{< details >}}
@@ -889,17 +940,17 @@ Instance level AI-related data. Admins only.
 
 {{< /history >}}
 
-Direct Artifact Registry role assignments on the given resources. Returns only roles assigned on a resource itself, not members who inherit access from a membership on an ancestor namespace, so it is not a complete list of everyone who can access the resource. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
+Alias of `artifactCentralRoleAssignments` kept for one milestone during the Artifact Central rename. Returns only roles assigned on a resource itself, not members who inherit access from a membership on an ancestor namespace. Will be removed in 19.8. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
-**Returns:** [`ArtifactRegistryRoleAssignmentConnection`](objects.md#artifactregistryroleassignmentconnection)
+**Returns:** [`ArtifactCentralRoleAssignmentConnection`](objects.md#artifactcentralroleassignmentconnection)
 
 ### `artifactRegistryRoleAssignments` arguments {.no_toc}
 
 | Name | Type | Description | Default |
 | ---- | ---- | ----------- | ------- |
-| `assigneeIds` | [`[UserID!]`](scalars.md#userid) | Global IDs of users to read direct role assignments on repositories for, at most 20. Cannot be combined with `resourceIds`. The organization owner and admins of the Artifact Registry namespace may use it. | `[]` |
-| `resourceIds` | [`[String!]`](scalars.md#string) | UUIDs of the Artifact Registry resources to read role assignments for. Empty reads the whole organization, which only the organization owner may do. | `[]` |
-| `roles` | [`[ArtifactRegistryRole!]`](enums.md#artifactregistryrole) | Only return assignments for these roles. | `[]` |
+| `assigneeIds` | [`[UserID!]`](scalars.md#userid) | Global IDs of users to read direct role assignments on repositories for, at most 20. Cannot be combined with `resourceIds`. The organization owner and admins of the Artifact Central namespace may use it. | `[]` |
+| `resourceIds` | [`[String!]`](scalars.md#string) | UUIDs of the Artifact Central resources to read role assignments for. Empty reads the whole organization, which only the organization owner may do. | `[]` |
+| `roles` | [`[ArtifactCentralRole!]`](enums.md#artifactcentralrole) | Only return assignments for these roles. | `[]` |
 
 ## `auditEventDefinitions`
 
@@ -984,6 +1035,31 @@ CI related settings that apply to the entire instance.
 
 **Returns:** [`CiApplicationSettings`](objects.md#ciapplicationsettings)
 
+## `ciCatalogBundledResource`
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.
+
+{{< /history >}}
+
+GitLab-maintained bundled CI/CD Catalog resource available on the current cell, found by its server FQDN and full path.
+
+**Returns:** [`CiCatalogBundledResource`](objects.md#cicatalogbundledresource)
+
+### `ciCatalogBundledResource` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `fullPath` | [`ID!`](scalars.md#id) | Full path of the bundled catalog resource (for example, `components/sast`). |
+| `serverFqdn` | [`String!`](scalars.md#string) | FQDN of the GitLab instance that maintains the bundled catalog resource. |
+
 ## `ciCatalogBundledResources`
 
 {{< details >}}
@@ -1001,6 +1077,13 @@ CI related settings that apply to the entire instance.
 GitLab-maintained bundled CI/CD Catalog resources available on the current cell. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
 **Returns:** [`CiCatalogBundledResourceConnection`](objects.md#cicatalogbundledresourceconnection)
+
+### `ciCatalogBundledResources` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `search` | [`String`](scalars.md#string) | Search term to filter the bundled catalog resources by name or description. |
+| `sort` | [`CiCatalogBundledResourceSort`](enums.md#cicatalogbundledresourcesort) | Sort bundled catalog resources by given criteria. Defaults to the order they were added. |
 
 ## `ciCatalogResource`
 
@@ -1049,6 +1132,7 @@ All CI/CD Catalog resources under a common namespace, visible to an authorized u
 
 | Name | Type | Description | Default |
 | ---- | ---- | ----------- | ------- |
+| `excludeVerificationLevel` | [`CiCatalogResourceVerificationLevel`](enums.md#cicatalogresourceverificationlevel) | Exclude catalog resources with the given verification level. |  |
 | `groupIds` | [`[GroupID!]`](scalars.md#groupid) | Filter catalog resources to those whose project namespace matches one of the given groups. |  |
 | `minAccessLevel` | [`AccessLevelEnum`](enums.md#accesslevelenum) | Minimum access level required for the user on the catalog resource project. |  |
 | `scope` | [`CiCatalogResourceScope`](enums.md#cicatalogresourcescope) | Scope of the returned catalog resources. | `ALL` |
@@ -1433,7 +1517,7 @@ List the workflows owned by the current user. This field is a [connection](objec
 | `mergeRequestIid` | [`String`](scalars.md#string) | IID of a merge request to filter flows by. Requires `projectId` or `projectPath` outside a project. |  |
 | `projectId` | [`ProjectID`](scalars.md#projectid) | Global ID of the project that contains the flows. |  |
 | `projectPath` | [`ID`](scalars.md#id) | Full path of the project that contains the flows. |  |
-| `search` | [`String`](scalars.md#string) | Flow title or goal to search for. When the `duo_workflow_project_search_guard` feature flag is enabled, words shorter than 3 characters are ignored and at most 10 words are matched. If every word is shorter than 3 characters, the whole term must match the title or goal exactly. Searches also only match sessions created in the last 30 days, unless the search is only session IDs. When disabled, every word is matched against all sessions. |  |
+| `search` | [`String`](scalars.md#string) | Flow title or goal to search for. Words shorter than 3 characters are ignored and at most 10 words are matched. If every word is shorter than 3 characters, the whole term must match the title or goal exactly. Searches also only match sessions created in the last 30 days, unless the search is only session IDs. |  |
 | `sort` | [`DuoWorkflowsWorkflowSort`](enums.md#duoworkflowsworkflowsort) | Sort flows by the criteria. | `created_desc` |
 | `statusGroup` | [`DuoWorkflowStatusGroup`](enums.md#duoworkflowstatusgroup) | Status group to filter flow sessions by. |  |
 | `statuses` | [`[DuoWorkflowStatus!]`](enums.md#duoworkflowstatus) | Exact statuses to filter flow sessions by. Cannot be combined with statusGroup. |  |
@@ -1579,6 +1663,24 @@ Reason GitLab credits are unavailable. Returns "usage_billing_forbidden" when us
 | ---- | ---- | ----------- |
 | `namespaceId` | [`NamespaceID`](scalars.md#namespaceid) | Global ID of the namespace to check credits for. |
 
+## `gitlabIntelligenceConfig`
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.
+
+{{< /history >}}
+
+Configuration of the GitLab Intelligence app. Returns null without a current user, or when the `explore_gitlab_intelligence` feature flag is disabled for them.
+
+**Returns:** [`GitlabIntelligenceConfig`](objects.md#gitlabintelligenceconfig)
+
 ## `gitpodEnabled`
 
 Whether Ona is enabled in application settings.
@@ -1627,18 +1729,6 @@ Find a group.
 
 ## `groupSecret`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.9.
-
-{{< /history >}}
-
 View a specific group secret.
 
 **Returns:** [`GroupSecret`](objects.md#groupsecret)
@@ -1652,18 +1742,6 @@ View a specific group secret.
 
 ## `groupSecrets`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.9.
-
-{{< /history >}}
-
 List group secrets. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
 **Returns:** [`GroupSecretConnection`](objects.md#groupsecretconnection)
@@ -1675,18 +1753,6 @@ List group secrets. This field is a [connection](objects.md#connections-and-pagi
 | `groupPath` | [`ID!`](scalars.md#id) | Group the secrets belong to. |
 
 ## `groupSecretsCount`
-
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.11.
-
-{{< /history >}}
 
 Total number of secrets in a group.
 
@@ -1700,18 +1766,6 @@ Total number of secrets in a group.
 
 ## `groupSecretsManager`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.6.
-
-{{< /history >}}
-
 Find a group secrets manager.
 
 **Returns:** [`GroupSecretsManager`](objects.md#groupsecretsmanager)
@@ -1724,18 +1778,6 @@ Find a group secrets manager.
 
 ## `groupSecretsNeedingRotation`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.10.
-
-{{< /history >}}
-
 List group secrets that need to be rotated. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
 **Returns:** [`GroupSecretConnection`](objects.md#groupsecretconnection)
@@ -1747,18 +1789,6 @@ List group secrets that need to be rotated. This field is a [connection](objects
 | `groupPath` | [`ID!`](scalars.md#id) | Group the secrets belong to. |
 
 ## `groupSecretsPermissions`
-
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.7.
-
-{{< /history >}}
 
 List group secrets permissions. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
@@ -2154,6 +2184,30 @@ Find a milestone.
 | ---- | ---- | ----------- |
 | `id` | [`MilestoneID!`](scalars.md#milestoneid) | Find a milestone by its ID. |
 
+## `mlCandidate`
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.
+
+{{< /history >}}
+
+Find a machine learning candidate. Returns `null` if the `ml_candidate_metrics_pagination` feature flag is disabled.
+
+**Returns:** [`MlCandidate`](objects.md#mlcandidate)
+
+### `mlCandidate` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `id` | [`MlCandidateID!`](scalars.md#mlcandidateid) | ID of the candidate. |
+
 ## `mlExperiment`
 
 Find a machine learning experiment.
@@ -2240,6 +2294,7 @@ Security-filtered projects for a namespace. This field is a [connection](objects
 | `hasFailedOrWarning` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.0.<br/><br/>Filter projects by whether they have any failed security scans. Warnings have no effect on this filter. |  |
 | `hasScanners` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.0.<br/><br/>Filter projects by whether they have any configured security scans. |  |
 | `hasStale` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.0.<br/><br/>Filter projects by whether they have any failed security scans. |  |
+| `hasTriageCoverage` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Filter projects by whether they have any triage and remediation trigger turned on. |  |
 | `includeSubgroups` | [`Boolean`](scalars.md#boolean) | Include also subgroup projects. | `false` |
 | `namespaceId` | [`NamespaceID!`](scalars.md#namespaceid) | Global ID of the namespace. |  |
 | `search` | [`String`](scalars.md#string) | Search projects by name. |  |
@@ -2273,18 +2328,6 @@ Find a note.
 | `id` | [`NoteID!`](scalars.md#noteid) | Global ID of the note. |
 
 ## `openbaoHealth`
-
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.7.
-
-{{< /history >}}
 
 Check if OpenBao instance is healthy and reachable.
 
@@ -2393,7 +2436,7 @@ Get multiple package metadata advisories. This field is a [connection](objects.m
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `createdAfter` | [`ISO8601DateTime`](scalars.md#iso8601datetime) | Filter advisories created after the datetime. |
-| `identifiers` | [`[String!]!`](scalars.md#string) | Array of advisory identifiers. |
+| `identifiers` | [`[String!]!`](scalars.md#string) | Array of advisory identifiers. Maximum is 50. |
 | `updatedAfter` | [`ISO8601DateTime`](scalars.md#iso8601datetime) | Filter advisories updated after the datetime. |
 
 ## `packageMetadataAdvisory`
@@ -2420,6 +2463,24 @@ Get a package metadata advisory.
 | ---- | ---- | ----------- |
 | `id` | [`PackageMetadataAdvisoryID`](scalars.md#packagemetadataadvisoryid) | Global ID of the advisory. |
 | `identifier` | [`String`](scalars.md#string) | Identifier of the advisory. |
+
+## `packageMetadataAdvisorySyncStatus`
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.
+
+{{< /history >}}
+
+Get the advisory sync status of the instance for each package type. Returns `null` if the `pm_advisory_graphql` feature flag is disabled or the instance has no Ultimate license.
+
+**Returns:** [`PackageMetadataAdvisorySyncStatus`](objects.md#packagemetadataadvisorysyncstatus)
 
 ## `pipelineExecutionSchedulePolicyTestRun`
 
@@ -2471,18 +2532,6 @@ Find a project compliance violation.
 
 ## `projectSecret`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 17.9.
-
-{{< /history >}}
-
 View a specific project secret.
 
 **Returns:** [`ProjectSecret`](objects.md#projectsecret)
@@ -2496,18 +2545,6 @@ View a specific project secret.
 
 ## `projectSecrets`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 17.8.
-
-{{< /history >}}
-
 List project secrets. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
 **Returns:** [`ProjectSecretConnection`](objects.md#projectsecretconnection)
@@ -2519,18 +2556,6 @@ List project secrets. This field is a [connection](objects.md#connections-and-pa
 | `projectPath` | [`ID!`](scalars.md#id) | Project the secrets belong to. |
 
 ## `projectSecretsCount`
-
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.11.
-
-{{< /history >}}
 
 Total number of secrets in a project.
 
@@ -2544,18 +2569,6 @@ Total number of secrets in a project.
 
 ## `projectSecretsManager`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 17.4.
-
-{{< /history >}}
-
 Find a project secrets manager.
 
 **Returns:** [`ProjectSecretsManager`](objects.md#projectsecretsmanager)
@@ -2568,18 +2581,6 @@ Find a project secrets manager.
 
 ## `projectSecretsNeedingRotation`
 
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.5.
-
-{{< /history >}}
-
 List project secrets that need to be rotated. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
 **Returns:** [`ProjectSecretConnection`](objects.md#projectsecretconnection)
@@ -2591,18 +2592,6 @@ List project secrets that need to be rotated. This field is a [connection](objec
 | `projectPath` | [`ID!`](scalars.md#id) | Project the secrets belong to. |
 
 ## `projectSecretsPermissions`
-
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 18.7.
-
-{{< /history >}}
 
 List project secrets permissions. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
 
@@ -2747,30 +2736,6 @@ Get all runners in the GitLab instance (project and shared). Access is restricte
 | `type` | [`CiRunnerType`](enums.md#cirunnertype) | Filter runners by type. |
 | `upgradeStatus` | [`CiRunnerUpgradeStatus`](enums.md#cirunnerupgradestatus) | Filter by upgrade status. |
 | `versionPrefix` | [`String`](scalars.md#string) | Filter runners by version. Runners that contain runner managers with the version at the start of the search term are returned. For example, the search term '14.' returns runner managers with versions '14.11.1' and '14.2.3'. |
-
-## `secretPermissions`
-
-{{< details >}}
-
-- Status: Experiment
-
-{{< /details >}}
-
-{{< history >}}
-
-- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 17.10.
-
-{{< /history >}}
-
-List secret permissions. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
-
-**Returns:** [`SecretPermissionConnection`](objects.md#secretpermissionconnection)
-
-### `secretPermissions` arguments {.no_toc}
-
-| Name | Type | Description |
-| ---- | ---- | ----------- |
-| `projectPath` | [`ID!`](scalars.md#id) | Project the secret permission belong to. |
 
 ## `secretsManagerInstanceEntitlement`
 
@@ -3248,8 +3213,8 @@ Vulnerabilities reported on projects on the current user's instance security das
 
 | Name | Type | Description | Default |
 | ---- | ---- | ----------- | ------- |
-| `authentication` | [`[VulnerabilityAuthenticationFilter!]`](enums.md#vulnerabilityauthenticationfilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by whether their component requires authentication. Maximum is 1000 values. This filter is not available yet, and using this argument returns an error. |  |
-| `authorization` | [`[VulnerabilityAuthorizationFilter!]`](enums.md#vulnerabilityauthorizationfilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by whether their component requires elevated privileges. Maximum is 1000 values. This filter is not available yet, and using this argument returns an error. |  |
+| `authentication` | [`[VulnerabilityAuthenticationFilter!]`](enums.md#vulnerabilityauthenticationfilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by whether their component requires authentication. Maximum is 1000 values. To use this argument, you must have advanced search configured, advanced vulnerability management set up and the `vulnerability_report_security_context_filters` feature flag enabled. Returns an error otherwise. Not supported on Instance Security Dashboard queries. Cannot be combined with `trackedRefsScope: ALL_REFS` or with `trackedRefIds` referring to a non-default-branch ref. |  |
+| `authorization` | [`[VulnerabilityAuthorizationFilter!]`](enums.md#vulnerabilityauthorizationfilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by whether their component requires elevated privileges. Maximum is 1000 values. To use this argument, you must have advanced search configured, advanced vulnerability management set up and the `vulnerability_report_security_context_filters` feature flag enabled. Returns an error otherwise. Not supported on Instance Security Dashboard queries. Cannot be combined with `trackedRefsScope: ALL_REFS` or with `trackedRefIds` referring to a non-default-branch ref. |  |
 | `clusterAgentId` | [`[ClustersAgentID!]`](scalars.md#clustersagentid) | Filter vulnerabilities by `cluster_agent_id`. Vulnerabilities with a `reportType` of `cluster_image_scanning` are only included with this filter. |  |
 | `clusterId` | [`[ClustersClusterID!]`](scalars.md#clustersclusterid) | Filter vulnerabilities by `cluster_id`. Vulnerabilities with a `reportType` of `cluster_image_scanning` are only included with this filter. |  |
 | `dismissalReason` | [`[VulnerabilityDismissalReason!]`](enums.md#vulnerabilitydismissalreason) | Filter by dismissal reason. Only dismissed Vulnerabilities will be included with the filter. |  |
@@ -3275,9 +3240,9 @@ Vulnerabilities reported on projects on the current user's instance security das
 | `reportType` | [`[VulnerabilityReportType!]`](enums.md#vulnerabilityreporttype) | Filter vulnerabilities by report type. |  |
 | `scanner` | [`[String!]`](scalars.md#string) | Filter vulnerabilities by VulnerabilityScanner.externalId. |  |
 | `scannerId` | [`[VulnerabilitiesScannerID!]`](scalars.md#vulnerabilitiesscannerid) | Filter vulnerabilities by scanner ID. |  |
-| `securityAttributesFilters` | [`[AttributeFilterInput!]`](input_objects.md#attributefilterinput) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only, when the `vulnerability_report_security_attributes_filter` feature flag is enabled. |  |
-| `securityBoundary` | [`[VulnerabilitySecurityBoundaryFilter!]`](enums.md#vulnerabilitysecurityboundaryfilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by the security boundary of their component. Maximum is 1000 values. This filter is not available yet, and using this argument returns an error. |  |
-| `sensitiveData` | [`[VulnerabilitySensitiveDataFilter!]`](enums.md#vulnerabilitysensitivedatafilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by whether their component handles sensitive data. Maximum is 1000 values. This filter is not available yet, and using this argument returns an error. |  |
+| `securityAttributesFilters` | [`[AttributeFilterInput!]`](input_objects.md#attributefilterinput) | Filter vulnerabilities by the security attributes of their projects. Up to 20 filters. To use this argument, you must have advanced search configured and advanced vulnerability management set up. Available on group queries only. |  |
+| `securityBoundary` | [`[VulnerabilitySecurityBoundaryFilter!]`](enums.md#vulnerabilitysecurityboundaryfilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by the security boundary of their component. Maximum is 1000 values. To use this argument, you must have advanced search configured, advanced vulnerability management set up and the `vulnerability_report_security_context_filters` feature flag enabled. Returns an error otherwise. Not supported on Instance Security Dashboard queries. Cannot be combined with `trackedRefsScope: ALL_REFS` or with `trackedRefIds` referring to a non-default-branch ref. |  |
+| `sensitiveData` | [`[VulnerabilitySensitiveDataFilter!]`](enums.md#vulnerabilitysensitivedatafilter) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Filter vulnerabilities by whether their component handles sensitive data. Maximum is 1000 values. To use this argument, you must have advanced search configured, advanced vulnerability management set up and the `vulnerability_report_security_context_filters` feature flag enabled. Returns an error otherwise. Not supported on Instance Security Dashboard queries. Cannot be combined with `trackedRefsScope: ALL_REFS` or with `trackedRefIds` referring to a non-default-branch ref. |  |
 | `severity` | [`[VulnerabilitySeverity!]`](enums.md#vulnerabilityseverity) | Filter vulnerabilities by severity. |  |
 | `sort` | [`VulnerabilitySort`](enums.md#vulnerabilitysort) | List vulnerabilities by sort order. | `severity_desc` |
 | `state` | [`[VulnerabilityState!]`](enums.md#vulnerabilitystate) | Filter vulnerabilities by state. |  |
@@ -3450,6 +3415,24 @@ Find work items by their reference. This field is a [connection](objects.md#conn
 | ---- | ---- | ----------- |
 | `contextNamespacePath` | [`ID`](scalars.md#id) | Full path of the context namespace (project or group). |
 | `refs` | [`[String!]!`](scalars.md#string) | Work item references. Can be either a short reference or URL. |
+
+## `workforceHierarchies`
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.
+
+{{< /history >}}
+
+Workforce hierarchies of the current organization that the user can read. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`.
+
+**Returns:** [`WorkforceHierarchyConnection`](objects.md#workforcehierarchyconnection)
 
 ## `workspace`
 

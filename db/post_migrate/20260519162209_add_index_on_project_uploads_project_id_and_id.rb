@@ -9,9 +9,7 @@ class AddIndexOnProjectUploadsProjectIdAndId < Gitlab::Database::Migration[2.3]
   INDEX_NAME = :index_project_uploads_on_project_id_and_id
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/640
     add_concurrent_index TABLE_NAME, [:project_id, :id], name: INDEX_NAME, allow_partition: true
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

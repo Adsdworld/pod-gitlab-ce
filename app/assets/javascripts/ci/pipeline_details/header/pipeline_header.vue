@@ -1,7 +1,7 @@
 <script>
 import { defineAsyncComponent } from 'vue';
 import { GlAlert, GlIcon, GlLink, GlLoadingIcon, GlSprintf, GlTooltipDirective } from '@gitlab/ui';
-import DuoWorkflowAction from 'ee_component/ai/shared/widgets/duo_workflow_action.vue';
+import FixPipelineAction from 'ee_component/ai/shared/widgets/fix_pipeline_action.vue';
 import { timeIntervalInWords } from '~/lib/utils/datetime_utility';
 import { relativePathToAbsolute, setUrlFragment, visitUrl } from '~/lib/utils/url_utility';
 import { __, s__, n__, sprintf, formatNumber } from '~/locale';
@@ -13,7 +13,6 @@ import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import SafeHtml from '~/vue_shared/directives/safe_html';
-import { FIX_PIPELINE_AGENT_PRIVILEGES } from '~/duo_agent_platform/constants';
 import { IDENTITY_VERIFICATION_ALERT_I18N } from '~/ci/constants';
 import { setFaviconOverlay, resetFavicon } from '~/lib/utils/favicon';
 import { InternalEvents } from '~/tracking';
@@ -53,7 +52,7 @@ export default {
     HeaderActions,
     HeaderBadges,
     TimeAgoTooltip,
-    DuoWorkflowAction,
+    FixPipelineAction,
     PipelineAgentSessions: defineAsyncComponent(
       () =>
         import('ee_component/ci/pipeline_details/header/components/pipeline_agent_sessions.vue'),
@@ -121,30 +120,6 @@ export default {
             document: pipelineHeaderStatusUpdatedSubscription,
             variables: {
               pipelineId: data.project.pipeline.id,
-            },
-            updateQuery(
-              previousData,
-              {
-                subscriptionData: {
-                  data: { ciPipelineStatusUpdated },
-                },
-              },
-            ) {
-              // After deletion, a poll can set the cached pipeline to null before the
-              // last status update arrives. Merging onto null writes a partial pipeline.
-              if (previousData?.project?.pipeline) {
-                return {
-                  project: {
-                    ...previousData.project,
-                    pipeline: {
-                      ...previousData.project.pipeline,
-                      ...ciPipelineStatusUpdated,
-                    },
-                  },
-                };
-              }
-
-              return previousData;
             },
           });
         }
@@ -343,7 +318,7 @@ export default {
       });
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     resetFavicon();
   },
   methods: {
@@ -424,7 +399,6 @@ export default {
       }
     },
   },
-  FIX_PIPELINE_AGENT_PRIVILEGES,
   IDENTITY_VERIFICATION_ALERT_I18N,
   SOURCE: 'fix_pipeline',
 };
@@ -463,7 +437,7 @@ export default {
           <gl-sprintf v-if="createdDetailsText" :message="createdDetailsText">
             <template v-if="user" #user>
               <gl-link
-                :href="user.webUrl"
+                :href="user.webPath"
                 class="js-user-link gl-inline-block gl-font-bold gl-text-default"
                 :data-user-id="userId"
                 :data-username="user.username"
@@ -555,20 +529,18 @@ export default {
             data-mount-point="pipeline"
             data-testid="gitlab-app-mountpoint"
           ></div>
-          <duo-workflow-action
+          <fix-pipeline-action
             v-if="showFixPipelineButton"
             :project-path="paths.fullProject"
-            workflow-definition="fix_pipeline/v1"
             :goal="pipelinePath"
             size="medium"
             :source-branch="sourceBranch"
-            :agent-privileges="$options.FIX_PIPELINE_AGENT_PRIVILEGES"
             :additional-context="getAdditionalContext"
             :source="$options.SOURCE"
             @triggering="trackHeaderAction('click_fix_pipeline_in_pipeline_header')"
           >
             {{ __('Fix pipeline with Duo') }}
-          </duo-workflow-action>
+          </fix-pipeline-action>
           <header-actions
             v-if="pipeline?.id"
             :pipeline="pipeline"

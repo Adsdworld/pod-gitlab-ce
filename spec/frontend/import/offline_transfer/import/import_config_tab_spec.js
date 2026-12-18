@@ -34,11 +34,16 @@ describe('ImportConfigTab', () => {
       });
     });
 
-    it('emit storage-input when a field changes', () => {
+    describe('when a field changes', () => {
       const updated = { ...storageConfig, region: 'eu-west-1' };
-      findObjectStorageFields().vm.$emit('input', updated);
 
-      expect(wrapper.emitted('storage-input')).toEqual([[updated]]);
+      beforeEach(() => {
+        findObjectStorageFields().vm.$emit('input', updated);
+      });
+
+      it('emit storage-input', () => {
+        expect(wrapper.emitted('storage-input')).toEqual([[updated]]);
+      });
     });
   });
 
@@ -51,12 +56,16 @@ describe('ImportConfigTab', () => {
       expect(findExportPrefixInput().props('value')).toBe('my-offline-export');
     });
 
-    it('when changed emits the whole storage config with just the prefix changed', () => {
-      findExportPrefixInput().vm.$emit('input', 'other-export');
+    describe('when changed', () => {
+      beforeEach(() => {
+        findExportPrefixInput().vm.$emit('input', 'other-export');
+      });
 
-      expect(wrapper.emitted('storage-input')).toEqual([
-        [{ ...storageConfig, exportPrefix: 'other-export' }],
-      ]);
+      it('emits the whole storage config with just the prefix changed', () => {
+        expect(wrapper.emitted('storage-input')).toEqual([
+          [{ ...storageConfig, exportPrefix: 'other-export' }],
+        ]);
+      });
     });
   });
 

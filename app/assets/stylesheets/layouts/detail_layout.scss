@@ -48,7 +48,7 @@ $detail-layout-gap: 2rem;
       @include gl-prefers-reduced-motion-transition;
       align-self: start;
       // Cap (not force) the height so a short sidebar can't cause a phantom scrollbar.
-      // --detail-layout-sidebar-space is set in detail_layout.vue.
+      // --detail-layout-sidebar-space is set in detail_layout_sidebar.js.
       min-height: 0;
       max-height: var(
         --detail-layout-sidebar-height,
@@ -61,6 +61,11 @@ $detail-layout-gap: 2rem;
       overflow-x: hidden;
       overscroll-behavior: contain;
       outline: none;
+
+      &:focus-visible {
+        @include gl-focus($inset: true);
+      }
+
       @apply gl-px-3;
       // Adding top spacing and aligning it back to the baseline with the negative margin
       @apply gl-py-4;
@@ -99,5 +104,54 @@ $detail-layout-gap: 2rem;
       grid-template-rows: 1fr;
       grid-template-areas: 'content sidebar';
     }
+  }
+}
+
+.gl-detail-layout-sidebar {
+  .gl-detail-layout-sidebar-item {
+    margin-bottom: $gl-spacing-scale-4;
+
+    &:not(:first-child) {
+      padding-top: $gl-spacing-scale-4;
+      @apply gl-border-t;
+      @apply gl-border-subtle;
+    }
+  }
+}
+
+// With a sidebar toggle a hidden sidebar keeps its column at 0 width, so it fades in when shown.
+@include gl-container-width-up(md) {
+  .gl-detail-layout-container-collapsible > .gl-detail-layout-sidebar {
+    // Keep `top` in sync with the .gl-detail-layout-sidebar transition above
+    transition:
+      top $gl-transition-duration-medium $gl-easing-out-cubic,
+      opacity $gl-transition-duration-medium $gl-easing-out-cubic;
+  }
+
+  .gl-detail-layout-sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr) 0;
+    column-gap: 0;
+
+    > .gl-detail-layout-sidebar {
+      opacity: 0;
+      visibility: hidden;
+      padding-inline: 0;
+    }
+  }
+}
+
+// Below md the sidebar stacks under the content, so a hidden one leaves the layout.
+@include gl-container-width-down(md) {
+  .gl-detail-layout-sidebar-collapsed:not(.gl-detail-layout-keep-sidebar-when-stacked)
+    > .gl-detail-layout-sidebar {
+    display: none;
+  }
+}
+
+// Keep in sync with `@md/panel:gl-flex` on the toggle in detail_layout.vue
+@include gl-container-width-down(md, panel) {
+  // stylelint-disable-next-line gitlab/no-has -- the toggle's slot is in the panel header, outside the layout
+  .panel-header-inner-actions-portal-target:has(> .vue-portal-target > .gl-detail-layout-toggle-hidden-when-stacked:only-child) {
+    display: none;
   }
 }

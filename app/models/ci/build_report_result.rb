@@ -7,13 +7,13 @@ module Ci
     self.primary_key = :build_id
 
     belongs_to :build,
-      ->(report_result) { in_partition(report_result) },
       class_name: 'Ci::Build',
-      partition_foreign_key: :partition_id,
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :report_results
     belongs_to :project, class_name: "Project", inverse_of: :build_report_results
 
-    partitionable scope: :build
+    partitionable
 
     validates :build, :project, presence: true
     validates :data, json_schema: { filename: "build_report_result_data" }

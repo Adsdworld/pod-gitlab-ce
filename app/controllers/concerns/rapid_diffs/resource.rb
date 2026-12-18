@@ -7,24 +7,19 @@ module RapidDiffs
     def diff_files_metadata
       return render_404 if rapid_diffs_presenter.nil?
 
+      # Only blob ids are read (for code_review_id), so skip fetching blob content.
+      diffs_resource = rapid_diffs_presenter.diffs_resource(max_blob_size: 0)
+
       render json: {
-        diff_files: DiffFileMetadataEntity.represent(
-          rapid_diffs_presenter.diffs_resource.raw_diff_files,
-          diff_files_metadata_options
-        )
+        diff_files: DiffFileMetadataEntity.represent(diffs_resource.raw_diff_files, diff_files_metadata_options),
+        **diffs_stats_entity(diffs_resource).as_json
       }
     end
 
     def diffs_stats
       return render_404 if rapid_diffs_presenter.nil?
 
-      render json: RapidDiffs::DiffsStatsEntity.represent(
-        rapid_diffs_presenter.diffs_resource,
-        {
-          email_path: email_format_path,
-          diff_path: complete_diff_path
-        }
-      )
+      render json: diffs_stats_entity(rapid_diffs_presenter.diffs_resource)
     end
 
     def diff_file
@@ -47,8 +42,13 @@ module RapidDiffs
       extra_file_data = {}
       if diff_file.whitespace_only? && ignore_whitespace_changes
         options[:ignore_whitespace_change] = false
-        diff_file = find_diff_file(options, old_path, new_path)
-        extra_file_data[:show_whitespace] = true
+        options[:fallback_on_overflow] = !diff_file.too_large?
+        file_with_whitespace = find_diff_file(options, old_path, new_path)
+
+        if file_with_whitespace
+          diff_file = file_with_whitespace
+          extra_file_data[:show_whitespace] = true
+        end
       end
 
       if full
@@ -78,6 +78,16 @@ module RapidDiffs
         options[:paths] = [old_path, new_path].compact
         rapid_diffs_presenter.diff_files(**options.merge(extra_options)).first
       end
+    end
+
+    def diffs_stats_entity(diffs_resource)
+      RapidDiffs::DiffsStatsEntity.represent(
+        diffs_resource,
+        {
+          email_path: email_format_path,
+          diff_path: complete_diff_path
+        }
+      )
     end
 
     # When overridden this method should return extra options for DiffFileMetadataEntity.

@@ -710,6 +710,14 @@ RSpec.describe Integration, feature_category: :integrations do
     end
   end
 
+  describe '.available_for_group?' do
+    it { expect(described_class.available_for_group?(group)).to be(true) }
+  end
+
+  describe '#propagatable?' do
+    it { expect(build(:integration)).to be_propagatable }
+  end
+
   describe '#inheritable?' do
     it 'is true for an instance integration' do
       expect(create(:integration, :instance)).to be_inheritable
@@ -836,6 +844,14 @@ RSpec.describe Integration, feature_category: :integrations do
 
       it 'returns nil for nonexistent integration type' do
         expect(described_class.default_integration('Integrations::Hipchat', project)).to be_nil
+      end
+
+      it 'returns nil when the integration is not propagatable' do
+        allow_next_found_instance_of(Integrations::Jira) do |found|
+          allow(found).to receive(:propagatable?).and_return(false)
+        end
+
+        expect(described_class.default_integration('Integrations::Jira', project)).to be_nil
       end
 
       context 'with a group integration' do
@@ -970,6 +986,19 @@ RSpec.describe Integration, feature_category: :integrations do
         end
       end
 
+      context 'when the integration is not propagatable' do
+        before do
+          allow_next_found_instance_of(Integrations::Confluence) do |found|
+            allow(found).to receive(:propagatable?).and_return(false)
+          end
+        end
+
+        it 'does not create an integration' do
+          expect(described_class.create_from_active_default_integrations(project, :project_id)).to eq(0)
+          expect(project.reload.integrations).to be_empty
+        end
+      end
+
       context 'with an active group-level integration' do
         let!(:group_integration) { create(:confluence_integration, :group, group: group, confluence_url: 'https://group.atlassian.net/wiki') }
 
@@ -1078,6 +1107,19 @@ RSpec.describe Integration, feature_category: :integrations do
         described_class.create_from_default_instance_specific_integrations(project, :project_id)
         expect(project.reload.integrations.size).to eq(1)
         expect(project.reload.integrations.first.inherit_from_id).to eq(instance_integration.id)
+      end
+
+      context 'when the integration is not propagatable' do
+        before do
+          allow_next_found_instance_of(Integrations::BeyondIdentity) do |found|
+            allow(found).to receive(:propagatable?).and_return(false)
+          end
+        end
+
+        it 'does not create an integration' do
+          expect(described_class.create_from_default_instance_specific_integrations(project, :project_id)).to eq(0)
+          expect(project.reload.integrations).to be_empty
+        end
       end
 
       context 'when passing a group' do
@@ -1647,13 +1689,14 @@ RSpec.describe Integration, feature_category: :integrations do
         integration_names: %w[foo disabled],
         project_specific_integration_names: ['project'],
         project_and_group_specific_integration_names: ['project-and-group'],
+        group_specific_integration_names: ['group'],
         dev_integration_names: ['dev'],
         instance_specific_integration_names: ['instance'],
         disabled_integration_names: ['disabled']
       )
     end
 
-    it { is_expected.to include('foo', 'project', 'project-and-group', 'instance', 'dev') }
+    it { is_expected.to include('foo', 'project', 'project-and-group', 'group', 'instance', 'dev') }
     it { is_expected.not_to include('disabled') }
 
     context 'when `include_project_specific` is false' do
@@ -1686,7 +1729,7 @@ RSpec.describe Integration, feature_category: :integrations do
       end
 
       it { is_expected.to include('foo', 'dev', 'instance') }
-      it { is_expected.not_to include('project', 'project-and-group', 'disabled') }
+      it { is_expected.not_to include('project', 'project-and-group', 'group', 'disabled') }
     end
 
     context 'when `include_disabled` is true' do
@@ -1914,6 +1957,17 @@ RSpec.describe Integration, feature_category: :integrations do
         )
 
         record.filter = '{}'
+      end
+    end
+
+    context 'when a stored string filter holds rules the allowlist no longer accepts' do
+      it 'stays saveable when the change is only normalization' do
+        record.update_column(:filter, '{"global":{"rules":[{"field":"user.id","operator":"eq","value":1}]}}')
+        record.reload
+
+        record.assign_attributes(active: false)
+
+        expect(record).to be_valid
       end
     end
 
@@ -2251,32 +2305,12 @@ RSpec.describe Integration, feature_category: :integrations do
             .and_return(counter)
         end
 
-        context 'when skip_noop_integration_jobs is enabled' do
-          before do
-            stub_feature_flags(skip_noop_integration_jobs: true)
-          end
+        it 'does not queue a worker and counts the skip' do
+          expect(Integrations::ExecuteWorker).not_to receive(:perform_async)
+          expect(counter).to receive(:increment)
+            .with(integration_class: 'Integrations::Jenkins', event: 'build')
 
-          it 'does not queue a worker and counts the skip' do
-            expect(Integrations::ExecuteWorker).not_to receive(:perform_async)
-            expect(counter).to receive(:increment)
-              .with(integration_class: 'Integrations::Jenkins', event: 'build')
-
-            async_execute
-          end
-        end
-
-        context 'when skip_noop_integration_jobs is disabled' do
-          before do
-            stub_feature_flags(skip_noop_integration_jobs: false)
-          end
-
-          it 'still queues a worker and does not count a skip' do
-            expect(Integrations::ExecuteWorker).to receive(:perform_async)
-              .with(integration.id, data.deep_stringify_keys)
-            expect(counter).not_to receive(:increment)
-
-            async_execute
-          end
+          async_execute
         end
       end
     end
@@ -2408,7 +2442,6 @@ RSpec.describe Integration, feature_category: :integrations do
       end
 
       it 'does not call the limiter for a skipped no-op event' do
-        stub_feature_flags(skip_noop_integration_jobs: true)
         allow(integration).to receive(:should_enqueue?).and_return(false)
 
         expect(Integrations::ExecutionBudget).not_to receive(:new)
@@ -2435,10 +2468,6 @@ RSpec.describe Integration, feature_category: :integrations do
       let(:supported_events) { %w[pipeline] }
       let(:data) { { object_kind: 'pipeline', object_attributes: { status: status } } }
 
-      before do
-        stub_feature_flags(skip_noop_integration_jobs: true)
-      end
-
       context 'when the pipeline is running' do
         let(:status) { 'running' }
 
@@ -2458,6 +2487,37 @@ RSpec.describe Integration, feature_category: :integrations do
 
           async_execute
         end
+      end
+    end
+  end
+
+  describe 'filter validation on an integration without a field allowlist' do
+    let_it_be(:project) { create(:project) }
+
+    let(:integration) { build(:jira_integration, project: project) }
+
+    before do
+      integration.filter = filter
+      integration.valid?
+    end
+
+    context 'with rules under any scope' do
+      let(:filter) do
+        { 'merge_request' => { 'rules' => [{ 'field' => 'user.id', 'operator' => 'eq', 'value' => 1 }] } }
+      end
+
+      it 'rejects the scope and reports that no scopes are allowed' do
+        expect(integration.errors[:filter]).to contain_exactly(
+          'contains unsupported event scopes: merge_request. Allowed scopes are: none'
+        )
+      end
+    end
+
+    context 'without any rules' do
+      let(:filter) { {} }
+
+      it 'is accepted' do
+        expect(integration.errors[:filter]).to be_empty
       end
     end
   end

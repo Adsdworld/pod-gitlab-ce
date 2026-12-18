@@ -84,6 +84,7 @@ describe('GfmAutoComplete', () => {
 
   beforeEach(() => {
     window.gon = { sprite_icons: mockSpriteIcons };
+    new GfmAutoComplete().clearCache();
   });
 
   describe('DefaultOptions.filter', () => {
@@ -319,48 +320,153 @@ describe('GfmAutoComplete', () => {
           await waitForPromises();
         });
 
-        it('uses the cache and omits the param when there are no mentions', () => {
-          const context = buildContext();
-          const $input = { val: () => 'no mentions here' };
+        describe('when there are no mentions', () => {
+          it('uses the cache and omits the param', () => {
+            const context = buildContext();
+            const $input = { val: () => 'no mentions here' };
 
-          fetchData.call(context, $input, '@', '');
+            fetchData.call(context, $input, '@', '');
 
-          expect(axios.get).not.toHaveBeenCalled();
-          expect(context.loadData).toHaveBeenCalled();
-        });
-
-        it('serves from cache without refetching when the mentioned set is unchanged', () => {
-          const context = buildContext({
-            cachedData: { '@': { ab: [{ username: 'cached' }] } },
-            cachedMentioned: { '@': ['deloras'] },
-          });
-          const $input = { val: () => '@deloras please review' };
-
-          fetchData.call(context, $input, '@', 'ab');
-
-          expect(axios.get).not.toHaveBeenCalled();
-          expect(context.loadData).toHaveBeenCalledWith($input, '@', [{ username: 'cached' }], {
-            search: 'ab',
+            expect(axios.get).not.toHaveBeenCalled();
+            expect(context.loadData).toHaveBeenCalled();
           });
         });
 
-        it('drops the cache and refetches when the mentioned set changes', async () => {
-          mock.onGet('members_autocomplete_url').reply(HTTP_STATUS_OK, []);
-          const context = buildContext({
-            cachedData: { '@': { ab: [{ username: 'cached' }] } },
-            cachedMentioned: { '@': ['deloras'] },
+        describe('when the mentioned set is unchanged', () => {
+          it('serves from cache without refetching', () => {
+            const context = buildContext({
+              cachedData: { '@': { ab: [{ username: 'cached' }] } },
+              cachedMentioned: { '@': ['deloras'] },
+            });
+            const $input = { val: () => '@deloras please review' };
+
+            fetchData.call(context, $input, '@', 'ab');
+
+            expect(axios.get).not.toHaveBeenCalled();
+            expect(context.loadData).toHaveBeenCalledWith($input, '@', [{ username: 'cached' }], {
+              search: 'ab',
+            });
           });
-          const $input = { val: () => '@deloras @arlie please review' };
+        });
 
-          fetchData.call(context, $input, '@', 'ab');
+        describe('when the mentioned set changes', () => {
+          it('drops the cache and refetches', async () => {
+            mock.onGet('members_autocomplete_url').reply(HTTP_STATUS_OK, []);
+            const context = buildContext({
+              cachedData: { '@': { ab: [{ username: 'cached' }] } },
+              cachedMentioned: { '@': ['deloras'] },
+            });
+            const $input = { val: () => '@deloras @arlie please review' };
 
-          expect(context.cachedData['@']).toBeUndefined();
-          expect(axios.get).toHaveBeenCalledWith('members_autocomplete_url', {
-            params: { search: 'ab', mentioned: ['deloras', 'arlie'] },
-            signal: expect.any(AbortSignal),
+            fetchData.call(context, $input, '@', 'ab');
+
+            expect(context.cachedData['@']).toBeUndefined();
+            expect(axios.get).toHaveBeenCalledWith('members_autocomplete_url', {
+              params: { search: 'ab', mentioned: ['deloras', 'arlie'] },
+              signal: expect.any(AbortSignal),
+            });
+
+            await waitForPromises();
           });
+        });
+      });
 
+      describe('member results across editors', () => {
+        const membersUrl = 'members_autocomplete?type=MergeRequest&type_id=1';
+        const otherMembersUrl = 'members_autocomplete?type=MergeRequest&type_id=2';
+        const results = [{ username: 'alice' }];
+        let firstEditor;
+
+        const buildInput = (text) => ({
+          val: () => text,
+          atwho: jest.fn(),
+          trigger: jest.fn(),
+        });
+
+        beforeEach(() => {
+          firstEditor = new GfmAutoComplete({ members: membersUrl });
+          mock.onGet(membersUrl).reply(HTTP_STATUS_OK, results);
+          mock.onGet(otherMembersUrl).reply(HTTP_STATUS_OK, []);
+        });
+
+        it('loads a completed search into another editor with one request', async () => {
+          const secondEditor = new GfmAutoComplete({ members: membersUrl });
+          const secondInput = buildInput('@ali');
+
+          firstEditor.fetchData(buildInput('@ali'), '@', 'ali');
           await waitForPromises();
+          secondEditor.fetchData(secondInput, '@', 'ali');
+          await waitForPromises();
+
+          expect(mock.history.get).toHaveLength(1);
+          expect(secondInput.atwho).toHaveBeenCalledWith('load', '@', results);
+        });
+
+        it.each([
+          [membersUrl, '@alf', 'alf'],
+          [membersUrl, '@bob @ali', 'ali'],
+          [otherMembersUrl, '@ali', 'ali'],
+        ])('fetches results for a different request (%s, %s)', async (url, text, query) => {
+          const secondEditor = new GfmAutoComplete({ members: url });
+
+          firstEditor.fetchData(buildInput('@ali'), '@', 'ali');
+          await waitForPromises();
+          secondEditor.fetchData(buildInput(text), '@', query);
+          await waitForPromises();
+
+          expect(mock.history.get).toHaveLength(2);
+        });
+
+        it('refetches after the autocomplete cache is cleared', async () => {
+          const secondEditor = new GfmAutoComplete({ members: membersUrl });
+
+          firstEditor.fetchData(buildInput('@ali'), '@', 'ali');
+          await waitForPromises();
+          firstEditor.clearCache();
+          secondEditor.fetchData(buildInput('@ali'), '@', 'ali');
+          await waitForPromises();
+
+          expect(mock.history.get).toHaveLength(2);
+        });
+
+        it('refetches after the shared result expires', async () => {
+          const secondEditor = new GfmAutoComplete({ members: membersUrl });
+
+          firstEditor.fetchData(buildInput('@ali'), '@', 'ali');
+          await waitForPromises();
+          jest.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 30_001);
+          secondEditor.fetchData(buildInput('@ali'), '@', 'ali');
+          await waitForPromises();
+
+          expect(mock.history.get).toHaveLength(2);
+        });
+
+        describe('when another search matches the cache', () => {
+          it('aborts a pending request', async () => {
+            const secondEditor = new GfmAutoComplete({ members: membersUrl });
+            const secondInput = buildInput('@ali');
+            let resolvePendingRequest;
+
+            firstEditor.fetchData(buildInput('@ali'), '@', 'ali');
+            await waitForPromises();
+            mock.resetHandlers();
+            mock.onGet(membersUrl).replyOnce(
+              () =>
+                new Promise((resolve) => {
+                  resolvePendingRequest = resolve;
+                }),
+            );
+            mock.onGet(membersUrl).reply(HTTP_STATUS_OK, results);
+            secondEditor.fetchData(buildInput('@alf'), '@', 'alf');
+            await waitForPromises();
+            secondEditor.fetchData(secondInput, '@', 'ali');
+            resolvePendingRequest([HTTP_STATUS_OK, [{ username: 'alfred' }]]);
+            await waitForPromises();
+
+            expect(mock.history.get).toHaveLength(2);
+            expect(mock.history.get[1].signal.aborted).toBe(true);
+            expect(secondInput.atwho).toHaveBeenCalledWith('load', '@', results);
+          });
         });
       });
     });
@@ -479,21 +585,23 @@ describe('GfmAutoComplete', () => {
       expect(beforeInsert(atwhoInstance, '~1234')).toBe('~"1234"');
     });
 
-    it('escapes Markdown strikethroughs when needed', () => {
-      expect(beforeInsert(atwhoInstance, '~a~bug')).toEqual('~"a~bug"');
-      expect(beforeInsert(atwhoInstance, '~a~~bug~~')).toEqual('~"a\\~~bug\\~~"');
-    });
+    describe('when escaping is needed', () => {
+      it('escapes Markdown strikethroughs', () => {
+        expect(beforeInsert(atwhoInstance, '~a~bug')).toEqual('~"a~bug"');
+        expect(beforeInsert(atwhoInstance, '~a~~bug~~')).toEqual('~"a\\~~bug\\~~"');
+      });
 
-    it('escapes Markdown emphasis when needed', () => {
-      expect(beforeInsert(atwhoInstance, '~a_bug_')).toEqual('~a_bug\\_');
-      expect(beforeInsert(atwhoInstance, '~a _bug_')).toEqual('~"a \\_bug\\_"');
-      expect(beforeInsert(atwhoInstance, '~a*bug*')).toEqual('~"a\\*bug\\*"');
-      expect(beforeInsert(atwhoInstance, '~a *bug*')).toEqual('~"a \\*bug\\*"');
-    });
+      it('escapes Markdown emphasis', () => {
+        expect(beforeInsert(atwhoInstance, '~a_bug_')).toEqual('~a_bug\\_');
+        expect(beforeInsert(atwhoInstance, '~a _bug_')).toEqual('~"a \\_bug\\_"');
+        expect(beforeInsert(atwhoInstance, '~a*bug*')).toEqual('~"a\\*bug\\*"');
+        expect(beforeInsert(atwhoInstance, '~a *bug*')).toEqual('~"a \\*bug\\*"');
+      });
 
-    it('escapes Markdown code spans when needed', () => {
-      expect(beforeInsert(atwhoInstance, '~a`bug`')).toEqual('~"a\\`bug\\`"');
-      expect(beforeInsert(atwhoInstance, '~a `bug`')).toEqual('~"a \\`bug\\`"');
+      it('escapes Markdown code spans', () => {
+        expect(beforeInsert(atwhoInstance, '~a`bug`')).toEqual('~"a\\`bug\\`"');
+        expect(beforeInsert(atwhoInstance, '~a `bug`')).toEqual('~"a \\`bug\\`"');
+      });
     });
   });
 
@@ -561,13 +669,15 @@ describe('GfmAutoComplete', () => {
       });
     });
 
-    it('matches when a "-" flag is registered between other flags', () => {
-      atwhoInstance = {
-        setting: {},
-        app: { controllers: { ':': null, '@': null, '-': null, '"': null } },
-      };
+    describe('when a "-" flag is registered between other flags', () => {
+      it('matches', () => {
+        atwhoInstance = {
+          setting: {},
+          app: { controllers: { ':': null, '@': null, '-': null, '"': null } },
+        };
 
-      expect(defaultMatcher(atwhoInstance, '@', '@user')).toBe('user');
+        expect(defaultMatcher(atwhoInstance, '@', '@user')).toBe('user');
+      });
     });
 
     describe('should not match special sequences', () => {
@@ -677,6 +787,7 @@ describe('GfmAutoComplete', () => {
       avatarUrl: './group.jpg',
       isGroup: true,
       title: 'My Group (2)',
+      subtitle: '(2)',
       search: 'MyGroup my-group',
       icon: '',
     };
@@ -690,10 +801,12 @@ describe('GfmAutoComplete', () => {
       icon: '',
     };
 
-    it('should return the original object when username is null', () => {
-      expect(membersBeforeSave([{ ...mockGroup, username: null }])).toEqual([
-        { ...mockGroup, username: null },
-      ]);
+    describe('when username is null', () => {
+      it('should return the original object', () => {
+        expect(membersBeforeSave([{ ...mockGroup, username: null }])).toEqual([
+          { ...mockGroup, username: null },
+        ]);
+      });
     });
 
     it('should keep a null avatar_url so the identicon fallback renders', () => {
@@ -711,6 +824,7 @@ describe('GfmAutoComplete', () => {
         {
           ...defaultExpectedOutput,
           title: 'My Group',
+          subtitle: '',
           icon: '<svg class="s16 gl-shrink-0 gl-self-center"><use xlink:href="/icons.svg#notifications-off" /></svg>',
         },
       ]);
@@ -768,14 +882,16 @@ describe('GfmAutoComplete', () => {
       );
     });
 
-    it('should return reference when reference is set', () => {
-      expect(
-        GfmAutoComplete.Issues.insertTemplateFunction({
-          id: 5,
-          title: 'Some Issue',
-          reference: 'grp/proj#5',
-        }),
-      ).toBe('grp/proj#5');
+    describe('when reference is set', () => {
+      it('should return reference', () => {
+        expect(
+          GfmAutoComplete.Issues.insertTemplateFunction({
+            id: 5,
+            title: 'Some Issue',
+            reference: 'grp/proj#5',
+          }),
+        ).toBe('grp/proj#5');
+      });
     });
   });
 
@@ -796,15 +912,17 @@ describe('GfmAutoComplete', () => {
       ).toBe('<li><small>grp/proj#5</small> Some Issue</li>');
     });
 
-    it('should include an svg image when iconName is provided', () => {
-      const expectedHtml = `<li><svg class="gl-fill-icon-subtle s16 gl-mr-2"><use xlink:href="/icons.svg#example-icon" /></svg><small>5</small> Some Issue</li>`;
-      expect(
-        GfmAutoComplete.Issues.templateFunction({
-          id: 5,
-          title: 'Some Issue',
-          iconName: 'example-icon',
-        }),
-      ).toBe(expectedHtml);
+    describe('when iconName is provided', () => {
+      it('should include an svg image', () => {
+        const expectedHtml = `<li><svg class="gl-fill-icon-subtle s16 gl-mr-2"><use xlink:href="/icons.svg#example-icon" /></svg><small>5</small> Some Issue</li>`;
+        expect(
+          GfmAutoComplete.Issues.templateFunction({
+            id: 5,
+            title: 'Some Issue',
+            iconName: 'example-icon',
+          }),
+        ).toBe(expectedHtml);
+      });
     });
 
     it('escapes title in the template as it is user input', () => {
@@ -851,6 +969,51 @@ describe('GfmAutoComplete', () => {
         expect(li.querySelectorAll('.gl-truncate')).toHaveLength(2);
       });
 
+      describe('group', () => {
+        const findByTestId = (li, testId) => li.querySelector(`[data-testid="${testId}"]`);
+        const renderGroup = (props) =>
+          renderMember({
+            username: 'gitlab-com/gl-security/appsec',
+            isGroup: true,
+            title: 'GitLab.com / GL Security / appsec (3)',
+            subtitle: '(3)',
+            ...props,
+          });
+
+        it('renders the parent path truncated from the start, then the bold leaf and member count', () => {
+          const li = renderGroup();
+
+          expect(findByTestId(li, 'group-parent-path').textContent).toBe(
+            '\u200egitlab-com/gl-security/\u200e',
+          );
+          expect(findByTestId(li, 'member-primary-text').textContent).toBe('appsec');
+          expect(
+            withoutScreenReaderText(findByTestId(li, 'member-secondary-text')).textContent,
+          ).toBe('(3)');
+          expect(li.title).toBe(
+            'gitlab-com/gl-security/appsec\nGitLab.com / GL Security / appsec (3)',
+          );
+        });
+
+        it('renders a truncating bold path for a top-level group', () => {
+          const li = renderGroup({ username: 'gitlab-com' });
+
+          const primaryText = findByTestId(li, 'member-primary-text');
+
+          expect(findByTestId(li, 'group-parent-path')).toBeNull();
+          expect(primaryText.textContent).toBe('gitlab-com');
+          expect(primaryText.classList).toContain('gl-truncate');
+        });
+
+        describe('when there is no member count', () => {
+          it('omits the secondary text', () => {
+            const li = renderGroup({ subtitle: '' });
+
+            expect(findByTestId(li, 'member-secondary-text')).toBeNull();
+          });
+        });
+      });
+
       it('escapes username and title as they are user input', () => {
         const payload = '${search}<script>oh no $'; // eslint-disable-line no-template-curly-in-string
         const li = renderMember({ username: payload, title: payload });
@@ -876,10 +1039,12 @@ describe('GfmAutoComplete', () => {
         expect(busy.nextElementSibling.classList).toContain('js-icon');
       });
 
-      it('adds the composite identity badge when compositeIdentityEnforced is true', () => {
-        const li = renderMember({ compositeIdentityEnforced: true });
+      describe('when compositeIdentityEnforced is true', () => {
+        it('adds the composite identity badge', () => {
+          const li = renderMember({ compositeIdentityEnforced: true });
 
-        expect(li.querySelector('.gl-badge').textContent.trim()).toBe('AI');
+          expect(li.querySelector('.gl-badge').textContent.trim()).toBe('AI');
+        });
       });
 
       it('adds a neutral Blocked badge before the availability status for a blocked user', () => {
@@ -915,10 +1080,12 @@ describe('GfmAutoComplete', () => {
         expect(renderMember({ blocked: false }).querySelector('.gl-badge')).toBe(null);
       });
 
-      it('does not add the composite identity badge when compositeIdentityEnforced is false', () => {
-        expect(renderMember({ compositeIdentityEnforced: false }).querySelector('.gl-badge')).toBe(
-          null,
-        );
+      describe('when compositeIdentityEnforced is false', () => {
+        it('does not add the composite identity badge', () => {
+          expect(
+            renderMember({ compositeIdentityEnforced: false }).querySelector('.gl-badge'),
+          ).toBe(null);
+        });
       });
 
       it.each`
@@ -1139,6 +1306,70 @@ describe('GfmAutoComplete', () => {
       `('$input shows $output.length labels', expectLabels);
     });
 
+    describe('with accented titles', () => {
+      beforeEach(() => {
+        autocomplete.cachedData['~'] = [
+          { title: 'Eco', color: '#111111' },
+          { title: 'Éco', color: '#222222' },
+          { title: 'Équipe produit', color: '#333333' },
+        ];
+      });
+
+      it.each`
+        input          | query
+        ${'~equipe p'} | ${'equipe p'}
+        ${'~Équipe p'} | ${'equipe p'}
+      `('keeps matching "$input" past the space and searches for "$query"', ({ input, query }) => {
+        triggerDropdown($textarea, input);
+
+        expect(fuzzaldrinPlus.filter).toHaveBeenLastCalledWith(expect.any(Array), query, {
+          key: 'title',
+        });
+      });
+
+      it.each`
+        input     | output
+        ${'~eco'} | ${['Eco', 'Éco', 'Équipe produit']}
+        ${'~éco'} | ${['Éco', 'Eco', 'Équipe produit']}
+      `(
+        'lists the exact titles for $input first, then those equal without accents',
+        ({ input, output }) => {
+          triggerDropdown($textarea, input);
+
+          expect(getDropdownItems()).toEqual(output);
+        },
+      );
+
+      it.each`
+        input     | highlighted
+        ${'~eco'} | ${['Eco', 'Éco']}
+        ${'~éco'} | ${['Éco', 'Eco']}
+      `('highlights the part of each title that matches $input', ({ input, highlighted }) => {
+        triggerDropdown($textarea, input);
+
+        const strongs = document.querySelectorAll('#at-view-labels li strong');
+        expect([...strongs].map((strong) => strong.textContent)).toEqual(highlighted);
+      });
+
+      it('keeps escaped characters around a highlight that ignores accents', () => {
+        autocomplete.cachedData['~'] = [{ title: 'R&D Équipe', color: '#444444' }];
+        triggerDropdown($textarea, '~equipe');
+
+        const item = document.querySelector('#at-view-labels li');
+        expect(item.textContent.trim()).toBe('R&D Équipe');
+        expect(item.querySelector('strong').textContent).toBe('Équipe');
+      });
+
+      it('shows a dollar sign around a highlight that ignores accents', () => {
+        autocomplete.cachedData['~'] = [{ title: 'Équipe $5', color: '#555555' }];
+        triggerDropdown($textarea, '~equipe');
+
+        const item = document.querySelector('#at-view-labels li');
+        expect(item.textContent.trim()).toBe('Équipe $5');
+        expect(item.querySelector('strong').textContent).toBe('Équipe');
+      });
+    });
+
     it('escapes title in the template as it is user input', () => {
       const color = '#123456';
       const title = '${search}<script>oh no $'; // eslint-disable-line no-template-curly-in-string
@@ -1263,6 +1494,185 @@ describe('GfmAutoComplete', () => {
 
         const bodyContainers = document.body.querySelectorAll(':scope > .atwho-container');
         expect(bodyContainers).toHaveLength(0);
+      });
+    });
+
+    describe('when the input is inside a drawer', () => {
+      let isDropdownOpen;
+      let repositionCalls;
+      let hideCalls;
+
+      const scrollDrawerBody = () => {
+        document.querySelector('.gl-drawer-body').dispatchEvent(new Event('scroll'));
+      };
+
+      const mockRect = (element, top, bottom) => {
+        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({ top, bottom });
+      };
+
+      const originalCaret = $.fn.caret;
+      const mockCaret = (top, height = 20) => {
+        jest.spyOn($.fn, 'caret').mockImplementation(function caret(method, ...args) {
+          if (method === 'offset') return { top, left: 0, height };
+          return originalCaret.call(this, method, ...args);
+        });
+      };
+
+      beforeEach(() => {
+        isDropdownOpen = false;
+        repositionCalls = 0;
+        hideCalls = 0;
+
+        const originalAtwho = $.fn.atwho;
+        jest.spyOn($.fn, 'atwho').mockImplementation(function atwho(method, ...args) {
+          if (method === 'isSelecting') return isDropdownOpen;
+          if (method === 'reposition') {
+            repositionCalls += 1;
+            return this;
+          }
+          if (method === 'hide') {
+            hideCalls += 1;
+            return this;
+          }
+          return originalAtwho.call(this, method, ...args);
+        });
+
+        setHTMLFixture(
+          '<aside class="gl-drawer"><div class="gl-drawer-body"><div id="editor-wrapper"><textarea data-supports-quick-actions="true"></textarea></div></div></aside>',
+        );
+        autocomplete = new GfmAutoComplete({});
+        $textarea = $('textarea');
+        autocomplete.setup($textarea, {});
+      });
+
+      describe('when the input is focused', () => {
+        beforeEach(() => {
+          $textarea.trigger('focus');
+        });
+
+        it('leaves the at.js container attached to the body so the drawer does not clip it', () => {
+          const wrapper = document.getElementById('editor-wrapper');
+          expect(wrapper.querySelectorAll('.atwho-container')).toHaveLength(0);
+
+          const bodyContainers = document.body.querySelectorAll(':scope > .atwho-container');
+          expect(bodyContainers).toHaveLength(1);
+        });
+
+        describe('when the dropdown is closed', () => {
+          it('does not reposition it on drawer scroll', () => {
+            scrollDrawerBody();
+
+            expect(repositionCalls).toBe(0);
+          });
+        });
+
+        describe('when the dropdown is open', () => {
+          beforeEach(() => {
+            isDropdownOpen = true;
+            mockRect(document.querySelector('.gl-drawer-body'), 100, 500);
+            mockCaret(200);
+          });
+
+          describe('when the drawer body scrolls', () => {
+            it('repositions the dropdown', () => {
+              scrollDrawerBody();
+
+              expect(repositionCalls).toBe(1);
+            });
+
+            describe('when the textarea is partly above the drawer body', () => {
+              beforeEach(() => {
+                mockRect($textarea[0], 50, 300);
+              });
+
+              it('repositions the dropdown while the caret line is visible', () => {
+                scrollDrawerBody();
+
+                expect(repositionCalls).toBe(1);
+                expect(hideCalls).toBe(0);
+              });
+            });
+
+            describe.each`
+              position                         | caretTop
+              ${'under the top of the body'}   | ${90}
+              ${'past the bottom of the body'} | ${490}
+            `('when the caret line is $position', ({ caretTop }) => {
+              beforeEach(() => {
+                mockCaret(caretTop);
+              });
+
+              it('hides the dropdown instead of repositioning it', () => {
+                scrollDrawerBody();
+
+                expect(hideCalls).toBe(1);
+                expect(repositionCalls).toBe(0);
+              });
+            });
+          });
+
+          describe('when the window is resized', () => {
+            it('repositions the dropdown', () => {
+              window.dispatchEvent(new Event('resize'));
+
+              expect(repositionCalls).toBe(1);
+            });
+          });
+
+          describe('when the input is focused again', () => {
+            beforeEach(() => {
+              $textarea.trigger('blur').trigger('focus');
+            });
+
+            it('repositions the dropdown once per drawer scroll', () => {
+              scrollDrawerBody();
+
+              expect(repositionCalls).toBe(1);
+            });
+          });
+
+          describe('when the textarea is removed from the page', () => {
+            beforeEach(() => {
+              $textarea[0].remove();
+              $.fn.atwho.mockClear();
+            });
+
+            it('stops calling at.js on drawer scroll and window resize', () => {
+              scrollDrawerBody();
+              window.dispatchEvent(new Event('resize'));
+
+              expect($.fn.atwho).not.toHaveBeenCalled();
+            });
+          });
+
+          describe('when at.js is destroyed on the input', () => {
+            beforeEach(() => {
+              autocomplete.destroy();
+              $.fn.atwho.mockClear();
+            });
+
+            it('stops calling at.js on drawer scroll', () => {
+              scrollDrawerBody();
+              scrollDrawerBody();
+
+              expect($.fn.atwho).not.toHaveBeenCalled();
+            });
+
+            describe('when at.js is set up on the input again', () => {
+              beforeEach(() => {
+                scrollDrawerBody();
+                autocomplete.setup($textarea, {});
+                $textarea.trigger('focus');
+              });
+
+              it('repositions the dropdown on drawer scroll', () => {
+                scrollDrawerBody();
+
+                expect(repositionCalls).toBe(1);
+              });
+            });
+          });
+        });
       });
     });
 
@@ -1477,38 +1887,42 @@ describe('GfmAutoComplete', () => {
       $textarea = $('textarea');
     });
 
-    it('sets correct eventlisteners when autocomplete features are enabled', () => {
-      const autocomplete = new GfmAutoComplete({});
-      autocomplete.setup($textarea);
-      autocomplete.setupAtWho($textarea);
-      /* eslint-disable-next-line no-underscore-dangle */
-      const events = $._data($textarea[0], 'events');
-      expect(
-        Object.keys(events)
-          .filter((x) => {
-            return x.startsWith('shown');
-          })
-          .map((e) => {
-            return { key: e, namespace: events[e][0].namespace };
-          }),
-      ).toEqual(expect.arrayContaining(eventlistenersMockDefaultMap));
+    describe('when autocomplete features are enabled', () => {
+      it('sets correct eventlisteners', () => {
+        const autocomplete = new GfmAutoComplete({});
+        autocomplete.setup($textarea);
+        autocomplete.setupAtWho($textarea);
+        /* eslint-disable-next-line no-underscore-dangle */
+        const events = $._data($textarea[0], 'events');
+        expect(
+          Object.keys(events)
+            .filter((x) => {
+              return x.startsWith('shown');
+            })
+            .map((e) => {
+              return { key: e, namespace: events[e][0].namespace };
+            }),
+        ).toEqual(expect.arrayContaining(eventlistenersMockDefaultMap));
+      });
     });
 
-    it('sets no eventlisteners when features are disabled', () => {
-      const autocomplete = new GfmAutoComplete({});
-      autocomplete.setup($textarea, {});
-      autocomplete.setupAtWho($textarea);
-      /* eslint-disable-next-line no-underscore-dangle */
-      const events = $._data($textarea[0], 'events');
-      expect(
-        Object.keys(events)
-          .filter((x) => {
-            return x.startsWith('shown');
-          })
-          .map((e) => {
-            return { key: e, namespace: events[e][0].namespace };
-          }),
-      ).toStrictEqual([]);
+    describe('when features are disabled', () => {
+      it('sets no eventlisteners', () => {
+        const autocomplete = new GfmAutoComplete({});
+        autocomplete.setup($textarea, {});
+        autocomplete.setupAtWho($textarea);
+        /* eslint-disable-next-line no-underscore-dangle */
+        const events = $._data($textarea[0], 'events');
+        expect(
+          Object.keys(events)
+            .filter((x) => {
+              return x.startsWith('shown');
+            })
+            .map((e) => {
+              return { key: e, namespace: events[e][0].namespace };
+            }),
+        ).toStrictEqual([]);
+      });
     });
   });
 
@@ -1524,37 +1938,43 @@ describe('GfmAutoComplete', () => {
       jest.spyOn(autocomplete, 'setupMembers').mockImplementation(() => {});
     });
 
-    it('sets up emoji autocomplete when the preference is enabled', () => {
-      window.gon.emoji_autocomplete_enabled = true;
-      autocomplete.setup($textarea, { emojis: true });
-      autocomplete.setupAtWho($textarea);
+    describe('when the preference is enabled', () => {
+      it('sets up emoji autocomplete', () => {
+        window.gon.emoji_autocomplete_enabled = true;
+        autocomplete.setup($textarea, { emojis: true });
+        autocomplete.setupAtWho($textarea);
 
-      expect(autocomplete.setupEmoji).toHaveBeenCalled();
+        expect(autocomplete.setupEmoji).toHaveBeenCalled();
+      });
     });
 
-    it('sets up emoji autocomplete when the preference is unset', () => {
-      delete window.gon.emoji_autocomplete_enabled;
-      autocomplete.setup($textarea, { emojis: true });
-      autocomplete.setupAtWho($textarea);
+    describe('when the preference is unset', () => {
+      it('sets up emoji autocomplete', () => {
+        delete window.gon.emoji_autocomplete_enabled;
+        autocomplete.setup($textarea, { emojis: true });
+        autocomplete.setupAtWho($textarea);
 
-      expect(autocomplete.setupEmoji).toHaveBeenCalled();
+        expect(autocomplete.setupEmoji).toHaveBeenCalled();
+      });
     });
 
-    it('does not set up emoji autocomplete when the preference is disabled', () => {
-      window.gon.emoji_autocomplete_enabled = false;
-      autocomplete.setup($textarea, { emojis: true });
-      autocomplete.setupAtWho($textarea);
+    describe('when the preference is disabled', () => {
+      it('does not set up emoji autocomplete', () => {
+        window.gon.emoji_autocomplete_enabled = false;
+        autocomplete.setup($textarea, { emojis: true });
+        autocomplete.setupAtWho($textarea);
 
-      expect(autocomplete.setupEmoji).not.toHaveBeenCalled();
-    });
+        expect(autocomplete.setupEmoji).not.toHaveBeenCalled();
+      });
 
-    it('leaves other autocompletes unaffected when the preference is disabled', () => {
-      window.gon.emoji_autocomplete_enabled = false;
-      autocomplete.setup($textarea, { emojis: true, members: true });
-      autocomplete.setupAtWho($textarea);
+      it('leaves other autocompletes unaffected', () => {
+        window.gon.emoji_autocomplete_enabled = false;
+        autocomplete.setup($textarea, { emojis: true, members: true });
+        autocomplete.setupAtWho($textarea);
 
-      expect(autocomplete.setupEmoji).not.toHaveBeenCalled();
-      expect(autocomplete.setupMembers).toHaveBeenCalled();
+        expect(autocomplete.setupEmoji).not.toHaveBeenCalled();
+        expect(autocomplete.setupMembers).toHaveBeenCalled();
+      });
     });
   });
 
@@ -1906,12 +2326,14 @@ describe('GfmAutoComplete', () => {
           expect(getDropdownItems()).toEqual(mockAssignees.map(reviewerMatcher));
         });
 
-        it('using "/assign_reviewer @" excludes current reviewers', () => {
-          triggerDropdown($textarea, '/assign_reviewer @');
+        it.each(['/assign_reviewer', '/reviewer', '/request_review'])(
+          'using "%s @" still shows current reviewers, to request their review again',
+          (command) => {
+            triggerDropdown($textarea, `${command} @`);
 
-          expect(getDropdownItems()).toHaveLength(mockAssignees.length - 1);
-          expect(getDropdownItems()).not.toContain(reviewerMatcher(mockAssignees[1]));
-        });
+            expect(getDropdownItems()).toEqual(mockAssignees.map(reviewerMatcher));
+          },
+        );
 
         it.each(['/unassign_reviewer', '/remove_reviewer'])(
           'using "%s @" shows only current reviewers',
@@ -2129,20 +2551,24 @@ describe('GfmAutoComplete', () => {
         mock.restore();
       });
 
-      it.each`
+      describe.each`
         role          | username
         ${'author'}   | ${'zoe'}
         ${'assignee'} | ${'will'}
         ${'reviewer'} | ${'vic'}
-      `('lists you last in a plain mention when you are the $role', async ({ username }) => {
-        window.gon.current_username = username;
-        triggerDropdown($textarea, '@');
-        await waitForPromises();
+      `('when you are the $role', ({ username }) => {
+        beforeEach(async () => {
+          window.gon.current_username = username;
+          triggerDropdown($textarea, '@');
+          await waitForPromises();
+        });
 
-        expect(getUsernames()).toEqual([
-          ...members.map((m) => m.username).filter((name) => name !== username),
-          username,
-        ]);
+        it('lists you last in a plain mention', () => {
+          expect(getUsernames()).toEqual([
+            ...members.map((m) => m.username).filter((name) => name !== username),
+            username,
+          ]);
+        });
       });
 
       it.each(['/request_review', '/reviewer', '/remove_reviewer'])(
@@ -2158,12 +2584,14 @@ describe('GfmAutoComplete', () => {
         },
       );
 
-      it('keeps you ahead of weaker matches when you match the query', async () => {
-        window.gon.current_username = 'will';
-        triggerDropdown($textarea, '@w');
-        await waitForPromises();
+      describe('when you match the query', () => {
+        it('keeps you ahead of weaker matches', async () => {
+          window.gon.current_username = 'will';
+          triggerDropdown($textarea, '@w');
+          await waitForPromises();
 
-        expect(getUsernames()).toEqual(['will', 'bob']);
+          expect(getUsernames()).toEqual(['will', 'bob']);
+        });
       });
     });
 
@@ -2269,23 +2697,31 @@ describe('GfmAutoComplete', () => {
       resetHTMLFixture();
     });
 
-    it('should list all types when `/type "` is typed', () => {
-      triggerDropdown($textarea, '/type "');
+    describe('when `/type "` is typed', () => {
+      beforeEach(() => {
+        triggerDropdown($textarea, '/type "');
+      });
 
-      expect(supportedConversionTypes).toHaveBeenCalled();
-      expect(getAutocompleteDropdownItems('at-view-quotedCompletions')).toEqual([
-        'Task',
-        'Incident',
-        'Issue',
-      ]);
+      it('should list all types', () => {
+        expect(supportedConversionTypes).toHaveBeenCalled();
+        expect(getAutocompleteDropdownItems('at-view-quotedCompletions')).toEqual([
+          'Task',
+          'Incident',
+          'Issue',
+        ]);
+      });
     });
 
-    it('should call fuzzaldrin filter when `/type "ta` is typed', () => {
-      triggerDropdown($textarea, '/type "ta');
+    describe('when `/type "ta` is typed', () => {
+      beforeEach(() => {
+        triggerDropdown($textarea, '/type "ta');
+      });
 
-      expect(supportedConversionTypes).toHaveBeenCalled();
-      expect(fuzzaldrinPlus.filter).toHaveBeenCalledWith(expect.any(Array), 'ta', {
-        key: 'name',
+      it('should call fuzzaldrin filter', () => {
+        expect(supportedConversionTypes).toHaveBeenCalled();
+        expect(fuzzaldrinPlus.filter).toHaveBeenCalledWith(expect.any(Array), 'ta', {
+          key: 'name',
+        });
       });
     });
 
@@ -2360,17 +2796,21 @@ describe('GfmAutoComplete', () => {
       recordSpy = jest.spyOn(quickActionSuggestions, 'recordFrequentCommandUsage');
     });
 
-    it('records frequent action when a dropdown quick action is selected', () => {
-      autocomplete.cachedData['/'] = [{ name: 'alpha', aliases: [], params: [], description: '' }];
+    describe('when a dropdown quick action is selected', () => {
+      it('records frequent action', () => {
+        autocomplete.cachedData['/'] = [
+          { name: 'alpha', aliases: [], params: [], description: '' },
+        ];
 
-      triggerDropdown($textarea, '/alpha');
+        triggerDropdown($textarea, '/alpha');
 
-      const dropdown = document.getElementById('at-view-commands');
-      const liItems = dropdown ? dropdown.getElementsByTagName('li') : [];
-      expect(liItems.length).toBeGreaterThan(0);
-      $(liItems[0]).trigger('click');
+        const dropdown = document.getElementById('at-view-commands');
+        const liItems = dropdown ? dropdown.getElementsByTagName('li') : [];
+        expect(liItems.length).toBeGreaterThan(0);
+        $(liItems[0]).trigger('click');
 
-      expect(recordSpy).toHaveBeenCalledWith('alpha');
+        expect(recordSpy).toHaveBeenCalledWith('alpha');
+      });
     });
 
     it.each`
@@ -2472,34 +2912,38 @@ describe('GfmAutoComplete', () => {
       ajaxSpy?.mockRestore();
     });
 
-    it('sorts default suggestions alphabetically when there is no query', async () => {
-      triggerDropdown($textarea, '/');
-      await waitForPromises();
+    describe('when there is no query', () => {
+      it('sorts default suggestions alphabetically', async () => {
+        triggerDropdown($textarea, '/');
+        await waitForPromises();
 
-      const items = getCommandsItems();
-      expect(items).toHaveLength(3);
-      expect(items[0]).toContain('/alpha');
-      expect(items[1]).toContain('/beta');
-      expect(items[2]).toContain('/zebra');
+        const items = getCommandsItems();
+        expect(items).toHaveLength(3);
+        expect(items[0]).toContain('/alpha');
+        expect(items[1]).toContain('/beta');
+        expect(items[2]).toContain('/zebra');
+      });
     });
 
-    it('does not re-sort results when a query is present; preserves source order', async () => {
-      // Stub default at.js sorter to identity so we can assert our code preserves order
-      const defaultSorterSpy = jest
-        .spyOn($.fn.atwho.default.callbacks, 'sorter')
-        .mockImplementation((q, items) => items);
+    describe('when a query is present', () => {
+      it('does not re-sort results and preserves source order', async () => {
+        // Stub default at.js sorter to identity so we can assert our code preserves order
+        const defaultSorterSpy = jest
+          .spyOn($.fn.atwho.default.callbacks, 'sorter')
+          .mockImplementation((q, items) => items);
 
-      // Type a query so our sorter should not alpha sort; with identity default sorter, order should match source
-      triggerDropdown($textarea, '/a');
-      await waitForPromises();
+        // Type a query so our sorter should not alpha sort; with identity default sorter, order should match source
+        triggerDropdown($textarea, '/a');
+        await waitForPromises();
 
-      const items = getCommandsItems();
-      expect(items).toHaveLength(3);
-      expect(items[0]).toContain('/zebra');
-      expect(items[1]).toContain('/alpha');
-      expect(items[2]).toContain('/beta');
+        const items = getCommandsItems();
+        expect(items).toHaveLength(3);
+        expect(items[0]).toContain('/zebra');
+        expect(items[1]).toContain('/alpha');
+        expect(items[2]).toContain('/beta');
 
-      defaultSorterSpy.mockRestore();
+        defaultSorterSpy.mockRestore();
+      });
     });
 
     it('prioritizes commands with alias prefix matches over substring matches', async () => {
@@ -2534,33 +2978,35 @@ describe('GfmAutoComplete', () => {
       defaultSorterSpy.mockRestore();
     });
 
-    it('does not apply custom sorting when no alias prefix matches exist', async () => {
-      // Override mockValue to include commands with NO matching aliases
-      ajaxSpy.mockReturnValue(
-        Promise.resolve([
-          { name: 'label', aliases: ['labels'], params: [], description: '' },
-          { name: 'unlabel', aliases: ['remove_label'], params: [], description: '' },
-          { name: 'relabel', aliases: [], params: [], description: '' },
-        ]),
-      );
+    describe('when no alias prefix matches exist', () => {
+      it('does not apply custom sorting', async () => {
+        // Override mockValue to include commands with NO matching aliases
+        ajaxSpy.mockReturnValue(
+          Promise.resolve([
+            { name: 'label', aliases: ['labels'], params: [], description: '' },
+            { name: 'unlabel', aliases: ['remove_label'], params: [], description: '' },
+            { name: 'relabel', aliases: [], params: [], description: '' },
+          ]),
+        );
 
-      const defaultSorterSpy = jest
-        .spyOn($.fn.atwho.default.callbacks, 'sorter')
-        .mockImplementation((q, items) => items);
+        const defaultSorterSpy = jest
+          .spyOn($.fn.atwho.default.callbacks, 'sorter')
+          .mockImplementation((q, items) => items);
 
-      // Type a query that does NOT match any alias as a prefix
-      // 'lab' matches as substring in 'label', 'unlabel', 'relabel' but NOT as alias prefix
-      triggerDropdown($textarea, '/lab');
-      await waitForPromises();
+        // Type a query that does NOT match any alias as a prefix
+        // 'lab' matches as substring in 'label', 'unlabel', 'relabel' but NOT as alias prefix
+        triggerDropdown($textarea, '/lab');
+        await waitForPromises();
 
-      const items = getCommandsItems();
-      expect(items).toHaveLength(3);
-      // Should preserve source order since hasAliasMatch === false
-      expect(items[0]).toContain('/label');
-      expect(items[1]).toContain('/unlabel');
-      expect(items[2]).toContain('/relabel');
+        const items = getCommandsItems();
+        expect(items).toHaveLength(3);
+        // Should preserve source order since hasAliasMatch === false
+        expect(items[0]).toContain('/label');
+        expect(items[1]).toContain('/unlabel');
+        expect(items[2]).toContain('/relabel');
 
-      defaultSorterSpy.mockRestore();
+        defaultSorterSpy.mockRestore();
+      });
     });
 
     it('uses 3-tier scoring: name prefix > alias prefix > substring match', async () => {

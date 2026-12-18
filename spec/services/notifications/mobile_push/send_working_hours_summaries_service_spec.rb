@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Notifications::MobilePush::SendWorkingHoursSummariesService, :clean_gitlab_redis_shared_state,
-  feature_category: :notifications do
+  feature_category: :mobile do
   let_it_be(:project) { create(:project) }
 
   let(:user) { create(:user) }
@@ -19,7 +19,7 @@ RSpec.describe Notifications::MobilePush::SendWorkingHoursSummariesService, :cle
     allow(client).to receive(:push).and_return(:delivered)
   end
 
-  # A due user with a phone and one pending to-do, the common case.
+  # A due user with a phone and one held, still pending to-do, the common case.
   def hold_with_phone(for_user, resume_at = now)
     for_user.user_preference.update!(
       mobile_push_working_hours_enabled: true,
@@ -29,8 +29,9 @@ RSpec.describe Notifications::MobilePush::SendWorkingHoursSummariesService, :cle
       mobile_push_working_hours_time_zone: 'Europe/Berlin'
     )
     create(:mobile_device_push_subscription, user: for_user)
-    create(:todo, user: for_user, project: project)
-    hold.record(for_user.id, resume_at)
+    todo = create(:todo, user: for_user, project: project)
+    hold.record(for_user.id, resume_at, todo_ids: [todo.id])
+    todo
   end
 
   it 'sends the summary to a due user, clears the hold and closes the connection' do
@@ -41,6 +42,15 @@ RSpec.describe Notifications::MobilePush::SendWorkingHoursSummariesService, :cle
       .with(user.mobile_device_push_subscriptions.first, an_instance_of(::Gitlab::MobilePush::SummaryPayload))
     expect(hold.due_user_ids(now + 7.days, limit: 10)).to be_empty
     expect(client).to have_received(:close)
+  end
+
+  it 'skips a due user whose held to-do was dealt with overnight, even with older to-dos pending' do
+    create(:todo, user: user, project: project)
+    hold_with_phone(user, now - 1.minute).update!(state: :done)
+
+    expect(execute.payload).to eq(skipped_nothing_pending: 1)
+    expect(client).not_to have_received(:push)
+    expect(hold.due_user_ids(now + 7.days, limit: 10)).to be_empty
   end
 
   it 'tallies the outcomes across users' do
@@ -63,7 +73,7 @@ RSpec.describe Notifications::MobilePush::SendWorkingHoursSummariesService, :cle
   it 'skips a user another run claimed first' do
     hold_with_phone(user)
     allow(hold).to receive(:claim).and_call_original
-    allow(hold).to receive(:claim).with(user.id).and_return(false)
+    allow(hold).to receive(:claim).with(user.id).and_return(nil)
 
     expect(execute.payload).to eq({})
     expect(client).not_to have_received(:push)

@@ -5,7 +5,7 @@ import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import ListActions from '~/vue_shared/components/list_actions/list_actions.vue';
 import GroupListItemPreventDeleteModal from '~/vue_shared/components/groups_list/group_list_item_prevent_delete_modal.vue';
 import GroupDeleteModal from '~/groups/components/delete_modal.vue';
-import GroupListItemLeaveModal from '~/vue_shared/components/groups_list/group_list_item_leave_modal.vue';
+import LeaveModal from '~/groups_projects/components/leave_modal.vue';
 import TransferModal from '~/groups/components/transfer_modal.vue';
 import {
   ACTION_ARCHIVE,
@@ -84,7 +84,7 @@ describe('GroupListItemActions', () => {
   const findGroupDeleteModal = () => wrapper.findComponent(GroupDeleteModal);
   const findPreventDeleteModal = () => wrapper.findComponent(GroupListItemPreventDeleteModal);
   const findTransferModal = () => wrapper.findComponent(TransferModal);
-  const findLeaveModal = () => wrapper.findComponent(GroupListItemLeaveModal);
+  const findLeaveModal = () => wrapper.findComponent(LeaveModal);
 
   const fireAction = async (action) => {
     findListActions().props('actions')[action].action();

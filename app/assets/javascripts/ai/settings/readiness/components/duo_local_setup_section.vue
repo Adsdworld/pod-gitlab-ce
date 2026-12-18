@@ -6,6 +6,20 @@ import { s__ } from '~/locale';
 export default {
   name: 'DuoLocalSetupSection',
   components: { GlButton, GlIcon },
+  props: {
+    // Renders the title as a section heading instead of an inline label.
+    headingTag: {
+      type: String,
+      required: false,
+      default: null,
+      validator: (value) => value === null || ['h2', 'h3'].includes(value),
+    },
+    headingClass: {
+      type: String,
+      required: false,
+      default: 'gl-heading-3',
+    },
+  },
   cards: [
     {
       icon: 'monitor',
@@ -21,7 +35,7 @@ export default {
         'DuoAgentPlatform|Manage merge requests, issues, and pipelines, and run GitLab Orbit Local from the terminal.',
       ),
       linkText: s__('DuoAgentPlatform|Install glab'),
-      href: helpPagePath('editor_extensions/gitlab_cli/_index.md'),
+      href: 'https://docs.gitlab.com/cli/',
     },
     {
       icon: 'tanuki-ai',
@@ -31,18 +45,29 @@ export default {
       href: helpPagePath('user/gitlab_duo_cli/set_up.md'),
     },
   ],
-  i18n: {
-    heading: s__('DuoAgentPlatform|Local setup'),
-    subtitle: s__('DuoAgentPlatform|Tools you can install to use GitLab Duo.'),
-  },
 };
 </script>
 
 <template>
   <div class="gl-@container" data-testid="local-setup-section">
-    <div class="gl-mb-3 gl-flex gl-flex-wrap gl-items-baseline gl-gap-3">
-      <span class="gl-font-bold">{{ $options.i18n.heading }}</span>
-      <span class="gl-text-sm gl-text-subtle">{{ $options.i18n.subtitle }}</span>
+    <template v-if="headingTag">
+      <component
+        :is="headingTag"
+        :class="headingClass"
+        class="gl-mb-1"
+        data-testid="local-setup-heading"
+      >
+        {{ s__('DuoAgentPlatform|Local setup') }}
+      </component>
+      <p class="gl-mb-4 gl-text-subtle">
+        {{ s__('DuoAgentPlatform|Tools you can install to use GitLab Duo.') }}
+      </p>
+    </template>
+    <div v-else class="gl-mb-3 gl-flex gl-flex-wrap gl-items-baseline gl-gap-3">
+      <span class="gl-font-bold">{{ s__('DuoAgentPlatform|Local setup') }}</span>
+      <span class="gl-text-sm gl-text-subtle">{{
+        s__('DuoAgentPlatform|Tools you can install to use GitLab Duo.')
+      }}</span>
     </div>
 
     <div class="gl-grid gl-grid-cols-1 gl-gap-4 @md:gl-grid-cols-3">

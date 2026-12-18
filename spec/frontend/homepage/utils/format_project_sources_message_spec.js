@@ -6,8 +6,10 @@ import {
 } from '~/homepage/constants';
 
 describe('formatProjectSourcesMessage', () => {
-  it('returns default message when no sources are selected', () => {
-    expect(formatProjectSourcesMessage([])).toBe('Displaying projects.');
+  describe('when no sources are selected', () => {
+    it('returns default message', () => {
+      expect(formatProjectSourcesMessage([])).toBe('Displaying projects.');
+    });
   });
 
   it('returns message for single source', () => {

@@ -2,6 +2,7 @@
 stage: Software Supply Chain Security
 group: Authentication
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
+description: Configure OpenID Connect as an OmniAuth provider for GitLab Self-Managed, including Google, Microsoft Entra ID, Keycloak, and step-up authentication.
 title: Use OpenID Connect as an authentication provider
 ---
 
@@ -947,7 +948,7 @@ To do this, you set the `uid_field`. The following example code shows how to
 do this:
 
 ```python
-def sync_missing_provider(self, user: User, extern_uid: str)
+def sync_missing_provider(self, user: User, extern_uid: str):
   existing_identities = []
   for identity in user.identities:
       existing_identities.append(identity.get("provider"))

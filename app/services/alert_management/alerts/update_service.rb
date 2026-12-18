@@ -39,7 +39,7 @@ module AlertManagement
       attr_reader :alert, :param_errors, :status
 
       def allowed?
-        Ability.allowed?(current_user, :update_alert_management_alert, alert)
+        Ability.allowed?(current_user, :update_alert, alert)
       end
 
       def todo_service
@@ -96,7 +96,7 @@ module AlertManagement
       end
 
       def unauthorized_assignees?
-        params[:assignees].any? { |user| !Ability.allowed?(user, :read_alert_management_alert, alert) }
+        params[:assignees].any? { |user| !Ability.allowed?(user, :read_alert, alert) }
       end
 
       def handle_assignement(old_assignees)

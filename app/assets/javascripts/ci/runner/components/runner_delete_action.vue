@@ -114,7 +114,7 @@ export default {
 </script>
 <template>
   <div>
-    <slot :loading="loading" :on-click="onClick"></slot>
+    <slot :loading="loading" :on-click="onClick" />
     <runner-delete-modal
       ref="modal"
       :modal-id="runnerDeleteModalId"

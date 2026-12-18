@@ -34,8 +34,8 @@ module Authn
 
         ServiceResponse.success(payload: payload)
       rescue GrpcClient::RequestError => e
-        log_failure(reason: 'grpc_error')
-        ServiceResponse.error(message: e.message, reason: :service_unavailable)
+        log_failure(reason: GrpcClient.error_label(e))
+        ServiceResponse.error(message: e.message, reason: e.expected? ? :invalid_request : :service_unavailable)
       end
 
       private

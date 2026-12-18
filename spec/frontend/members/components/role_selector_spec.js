@@ -55,11 +55,15 @@ describe('Role selector', () => {
       expect(findDropdown().props('selected')).toBe(dropdownItems.flatten[5].value);
     });
 
-    it('emits selected role when role is changed', () => {
-      createWrapper();
-      findDropdown().vm.$emit('select', dropdownItems.flatten[5].value);
+    describe('when role is changed', () => {
+      beforeEach(() => {
+        createWrapper();
+        findDropdown().vm.$emit('select', dropdownItems.flatten[5].value);
+      });
 
-      expect(wrapper.emitted('input')[0][0]).toBe(dropdownItems.flatten[5]);
+      it('emits selected role', () => {
+        expect(wrapper.emitted('input')[0][0]).toBe(dropdownItems.flatten[5]);
+      });
     });
 
     it('does not show manage role link', () => {
@@ -88,25 +92,29 @@ describe('Role selector', () => {
       },
     );
 
-    it('falls back to description when dropdownDescription is not present', () => {
-      const itemWithDescription = {
-        value: 'role-custom-99',
-        text: 'Custom',
-        accessLevel: 10,
-        memberRoleId: 99,
-        description: 'A custom role description',
-      };
-      const roles = {
-        flatten: [itemWithDescription],
-        formatted: [itemWithDescription],
-      };
+    describe('when dropdownDescription is not present', () => {
+      beforeEach(() => {
+        const itemWithDescription = {
+          value: 'role-custom-99',
+          text: 'Custom',
+          accessLevel: 10,
+          memberRoleId: 99,
+          description: 'A custom role description',
+        };
+        const roles = {
+          flatten: [itemWithDescription],
+          formatted: [itemWithDescription],
+        };
 
-      createWrapper({ roles, value: itemWithDescription });
+        createWrapper({ roles, value: itemWithDescription });
+      });
 
-      const description = findRoleDescription('role-custom-99');
+      it('falls back to description', () => {
+        const description = findRoleDescription('role-custom-99');
 
-      expect(description.exists()).toBe(true);
-      expect(description.text()).toBe('A custom role description');
+        expect(description.exists()).toBe(true);
+        expect(description.text()).toBe('A custom role description');
+      });
     });
 
     it('does not show description for role without any description', () => {

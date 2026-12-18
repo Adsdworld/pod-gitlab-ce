@@ -201,6 +201,16 @@ RSpec.describe Gitlab::Diff::File, feature_category: :source_code_management do
       it 'is true' do
         expect(diff_file.renderable_notebook?).to be(true)
       end
+
+      context 'when the external diff is missing' do
+        before do
+          allow(diff_file.diff).to receive(:external_diff_missing?).and_return(true)
+        end
+
+        it 'is false' do
+          expect(diff_file.renderable_notebook?).to be(false)
+        end
+      end
     end
 
     context 'when the file is not a notebook' do
@@ -355,19 +365,6 @@ RSpec.describe Gitlab::Diff::File, feature_category: :source_code_management do
           end
         end
       end
-
-      context 'when the unfold_diff_note_line_range_start feature flag is disabled' do
-        before do
-          stub_feature_flags(unfold_diff_note_line_range_start: false)
-        end
-
-        it 'unfolds the note line only' do
-          expect(Gitlab::Diff::LinesUnfolder).to receive(:new).once
-            .with(diff_file, position, extend_to: nil)
-
-          diff_file.unfold_diff_lines(position)
-        end
-      end
     end
 
     context 'when unfold required' do
@@ -479,18 +476,6 @@ RSpec.describe Gitlab::Diff::File, feature_category: :source_code_management do
         diff_file.unfold_diff_lines(position)
 
         expect(diff_file).not_to be_unfolded
-      end
-    end
-
-    context 'when the unfold_diff_note_line_range_start feature flag is disabled' do
-      before do
-        stub_feature_flags(unfold_diff_note_line_range_start: false)
-      end
-
-      it 'keeps the range start folded' do
-        diff_file.unfold_diff_lines(position)
-
-        expect(shown_old_lines).to eq((9..12).to_a)
       end
     end
   end
@@ -614,6 +599,19 @@ RSpec.describe Gitlab::Diff::File, feature_category: :source_code_management do
 
       it "returns false" do
         expect(diff_file.diffable?).to be_falsey
+      end
+    end
+
+    context 'when the repository no longer exists' do
+      let(:commit) { project.commit('1a0b36b3cdad1d2ee32457c102a8c0b7056fa863') }
+      let(:diff_file) { commit.diffs.diff_file_with_new_path('LICENSE') }
+
+      before do
+        allow(project.repository.raw).to receive(:attributes).and_raise(Gitlab::Git::Repository::NoRepository)
+      end
+
+      it 'returns true' do
+        expect(diff_file.diffable?).to be_truthy
       end
     end
 
@@ -1719,6 +1717,17 @@ RSpec.describe Gitlab::Diff::File, feature_category: :source_code_management do
       expect(whitespace_only?).to be(true)
     end
 
+    it 'returns false when the external diff is missing' do
+      allow(diff_file).to receive_messages(
+        external_diff_missing?: true,
+        collapsed?: false,
+        diff_lines_for_serializer: nil,
+        added_lines: 2,
+        removed_lines: 2
+      )
+      expect(whitespace_only?).to be(false)
+    end
+
     context 'when file is binary' do
       before do
         allow(diff_file).to receive(:text?).and_return(false)
@@ -1852,6 +1861,36 @@ RSpec.describe Gitlab::Diff::File, feature_category: :source_code_management do
     it 'returns true for collapsed file' do
       allow(diff_file).to receive(:collapsed?).and_return(true)
       expect(no_preview?).to be(true)
+    end
+
+    it 'returns true when the external diff is missing' do
+      allow(diff_file).to receive(:external_diff_missing?).and_return(true)
+      expect(no_preview?).to be(true)
+    end
+
+    it 'returns false for a binary file whose external diff is missing' do
+      allow(diff_file).to receive_messages(external_diff_missing?: true, text?: false)
+      expect(no_preview?).to be(false)
+    end
+
+    it 'does not count a missing external diff for a file that is never diffed' do
+      allow(diff_file).to receive_messages(external_diff_missing?: true, diffable?: false)
+      expect(no_preview?).to be(false)
+    end
+
+    it 'does not count a missing external diff for an LFS file' do
+      allow(diff_file).to receive_messages(external_diff_missing?: true, stored_externally?: true)
+      expect(no_preview?).to be(false)
+    end
+
+    context 'with an image whose external diff is missing' do
+      let(:commit) { project.commit('2f63565e7aac07bcdadb654e253078b727143ec4') }
+      let(:diff_file) { commit.diffs.diff_file_with_new_path('files/images/6049019_460s.jpg') }
+
+      it 'returns false, because the image renders from its blobs' do
+        allow(diff_file).to receive(:external_diff_missing?).and_return(true)
+        expect(no_preview?).to be(false)
+      end
     end
 
     context 'with a collapsed image' do

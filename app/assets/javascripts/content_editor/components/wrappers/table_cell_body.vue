@@ -15,6 +15,10 @@ export default {
       type: Object,
       required: true,
     },
+    getPos: {
+      type: Function,
+      required: true,
+    },
   },
 };
 </script>

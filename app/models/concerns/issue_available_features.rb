@@ -11,7 +11,7 @@ module IssueAvailableFeatures
     def available_features_for_issue_types
       {
         assignee: %w[issue incident],
-        confidentiality: %w[issue incident objective key_result task],
+        confidentiality: %w[issue incident objective key_result task ticket],
         time_tracking: %w[issue incident ticket],
         move_and_clone: %w[issue incident ticket]
       }.with_indifferent_access
@@ -23,9 +23,7 @@ module IssueAvailableFeatures
   end
 
   def issue_type_supports?(feature)
-    unless self.class.available_features_for_issue_types.has_key?(feature)
-      raise ArgumentError, 'invalid feature'
-    end
+    raise ArgumentError, 'invalid feature' unless self.class.available_features_for_issue_types.has_key?(feature)
 
     self.class.available_features_for_issue_types[feature].include?(issue_type)
   end

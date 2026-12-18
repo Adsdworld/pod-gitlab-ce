@@ -97,14 +97,19 @@ describe('Feature flags > Environments dropdown', () => {
           expect(findDropdownMenu().exists()).toBe(true);
         });
 
-        it('emits event when a suggestion is clicked', async () => {
-          const button = wrapper
-            .findAllComponents(GlButton)
-            .filter((b) => b.text() === 'production')
-            .at(0);
-          button.vm.$emit('click');
-          await nextTick();
-          expect(wrapper.emitted('select-environment')).toEqual([['production']]);
+        describe('when a suggestion is clicked', () => {
+          beforeEach(async () => {
+            const button = wrapper
+              .findAllComponents(GlButton)
+              .filter((b) => b.text() === 'production')
+              .at(0);
+            button.vm.$emit('click');
+            await nextTick();
+          });
+
+          it('emits the selected environment', () => {
+            expect(wrapper.emitted('select-environment')).toEqual([['production']]);
+          });
         });
       });
 

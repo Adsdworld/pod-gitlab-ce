@@ -172,6 +172,60 @@ RSpec.describe GroupsController, factory_default: :keep, feature_category: :code
     end
   end
 
+  describe 'PUT #transfer', :clean_gitlab_redis_rate_limiting do
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :group_transfer, use_second_scope: false do
+      let(:current_user) { owner }
+
+      before do
+        sign_in(owner)
+      end
+
+      def request
+        put :transfer, params: { id: group.to_param }
+      end
+    end
+
+    context 'when the group requires step-up authentication' do
+      let(:oidc_provider_config) { build(:omniauth_provider_config, :with_namespace_scope) }
+
+      before do
+        stub_omniauth_setting(enabled: true, providers: [oidc_provider_config])
+        allow(Devise).to receive(:omniauth_providers).and_return([oidc_provider_config.name])
+        group.namespace_settings.update!(step_up_auth_required_oauth_provider: oidc_provider_config.name)
+        sign_in(owner)
+      end
+
+      it 'redirects without counting the request against the limit' do
+        expect(Gitlab::ApplicationRateLimiter).not_to receive(:throttled?).with(:group_transfer, anything)
+
+        put :transfer, params: { id: group.to_param }
+
+        expect(response).to redirect_to(new_group_step_up_auth_path(group))
+      end
+    end
+
+    context 'when the namespace_transfer_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_transfer_rate_limit: false)
+        sign_in(owner)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        put :transfer, params: { id: group.to_param }
+
+        expect(rate_limit_state)
+          .to include('applimiter_group_transfer:limit_group_transfers_by_user_log:allow')
+      end
+    end
+  end
+
   describe 'external authorization' do
     before do
       group.add_owner(user)

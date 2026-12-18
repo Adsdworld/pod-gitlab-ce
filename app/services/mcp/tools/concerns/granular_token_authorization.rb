@@ -6,8 +6,9 @@ module Mcp
       module GranularTokenAuthorization
         private
 
-        # Tools read as the token's user, so a token that only the public access rule admits
-        # is denied unless the tool passes `allow_public_access: true` (see the service).
+        # @note Tools read as the token's user, so a token that only the public access rule admits
+        #   is denied unless the tool passes `allow_public_access: true` (see the service).
+        # @return [ServiceResponse] the authorization response when the token is allowed
         def authorize_granular_token!(resource, permissions, not_found_message:, allow_public_access: false)
           raise ::Mcp::Tools::Concerns::ResourceFinder::ResourceForbiddenError, not_found_message if access_token.nil?
 
@@ -17,7 +18,7 @@ module Mcp
             token: access_token,
             allow_public_access: allow_public_access
           ).execute
-          return if response.success?
+          return response if response.success?
 
           if response.reason == :resource_not_found
             raise ::Mcp::Tools::Concerns::ResourceFinder::ResourceNotFoundError, not_found_message

@@ -10,8 +10,9 @@ module API
     urgency :low
 
     desc 'List all certificate-based clusters' do
-      detail 'Lists all certificate-based clusters associated with a project. This feature was introduced in ' \
-        'GitLab 17.9.'
+      detail 'Lists all certificate-based clusters registered to a group, its subgroups, or its projects. Both ' \
+        'enabled and disabled clusters are returned. Only clusters in groups and projects where the user has at ' \
+        'least the Maintainer role are returned. This feature was introduced in GitLab 17.9.'
       success Entities::DiscoveredClusters
       failure [
         { code: 403, message: 'Forbidden' }

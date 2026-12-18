@@ -93,14 +93,6 @@ export const setupFullScreenListeners = ({ dispatch, state, getters }) => {
   }
 };
 
-export const toggleSidebar = ({ dispatch, state }) => {
-  if (state.isSidebarOpen) {
-    dispatch('hideSidebar');
-  } else {
-    dispatch('showSidebar');
-  }
-};
-
 let eTagPoll;
 
 export const clearEtagPoll = () => {
@@ -225,6 +217,10 @@ export const fetchJobLog = ({ commit, dispatch, state }) => {
         if (data.complete) {
           dispatch('stopPollingJobLog');
           dispatch('requestTestSummary');
+
+          if (data.archived) {
+            commit(types.RECEIVE_ARCHIVED_JOB_LOG);
+          }
         } else if (!state.jobLogTimeout) {
           dispatch('startPollingJobLog');
         }

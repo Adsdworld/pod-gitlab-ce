@@ -34,10 +34,22 @@ RSpec.describe ApplicationSetting::Term do
       expect(term.accepted_by_user?(user)).to be(false)
     end
 
-    it 'does not cause a query when the user accepted the current terms' do
-      accept_terms(term, user)
+    it 'is false when only users.accepted_term_id records the acceptance' do
+      user.update_column(:accepted_term_id, term.id)
 
-      expect { term.accepted_by_user?(user) }.not_to exceed_query_limit(0)
+      expect(term.accepted_by_user?(user)).to be(false)
+    end
+
+    context 'when read_terms_acceptance_from_term_agreements is disabled' do
+      before do
+        stub_feature_flags(read_terms_acceptance_from_term_agreements: false)
+      end
+
+      it 'does not cause a query when the user accepted the current terms' do
+        accept_terms(term, user)
+
+        expect { term.accepted_by_user?(user) }.not_to exceed_query_limit(0)
+      end
     end
 
     it 'returns false if the currently accepted terms are different' do

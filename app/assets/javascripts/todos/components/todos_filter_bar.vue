@@ -252,13 +252,6 @@ function reduceFilter(filterValues) {
 export default {
   name: 'TodosFilterBar',
   SORT_OPTIONS,
-  i18n: {
-    searchTextOptionLabel: s__('Todos|Raw text search is not currently supported'),
-    fullTextSearchWarning: s__(
-      'Todos|Raw text search is not currently supported. Please use the available search tokens.',
-    ),
-    filteredSearchPlaceholder: s__('Todos|Filter to-do items'),
-  },
   components: {
     GlSorting,
     GlFilteredSearch,
@@ -469,16 +462,20 @@ export default {
       class="gl-mt-3"
       @dismiss="dismissFullTextSearchWarning"
     >
-      {{ $options.i18n.fullTextSearchWarning }}
+      {{
+        s__(
+          'Todos|Raw text search is not currently supported. Please use the available search tokens.',
+        )
+      }}
     </gl-alert>
-    <div class="gl-border-b gl-flex gl-flex-col gl-gap-3 gl-bg-subtle gl-p-5 @sm/panel:gl-flex-row">
+    <div class="gl-border-b gl-flex gl-flex-col gl-gap-3 gl-py-3 @sm/panel:gl-flex-row">
       <gl-filtered-search
         v-model="filterTokens"
         class="gl-min-w-0 gl-flex-grow"
         terms-as-tokens
-        :placeholder="$options.i18n.filteredSearchPlaceholder"
+        :placeholder="s__('Todos|Filter to-do items')"
         :available-tokens="filteredSearchTokens"
-        :search-text-option-label="$options.i18n.searchTextOptionLabel"
+        :search-text-option-label="s__('Todos|Raw text search is not currently supported')"
         @submit="sendFilterChanged"
         @clear="onFiltersCleared"
       />

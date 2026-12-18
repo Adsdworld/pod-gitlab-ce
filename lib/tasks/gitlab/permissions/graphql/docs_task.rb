@@ -40,7 +40,7 @@ module Tasks
               puts '#'
               puts '##########'
 
-              abort
+              abort # rubocop:disable Rails/Exit -- used only in rake tasks
             end
           end
 
@@ -88,7 +88,7 @@ module Tasks
           def permission_groups(directive)
             Array(directive.arguments[:permissions]).filter_map do |permission|
               ::Authz::PermissionGroups::Assignable.available_for_permission(permission.to_s.downcase.to_sym).first
-            end
+            end.uniq
           end
 
           def boundary_for(directive)

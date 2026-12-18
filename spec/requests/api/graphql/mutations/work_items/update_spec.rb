@@ -6,13 +6,16 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
   include GraphqlHelpers
 
   let_it_be(:group) { create(:group) }
-  let_it_be(:project) { create(:project, group: group) }
   let_it_be(:author) { create(:user, reporter_of: group) }
+  let_it_be(:project) { create(:project, group: group, creator: author) }
   let_it_be(:developer) { create(:user, developer_of: group) }
   let_it_be(:reporter) { create(:user, reporter_of: group) }
   let_it_be(:guest) { create(:user, guest_of: group) }
   let_it_be(:planner) { create(:user, planner_of: group) }
   let_it_be_with_refind(:work_item) { create(:work_item, project: project, author: author) }
+  let_it_be(:shared_pats) do
+    [author, developer, reporter, guest, planner].index_with { |user| create(:personal_access_token, user: user) }
+  end
 
   let(:input) { { 'stateEvent' => 'CLOSE', 'title' => 'updated title' } }
   let(:fields) do
@@ -36,6 +39,11 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
     # and we don't try to obtain an exclusive lease within a transaction.
     # See https://gitlab.com/gitlab-org/gitlab/-/issues/509629
     create(:support_bot)
+  end
+
+  def api(path, user = nil, **options)
+    options[:personal_access_token] ||= shared_pats[user] if user
+    super
   end
 
   shared_examples 'request with error' do |message|
@@ -236,39 +244,24 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
         }
       end
 
-      it 'toggles only the targeted task list item' do
+      it 'toggles the task, patches the cached HTML and records a system note', :aggregate_failures do
         expect do
           post_graphql_mutation(mutation, current_user: current_user)
           mutation_work_item.reload
-        end.to change { mutation_work_item.description }
-          .to("Intro\n\n- [x] Task 1\n- [x] Task 2")
+        end.to change { mutation_work_item.description }.to("Intro\n\n- [x] Task 1\n- [x] Task 2")
+          .and change { mutation_work_item.notes.count }.by(1)
 
         expect(response).to have_gitlab_http_status(:success)
         expect(mutation_response['errors']).to be_empty
         expect(mutation_response['workItem']['description']).to eq("Intro\n\n- [x] Task 1\n- [x] Task 2")
-      end
 
-      it 'patches the cached HTML in place instead of re-rendering' do
-        post_graphql_mutation(mutation, current_user: current_user)
-
-        checkboxes = Nokogiri::HTML5.fragment(mutation_work_item.reload.description_html)
+        checkboxes = Nokogiri::HTML5.fragment(mutation_work_item.description_html)
           .css('input.task-list-item-checkbox')
         expect(checkboxes.map { |checkbox| checkbox.has_attribute?('checked') }).to eq([true, true])
-      end
-
-      it 'sets last edited attributes' do
-        post_graphql_mutation(mutation, current_user: current_user)
 
         widget_response = widgets_response.find { |widget| widget['type'] == 'DESCRIPTION' }
         expect(widget_response['lastEditedAt']).to eq(Time.current.iso8601)
         expect(widget_response['lastEditedBy']).to eq('id' => current_user.to_gid.to_s)
-      end
-
-      it 'creates a system note about the task status change' do
-        expect do
-          post_graphql_mutation(mutation, current_user: current_user)
-        end.to change { mutation_work_item.notes.count }.by(1)
-
         expect(mutation_work_item.notes.last.note).to include('marked the checklist item **Task 1** as completed')
       end
 
@@ -372,10 +365,38 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
         end
       end
 
+      context 'when combined with lockVersion' do
+        let(:input) do
+          super().merge('lockVersion' => mutation_work_item.lock_version)
+        end
+
+        it 'returns an argument error' do
+          post_graphql_mutation(mutation, current_user: current_user)
+
+          expect(graphql_errors.first['message'])
+            .to include('`taskListToggle` cannot be combined with other arguments')
+        end
+      end
+
       context 'when the user cannot update the work item' do
         let(:current_user) { guest }
 
         it_behaves_like 'a mutation that returns a top-level access error'
+      end
+    end
+
+    it_behaves_like 'an update mutation checking lockVersion' do
+      let(:issuable) { work_item }
+      let(:mutation_name) { :work_item_update }
+      let(:object_field) { 'workItem' }
+      let(:base_input) { { 'id' => work_item.to_gid.to_s } }
+      let(:update_service_class) { WorkItems::UpdateService }
+      let(:conflict_message) do
+        'Someone edited this work item at the same time you did. Read it again and reapply your changes.'
+      end
+
+      def description_input(description)
+        { 'descriptionWidget' => { 'description' => description } }
       end
     end
 
@@ -426,7 +447,9 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
 
       let(:add_label_ids) { [] }
       let(:remove_label_ids) { [] }
-      let_it_be_with_reload(:group_work_item) { create(:work_item, :task, :group_level, namespace: group) }
+      let_it_be_with_reload(:group_work_item) do
+        create(:work_item, :task, :group_level, namespace: group, author: author)
+      end
 
       before_all do
         work_item.update!(labels: [existing_label])
@@ -803,7 +826,10 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
       let(:input_base) { { parentId: valid_parent.to_gid.to_s } }
       let(:child1_ref) { { adjacentWorkItemId: valid_child1.to_global_id.to_s } }
       let(:child2_ref) { { adjacentWorkItemId: valid_child2.to_global_id.to_s } }
-      let(:relative_range) { [valid_child1, valid_child2].map(&:parent_link).map(&:relative_position) }
+
+      def relative_range
+        [valid_child1, valid_child2].map(&:parent_link).map(&:relative_position)
+      end
 
       shared_examples 'updates work item parent and sets the relative position' do
         it 'updates the parent and sets the relative position' do
@@ -854,7 +880,7 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
 
         context 'when parent work item type is invalid' do
           let(:error) do
-            "#{invalid_parent.to_reference} cannot be added: it's not allowed to add this type of parent item"
+            "#{invalid_parent.to_reference} cannot be added: Task items cannot have Task items as children"
           end
 
           let(:input) do
@@ -1015,7 +1041,7 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
 
         let(:input) { { 'hierarchyWidget' => { 'childrenIds' => children_ids } } }
         let(:error) do
-          "#{invalid_child.to_reference} cannot be added: it's not allowed to add this type of parent item"
+          "#{invalid_child.to_reference} cannot be added: Issue items cannot have Issue items as children"
         end
 
         context 'when child work item type is invalid' do
@@ -1555,6 +1581,17 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
           it_behaves_like 'subscription updated successfully'
         end
 
+        context 'when subscribing to notifications with lockVersion' do
+          let_it_be(:desired_state) { true }
+          let(:input) { super().merge('lockVersion' => work_item.lock_version) }
+
+          it 'does not require permission to update the work item' do
+            expect(Ability.allowed?(current_user, :update_work_item, work_item)).to be(false)
+          end
+
+          it_behaves_like 'subscription updated successfully'
+        end
+
         context 'when unsubscribing from notifications' do
           let_it_be(:desired_state) { false }
 
@@ -1582,6 +1619,7 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
 
     context 'when updating currentUserTodos' do
       let_it_be(:current_user) { guest }
+      let_it_be(:user_without_access) { create(:user) }
 
       let(:fields) do
         <<~FIELDS
@@ -1639,7 +1677,7 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
         end
 
         context 'when user has no access' do
-          let_it_be(:current_user) { create(:user) }
+          let_it_be(:current_user) { user_without_access }
 
           it 'does not create a new todo' do
             expect { update_work_item }.not_to change { Todo.count }
@@ -1651,11 +1689,13 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
 
       context 'when marking all todos of the work item as done' do
         let_it_be(:pending_todo1) do
-          create(:todo, target: work_item, target_type: 'WorkItem', user: current_user, state: :pending)
+          create(:todo, target: work_item, target_type: 'WorkItem', project: project,
+            user: current_user, state: :pending)
         end
 
         let_it_be(:pending_todo2) do
-          create(:todo, target: work_item, target_type: 'WorkItem', user: current_user, state: :pending)
+          create(:todo, target: work_item, target_type: 'WorkItem', project: project,
+            user: current_user, state: :pending)
         end
 
         let(:input) { { 'currentUserTodosWidget' => { 'action' => 'MARK_AS_DONE' } } }
@@ -1680,7 +1720,7 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
         end
 
         context 'when user has no access' do
-          let_it_be(:current_user) { create(:user) }
+          let_it_be(:current_user) { user_without_access }
 
           it 'does not mark todos as done' do
             expect { update_work_item }.not_to change { Todo.done.count }
@@ -1692,11 +1732,13 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
 
       context 'when marking one todo of the work item as done' do
         let_it_be(:pending_todo1) do
-          create(:todo, target: work_item, target_type: 'WorkItem', user: current_user, state: :pending)
+          create(:todo, target: work_item, target_type: 'WorkItem', project: project,
+            user: current_user, state: :pending)
         end
 
         let_it_be(:pending_todo2) do
-          create(:todo, target: work_item, target_type: 'WorkItem', user: current_user, state: :pending)
+          create(:todo, target: work_item, target_type: 'WorkItem', project: project,
+            user: current_user, state: :pending)
         end
 
         let(:input) do
@@ -1723,7 +1765,7 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
         end
 
         context 'when user has no access' do
-          let_it_be(:current_user) { create(:user) }
+          let_it_be(:current_user) { user_without_access }
 
           it 'does not mark the todo as done' do
             expect { update_work_item }.not_to change { Todo.done.count }
@@ -1845,7 +1887,7 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
             let(:award_name) { 'thumbsdown' }
 
             before do
-              create(:award_emoji, :downvote, awardable: work_item)
+              create(:award_emoji, :downvote, awardable: work_item, user: developer)
             end
 
             it_behaves_like 'request with error',
@@ -2041,7 +2083,9 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
         FIELDS
       end
 
-      let_it_be_with_reload(:group_work_item) { create(:work_item, :task, :group_level, namespace: group) }
+      let_it_be_with_reload(:group_work_item) do
+        create(:work_item, :task, :group_level, namespace: group, author: author)
+      end
 
       context 'when adding time estimate and time spent' do
         context 'when mutating the work item' do
@@ -2186,6 +2230,84 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
       end
     end
 
+    context 'with escalation status widget input' do
+      let_it_be_with_reload(:work_item) { create(:work_item, :incident, project: project) }
+      let_it_be(:escalation_status) do
+        create(:incident_management_issuable_escalation_status, :triggered, issue: work_item)
+      end
+
+      let(:current_user) { developer }
+      let(:input) { { 'escalationStatusWidget' => { 'escalationStatus' => 'ACKNOWLEDGED' } } }
+      let(:fields) do
+        <<~FIELDS
+          workItem {
+            widgets {
+              type
+              ... on WorkItemWidgetEscalationStatus {
+                escalationStatus
+              }
+            }
+          }
+          errors
+        FIELDS
+      end
+
+      it 'updates the escalation status and creates a system note' do
+        expect do
+          post_graphql_mutation(mutation, current_user: current_user)
+        end.to change { escalation_status.reload.status_name }.from(:triggered).to(:acknowledged)
+          .and change { work_item.notes.system.count }.by(1)
+
+        expect(response).to have_gitlab_http_status(:success)
+        expect(widgets_response).to include({ 'type' => 'ESCALATION_STATUS', 'escalationStatus' => 'ACKNOWLEDGED' })
+      end
+
+      context 'when the user cannot update the escalation status' do
+        let(:current_user) { reporter }
+
+        it 'does not update the escalation status' do
+          expect do
+            post_graphql_mutation(mutation, current_user: current_user)
+          end.not_to change { escalation_status.reload.status_name }
+        end
+      end
+
+      context 'when the project is archived' do
+        let_it_be(:archived_project) { create(:project, :archived, group: group) }
+        let_it_be(:work_item) { create(:work_item, :incident, project: archived_project) }
+        let_it_be(:escalation_status) do
+          create(:incident_management_issuable_escalation_status, :triggered, issue: work_item)
+        end
+
+        it 'does not update the escalation status' do
+          expect do
+            post_graphql_mutation(mutation, current_user: current_user)
+          end.not_to change { escalation_status.reload.status_name }
+        end
+      end
+
+      context 'when the project is being deleted' do
+        let_it_be(:pending_delete_project) { create(:project, pending_delete: true, group: group) }
+        let_it_be(:work_item) { create(:work_item, :incident, project: pending_delete_project) }
+        let_it_be(:escalation_status) do
+          create(:incident_management_issuable_escalation_status, :triggered, issue: work_item)
+        end
+
+        it 'does not update the escalation status' do
+          expect do
+            post_graphql_mutation(mutation, current_user: current_user)
+          end.not_to change { escalation_status.reload.status_name }
+        end
+      end
+
+      context 'when the work item type does not support the escalation status widget' do
+        let_it_be(:work_item) { create(:work_item, project: project) }
+
+        it_behaves_like 'a mutation that returns top-level errors',
+          errors: ["Following widget keys are not supported by Issue type: [:escalation_status_widget]"]
+      end
+    end
+
     context 'with severity widget input' do
       let_it_be_with_reload(:work_item) { create(:work_item, :incident, project: project) }
 
@@ -2215,6 +2337,17 @@ RSpec.describe 'Update a work item', feature_category: :team_planning do
 
         expect(response).to have_gitlab_http_status(:success)
         expect(widgets_response).to include({ 'type' => 'SEVERITY', 'severity' => 'CRITICAL' })
+      end
+
+      context 'when the project is being deleted' do
+        let_it_be(:pending_delete_project) { create(:project, pending_delete: true, group: group) }
+        let_it_be(:work_item) { create(:work_item, :incident, project: pending_delete_project) }
+
+        it 'does not update the severity' do
+          expect do
+            post_graphql_mutation(mutation, current_user: current_user)
+          end.not_to change { work_item.reload.severity }
+        end
       end
 
       context 'when the work item type does not support the severity widget' do

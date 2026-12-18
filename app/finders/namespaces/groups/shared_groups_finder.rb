@@ -15,7 +15,6 @@ module Namespaces
   module Groups
     class SharedGroupsFinder
       include Namespaces::GroupsFilter
-      include Gitlab::Allowable
 
       attr_reader :group, :current_user, :params
 
@@ -26,7 +25,7 @@ module Namespaces
       end
 
       def execute
-        return Group.none unless can?(current_user, :read_group, group)
+        return Group.none unless Ability.allowed?(current_user, :read_group, group)
 
         groups = group.shared_groups.public_or_visible_to_user(current_user)
         groups = filter_shared_groups(groups)

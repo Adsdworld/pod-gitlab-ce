@@ -17,7 +17,7 @@ module Releases
       private
 
       def allowed?
-        Ability.allowed?(current_user, :destroy_release, release)
+        Ability.allowed?(current_user, :delete_release, release)
       end
     end
   end

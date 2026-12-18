@@ -11,7 +11,10 @@ module Ci
       MAX_RUNTIME = 9.minutes
 
       def execute
-        Gitlab::AppLogger.info "#{self.class}: Cleaning timed-out builds"
+        Gitlab::AppLogger.info(
+          message: "Cleaning timed-out builds",
+          Labkit::Fields::CLASS_NAME => self.class.name
+        )
 
         runtime_limiter = Gitlab::Metrics::RuntimeLimiter.new(MAX_RUNTIME)
 

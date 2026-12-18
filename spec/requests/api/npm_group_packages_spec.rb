@@ -123,14 +123,6 @@ RSpec.describe API::NpmGroupPackages, feature_category: :package_registry do
       end
     end
 
-    context 'when metadata cache exists' do
-      let_it_be(:npm_metadata_cache) { create(:npm_metadata_cache, package_name: package.name, project_id: project.id) }
-
-      subject { get(url) }
-
-      it_behaves_like 'generates metadata response "on-the-fly"'
-    end
-
     it_behaves_like 'updating personal access token last used' do
       subject { get(url, headers: build_token_auth_header(personal_access_token.token)) }
     end

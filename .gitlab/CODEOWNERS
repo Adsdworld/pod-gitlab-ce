@@ -15,73 +15,82 @@
 # allows it (config/mr_approval_flow.yml in gitlab-org/quality/triage-ops).
 # Basis: https://gitlab.com/gitlab-org/gitlab/-/work_items/638502 and
 # https://gitlab.com/gitlab-org/gitlab/-/work_items/638236. GitLab Bot is
-# never an entry's only owner. CODEOWNERS, CI and agent configuration,
-# tooling, lint todo lists, dependency and release files, and the human-only
-# entries after /shared/ below, do not list it.
+# never an entry's only owner. CODEOWNERS itself, agent configuration,
+# /scripts/ (except Keela's todo list below), release version files, and
+# the remaining human-only entries after /shared/ below do not list it.
 [Maintainers] @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers
 *
 
 # Top-level files that have no more specific owner below.
 # These files are safe to be approved by any maintainer group.
 # Critical runtime files (such as `config.ru`) are overridden below.
-/* @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend
+/* @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend @gitlab-bot
 
 # All maintainer groups can approve /scripts/ and /.gitlab/
 # https://gitlab.com/gitlab-org/gitlab/-/work_items/594402#note_3249020797
 /scripts/ @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend
+# Keela's todo list of unused code, like /.rubocop_todo/ below.
+/scripts/lint/keela_baseline.yml @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend @gitlab-bot
 /tooling/ @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend
-/.gitlab/ @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend
+/.gitlab/ @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend @gitlab-bot
+# Duo agent configuration stays human-only within /.gitlab/ above.
+/.gitlab/duo/ @gitlab-org/maintainers/frontend @gitlab-org/maintainers/database @gl-dx/maintainers @gl-dx/tooling-maintainers @gitlab-org/delivery @gitlab-org/maintainers/cicd-templates @gitlab-org/tw-leadership @gitlab-org/technical-writing/tw-docops @gitlab-org/maintainers/kas-version-maintainers @gitlab-org/maintainers/rails-backend
 
 # Caproni
 /.gitlab/caproni @gitlab-org/maintainers/caproni
 caproni-project.yaml @gitlab-org/maintainers/caproni
 
 # Workhorse
-/workhorse/ @gitlab-org/maintainers/gitlab-workhorse
+/workhorse/ @gitlab-org/maintainers/gitlab-workhorse @gitlab-bot
+# Workhorse agent configuration and version stay human-only.
+/workhorse/AGENTS.md @gitlab-org/maintainers/gitlab-workhorse
+/workhorse/CLAUDE.md @gitlab-org/maintainers/gitlab-workhorse
+/workhorse/VERSION @gitlab-org/maintainers/gitlab-workhorse
 
 # Backend
 *.rb @gitlab-org/maintainers/rails-backend
 *.rake @gitlab-org/maintainers/rails-backend
 *.builder @gitlab-org/maintainers/rails-backend
 *.erb @gitlab-org/maintainers/rails-backend
-Gemfile @gitlab-org/maintainers/rails-backend
-Gemfile.lock @gitlab-org/maintainers/rails-backend
-Gemfile.next @gitlab-org/maintainers/rails-backend
-Gemfile.next.lock @gitlab-org/maintainers/rails-backend
+Gemfile @gitlab-org/maintainers/rails-backend @gitlab-bot
+Gemfile.lock @gitlab-org/maintainers/rails-backend @gitlab-bot
+Gemfile.next @gitlab-org/maintainers/rails-backend @gitlab-bot
+Gemfile.next.lock @gitlab-org/maintainers/rails-backend @gitlab-bot
 Rakefile @gitlab-org/maintainers/rails-backend
 config.ru @gitlab-org/maintainers/rails-backend
 /.license_encryption_key.pub @gitlab-org/maintainers/rails-backend
-/.rubocop.yml @gitlab-org/maintainers/rails-backend
+/.rubocop.yml @gitlab-org/maintainers/rails-backend @gitlab-bot
 /.ruby-version @gitlab-org/maintainers/rails-backend
 # By default Backend owns these directories.
 # Further lines in this [Maintainers] section may override these.
 /.rubocop/ @gitlab-org/maintainers/rails-backend
 # Frontend can approve RuboCop todo entry edits for added, moved, or deleted specs.
-/.rubocop_todo/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend
+/.rubocop_todo/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /app/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /bin/ @gitlab-org/maintainers/rails-backend
 /config/ @gitlab-org/maintainers/rails-backend
 /domains/ @gitlab-org/maintainers/rails-backend
 /ee/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /gems/ @gitlab-org/maintainers/rails-backend
+/gems/gitlab-housekeeper/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /generator_templates/ @gitlab-org/maintainers/rails-backend
 /haml_lint/ @gitlab-org/maintainers/rails-backend
-/keeps/ @gitlab-org/maintainers/rails-backend
+/keeps/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /lib/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /lib/gitlab/ci/templates/ @gitlab-org/maintainers/cicd-templates
 /log/ @gitlab-org/maintainers/rails-backend
 /metrics_server/ @gitlab-org/maintainers/rails-backend @gitlab-bot
-/rubocop/ @gitlab-org/maintainers/rails-backend
+/rubocop/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /shared/ @gitlab-org/maintainers/rails-backend
+# Below the *.rb entry above so gitlab-bot coverage applies to tooling Ruby.
+/tooling/**/*.rb @gitlab-org/maintainers/rails-backend @gitlab-bot
 # Human-only within the /app/, /ee/ and /lib/ entries above, which list
 # @gitlab-bot: EE boot files and config, the code owner and approval rule
 # engine, the approval rule and settings APIs, security policies and
-# approval settings, rake tasks, and security paths whose required-section
+# approval settings, EE rake tasks, and security paths whose required-section
 # entries no longer match them. Approval code already covered by the
-# required [Merge Requests backend] section is not listed. That section's
-# entries for /ee/app/services/ee/merge_requests and
-# /ee/app/workers/ee/merge_requests lack a trailing slash and match no file,
-# so both directories are listed here.
+# required [Merge Requests backend] section is not listed. The policy engine
+# services and FOSS rake tasks list @gitlab-bot again.
 /ee/bin/ @gitlab-org/maintainers/rails-backend
 /ee/config/ @gitlab-org/maintainers/rails-backend
 /ee/lib/gitlab/code_owners.rb @gitlab-org/maintainers/rails-backend
@@ -109,7 +118,7 @@ config.ru @gitlab-org/maintainers/rails-backend
 /lib/api/merge_request_approvals.rb @gitlab-org/maintainers/rails-backend
 /ee/lib/api/helpers/*approval_rules_helpers.rb @gitlab-org/maintainers/rails-backend
 /ee/lib/security/security_orchestration_policies/ @gitlab-org/maintainers/rails-backend
-/ee/app/services/govern/policy_engine/ @gitlab-org/maintainers/rails-backend
+/ee/app/services/govern/policy_engine/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /ee/lib/compliance_management/merge_request_approval_settings/ @gitlab-org/maintainers/rails-backend
 /ee/app/models/concerns/security/approval_policy_filtering.rb @gitlab-org/maintainers/rails-backend
 /ee/app/models/concerns/visible_approvable.rb @gitlab-org/maintainers/rails-backend
@@ -119,11 +128,16 @@ config.ru @gitlab-org/maintainers/rails-backend
 /ee/app/services/concerns/approval_rules/ @gitlab-org/maintainers/rails-backend
 /ee/app/services/concerns/merge_requests/approval_rules_attribute_mapping.rb @gitlab-org/maintainers/rails-backend
 /ee/app/services/merge_request_approval_settings/ @gitlab-org/maintainers/rails-backend
+/ee/app/services/merge_requests/base_policy_violations_audit_event_service.rb @gitlab-org/maintainers/rails-backend
+/ee/app/services/merge_requests/mergeability/check_security_policy_pipeline_status_service.rb @gitlab-org/maintainers/rails-backend
+/ee/app/services/merge_requests/merged_with_policy_violations_audit_event_service.rb @gitlab-org/maintainers/rails-backend
+/ee/app/services/merge_requests/policy_violations_resolved_audit_event_service.rb @gitlab-org/maintainers/rails-backend
+/ee/app/services/merge_requests/status_check_responses/create_service.rb @gitlab-org/maintainers/rails-backend
 /ee/app/workers/approval_rules/ @gitlab-org/maintainers/rails-backend
-/ee/app/services/ee/merge_requests/ @gitlab-org/maintainers/rails-backend
-/ee/app/workers/ee/merge_requests/ @gitlab-org/maintainers/rails-backend
+/ee/app/workers/merge_requests/policy_violations_detected_audit_event_worker.rb @gitlab-org/maintainers/rails-backend
+/ee/app/workers/merge_requests/policy_violations_resolved_audit_event_worker.rb @gitlab-org/maintainers/rails-backend
 /ee/lib/tasks/ @gitlab-org/maintainers/rails-backend
-/lib/tasks/ @gitlab-org/maintainers/rails-backend
+/lib/tasks/ @gitlab-org/maintainers/rails-backend @gitlab-bot
 /lib/gitlab/sanitizers/ @gitlab-org/maintainers/rails-backend
 /lib/banzai/iframe_providers.rb @gitlab-org/maintainers/rails-backend
 /lib/banzai/iframe_providers/ @gitlab-org/maintainers/rails-backend
@@ -132,10 +146,26 @@ config.ru @gitlab-org/maintainers/rails-backend
 /spec/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
 /ee/spec/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
 /qa/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers
+# @gitlab-bot is an owner of the end-to-end specs, the page objects, resources,
+# flows, factories and scenarios they are written with, and the framework's
+# unit specs, so that its approval counts there. The rest of `/qa/` does not
+# list it.
+/qa/qa/specs/features/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/page/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/resource/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/flow/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/factories/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/scenario/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/ee/page/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/ee/resource/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/ee/flow/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/ee/factories/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/qa/ee/scenario/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
+/qa/spec/ @gitlab-org/maintainers/rails-backend @gl-dx/maintainers @gitlab-bot
 /sidekiq_cluster/ @gitlab-org/maintainers/rails-backend
 /tmp/ @gitlab-org/maintainers/rails-backend
 /vendor/ @gitlab-org/maintainers/rails-backend
-/locale/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
+/locale/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-com/localization/maintainers/i18n @gitlab-bot
 
 # HAML markup is considered ~frontend code.
 # However, Ruby code in HAML templates is considered ~backend code
@@ -143,13 +173,17 @@ config.ru @gitlab-org/maintainers/rails-backend
 /app/**/*.haml @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /ee/app/**/*.haml @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /.haml-lint.yml @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend
-/public/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend
+/public/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /app/views/**/*.erb @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /ee/app/views/**/*.erb @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /spec/views/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /ee/spec/views/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
 /spec/features/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gl-dx/maintainers @gitlab-bot
 /ee/spec/features/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gl-dx/maintainers @gitlab-bot
+# Layout ViewComponents are shared page markup, so frontend maintainers
+# can approve them and their specs without a backend maintainer.
+/app/components/layouts/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gitlab-bot
+/spec/components/layouts/ @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gl-dx/maintainers @gitlab-bot
 # These spec list data files are edited mechanically when specs are
 # added, moved, or deleted, so frontend maintainers can approve them too.
 /spec/support/rspec_order_todo.yml @gitlab-org/maintainers/rails-backend @gitlab-org/maintainers/frontend @gl-dx/maintainers @gitlab-bot
@@ -169,16 +203,20 @@ config.ru @gitlab-org/maintainers/rails-backend
 # MCP tool query documents can be approved by the MCP tool review board or frontend
 /app/graphql/queries/mcp/**/*.graphql @gitlab-org/maintainers/frontend @gitlab-org/ai-powered/mcp-tool-review-board
 /ee/app/graphql/queries/mcp/**/*.graphql @gitlab-org/maintainers/frontend @gitlab-org/ai-powered/mcp-tool-review-board
-package.json @gitlab-org/maintainers/frontend
-yarn.lock @gitlab-org/maintainers/frontend
+package.json @gitlab-org/maintainers/frontend @gitlab-bot
+yarn.lock @gitlab-org/maintainers/frontend @gitlab-bot
 /.browserslistrc @gitlab-org/maintainers/frontend
 /.nvmrc @gitlab-org/maintainers/frontend
 /.prettierignore @gitlab-org/maintainers/frontend
 /.prettierrc @gitlab-org/maintainers/frontend
 /.stylelintrc @gitlab-org/maintainers/frontend
 /axe-linter.yml @gitlab-org/maintainers/frontend
-/.eslint_todo/ @gitlab-org/maintainers/frontend
-/.dependency_cruiser_todo/ @gitlab-org/maintainers/frontend
+/eslint.config.mjs @gitlab-org/maintainers/frontend @gitlab-bot
+/.eslint_todo/ @gitlab-org/maintainers/frontend @gitlab-bot
+/.eslint_todo/index.mjs @gitlab-org/maintainers/frontend
+/.eslint_todo/grace_period_rules.txt @gitlab-org/maintainers/frontend
+/.dependency_cruiser_todo/ @gitlab-org/maintainers/frontend @gitlab-bot
+/config/vue_shared_allowlist.txt @fredericcaplette @ntepluhina @xanf @mrincon @engwan @deepika.guliani
 /storybook/ @gitlab-org/maintainers/frontend
 # Overrides above BE directory assignments
 /app/assets/ @gitlab-org/maintainers/frontend @gitlab-bot
@@ -285,6 +323,7 @@ yarn.lock @gitlab-org/maintainers/frontend
 ## See https://gitlab.com/groups/gitlab-org/-/work_items/20880+s
 /.agents/ @gitlab-org/maintainers/ai-harness
 /.ai/ @gitlab-org/maintainers/ai-harness
+/.ai/database-review/ @gitlab-org/maintainers/database
 # BEGIN GENERATED: gitlab-ai-principles-distiller — do not edit manually
 /.ai/principles/distilled/database-fundamentals.md @gitlab-org/maintainers/database
 /.ai/principles/distilled/database-migrations.md @gitlab-org/maintainers/database
@@ -311,6 +350,7 @@ yarn.lock @gitlab-org/maintainers/frontend
 /.ai/principles/distilled/cicd-internals.md @gitlab-org/maintainers/cicd-verify
 /.ai/principles/distilled/secrets-manager.md @gitlab-com/secrets-manager
 /.ai/principles/distilled/frontend-vue.md @gitlab-org/maintainers/frontend
+/.ai/principles/distilled/frontend-graphql.md @gitlab-org/maintainers/frontend @gitlab-org/graphql-experts
 /.ai/principles/distilled/internationalization.md @gitlab-com/localization/maintainers/i18n
 /.ai/principles/distilled/frontend-style.md @gitlab-org/maintainers/frontend
 /.ai/principles/distilled/frontend-haml.md @gitlab-org/maintainers/frontend
@@ -329,9 +369,9 @@ yarn.lock @gitlab-org/maintainers/frontend
 /.ai/principles/distilled/documentation-feature-lifecycle.md @gitlab-org/technical-writing/tw-docops
 /.ai/principles/distilled/feature-flags.md @gitlab-org/maintainers/rails-backend
 /.ai/principles/distilled/analytics.md @gitlab-org/analytics-section/analytics-instrumentation/engineers @gitlab-org/analytics-section/product-analytics/engineers/frontend
-/.ai/principles/distilled/import-fundamentals.md @gitlab-com/create-team/import
-/.ai/principles/distilled/import-direct-and-offline.md @gitlab-com/create-team/import
-/.ai/principles/distilled/webhooks.md @gitlab-com/create-team/import
+/.ai/principles/distilled/import-fundamentals.md @gitlab-org/import-team/dev
+/.ai/principles/distilled/import-direct-and-offline.md @gitlab-org/import-team/dev
+/.ai/principles/distilled/webhooks.md @gitlab-org/import-team/dev
 /.ai/principles/distilled/mcp-server.md @gitlab-org/ai-powered/mcp-tool-review-board
 /.ai/principles/distilled/geo.md @gitlab-org/geo-team/geo-backend
 # END GENERATED: gitlab-ai-principles-distiller
@@ -370,6 +410,8 @@ config/bounded_contexts.yml @fabiopitino @grzesiek @stanhu @tkuah
 
 [Clickhouse] @gitlab-org/maintainers/clickhouse
 /**/click_house/
+/lib/gitlab/analytics/aggregation/click_house/
+/spec/lib/gitlab/analytics/aggregation/click_house/
 
 ## We list db/ subfolders explicitly as we don't want to match Clickhouse files
 [Database] @gitlab-org/maintainers/database
@@ -391,14 +433,19 @@ config/bounded_contexts.yml @fabiopitino @grzesiek @stanhu @tkuah
 /ee/db/*
 /lib/gitlab/background_migration/
 /ee/lib/ee/gitlab/background_migration/
+/lib/gitlab/analytics/aggregation/active_record/
 /lib/gitlab/database.rb
 /lib/gitlab/database/
 /ee/lib/gitlab/database/
 /ee/lib/ee/gitlab/database.rb
 /ee/lib/ee/gitlab/database/
+/gems/gitlab-platform-database/
+/gems/gitlab-database-upgrade_estimate/
 /lib/gitlab/sql/
 /app/finders/
+/domains/*/app/finders/
 /ee/app/finders/
+/domains/*/ee/app/finders/
 /rubocop/rubocop-migrations.yml
 /lib/tasks/gitlab/db.rake
 /ee/lib/gitlab/code_owners/*_loader.rb
@@ -408,6 +455,7 @@ config/bounded_contexts.yml @fabiopitino @grzesiek @stanhu @tkuah
 /spec/db/*
 /ee/spec/db/*
 /spec/support/database/destroy_service_foreign_keys_todo.yml
+/spec/lib/gitlab/analytics/aggregation/active_record/
 /spec/lib/gitlab/database/
 /ee/spec/lib/gitlab/database/
 /ee/spec/lib/ee/gitlab/database/
@@ -517,6 +565,8 @@ Dangerfile
 /ee/app/assets/javascripts/vue_merge_request_widget/widgets/security_reports/
 /ee/app/assets/javascripts/security_dashboard/
 /ee/spec/frontend/security_dashboard/
+/ee/app/assets/javascripts/vulnerability_report/
+/ee/spec/frontend/vulnerability_report/
 /ee/app/assets/javascripts/vulnerabilities/
 /spec/frontend/vue_merge_request_widget/widgets/security_reports/
 /ee/spec/frontend/vue_merge_request_widget/widgets/security_reports/
@@ -525,10 +575,11 @@ Dangerfile
 
 [Security Insights frontend GraphQL] @gitlab-org/sec/security-factory/vulnerability-management/frontend
 /ee/app/assets/javascripts/security_dashboard/graphql/
+/ee/app/assets/javascripts/vulnerability_report/graphql/
 
 ^[Composition Analysis backend] @gitlab-org/secure/composition-analysis-be
 /app/events/package_metadata/
-/app/models/concerns/enums/package_metadata.rb
+/app/models/package_metadata/
 /ee/app/finders/sbom/possibly_affected_occurences_finder.rb
 /ee/app/models/package_metadata/
 /ee/app/models/sbom/
@@ -632,6 +683,7 @@ Dangerfile
 /ee/spec/workers/security/orchestration_policy_rule_schedule_worker_spec.rb
 /lib/gitlab/ci/pipeline/chain/validate/security_orchestration_policy.rb
 /spec/models/clusters/applications/cilium_spec.rb
+/vendor/gems/gitlab-policy-platform-grpc/
 
 /app/finders/security/license_compliance_jobs_finder.rb
 /ee/app/controllers/projects/licenses_controller.rb
@@ -765,23 +817,38 @@ Dangerfile
 /app/models/legacy_diff_note.rb
 /app/models/merge_request.rb
 /app/services/merge_requests/
+/app/services/merge_requests/create_ref_service.rb @code-review-be/engineers @gitlab-org/maintainers/cicd-verify
 /app/workers/merge_requests/
+!/app/workers/merge_requests/create_pipeline_worker.rb
 /app/workers/merge_request_cleanup_refs_worker.rb
 /app/workers/merge_request_mergeability_check_worker.rb
 /app/workers/new_merge_request_worker.rb
 /app/workers/schedule_merge_request_cleanup_refs_worker.rb
-/app/workers/update_head_pipeline_for_merge_request_worker.rb
 /app/workers/update_merge_requests_worker.rb
 /ee/app/controllers/ee/projects/merge_requests_controller.rb
 /ee/app/controllers/ee/projects/merge_requests/
 /ee/app/models/ee/merge_request.rb
 /ee/app/services/merge_requests/
-/ee/app/services/ee/merge_requests
+/ee/app/services/ee/merge_requests/
+!/ee/app/services/ee/merge_requests/create_pipeline_service.rb
+!/ee/app/services/ee/merge_requests/create_ref_service.rb
 !/ee/app/services/merge_requests/merge_audit_event_service.rb
 !/ee/app/services/merge_requests/create_from_vulnerability_data_service.rb
 !/ee/app/services/merge_requests/policy_violations_detected_audit_event_service.rb
+!/ee/app/services/merge_requests/base_policy_violations_audit_event_service.rb
+!/ee/app/services/merge_requests/mergeability/check_security_policy_pipeline_status_service.rb
+!/ee/app/services/merge_requests/merged_with_policy_violations_audit_event_service.rb
+!/ee/app/services/merge_requests/policy_violations_resolved_audit_event_service.rb
+!/ee/app/services/merge_requests/status_check_responses/audit_update_response_service.rb
+!/ee/app/services/merge_requests/status_check_responses/create_service.rb
+!/ee/app/services/merge_requests/merge_strategies/from_train_ref.rb
 /ee/app/workers/merge_requests/
-/ee/app/workers/ee/merge_requests
+!/ee/app/workers/merge_requests/audit_update_status_check_response_worker.rb
+!/ee/app/workers/merge_requests/policy_violations_detected_audit_event_worker.rb
+!/ee/app/workers/merge_requests/policy_violations_resolved_audit_event_worker.rb
+!/ee/app/workers/merge_requests/process_merge_audit_event_worker.rb
+/ee/app/workers/ee/merge_requests/
+!/ee/app/workers/ee/merge_requests/create_pipeline_worker.rb
 /ee/app/workers/merge_request_reset_approvals_worker.rb
 /ee/lib/ee/gitlab/quick_actions/merge_request_actions.rb
 /lib/gitlab/diff/file_collection/merge_request_diff.rb
@@ -792,23 +859,30 @@ Dangerfile
 /lib/gitlab/quick_actions/merge_request_actions.rb
 
 ^[Merge Requests frontend] @slashmanov @iamphill @thomasrandolph
-/app/assets/javascripts/diffs
+/app/assets/javascripts/diffs/
 /app/assets/javascripts/batch_comments/
-/app/assets/javascripts/notes
-/app/assets/javascripts/merge_conflicts
-/app/assets/javascripts/mr_notes
-/app/assets/javascripts/issuable/popover
-/app/assets/javascripts/vue_merge_request_widget
+/app/assets/javascripts/notes/
+/app/assets/javascripts/merge_conflicts/
+/app/assets/javascripts/mr_notes/
+/app/assets/javascripts/issuable/popover/
+/app/assets/javascripts/vue_merge_request_widget/
 /app/assets/javascripts/merge_request.js
 /app/assets/javascripts/merge_request_tabs.js
 /app/assets/stylesheets/framework/diffs.scss
 /ee/app/assets/javascripts/diffs/
-/ee/app/assets/javascripts/vue_merge_request_widget
+/ee/app/assets/javascripts/vue_merge_request_widget/
 /spec/frontend/diffs/
 /spec/frontend/batch_comments/
 
 [Issuable backend] @gitlab-org/plan-stage/product-planning/engineers @gitlab-org/plan-stage/project-management-group/engineers @code-review-be/engineers
 /app/models/concerns/issuable.rb
+
+[Aggregation Engines] @gitlab-org/analytics-section/optimize-group/engineers/backend
+/lib/gitlab/analytics/aggregation/
+/spec/lib/gitlab/analytics/aggregation/
+/spec/support/matchers/analytics/aggregation/
+/spec/support/shared_contexts/lib/gitlab/analytics/aggregation/
+/spec/support/shared_examples/lib/gitlab/analytics/aggregation/
 
 ^[Analytics Dashboards backend] @gitlab-org/analytics-section/platform-insights/engineers/backend @gitlab-org/analytics-section/optimize-group/engineers/backend
 /ee/app/controllers/groups/settings/analytics_controller.rb
@@ -837,7 +911,7 @@ Dangerfile
 ^[Product Analytics frontend] @gitlab-org/analytics-section/platform-insights/engineers/frontend
 /ee/app/assets/javascripts/product_analytics/
 
-^[Observability backend] @gitlab-org/analytics-section/platform-insights/engineers/backend
+^[Legacy Observability backend] @gitlab-org/analytics-section/platform-insights/engineers/backend
 /ee/app/helpers/observability/
 /ee/app/helpers/projects/observability_helper.rb
 /lib/gitlab/observability.rb
@@ -847,12 +921,79 @@ Dangerfile
 /ee/app/controllers/projects/metrics_controller.rb
 /ee/app/controllers/projects/logs_controller.rb
 /ee/app/services/observability/
+/ee/app/graphql/resolvers/observability/
+/ee/app/graphql/types/observability/
+/ee/app/models/observability/
+/ee/app/policies/observability/
+/ee/app/views/admin/application_settings/_gitlab_observability_backend_ssl_verification.html.haml
+/ee/app/views/observability/
+/ee/app/views/projects/settings/operations/_observability.html.haml
+/ee/app/views/projects/settings/operations/_observability_alerts_settings.html.haml
+/ee/app/views/projects/tracing/
+/ee/app/workers/observability/alert_query_worker.rb
 
-^[Observability frontend] @gitlab-org/analytics-section/platform-insights/engineers/frontend
-/app/assets/javascripts/observability/
+^[Legacy Observability frontend] @gitlab-org/analytics-section/platform-insights/engineers/frontend
+/app/assets/javascripts/observability/client.js
+/app/assets/javascripts/observability/constants.js
+/app/assets/javascripts/observability/utils.js
+/app/assets/javascripts/observability/components/date_range_filter.vue
+/app/assets/javascripts/observability/components/datetime_range_picker.vue
+/app/assets/javascripts/observability/components/observability_no_data_empty_state.vue
+/app/assets/javascripts/observability/components/observability_related_issues.vue
+/app/assets/javascripts/observability/components/related_issues_badge.vue
 /ee/app/assets/javascripts/logs/
 /ee/app/assets/javascripts/metrics/
 /ee/app/assets/javascripts/tracing/
+/ee/app/assets/javascripts/pages/projects/tracing/
+
+^[Observability backend] @dakotadux @reneehendricksen
+/app/controllers/admin/o11y_service_settings_controller.rb
+/app/controllers/concerns/observability/
+/app/controllers/groups/observability/
+/app/controllers/groups/observability_controller.rb
+/app/controllers/projects/observability/
+/app/controllers/projects/observability_controller.rb
+/app/helpers/admin/o11y_service_settings_helper.rb
+/app/helpers/routing/groups/observability_helper.rb
+/app/helpers/routing/projects/observability_helper.rb
+/app/models/observability/
+/app/models/observability.rb
+/app/validators/json_schemas/application_setting_o11y_provisioner_api_key.json
+/app/validators/json_schemas/application_setting_o11y_settings.json
+/app/validators/json_schemas/o11y_service_password.json
+/app/validators/json_schemas/o11y_service_post_message_encryption_key.json
+/ee/app/models/ee/observability/
+/app/presenters/observability/
+/app/services/ci/observability/
+/app/services/observability/
+/app/views/admin/o11y_service_settings/
+/app/views/groups/observability/
+/app/views/projects/observability/
+/app/views/shared/observability/
+/app/workers/ci/observability/
+/app/workers/observability/create_group_o11y_setting_worker.rb
+/lib/gitlab/observability/
+/lib/observability/
+/lib/sidebars/admin/menus/observability_menu.rb
+/lib/sidebars/groups/menus/observability_menu.rb
+/lib/sidebars/groups/super_sidebar_menus/observability_menu.rb
+/lib/sidebars/projects/menus/observe_menu.rb
+/lib/sidebars/projects/super_sidebar_menus/observe_menu.rb
+
+^[Observability frontend] @dakotadux @reneehendricksen
+/app/assets/javascripts/observability/components/app.vue
+/app/assets/javascripts/observability/components/observability_feedback.vue
+/app/assets/javascripts/observability/components/observability_loading.vue
+/app/assets/javascripts/observability/constants.js
+/app/assets/javascripts/observability/iframe_navigator.js
+/app/assets/javascripts/observability/index.js
+/app/assets/javascripts/observability/init_observability_feedback.js
+/app/assets/javascripts/observability/setup/
+/app/assets/javascripts/observability/utils/
+/app/assets/javascripts/pages/admin/o11y_service_settings/
+/app/assets/javascripts/pages/groups/observability/
+/app/assets/javascripts/pages/projects/observability/
+/app/assets/stylesheets/page_bundles/observability.scss
 
 [Analytics Instrumentation] @gitlab-org/analytics-section/analytics-instrumentation/engineers @gitlab-org/analytics-section/analytics-instrumentation/external-reviewers
 /ee/lib/gitlab/usage_data_counters/
@@ -899,9 +1040,15 @@ Dangerfile
 /spec/models/onboarding/
 /app/services/onboarding/
 /spec/services/onboarding/
-/lib/onboarding/feature_library/
-/spec/lib/onboarding/feature_library/
-/ee/spec/lib/onboarding/feature_library/
+/app/presenters/onboarding/feature_library/
+/spec/presenters/onboarding/feature_library/
+/app/serializers/onboarding/feature_library/
+/spec/serializers/onboarding/feature_library/
+/ee/app/models/ee/onboarding/feature_library/
+/ee/spec/models/ee/onboarding/feature_library/
+/ee/app/presenters/ee/onboarding/feature_library/
+/ee/spec/presenters/ee/onboarding/feature_library/
+/ee/spec/models/onboarding/feature_library/
 /app/controllers/registrations_controller.rb
 /spec/controllers/registrations_controller_spec.rb
 /app/controllers/registrations/
@@ -1023,6 +1170,7 @@ lib/gitlab/checks/
 /doc/administration/git_protocol.md @brendan777
 /doc/administration/gitaly/ @eread
 /doc/administration/gitlab_duo/ @ashrafkhamis
+/doc/administration/gitlab_duo/configure/access_control.md @rokure-ext
 /doc/administration/gitlab_duo_self_hosted/ @ashrafkhamis
 /doc/administration/guest_users.md @idurham
 /doc/administration/housekeeping.md @eread
@@ -1132,7 +1280,6 @@ lib/gitlab/checks/
 /doc/api/feature_flags.md @rsarangadharan
 /doc/api/features.md @rsarangadharan
 /doc/api/freeze_periods.md @rsarangadharan
-/doc/api/glql.md @brendan777
 /doc/api/google_cloud_integration.md @idurham
 /doc/api/graphql/ @brendan777
 /doc/api/graphql/assign_gitlab_duo_seats.md @lciutacu
@@ -1155,6 +1302,7 @@ lib/gitlab/checks/
 /doc/api/group_protected_environments.md @rsarangadharan
 /doc/api/group_push_rules.md @brendan777
 /doc/api/group_releases.md @rsarangadharan
+/doc/api/group_security_settings.md @rokure-ext
 /doc/api/group_ssh_certificates.md @brendan777
 /doc/api/group_wikis.md @brendan777
 /doc/api/groups.md @z_painter
@@ -1295,12 +1443,14 @@ lib/gitlab/checks/
 /doc/ci/secure_files/ @idurham
 /doc/ci/services/ @rsarangadharan
 /doc/ci/test_cases/ @brendan777
+/doc/ci/testing/code_quality.md @idurham
+/doc/ci/testing/code_quality_troubleshooting.md @idurham
 /doc/ci/yaml/signing_examples.md @idurham
 /doc/ci/yaml/signing_self_hosted.md @idurham
 /doc/development/advanced_search.md @gitlab-org/search-team/maintainers/advanced-framework
 /doc/development/advanced_search/ @gitlab-org/search-team/maintainers/advanced-framework
 /doc/development/application_slis/ @gitlab-org/search-team/maintainers/advanced-framework
-/doc/development/audit_event_guide/ @gitlab-org/govern/security-policies-frontend @gitlab-org/govern/threat-insights-frontend-team @gitlab-org/govern/threat-insights-backend-team
+/doc/development/audit_event_guide/ @rokure-ext @gitlab-org/govern/security-policies-frontend @gitlab-org/govern/threat-insights-frontend-team @gitlab-org/govern/threat-insights-backend-team
 /doc/development/authentication.md @gitlab-org/software-supply-chain-security/authentication/approvers
 /doc/development/avoiding_required_stops.md @gitlab-org/distribution
 /doc/development/build_test_package.md @gitlab-org/distribution
@@ -1432,24 +1582,34 @@ lib/gitlab/checks/
 /doc/tutorials/update_commit_messages/ @brendan777
 /doc/tutorials/update_git_remote_url/ @brendan777
 /doc/update/ @eread
+/doc/user/ai-governance/ @rokure-ext
 /doc/user/analytics/ci_cd_analytics.md @marcel.amirault
 /doc/user/analytics/data_analyst.md @fneill
 /doc/user/analytics/dora_metrics_charts.md @rsarangadharan
-/doc/user/application_security/ @rsarangadharan
-/doc/user/application_security/analyze/ @idurham
-/doc/user/application_security/cve_id_request.md @idurham
-/doc/user/application_security/dependency_firewall/ @idurham
-/doc/user/application_security/dependency_list/ @idurham
-/doc/user/application_security/detect/ @idurham
+/doc/user/application_security/ @idurham
+/doc/user/application_security/api_fuzzing/ @rsarangadharan
+/doc/user/application_security/api_security/ @rsarangadharan
+/doc/user/application_security/api_security_testing/ @rsarangadharan
+/doc/user/application_security/attributes/ @rokure-ext
+/doc/user/application_security/comparison_dependency_and_container_scanning.md @rsarangadharan
+/doc/user/application_security/configuration/ @rokure-ext
+/doc/user/application_security/container_scanning/ @rsarangadharan
+/doc/user/application_security/continuous_vulnerability_scanning/ @rsarangadharan
+/doc/user/application_security/coverage_fuzzing/ @rsarangadharan
+/doc/user/application_security/dast/ @rsarangadharan
+/doc/user/application_security/dependency_scanning/ @rsarangadharan
 /doc/user/application_security/detect/package-metadata-database.md @rsarangadharan
+/doc/user/application_security/detect/security_configuration.md @rokure-ext
+/doc/user/application_security/get-started-security.md @rsarangadharan
+/doc/user/application_security/gitlab_advisory_database/ @rsarangadharan
+/doc/user/application_security/malicious-sources/ @rsarangadharan
 /doc/user/application_security/remediate/dependency_scanning_auto_remediation.md @rsarangadharan
-/doc/user/application_security/remediate/duo.md @idurham
-/doc/user/application_security/security_center/ @idurham
-/doc/user/application_security/security_dashboard/ @idurham
+/doc/user/application_security/secret_detection/ @rsarangadharan
+/doc/user/application_security/security_analyst_agent.md @fneill
+/doc/user/application_security/security_inventory/ @rokure-ext
+/doc/user/application_security/vulnerabilities/ @rsarangadharan
 /doc/user/application_security/vulnerabilities/_index.md @idurham
 /doc/user/application_security/vulnerabilities/severities.md @idurham
-/doc/user/application_security/vulnerability_archival/ @idurham
-/doc/user/application_security/vulnerability_report/ @idurham
 /doc/user/asciidoc.md @brendan777
 /doc/user/clusters/ @rsarangadharan
 /doc/user/compliance/license_scanning_of_cyclonedx_files/ @rsarangadharan
@@ -1460,9 +1620,7 @@ lib/gitlab/checks/
 /doc/user/duo_agent_platform/automations/ @uchandran
 /doc/user/duo_agent_platform/code_suggestions/ @uchandran
 /doc/user/duo_agent_platform/customize/review_instructions.md @uchandran
-/doc/user/duo_agent_platform/flows/foundational_flows/_index.md @fneill
 /doc/user/duo_agent_platform/flows/foundational_flows/code_review/ @uchandran
-/doc/user/duo_agent_platform/flows/foundational_flows/secret_false_positive_detection.md @rsarangadharan
 /doc/user/duo_agent_platform/model_selection.md @ashrafkhamis
 /doc/user/duo_amazon_q/ @ashrafkhamis
 /doc/user/emoji_reactions.md @brendan777
@@ -1480,6 +1638,8 @@ lib/gitlab/checks/
 /doc/user/gitlab_duo/feature_summary.md @uchandran
 /doc/user/gitlab_duo/model_context_protocol/ @fneill
 /doc/user/gitlab_duo/prompt_examples/ @lyspin
+/doc/user/gitlab_duo/turn_on_off.md @rokure-ext
+/doc/user/gitlab_duo/turn_on_off_earlier.md @rokure-ext
 /doc/user/gitlab_duo/tutorials/ @gl-docsteam
 /doc/user/gitlab_duo/use_cases.md @lyspin
 /doc/user/gitlab_duo_chat/ @lyspin
@@ -1605,24 +1765,30 @@ lib/gitlab/checks/
 
 [Authorization] @gitlab-org/software-supply-chain-security/authorization/approvers
 /app/**/authz/
+/domains/*/app/**/authz/
 /app/models/ability.rb
 /app/policies/
+/domains/*/app/policies/
 /app/services/authz/redaction_service.rb @gitlab-org/software-supply-chain-security/authorization/approvers @gitlab-org/orbit/team
 /config/authz/
 /config/initializers/declarative_policy_cached_attributes.rb
 /config/initializers/declarative_policy.rb
 /ee/app/**/authz/
+/domains/*/ee/app/**/authz/
 /ee/app/graphql/**/member_roles/
 /ee/app/models/members/member_role.rb
 /ee/app/models/preloaders/user_member_roles_in_groups_preloader.rb
 /ee/app/models/preloaders/user_member_roles_in_projects_preloader.rb
 /ee/app/policies/
+/domains/*/ee/app/policies/
 /ee/app/services/ee/authz/redaction_service.rb @gitlab-org/software-supply-chain-security/authorization/approvers @gitlab-org/orbit/team
 /ee/app/services/member_roles/
 /ee/config/custom_abilities/
 /ee/lib/api/member_roles.rb
 /ee/lib/**/authz/
+/domains/*/ee/lib/**/authz/
 /lib/**/authz/
+/domains/*/lib/**/authz/
 
 [Container registry] @gitlab-org/ci-cd/package-stage/container-registry-group
 /app/assets/javascripts/packages_and_registries/container_registry/
@@ -1970,6 +2136,7 @@ lib/gitlab/checks/
 /ee/app/**/ci/**/*.rb
 /lib/**/ci/
 /ee/lib/**/ci/
+/gems/gitlab-ci-config/
 /ee/app/**/merge_trains/**/*.rb
 /app/controllers/admin/jobs_controller.rb
 /app/controllers/admin/runner_projects_controller.rb
@@ -2003,6 +2170,7 @@ lib/gitlab/checks/
 /app/workers/build_queue_worker.rb
 /app/workers/create_pipeline_worker.rb
 /app/workers/expire_build_artifacts_worker.rb
+/app/workers/merge_requests/create_pipeline_worker.rb
 /app/workers/pipeline_hooks_worker.rb
 /app/workers/pipeline_metrics_worker.rb
 /app/workers/pipeline_notification_worker.rb
@@ -2012,12 +2180,17 @@ lib/gitlab/checks/
 /app/workers/run_pipeline_schedule_worker.rb
 /app/workers/stuck_ci_jobs_worker.rb
 /app/workers/update_external_pull_requests_worker.rb
+/app/workers/update_head_pipeline_for_merge_request_worker.rb
 /lib/api/commit_statuses.rb
 /app/assets/javascripts/editor/schema/ci.json
 /ee/app/finders/merge_trains_finder.rb
 /ee/app/services/auto_merge/add_to_merge_train_when_pipeline_succeeds_service.rb
 /ee/app/services/auto_merge/merge_train_service.rb
 /ee/app/services/system_notes/merge_train_service.rb
+/ee/app/services/ee/merge_requests/create_pipeline_service.rb
+/ee/app/services/ee/merge_requests/create_ref_service.rb
+/ee/app/services/merge_requests/merge_strategies/from_train_ref.rb
+/ee/app/workers/ee/merge_requests/create_pipeline_worker.rb
 /ee/app/controllers/ee/admin/runners_controller.rb
 /ee/app/controllers/ee/projects/pipelines_controller.rb
 /ee/app/controllers/projects/pipelines/
@@ -2037,6 +2210,7 @@ lib/gitlab/checks/
 /ee/**/serializers/ci/*_ai_*.rb @gitlab-org/maintainers/rails-backend
 /lib/gitlab/ci/templates/ @gitlab-org/maintainers/cicd-templates
 /ee/lib/**/ci/templates/ @gitlab-org/maintainers/cicd-templates
+/app/models/ci/workloads/ @gitlab-org/maintainers/rails-backend
 
 ^[Security reports]
 /ee/lib/gitlab/ci/parsers/license_compliance/ @gitlab-org/secure/composition-analysis-be
@@ -2157,6 +2331,33 @@ ee/lib/ee/api/entities/project.rb
 /rubocop/cop/gitlab/config/omniscient_classes/organizations_organization/intrinsic_methods.yml
 /rubocop/cop/gitlab/config/omniscient_classes/ee_user/intrinsic_methods.yml
 /rubocop/cop/gitlab/config/omniscient_classes/ee_organizations_organization/intrinsic_methods.yml
+
+[Rate limit contract] @gitlab-org/production-engineering/tenant-controls
+/config/rate_limits/
+/ee/config/rate_limits/
+!/config/rate_limits/auth.yaml
+!/config/rate_limits/ai.yaml
+!/ee/config/rate_limits/ai.yaml
+!/config/rate_limits/work_items.yaml
+/config/initializers/labkit_rate_limit_rules.rb
+/lib/gitlab/rate_limit/rule_document.rb
+/ee/lib/ee/gitlab/rate_limit/rule_document.rb
+/lib/tasks/gitlab/rate_limits.rake
+/spec/lib/gitlab/rate_limit/rule_document_spec.rb
+/ee/spec/lib/ee/gitlab/rate_limit/rule_document_spec.rb
+/spec/tasks/gitlab/rate_limits_rake_spec.rb
+
+# Held by Tenant Controls until the Authentication group claims the file.
+[Rate limit contract auth] @gitlab-org/production-engineering/tenant-controls
+/config/rate_limits/auth.yaml
+
+# Held by Tenant Controls until an AI group claims the files.
+[Rate limit contract AI] @gitlab-org/production-engineering/tenant-controls
+/config/rate_limits/ai.yaml
+/ee/config/rate_limits/ai.yaml
+
+[Rate limit contract Work Items] @gitlab-org/plan-stage/product-planning/engineers @gitlab-org/plan-stage/project-management-group/engineers
+/config/rate_limits/work_items.yaml
 
 [Compliance] @gitlab-org/software-supply-chain-security/compliance/engineering
 /app/services/audit_events/build_service.rb
@@ -2670,10 +2871,26 @@ frontend/**/geo_* @zcuddy
 [Database Sharding] @gitlab-com/gl-infra/tenant-scale/transport/backend-engineers @tkuah @tskorupa-gl @chen-gitlab @dblessing @alexpooley @rutgerwessels
 /spec/lib/gitlab/organizations/sharding_key_spec.rb
 
-[Import] @gitlab-com/create-team/import
+[Import] @gitlab-org/import-team/dev
 /lib/gitlab/import_export/project/ignored_exported_attributes.yml
 
-[Webhooks] @gitlab-com/create-team/import
+# Offline Import
+/app/controllers/import/offline/
+/app/controllers/import/offline_controller.rb
+/app/finders/import/offline/
+/app/models/import/offline/
+/app/services/concerns/import/offline/
+/app/services/import/offline/
+/app/validators/json_schemas/import_offline_*.json
+/app/workers/import/offline/
+/ee/lib/ee/import/offline/
+/lib/api/entities/import/offline/
+/lib/api/offline_transfers.rb
+/lib/import/clients/object_storage.rb
+/lib/import/clients/object_storage/
+/lib/import/offline/
+
+[Webhooks] @gitlab-org/import-team/dev
 
 # Models & concerns
 /app/models/concerns/triggerable_hooks.rb
@@ -2755,3 +2972,29 @@ frontend/**/geo_* @zcuddy
 
 # Rake tasks
 /lib/tasks/gitlab/web_hook.rake
+
+[EventStore] @gitlab-org/maintainers/primitives/events-platform
+/lib/gitlab/event_store.rb
+/lib/gitlab/event_store/*.rb
+/lib/gitlab/event_store/json_schema_draft07.json
+/lib/gitlab/event_store/subscriptions/base_subscriptions.rb
+/lib/gitlab/events_platform/
+/bin/events-bridge
+/rubocop/cop/gitlab/event_store_*.rb
+/tooling/docs/event_handling.rb
+/tooling/docs/event_doc_paths.rb
+/tooling/docs/event_nodoc.rb
+/.rubocop_todo/gitlab/event_store_cloud_event_inheritance.yml
+
+^[EventStore optional] @gitlab-org/maintainers/primitives/events-platform
+/spec/lib/gitlab/event_store/
+/spec/lib/gitlab/events_platform/
+/spec/support/event_store.rb
+/spec/support/matchers/event_store.rb
+/spec/support_specs/matchers/event_store_spec.rb
+/spec/support/shared_examples/lib/gitlab/event_store_shared_examples.rb
+/spec/support/shared_examples/events/cloud_event_with_schema_shared_examples.rb
+/spec/rubocop/cop/gitlab/event_store_*_spec.rb
+/spec/tooling/docs/event_*_spec.rb
+/doc/development/eventstore/_index.md
+/data/events/templates/

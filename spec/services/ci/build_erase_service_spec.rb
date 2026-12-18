@@ -28,6 +28,13 @@ RSpec.describe Ci::BuildEraseService, feature_category: :continuous_integration 
         expect(build.artifacts_metadata).not_to be_present
       end
 
+      it 'passes the user to DestroyBatchService so the deletion is audited' do
+        expect(Ci::JobArtifacts::DestroyBatchService)
+          .to receive(:new).with(anything, current_user: user).and_call_original
+
+        service.execute
+      end
+
       it 'erases trace' do
         service.execute
 
@@ -55,6 +62,57 @@ RSpec.describe Ci::BuildEraseService, feature_category: :continuous_integration 
             .with(method: 'Ci::BuildEraseService#execute', project_id: build.project_id)
 
           service.execute
+        end
+      end
+
+      context 'when an intervention record exists' do
+        let(:user) { create(:user) }
+        let!(:intervention) { create(:ci_job_intervention, build: build) }
+
+        it 'records the eraser on the intervention', :aggregate_failures do
+          freeze_time do
+            service.execute
+
+            intervention.reload
+            expect(intervention.erased_by_id).to eq(user.id)
+            expect(intervention.erased_at).to eq(Time.current)
+          end
+        end
+
+        it 'records the erase for a successful, never-canceled job' do
+          build = create(:ci_build, :success, :artifacts)
+
+          expect { described_class.new(build, user).execute }
+            .to change { Ci::JobIntervention.count }.by(1)
+          expect(build.reload.intervention).to have_attributes(erased_by_id: user.id, canceled_at: nil)
+        end
+
+        context 'when track_job_interventions feature flag is disabled' do
+          before do
+            stub_feature_flags(track_job_interventions: false)
+          end
+
+          it 'does not update the intervention record', :aggregate_failures do
+            service.execute
+
+            intervention.reload
+            expect(intervention.erased_by_id).to be_nil
+            expect(intervention.erased_at).to be_nil
+          end
+        end
+      end
+
+      context 'when recording the intervention fails' do
+        before do
+          allow(Ci::JobIntervention).to receive(:record_erase).and_raise(StandardError, 'boom')
+        end
+
+        it 'still erases the build and tracks the error', :aggregate_failures do
+          expect(Gitlab::ErrorTracking).to receive(:track_exception)
+            .with(an_instance_of(StandardError), project_id: build.project_id, job_id: build.id)
+
+          expect(service.execute).to be_success
+          expect(build.reload.erased_at).to be_present
         end
       end
     end

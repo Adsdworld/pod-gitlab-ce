@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe LfsPointersFinder do
+RSpec.describe LfsPointersFinder, feature_category: :source_code_management do
   subject(:finder) { described_class.new(repository, path) }
 
   let_it_be(:project) { create(:project, :repository) }

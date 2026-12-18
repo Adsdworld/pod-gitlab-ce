@@ -1,14 +1,10 @@
 <script>
 import { GlAvatar, GlLink, GlTooltipDirective } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import LinkCell from '~/ci/runner/components/cells/link_cell.vue';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 
 export default {
   name: 'PipelineCell',
-  i18n: {
-    stageLabel: s__('Jobs|Stage'),
-  },
   components: {
     GlAvatar,
     GlLink,
@@ -71,7 +67,7 @@ export default {
     </div>
 
     <div v-if="job.stage" class="gl-mt-1 gl-truncate gl-text-sm gl-text-subtle">
-      <span data-testid="job-stage-name">{{ $options.i18n.stageLabel }}: {{ job.stage.name }}</span>
+      <span data-testid="job-stage-name">{{ s__('Jobs|Stage') }}: {{ job.stage.name }}</span>
     </div>
   </div>
 </template>

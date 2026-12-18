@@ -15,9 +15,19 @@ module OmniAuth
       OAUTH_STATE_COOKIE_NAME = 'omniauth_oauth_state'
       # Matches the IAM Auth Service parked-session TTL.
       OAUTH_STATE_COOKIE_MAX_AGE = 600
+      SIGNIN_DISABLED_ERROR = :signin_disabled_for_provider
+
+      # The ID token claims that carry the external identity of a federated sign-in.
+      PROVIDER_CLAIM = :provider
+      UID_CLAIM = :provider_uid
+      MISSING_UID_ERROR = :missing_provider_uid
+      PROVIDER_MISMATCH_ERROR = :provider_mismatch
+      UNSUPPORTED_RESPONSE_TYPE_ERROR = :unsupported_response_type
 
       override :request_phase
       def request_phase
+        return fail!(SIGNIN_DISABLED_ERROR) unless sign_in_enabled?
+
         status, headers, body = super
 
         state_value = session['omniauth.state']
@@ -28,6 +38,7 @@ module OmniAuth
 
       override :callback_phase
       def callback_phase
+        return fail_and_clear_oauth_state_cookie!(SIGNIN_DISABLED_ERROR) unless sign_in_enabled?
         return fail_with_csrf_error! unless valid_oauth_state_cookie?
 
         @pending_cookie_clear = true
@@ -57,7 +68,39 @@ module OmniAuth
         end
       end
 
+      # @note The uid is the external identity alone. The token subject and `uid_field` are never read.
+      override :uid
+      def uid
+        external_identity_uid
+      end
+
       private
+
+      # @raise [CallbackError] when the ID token names another provider, or no user ID
+      def external_identity_uid
+        claims = user_info.raw_attributes
+
+        unless claims[PROVIDER_CLAIM] == external_provider
+          raise CallbackError.new(error: PROVIDER_MISMATCH_ERROR, reason: "ID token is not from #{external_provider}")
+        end
+
+        claims[UID_CLAIM].presence ||
+          raise(CallbackError.new(error: MISSING_UID_ERROR, reason: "ID token has no #{UID_CLAIM} claim"))
+      end
+
+      def external_provider
+        name.to_s.delete_prefix(::AuthHelper::IAM_PROVIDER_PREFIX)
+      end
+
+      # @note The gem builds the uid of an `id_token` response from the subject and never calls #uid.
+      override :id_token_callback_phase
+      def id_token_callback_phase
+        raise CallbackError.new(error: UNSUPPORTED_RESPONSE_TYPE_ERROR, reason: 'response_type id_token is unsupported')
+      end
+
+      def sign_in_enabled?
+        !::AuthHelper.hidden_iam_provider?(name)
+      end
 
       def valid_oauth_state_cookie?
         cookie_value = request.cookies[OAUTH_STATE_COOKIE_NAME]
@@ -86,8 +129,12 @@ module OmniAuth
 
       def fail_with_csrf_error!
         Gitlab::AppLogger.warn(message: 'OAuth state cookie validation failed', class_name: self.class.name)
-        status, headers, body = fail!(:csrf_detected,
+        fail_and_clear_oauth_state_cookie!(:csrf_detected,
           CallbackError.new(error: :csrf_detected, reason: 'oauth_state cookie missing or mismatched'))
+      end
+
+      def fail_and_clear_oauth_state_cookie!(*args)
+        status, headers, body = fail!(*args)
         clear_oauth_state_cookie(headers)
         [status, headers, body]
       end

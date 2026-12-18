@@ -15,7 +15,6 @@
 #     create_vulnerability_archive_export
 #     admin_vulnerability_issue_link
 #     admin_vulnerability_external_issue_link
-#     read_security_project_tracked_ref
 #   ],
 #   allowed: %w[owner maintainer security_manager developer], # users that should be allowed when the license is enabled
 #   disallowed: %w[guest reporter] # users that should not be allowed when the license is enabled

@@ -5,7 +5,6 @@ import DuoReadinessPlatformRow from 'ee_component/ai/settings/readiness/componen
 import DuoReadinessRunnerRow from 'ee_component/ai/settings/readiness/components/duo_readiness_runner_row.vue';
 import DuoReadinessOrbitRow from 'ee_component/ai/settings/readiness/components/duo_readiness_orbit_row.vue';
 import DuoReadinessMcpRow from 'ee_component/ai/settings/readiness/components/duo_readiness_mcp_row.vue';
-import DuoReadinessInheritedList from 'ee_component/ai/settings/readiness/components/duo_readiness_inherited_list.vue';
 import CascadingLockIcon from '~/namespaces/cascading_settings/components/cascading_lock_icon.vue';
 import { n__, s__, sprintf } from '~/locale';
 import { duoFlowHelpPath } from '~/ai/constants';
@@ -29,7 +28,6 @@ export default {
     DuoReadinessAgentConfigRow,
     DuoReadinessOrbitRow,
     DuoReadinessMcpRow,
-    DuoReadinessInheritedList,
     DuoLocalSetupSection,
   },
   props: {
@@ -209,23 +207,34 @@ export default {
       return this.stepsLeft === 0;
     },
     progressCountText() {
-      if (this.allStepsComplete) return this.$options.i18n.allStepsComplete;
+      if (this.allStepsComplete) return s__('DuoAgentPlatform|All steps complete');
 
       return n__('DuoAgentPlatform|%d step left', 'DuoAgentPlatform|%d steps left', this.stepsLeft);
     },
     progressBarLabel() {
-      return sprintf(this.$options.i18n.progressBarLabel, {
-        done: this.doneCount,
-        total: REQUIRED_STEP_COUNT,
-      });
+      return sprintf(
+        s__('DuoAgentPlatform|Agent setup progress: %{done} of %{total} steps complete'),
+        {
+          done: this.doneCount,
+          total: REQUIRED_STEP_COUNT,
+        },
+      );
     },
     requiredSubtitle() {
-      return sprintf(this.$options.i18n.requiredSubtitle, { count: REQUIRED_STEP_COUNT });
+      return sprintf(
+        s__('DuoAgentPlatform|All %{count} are required for full agent and flow support.'),
+        { count: REQUIRED_STEP_COUNT },
+      );
     },
     stateLine() {
-      if (!this.platformEnabled) return this.$options.i18n.stateBlocked;
-      if (this.allStepsComplete) return this.$options.i18n.stateReady;
-      if (this.duoRowStatus !== STATUS_DONE) return this.$options.i18n.stateNotSetUp;
+      if (!this.platformEnabled)
+        return s__(
+          'DuoAgentPlatform|Blocked: the Agent Platform is off, so nothing below can be set up yet.',
+        );
+      if (this.allStepsComplete)
+        return s__('DuoAgentPlatform|Ready. Flows can run in this project.');
+      if (this.duoRowStatus !== STATUS_DONE)
+        return s__('DuoAgentPlatform|Not set up yet. To get started, turn on GitLab Duo.');
       if (this.flowExecutionRowStatus !== STATUS_DONE) {
         return n__(
           'DuoAgentPlatform|Chat and Code Suggestions work today. %d more step to set up flows.',
@@ -243,37 +252,6 @@ export default {
   },
   duoFlowHelpPath,
   REQUIRED_STEP_COUNT,
-  i18n: {
-    readinessHeading: s__('DuoAgentPlatform|Run GitLab Duo agents and flows in this project'),
-    requiredHeading: s__('DuoAgentPlatform|Required'),
-    requiredSubtitle: s__(
-      'DuoAgentPlatform|All %{count} are required for full agent and flow support.',
-    ),
-    recommendedHeading: s__('DuoAgentPlatform|Recommended'),
-    recommendedSubtitle: s__(
-      'DuoAgentPlatform|Flows run without these. Set them up for the best results.',
-    ),
-    allStepsComplete: s__('DuoAgentPlatform|All steps complete'),
-    progressBarLabel: s__(
-      'DuoAgentPlatform|Agent setup progress: %{done} of %{total} steps complete',
-    ),
-    duoRowDescription: s__('DuoAgentPlatform|Turn on AI-native features for this project.'),
-    flowExecutionTitle: s__('DuoAgentPlatform|Flow execution'),
-    flowExecutionDescription: s__(
-      'DuoAgentPlatform|Turn on flows so agents can review merge requests, fix pipelines, and more.',
-    ),
-    foundationalFlowsDescription: s__(
-      'DuoAgentPlatform|Production-ready flows built and maintained by GitLab.',
-    ),
-    foundationalFlowsInheritedDescription: s__(
-      'DuoAgentPlatform|Production-ready flows built and maintained by GitLab. Set by %{group}.',
-    ),
-    stateNotSetUp: s__('DuoAgentPlatform|Not set up yet. To get started, turn on GitLab Duo.'),
-    stateReady: s__('DuoAgentPlatform|Ready. Flows can run in this project.'),
-    stateBlocked: s__(
-      'DuoAgentPlatform|Blocked: the Agent Platform is off, so nothing below can be set up yet.',
-    ),
-  },
 };
 </script>
 
@@ -282,7 +260,7 @@ export default {
     <div class="gl-mb-4 gl-flex gl-items-start gl-justify-between gl-gap-5">
       <div class="gl-min-w-0">
         <h3 class="gl-heading-3 gl-mb-2" data-testid="readiness-heading">
-          {{ $options.i18n.readinessHeading }}
+          {{ s__('DuoAgentPlatform|Run GitLab Duo agents and flows in this project') }}
         </h3>
         <p class="gl-mb-0 gl-text-sm gl-text-subtle" data-testid="readiness-state-line">
           {{ stateLine }}
@@ -304,7 +282,7 @@ export default {
     </div>
 
     <div class="gl-mb-3 gl-flex gl-flex-wrap gl-items-baseline gl-gap-3">
-      <span class="gl-font-bold">{{ $options.i18n.requiredHeading }}</span>
+      <span class="gl-font-bold">{{ s__('DuoAgentPlatform|Required') }}</span>
       <span class="gl-text-sm gl-text-subtle">{{ requiredSubtitle }}</span>
     </div>
 
@@ -317,7 +295,7 @@ export default {
         data-testid="duo-row"
       >
         <template #description>
-          {{ $options.i18n.duoRowDescription }}
+          {{ s__('DuoAgentPlatform|Turn on AI-native features for this project.') }}
           <gl-link
             :href="duoEnabledSetting.helpPath"
             target="_blank"
@@ -369,16 +347,21 @@ export default {
             </template>
           </gl-sprintf>
         </template>
+        <template v-if="inheritedAgents.length" #body>
+          <ul
+            class="gl-m-0 gl-ml-5 gl-list-none gl-p-0"
+            :class="{ 'gl-text-disabled': !agentsUsable }"
+            data-testid="foundational-agent-list"
+          >
+            <li v-for="agent in inheritedAgents" :key="agent.reference" class="gl-py-1">
+              {{ agent.name }}
+            </li>
+          </ul>
+        </template>
       </duo-readiness-row>
-      <duo-readiness-inherited-list
-        v-if="inheritedAgents.length"
-        :items="inheritedAgents"
-        :disabled="!agentsUsable"
-        data-testid="foundational-agent-list-row"
-      />
 
       <duo-readiness-row
-        :title="$options.i18n.flowExecutionTitle"
+        :title="s__('DuoAgentPlatform|Flow execution')"
         :status="flowExecutionRowStatus"
         data-testid="flow-execution-row"
       >
@@ -395,7 +378,11 @@ export default {
           />
         </template>
         <template #description>
-          {{ $options.i18n.flowExecutionDescription }}
+          {{
+            s__(
+              'DuoAgentPlatform|Turn on flows so agents can review merge requests, fix pipelines, and more.',
+            )
+          }}
           <gl-sprintf :message="s__('DuoAgentPlatform|%{linkStart}What are flows?%{linkEnd}')">
             <template #link="{ content }">
               <gl-link :href="$options.duoFlowHelpPath" target="_blank">{{ content }}</gl-link>
@@ -422,7 +409,11 @@ export default {
         <template #description>
           <gl-sprintf
             v-if="inheritedFlows.length"
-            :message="$options.i18n.foundationalFlowsInheritedDescription"
+            :message="
+              s__(
+                'DuoAgentPlatform|Production-ready flows built and maintained by GitLab. Set by %{group}.',
+              )
+            "
           >
             <template #group>
               <gl-link
@@ -434,7 +425,9 @@ export default {
               <template v-else>{{ duoReadiness.rootGroupName }}</template>
             </template>
           </gl-sprintf>
-          <template v-else>{{ $options.i18n.foundationalFlowsDescription }}</template>
+          <template v-else>{{
+            s__('DuoAgentPlatform|Production-ready flows built and maintained by GitLab.')
+          }}</template>
         </template>
         <template #title-icon>
           <cascading-lock-icon
@@ -519,8 +512,10 @@ export default {
 
     <div v-if="showRecommendedGroup" class="gl-mt-5" data-testid="duo-recommended-group">
       <div class="gl-mb-3 gl-flex gl-flex-wrap gl-items-baseline gl-gap-3">
-        <span class="gl-font-bold">{{ $options.i18n.recommendedHeading }}</span>
-        <span class="gl-text-sm gl-text-subtle">{{ $options.i18n.recommendedSubtitle }}</span>
+        <span class="gl-font-bold">{{ s__('DuoAgentPlatform|Recommended') }}</span>
+        <span class="gl-text-sm gl-text-subtle">{{
+          s__('DuoAgentPlatform|Flows run without these. Set them up for the best results.')
+        }}</span>
       </div>
       <div class="gl-border gl-overflow-hidden gl-rounded-lg">
         <duo-readiness-agent-config-row

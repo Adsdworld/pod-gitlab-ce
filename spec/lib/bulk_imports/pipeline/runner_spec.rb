@@ -347,6 +347,82 @@ RSpec.describe BulkImports::Pipeline::Runner, feature_category: :importers do
         it_behaves_like 'failed pipeline', 'StandardError', 'Error!'
       end
 
+      context 'when the extractor defers an extraction error to the runner' do
+        let(:extractor) do
+          Class.new do
+            def initialize(options = {}); end
+
+            def extract(context); end
+
+            def raise_deferred_extraction_error_for_entry(entry)
+              _data, _index, deferred_error = entry
+
+              raise deferred_error if deferred_error
+            end
+          end
+        end
+
+        let(:deferred_error) { Gitlab::ImportExport::Error.new('JSON exceeds 1 MiB limit in labels.ndjson') }
+        let(:first_entry) { [{ 'id' => 1 }, 0] }
+        let(:skipped_entry) { [nil, 1, deferred_error] }
+        let(:last_entry) { [{ 'id' => 3 }, 2] }
+
+        before do
+          allow_next_instance_of(BulkImports::Extractor) do |extractor|
+            allow(extractor).to receive(:extract).with(context).and_return(
+              BulkImports::Pipeline::ExtractedData.new(data: [first_entry, skipped_entry, last_entry])
+            )
+          end
+
+          allow_next_instance_of(BulkImports::Transformer) do |transformer|
+            allow(transformer).to receive(:transform) { |_, data| data }
+          end
+        end
+
+        it 'records the deferred error as an extractor failure without failing the entity', :aggregate_failures do
+          expect { subject.run }.to change { entity.failures.count }.by(1)
+
+          failure = entity.failures.first
+
+          expect(failure.pipeline_step).to eq('extractor')
+          expect(failure.exception_class).to eq('Gitlab::ImportExport::Error')
+          expect(failure.exception_message).to eq('JSON exceeds 1 MiB limit in labels.ndjson')
+          expect(entity.failed?).to be(false)
+          expect(tracker.failed?).to be(false)
+        end
+
+        it 'skips the failed entry and keeps importing the others', :aggregate_failures do
+          expect_next_instance_of(BulkImports::Transformer) do |transformer|
+            expect(transformer).to receive(:transform).with(context, first_entry).and_return(first_entry)
+            expect(transformer).to receive(:transform).with(context, last_entry).and_return(last_entry)
+            expect(transformer).not_to receive(:transform).with(context, skipped_entry)
+            # A failed entry reaches later steps as nil, the same as after a failed transformer step
+            allow(transformer).to receive(:transform).with(context, nil)
+          end
+
+          expect_next_instance_of(BulkImports::Loader) do |loader|
+            expect(loader).to receive(:load).with(context, first_entry)
+            expect(loader).to receive(:load).with(context, last_entry)
+            expect(loader).not_to receive(:load).with(context, skipped_entry)
+            allow(loader).to receive(:load).with(context, nil)
+          end
+
+          expect(subject).to receive(:save_processed_entry).with(first_entry, 0)
+          expect(subject).to receive(:save_processed_entry).with(skipped_entry, 1)
+          expect(subject).to receive(:save_processed_entry).with(last_entry, 2)
+
+          subject.run
+        end
+
+        it 'does not delete existing records for the failed entry' do
+          allow(subject).to receive(:already_processed?).and_return(true, false, false)
+
+          expect(subject).to receive(:delete_existing_records).with(last_entry).once
+
+          subject.run
+        end
+      end
+
       it 'saves entry in cache for de-duplication' do
         expect_next_instance_of(BulkImports::Extractor) do |extractor|
           expect(extractor)

@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 class Projects::FeatureFlagsUserListsController < Projects::ApplicationController
-  before_action :authorize_admin_feature_flags_user_lists!
+  before_action :authorize_read_feature_flag_user_list!, only: [:index, :show]
+  before_action :authorize_create_feature_flag_user_list!, only: :new
+  before_action :authorize_update_feature_flag_user_list!, only: :edit
   before_action :user_list, only: [:edit, :show]
 
   feature_category :feature_flags

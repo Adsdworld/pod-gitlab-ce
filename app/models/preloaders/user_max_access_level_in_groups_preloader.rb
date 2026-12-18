@@ -11,6 +11,7 @@ module Preloaders
 
     def execute
       return unless @user
+      return if @groups.blank?
 
       preload_with_traversal_ids
     end
@@ -18,17 +19,46 @@ module Preloaders
     private
 
     def preload_with_traversal_ids
-      # Diagrammatic representation of this step:
-      # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/111157#note_1271550140
-      max_access_levels = GroupMember.from_union(all_memberships)
-                            .joins("INNER JOIN (#{traversal_join_sql}) as hierarchy ON members.source_id = hierarchy.traversal_id")
-                            .group('hierarchy.id')
-                            .maximum(:access_level)
+      max_access_levels = filter_by_hierarchy? ? max_access_levels_in_hierarchies : max_access_levels_from_all_memberships
 
       @groups.each do |group|
         max_access_level = max_access_levels[group.id] || Gitlab::Access::NO_ACCESS
         group.merge_value_to_request_store(User, @user.id, max_access_level)
       end
+    end
+
+    def max_access_levels_from_all_memberships
+      # Diagrammatic representation of this step:
+      # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/111157#note_1271550140
+      GroupMember.from_union(all_memberships)
+        .joins("INNER JOIN (#{traversal_join_sql}) as hierarchy ON members.source_id = hierarchy.traversal_id")
+        .group('hierarchy.id')
+        .maximum(:access_level)
+    end
+
+    # @note Both branches join one materialized hierarchy; inline, the planner reran it for every row.
+    def max_access_levels_in_hierarchies
+      hierarchy = Gitlab::SQL::CTE.new(:hierarchy, hierarchy_traversal_ids)
+
+      Member.with(hierarchy.to_arel)
+        .from_union(access_levels_in_hierarchies, remove_duplicates: false, alias_as: 'levels')
+        .group('levels.id')
+        .maximum('levels.access_level')
+    end
+
+    def access_levels_in_hierarchies
+      shared_access_level = smallest_value_arel(
+        [GroupGroupLink.arel_table[:group_access], GroupMember.arel_table[:access_level]], 'access_level'
+      )
+
+      [
+        direct_memberships
+          .joins('INNER JOIN hierarchy ON members.source_id = hierarchy.traversal_id')
+          .select('hierarchy.id', 'members.access_level'),
+        direct_memberships_in_groups_that_have_been_shared_with_other_groups
+          .joins('INNER JOIN hierarchy ON group_group_links.shared_group_id = hierarchy.traversal_id')
+          .select('hierarchy.id', shared_access_level)
+      ]
     end
 
     def all_memberships
@@ -79,8 +109,16 @@ module Preloaders
         Arel::Nodes::SqlLiteral.new(column_alias))
     end
 
+    def filter_by_hierarchy?
+      Feature.enabled?(:preload_group_access_levels_by_hierarchy, @user, type: :gitlab_com_derisk)
+    end
+
     def traversal_join_sql
-      Namespace.select('id, unnest(traversal_ids) as traversal_id').where(id: @groups.map(&:id)).to_sql
+      hierarchy_traversal_ids.to_sql
+    end
+
+    def hierarchy_traversal_ids
+      Namespace.select('id, unnest(traversal_ids) as traversal_id').where(id: @groups.map(&:id))
     end
   end
 end

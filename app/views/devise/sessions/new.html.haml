@@ -36,4 +36,5 @@
         track_label: onboarding_status_tracking_label }
 
 - if omniauth_enabled? && devise_mapping.omniauthable? && button_based_providers_enabled?
+  - count_sign_in_page_providers('sign_in', enabled_button_based_providers)
   = render 'devise/shared/omniauth_box'

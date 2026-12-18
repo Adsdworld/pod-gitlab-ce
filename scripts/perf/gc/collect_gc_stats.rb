@@ -56,10 +56,10 @@ USED_GCSTAT_KEYS = [
 ].freeze
 
 CSV_USED_GCSTAT_KEYS = USED_GCSTAT_KEYS.join(',')
-CSV_HEADER = "setting,value,#{CSV_USED_GCSTAT_KEYS},RSS,gc_time_s,cpu_utime_s,cpu_stime_s,real_time_s\n"
+CSV_HEADER = "setting,value,#{CSV_USED_GCSTAT_KEYS},RSS,gc_time_s,cpu_utime_s,cpu_stime_s,real_time_s\n".freeze
 
 SCRIPT_PATH = __dir__
-RAILS_ROOT = "#{SCRIPT_PATH}/../../../"
+RAILS_ROOT = "#{SCRIPT_PATH}/../../../".freeze
 
 def collect_stats(setting, value)
   warn "Testing #{setting} = #{value} ..."

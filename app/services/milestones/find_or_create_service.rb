@@ -24,7 +24,7 @@ module Milestones
     # rubocop: enable CodeReuse/ActiveRecord
 
     def create_milestone
-      return unless Ability.allowed?(current_user, :admin_milestone, project)
+      return unless Ability.allowed?(current_user, :create_milestone, project)
 
       new_milestone if new_milestone.persisted?
     end

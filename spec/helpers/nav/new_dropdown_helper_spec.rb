@@ -261,7 +261,7 @@ RSpec.describe Nav::NewDropdownHelper, feature_category: :navigation do
         allow(helper)
           .to receive(:can?).with(current_user, :create_subgroup, group) { with_can_create_subgroup_in_group }
         allow(helper)
-          .to receive(:can?).with(current_user, :admin_group_member, group) { with_can_admin_in_group }
+          .to receive(:can?).with(current_user, :create_group_member, group) { with_can_admin_in_group }
       end
 
       it 'has base results' do
@@ -459,14 +459,18 @@ RSpec.describe Nav::NewDropdownHelper, feature_category: :navigation do
       context 'when can create wiki page' do
         let(:with_can_create_wiki_in_project) { true }
 
-        it 'shows new wiki page' do
+        before do
+          allow(helper.request).to receive(:fullpath).and_return('/foo/bar?page=2')
+        end
+
+        it 'shows new wiki page with the current page as back_url' do
           expect(view_model[:menu_sections]).to eq(
             expected_menu_section(
               title: 'In this project',
               menu_item: ::Gitlab::Nav::TopNavMenuItem.build(
                 id: 'new_wiki_page',
                 title: 'New wiki page',
-                href: "/#{project.path_with_namespace}/-/wikis/new"
+                href: "/#{project.path_with_namespace}/-/wikis/new?back_url=%2Ffoo%2Fbar%3Fpage%3D2"
               )
             )
           )

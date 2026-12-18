@@ -90,10 +90,13 @@ For EE-only changes, add `EE: true` on a separate line after the changelog entry
 
 | Scenario | Changelog type |
 |----------|---------------|
+| Changing default-off flag to default-on | `added` / `changed` / `fixed` (describe the feature) |
 | Removing default-off flag, keeping the new feature | `added` / `changed` / `fixed` (describe the feature) |
 | Removing default-off flag, removing the new feature (rollback) | `other` |
 | Removing default-on flag, keeping the new feature (cleanup) | `other` |
 | Removing default-on flag, reverting to old behavior | `removed` / `changed` |
+
+The changelog entry is the commit subject. When removing a feature flag or changing it to default-on, write the subject about the change users see (for example, "Fix stale values in GraphQL subscription updates") and name the flag in the body. The one exception is removing a default-on flag and keeping the new code: there the subject can name the flag.
 
 ## Commit granularity
 

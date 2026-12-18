@@ -15,6 +15,7 @@ module Analytics
       scope :enabled, -> { where(enabled: true) }
       scope :prioritized, -> { order(arel_table[:last_run_at].asc.nulls_first) }
       scope :incomplete, -> { where(last_completed_at: nil) }
+      scope :completed, -> { where.not(last_completed_at: nil) }
 
       def self.load_batch(batch_size = 100)
         enabled.incomplete.prioritized.limit(batch_size)
@@ -44,6 +45,12 @@ module Analytics
 
       def complete
         self.last_completed_at = Time.current
+      end
+
+      def restart_backfill
+        [Issue, MergeRequest].each { |model| set_cursor(model, {}) }
+        self.last_run_at = nil
+        self.last_completed_at = nil
       end
     end
   end

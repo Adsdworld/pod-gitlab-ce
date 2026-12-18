@@ -55,6 +55,14 @@ RSpec.describe Gitlab::SlashCommands::IssueComment, feature_category: :team_plan
             expect { subject }.to change { issue.notes.count }.by(1)
           end
 
+          it 'creates it as a note the user did not send the request for' do
+            expect(Notes::CreateService).to receive(:new)
+              .with(project, user, hash_including(on_behalf_of_user: true))
+              .and_call_original
+
+            subject
+          end
+
           it 'generates correct note link' do
             expect(subject[:attachments].first[:title_link]).to include(
               "#{issue.project.full_path}/-/issues/#{issue.iid}#note_#{issue.notes.last.id}"

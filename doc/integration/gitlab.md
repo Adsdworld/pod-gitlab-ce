@@ -97,7 +97,7 @@ GitLab.com generates an application ID and secret key for you to use.
    - { name: 'gitlab',
        # label: 'Provider name', # optional label for login button, defaults to "GitLab.com"
        app_id: 'YOUR_APP_ID',
-       app_secret: 'YOUR_APP_SECRET',
+       app_secret: 'YOUR_APP_SECRET' }
    ```
 
    Or, for self-compiled installations to authenticate against a different GitLab instance:
@@ -107,7 +107,7 @@ GitLab.com generates an application ID and secret key for you to use.
        label: 'Provider name', # optional label for login button, defaults to "GitLab.com"
        app_id: 'YOUR_APP_ID',
        app_secret: 'YOUR_APP_SECRET',
-       args: { "client_options": { "site": 'https://gitlab.example.com' } }
+       args: { "client_options": { "site": 'https://gitlab.example.com' } } }
    ```
 
 1. Change `'YOUR_APP_ID'` to the Application ID from the GitLab.com application page.

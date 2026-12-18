@@ -374,6 +374,18 @@ RSpec.describe API::Terraform::State, :snowplow, feature_category: :infrastructu
         send_rewritten_field: true)
     end
 
+    context 'when create_terraform_state is denied' do
+      before do
+        stub_ability(maintainer, project, create_terraform_state: false)
+      end
+
+      it 'returns forbidden' do
+        request
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+    end
+
     it_behaves_like 'enforcing terraform state protection rules'
 
     it_behaves_like 'authorizing granular token permissions', :create_terraform_state do
@@ -625,6 +637,18 @@ RSpec.describe API::Terraform::State, :snowplow, feature_category: :infrastructu
   describe 'DELETE /projects/:id/terraform/state/:name' do
     subject(:request) { delete api(state_path), headers: auth_header }
 
+    context 'when delete_terraform_state is denied' do
+      before do
+        stub_ability(maintainer, project, delete_terraform_state: false)
+      end
+
+      it 'returns forbidden' do
+        request
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+    end
+
     it_behaves_like 'enforcing terraform state protection rules'
 
     it_behaves_like 'authorizing granular token permissions', :delete_terraform_state do
@@ -704,6 +728,18 @@ RSpec.describe API::Terraform::State, :snowplow, feature_category: :infrastructu
     end
 
     subject(:request) { post api("#{state_path}/lock"), headers: auth_header, params: params }
+
+    context 'when lock_terraform_state is denied' do
+      before do
+        stub_ability(maintainer, project, lock_terraform_state: false)
+      end
+
+      it 'returns forbidden' do
+        request
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+    end
 
     it_behaves_like 'enforcing terraform state protection rules'
 
@@ -813,6 +849,20 @@ RSpec.describe API::Terraform::State, :snowplow, feature_category: :infrastructu
     end
 
     subject(:request) { delete api("#{state_path}/lock"), headers: auth_header, params: params }
+
+    context 'when unlock_terraform_state is denied' do
+      let(:lock_id) { '123.456' }
+
+      before do
+        stub_ability(maintainer, project, unlock_terraform_state: false)
+      end
+
+      it 'returns forbidden' do
+        request
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+    end
 
     it_behaves_like 'enforcing terraform state protection rules' do
       let(:lock_id) { '123.456' }

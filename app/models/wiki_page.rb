@@ -9,6 +9,8 @@ class WikiPage
   PageRenameError = Class.new(StandardError)
   FrontMatterTooLong = Class.new(StandardError)
 
+  COLLABORATIVE_EDITING_MAX_SOURCE_BYTES = 32.kilobytes
+
   # Reserved wiki page slugs that conflict with wiki routes.
   # These cannot be used as the first path component of a wiki page title.
   # See config/routes/wiki.rb for the routes that define these reserved paths.
@@ -79,7 +81,7 @@ class WikiPage
   def self.link_reference_pattern
     @link_reference_pattern ||= project_or_group_link_reference_pattern(
       'wikis',
-      %r{(?<wiki_page>[\/\w-]+)}
+      %r{(?<wiki_page>[/\w-]+)}
     )
   end
 
@@ -105,6 +107,8 @@ class WikiPage
   # The GitLab Wiki instance.
   attr_reader :wiki
 
+  attr_reader :saved_commit_sha
+
   delegate :container, to: :wiki
 
   # The raw Gitlab::Git::WikiPage instance.
@@ -115,7 +119,8 @@ class WikiPage
   attr_accessor :attributes
 
   # Lets a caller set a last commit fetched in bulk, so we skip the per-page Gitaly
-  # lookup. See Wiki#last_commits_for_pages.
+  # lookup. Setting nil marks the page as looked up for Wiki#preload_last_versions,
+  # but #last_version still makes its own lookup.
   attr_writer :last_version
 
   def hook_attrs
@@ -176,6 +181,11 @@ class WikiPage
     attributes[:content] ||= page&.text_data
   end
 
+  def collaborative_editing_eligible?
+    persisted? && format == :markdown && page.size.is_a?(Integer) &&
+      page.size <= COLLABORATIVE_EDITING_MAX_SOURCE_BYTES
+  end
+
   def raw_content=(content)
     return if page.nil?
 
@@ -213,6 +223,10 @@ class WikiPage
 
   def last_version
     @last_version ||= wiki.repository.last_commit_for_path(wiki.default_branch, page.path) if page
+  end
+
+  def last_version_looked_up?
+    instance_variable_defined?(:@last_version)
   end
 
   def last_commit_sha
@@ -288,8 +302,7 @@ class WikiPage
     last_commit_sha = attrs.delete(:last_commit_sha)
 
     if last_commit_sha && last_commit_sha != self.last_commit_sha
-      raise PageChangedError, s_(
-        'WikiPageConflictMessage|Someone edited the page the same time you did. Please check out %{wikiLinkStart}the page%{wikiLinkEnd} and make sure your changes will not unintentionally remove theirs.')
+      raise PageChangedError, 'Wiki page was changed since it was loaded for editing'
     end
 
     update_attributes(attrs)
@@ -300,7 +313,7 @@ class WikiPage
     end
 
     save do
-      wiki.update_page(
+      @saved_commit_sha = wiki.update_page(
         page,
         content: raw_content,
         format: format,
@@ -497,5 +510,6 @@ class WikiPage
     })
   end
 end
+# rubocop:enable Rails/ActiveRecordAliases
 
 WikiPage.prepend_mod

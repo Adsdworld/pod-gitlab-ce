@@ -143,13 +143,14 @@ RSpec.describe Gitlab::Pagination::OffsetCursorPagination, feature_category: :po
       end
     end
 
-    it 'stops paging when the next page would start beyond the maximum offset' do
+    it 'issues the cursor that crosses the maximum offset and then rejects it by name', :aggregate_failures do
       scope = Array.new(10_030) { |i| i }
       pager = described_class.new(scope: scope, cursor: cursor_for(9_990), per_page: 20)
 
       expect(pager.records.size).to eq(20)
-      expect(pager.has_next_page?).to be(false)
-      expect(pager.cursor_for_next_page).to be_nil
+      expect(offset_of(pager.cursor_for_next_page)).to eq(10_010)
+      expect { described_class.new(scope: scope, cursor: pager.cursor_for_next_page, per_page: 20) }
+        .to raise_error(described_class::OffsetLimitError, 'cursor is past the paging limit')
     end
 
     it 'accepts the maximum offset' do

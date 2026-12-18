@@ -6,6 +6,12 @@ module Types
     class DescriptionTemplateType < BaseObject
       graphql_name 'WorkItemDescriptionTemplate'
 
+      authorize_granular_token permissions: :read_template,
+        boundaries: [
+          { boundary: :token_boundary, boundary_type: :project },
+          { boundary: :token_boundary, boundary_type: :group }
+        ]
+
       field :category, GraphQL::Types::String,
         description: 'Category of description template.', null: true, calls_gitaly: true
       field :content, GraphQL::Types::String,

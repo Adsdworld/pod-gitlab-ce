@@ -6,6 +6,12 @@ module Types
     graphql_name 'BoardList'
     description 'Represents a list for an issue board'
 
+    authorize_granular_token permissions: :read_issue_board_list,
+      boundaries: [
+        { boundary: :project, boundary_type: :project },
+        { boundary: :group, boundary_type: :group }
+      ]
+
     include Gitlab::Utils::StrongMemoize
 
     alias_method :list, :object
@@ -17,7 +23,7 @@ module Types
     field :collapsed, GraphQL::Types::Boolean, null: true,
       description: 'Indicates if the list is collapsed for the user.'
     field :issues_count, GraphQL::Types::Int, null: true,
-      description: 'Count of issues in the list.'
+      description: 'Count of issues in the list, or `null` when the count exceeds the time limit.'
     field :label, Types::LabelType, null: true,
       description: 'Label of the list.'
     field :list_type, GraphQL::Types::String, null: false,
@@ -43,14 +49,17 @@ module Types
     end
 
     def metadata
-      strong_memoize(:metadata) do
-        params = (context[:issue_filters] || {}).merge(board_id: list.board_id, id: list.id)
+      params = (context[:issue_filters] || {}).merge(board_id: list.board_id, id: list.id)
+      parent = list.board.resource_parent
+      service = ::Boards::Issues::ListService.new(parent, current_user, params)
 
-        ::Boards::Issues::ListService
-          .new(list.board.resource_parent, current_user, params)
-          .metadata
+      if Feature.enabled?(:board_list_count_time_limit, parent.root_ancestor)
+        time_limited_metadata(service)
+      else
+        service.metadata
       end
     end
+    strong_memoize_attr :metadata
 
     # board lists have a data dependency on label - so we batch load them here
     def title
@@ -59,6 +68,29 @@ module Types
 
         # all list titles are preloaded at this point
         lists.each { |list| callback.call(list, list.title) }
+      end
+    end
+
+    private
+
+    def time_limited_metadata(service)
+      ApplicationRecord.with_fast_read_statement_timeout { service.metadata } # rubocop:disable Performance/ActiveRecordSubtransactionMethods -- this is called outside a transaction
+    rescue ActiveRecord::QueryCanceled => e # rubocop:disable Database/RescueQueryCanceled -- used with fast_read_statement_timeout so a slow count returns null instead of failing the request
+      Gitlab::ErrorTracking.log_exception(
+        e,
+        { Labkit::Fields::ADDITIONAL_DETAILS => 'board_list_time_limited_metadata',
+          board_id: list.board_id, list_id: list.id }.merge(count_parent_log_fields)
+      )
+      {}
+    end
+
+    def count_parent_log_fields
+      board = list.board
+
+      if board.group_board?
+        { Labkit::Fields::GL_NAMESPACE_ID => board.group_id }
+      else
+        { Labkit::Fields::GL_PROJECT_ID => board.project_id }
       end
     end
   end

@@ -49,6 +49,13 @@ module API
         optional :resource_access_token_events, type: Boolean, desc: 'If `true`, triggers the project webhook on project access token expiry events.'
         optional :resource_deploy_token_events, type: Boolean, desc: 'If `true`, triggers the project webhook on project deploy token expiry events.'
         optional :enable_ssl_verification, type: Boolean, desc: 'If `true`, verifies the SSL certificate when the webhook is triggered.'
+        optional :log_successful_deliveries, type: Boolean, allow_blank: false,
+          desc: "If `true`, records successful deliveries in the webhook's recent events. " \
+            "Defaults to `false` for new webhooks. " \
+            "[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/643569) in GitLab 19.7."
+        optional :log_failed_deliveries, type: Boolean, allow_blank: false,
+          desc: "If `true`, records failed deliveries in the webhook's recent events. Defaults to `true`. " \
+            "[Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/643569) in GitLab 19.7."
         optional :token, type: String, desc: 'Secret token used to validate received payloads. Not returned in the response, and changing the webhook URL resets it.'
         optional :signing_token, type: String,
           desc: 'HMAC signing token used to compute the `webhook-signature` header. Must be in ' \

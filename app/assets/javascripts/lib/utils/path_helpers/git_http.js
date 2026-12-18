@@ -3,7 +3,6 @@
 // To regenerate, run: bin/rake gitlab:js:routes
 
 import { __jsr } from '~/lib/utils/path_helpers/core';
-import { resolveOrganizationScope } from '~/lib/utils/path_helpers/utils';
 
 
 /**
@@ -17,21 +16,9 @@ import { resolveOrganizationScope } from '~/lib/utils/path_helpers/utils';
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const infoRefsPath = /*#__PURE__*/ (...args) => {
-  const _organizationInfoRefsPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[6,"refs"]]]]]]]]]]]]]]]]);
-  const _infoRefsPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[6,"refs"]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationInfoRefsPath(organizationPath, ...routeArgs);
-  }
-
-  return _infoRefsPath(...routeArgs);
-};
+export const infoRefsPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[6,"refs"]]]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -44,21 +31,9 @@ export const infoRefsPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const gitUploadPackPath = /*#__PURE__*/ (...args) => {
-  const _organizationGitUploadPackPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"git-upload-pack"]]]]]]]]]]]]]]);
-  const _gitUploadPackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"git-upload-pack"]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationGitUploadPackPath(organizationPath, ...routeArgs);
-  }
-
-  return _gitUploadPackPath(...routeArgs);
-};
+export const gitUploadPackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"git-upload-pack"]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -71,21 +46,9 @@ export const gitUploadPackPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const gitReceivePackPath = /*#__PURE__*/ (...args) => {
-  const _organizationGitReceivePackPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"git-receive-pack"]]]]]]]]]]]]]]);
-  const _gitReceivePackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"git-receive-pack"]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationGitReceivePackPath(organizationPath, ...routeArgs);
-  }
-
-  return _gitReceivePackPath(...routeArgs);
-};
+export const gitReceivePackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"git-receive-pack"]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -98,21 +61,9 @@ export const gitReceivePackPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const sshUploadPackPath = /*#__PURE__*/ (...args) => {
-  const _organizationSshUploadPackPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"ssh-upload-pack"]]]]]]]]]]]]]]);
-  const _sshUploadPackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"ssh-upload-pack"]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationSshUploadPackPath(organizationPath, ...routeArgs);
-  }
-
-  return _sshUploadPackPath(...routeArgs);
-};
+export const sshUploadPackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"ssh-upload-pack"]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -125,21 +76,9 @@ export const sshUploadPackPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const sshReceivePackPath = /*#__PURE__*/ (...args) => {
-  const _organizationSshReceivePackPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"ssh-receive-pack"]]]]]]]]]]]]]]);
-  const _sshReceivePackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"ssh-receive-pack"]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationSshReceivePackPath(organizationPath, ...routeArgs);
-  }
-
-  return _sshReceivePackPath(...routeArgs);
-};
+export const sshReceivePackPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[6,"ssh-receive-pack"]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -152,21 +91,9 @@ export const sshReceivePackPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const batchPath = /*#__PURE__*/ (...args) => {
-  const _organizationBatchPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"objects"],[2,[7,"/"],[6,"batch"]]]]]]]]]]]]]]]]]]]]);
-  const _batchPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"objects"],[2,[7,"/"],[6,"batch"]]]]]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationBatchPath(organizationPath, ...routeArgs);
-  }
-
-  return _batchPath(...routeArgs);
-};
+export const batchPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"objects"],[2,[7,"/"],[6,"batch"]]]]]]]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -180,21 +107,9 @@ export const batchPath = /*#__PURE__*/ (...args) => {
  * @param {any} repositoryPath
  * @param {any} id
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const unlockLfsLockPath = /*#__PURE__*/ (...args) => {
-  const _unlockOrganizationLfsLockPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[6,"unlock"]]]]]]]]]]]]]]]]]]]]]]);
-  const _unlockLfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[6,"unlock"]]]]]]]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _unlockOrganizationLfsLockPath(organizationPath, ...routeArgs);
-  }
-
-  return _unlockLfsLockPath(...routeArgs);
-};
+export const unlockLfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[6,"unlock"]]]]]]]]]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -207,21 +122,9 @@ export const unlockLfsLockPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const verifyLfsLocksPath = /*#__PURE__*/ (...args) => {
-  const _verifyOrganizationLfsLocksPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[6,"verify"]]]]]]]]]]]]]]]]]]]]);
-  const _verifyLfsLocksPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[6,"verify"]]]]]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _verifyOrganizationLfsLocksPath(organizationPath, ...routeArgs);
-  }
-
-  return _verifyLfsLocksPath(...routeArgs);
-};
+export const verifyLfsLocksPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[6,"verify"]]]]]]]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -234,21 +137,9 @@ export const verifyLfsLocksPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const lfsLocksPath = /*#__PURE__*/ (...args) => {
-  const _organizationLfsLocksPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[6,"locks"]]]]]]]]]]]]]]]]]]);
-  const _lfsLocksPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[6,"locks"]]]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationLfsLocksPath(organizationPath, ...routeArgs);
-  }
-
-  return _lfsLocksPath(...routeArgs);
-};
+export const lfsLocksPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[6,"locks"]]]]]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -261,21 +152,9 @@ export const lfsLocksPath = /*#__PURE__*/ (...args) => {
  * @param {any} geoNodeId
  * @param {any} repositoryPath
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const newLfsLockPath = /*#__PURE__*/ (...args) => {
-  const _newOrganizationLfsLockPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[6,"new"]]]]]]]]]]]]]]]]]]]]);
-  const _newLfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[6,"new"]]]]]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _newOrganizationLfsLockPath(organizationPath, ...routeArgs);
-  }
-
-  return _newLfsLockPath(...routeArgs);
-};
+export const newLfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[6,"new"]]]]]]]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -289,21 +168,9 @@ export const newLfsLockPath = /*#__PURE__*/ (...args) => {
  * @param {any} repositoryPath
  * @param {any} id
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const editLfsLockPath = /*#__PURE__*/ (...args) => {
-  const _editOrganizationLfsLockPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[6,"edit"]]]]]]]]]]]]]]]]]]]]]]);
-  const _editLfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[6,"edit"]]]]]]]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _editOrganizationLfsLockPath(organizationPath, ...routeArgs);
-  }
-
-  return _editLfsLockPath(...routeArgs);
-};
+export const editLfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[2,[3,"id"],[2,[7,"/"],[6,"edit"]]]]]]]]]]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -317,19 +184,7 @@ export const editLfsLockPath = /*#__PURE__*/ (...args) => {
  * @param {any} repositoryPath
  * @param {any} id
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const lfsLockPath = /*#__PURE__*/ (...args) => {
-  const _organizationLfsLockPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[3,"id"]]]]]]]]]]]]]]]]]]]]);
-  const _lfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[3,"id"]]]]]]]]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationLfsLockPath(organizationPath, ...routeArgs);
-  }
-
-  return _lfsLockPath(...routeArgs);
-};
+export const lfsLockPath = /*#__PURE__*/ __jsr.r({"geo_node_id":{"r":true},"repository_path":{"r":true},"id":{"r":true}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"from_secondary"],[2,[7,"/"],[2,[3,"geo_node_id"],[2,[7,"/"],[2,[5,[3,"repository_path"]],[2,[7,"/"],[2,[6,"info"],[2,[7,"/"],[2,[6,"lfs"],[2,[7,"/"],[2,[6,"locks"],[2,[7,"/"],[3,"id"]]]]]]]]]]]]]]]]);
 

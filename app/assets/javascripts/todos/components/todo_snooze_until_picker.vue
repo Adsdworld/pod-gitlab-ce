@@ -130,6 +130,7 @@ export default {
       :toggle-id="toggleId"
       :items="dropdownOptions"
       :toggle-text="$options.i18n.snooze"
+      category="tertiary"
       data-testid="snooze-dropdown"
       icon="clock"
       placement="bottom-end"

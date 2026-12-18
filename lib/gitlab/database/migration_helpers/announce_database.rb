@@ -10,7 +10,7 @@ module Gitlab
           if text.present? # announce/say
             super("#{db_config_name}: #{text}")
           else
-            super(text)
+            super
           end
         end
 

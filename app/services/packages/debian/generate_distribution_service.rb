@@ -269,7 +269,7 @@ module Packages
       def destroy_old_component_files
         return if @oldest_kept_generated_at.nil?
 
-        @distribution.component_files.updated_before(@oldest_kept_generated_at).destroy_all # rubocop:disable Cop/DestroyAll
+        @distribution.component_files.updated_before(@oldest_kept_generated_at).destroy_all # rubocop:disable Cop/DestroyAll -- Files must be destroyed by Ruby code to remove carrierwave uploads
       end
 
       # used by ExclusiveLeaseGuard

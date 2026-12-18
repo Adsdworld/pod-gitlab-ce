@@ -12,8 +12,8 @@ RSpec.describe Gitlab::Git::Diff, feature_category: :source_code_management do
     Gitlab::GitalyClient::Diff.new(
       from_path: '.gitmodules',
       to_path: '.gitmodules',
-      old_mode: 0100644,
-      new_mode: 0100644,
+      old_mode: 0o100644,
+      new_mode: 0o100644,
       from_id: '0792c58905eff3432b721f8c4a64363d8e28d9ae',
       to_id: 'efd587ccb47caf5f31fc954edb21f0a713d9ecc3',
       overflow_marker: false,
@@ -52,6 +52,15 @@ DIFF
 
   describe '.new' do
     context 'using a Hash' do
+      context 'when the external diff is missing' do
+        let(:diff) { described_class.new(@raw_diff_hash.merge(external_diff_missing: true)) }
+
+        it 'marks the external diff as missing without serializing it', :aggregate_failures do
+          expect(diff).to be_external_diff_missing
+          expect(diff.to_hash).not_to have_key(:external_diff_missing)
+        end
+      end
+
       context 'with a small diff' do
         let(:diff) { described_class.new(@raw_diff_hash) }
 
@@ -79,8 +88,8 @@ DIFF
         Gitlab::GitalyClient::Diff.new(
           to_path: ".gitmodules",
           from_path: ".gitmodules",
-          old_mode: 0100644,
-          new_mode: 0100644,
+          old_mode: 0o100644,
+          new_mode: 0o100644,
           from_id: '357406f3075a57708d0163752905cc1576fceacc',
           to_id: '8e5177d718c561d36efde08bad36b43687ee6bf0',
           patch: raw_patch
@@ -143,8 +152,8 @@ DIFF
           Gitlab::GitalyClient::Diff.new(
             from_path: '.gitmodules',
             to_path: '.gitmodules',
-            old_mode: 0100644,
-            new_mode: 0100644,
+            old_mode: 0o100644,
+            new_mode: 0o100644,
             from_id: '0792c58905eff3432b721f8c4a64363d8e28d9ae',
             to_id: 'efd587ccb47caf5f31fc954edb21f0a713d9ecc3',
             overflow_marker: true,
@@ -193,8 +202,8 @@ DIFF
           Gitlab::GitalyClient::Diff.new(
             from_path: "\x90.gitmodules",
             to_path: "\x90.gitmodules",
-            old_mode: 0100644,
-            new_mode: 0100644,
+            old_mode: 0o100644,
+            new_mode: 0o100644,
             from_id: '0792c58905eff3432b721f8c4a64363d8e28d9ae',
             to_id: 'efd587ccb47caf5f31fc954edb21f0a713d9ecc3'
           )
@@ -216,8 +225,8 @@ DIFF
           Gitlab::GitalyClient::Diff.new(
             from_path: "\x80\x90\xA0",
             to_path: "\x80\x90\xA0",
-            old_mode: 0100644,
-            new_mode: 0100644,
+            old_mode: 0o100644,
+            new_mode: 0o100644,
             from_id: '0792c58905eff3432b721f8c4a64363d8e28d9ae',
             to_id: 'efd587ccb47caf5f31fc954edb21f0a713d9ecc3'
           )
@@ -243,8 +252,8 @@ DIFF
           Gitlab::GitalyClient::Diff.new(
             from_path: "\xE3\x83\x86\xE3\x82\xB9\xE3\x83\x88",
             to_path: "\xE3\x83\x86\xE3\x82\xB9\xE3\x83\x88",
-            old_mode: 0100644,
-            new_mode: 0100644,
+            old_mode: 0o100644,
+            new_mode: 0o100644,
             from_id: '0792c58905eff3432b721f8c4a64363d8e28d9ae',
             to_id: 'efd587ccb47caf5f31fc954edb21f0a713d9ecc3'
           )
@@ -265,8 +274,8 @@ DIFF
         Gitaly::CommitDelta.new(
           to_path: ".gitmodules",
           from_path: ".gitmodules",
-          old_mode: 0100644,
-          new_mode: 0100644,
+          old_mode: 0o100644,
+          new_mode: 0o100644,
           from_id: '357406f3075a57708d0163752905cc1576fceacc',
           to_id: '8e5177d718c561d36efde08bad36b43687ee6bf0'
         )
@@ -680,7 +689,7 @@ DIFF
         described_class.new(
           Gitlab::GitalyClient::Diff.new(
             from_path: 'new_file.rb', to_path: 'new_file.rb',
-            old_mode: 0, new_mode: 0100644,
+            old_mode: 0, new_mode: 0o100644,
             from_id: Gitlab::Git::SHA1_BLANK_SHA,
             to_id: 'efd587ccb47caf5f31fc954edb21f0a713d9ecc3',
             patch: ''
@@ -702,7 +711,7 @@ DIFF
         described_class.new(
           Gitlab::GitalyClient::Diff.new(
             from_path: 'deleted_file.rb', to_path: 'deleted_file.rb',
-            old_mode: 0100644, new_mode: 0,
+            old_mode: 0o100644, new_mode: 0,
             from_id: '0792c58905eff3432b721f8c4a64363d8e28d9ae',
             to_id: Gitlab::Git::SHA1_BLANK_SHA,
             patch: ''
@@ -800,7 +809,7 @@ DIFF
     end
   end
 
-  describe '#collapsed?' do
+  describe '#collapsed? when not expanded' do
     it 'returns true for a diff that is quite large' do
       diff = described_class.new({ diff: 'a' * 20480 }, expanded: false)
 
@@ -848,8 +857,8 @@ DIFF
         Gitlab::GitalyClient::Diff.new(
           from_path: 'file.bin',
           to_path: 'file.bin',
-          old_mode: 0100644,
-          new_mode: 0100644,
+          old_mode: 0o100644,
+          new_mode: 0o100644,
           from_id: '0792c58905eff3432b721f8c4a64363d8e28d9ae',
           to_id: 'efd587ccb47caf5f31fc954edb21f0a713d9ecc3',
           binary: true,

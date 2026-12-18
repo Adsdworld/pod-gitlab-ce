@@ -30,7 +30,12 @@ module Issues
     end
 
     def referenced_merge_requests(issue)
-      filter_readable_by_user(extract_merge_requests(issue))
+      # Memoized across service instances: the work item development widget resolves both
+      # relatedBranches (own service instance) and relatedMergeRequests, which would otherwise
+      # extract twice. Duplicated so a caller mutating its copy cannot poison the others.
+      Gitlab::SafeRequestStore.fetch([:issue_referenced_merge_requests, project&.id, current_user&.id, issue.id]) do
+        filter_readable_by_user(extract_merge_requests(issue))
+      end.dup
     end
 
     # rubocop: disable CodeReuse/ActiveRecord

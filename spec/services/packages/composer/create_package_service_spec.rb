@@ -22,14 +22,14 @@ RSpec.describe Packages::Composer::CreatePackageService, feature_category: :pack
     let(:branch) { nil }
     let(:created_package) { ::Packages::Composer::Sti::Package.last }
 
-    subject { described_class.new(project, user, params).execute }
+    subject(:execute) { described_class.new(project, user, params).execute }
 
     context 'without an existing package' do
       context 'with a branch' do
         let(:branch) { project.repository.find_branch('master') }
 
         it 'creates the package' do
-          expect { subject }
+          expect { execute }
             .to change { ::Packages::Composer::Sti::Package.count }.by(1)
             .and change { Packages::Composer::Metadatum.count }.by(1)
 
@@ -55,7 +55,7 @@ RSpec.describe Packages::Composer::CreatePackageService, feature_category: :pack
         end
 
         it 'creates the package' do
-          expect { subject }
+          expect { execute }
             .to change { ::Packages::Composer::Sti::Package.count }.by(1)
             .and change { Packages::Composer::Metadatum.count }.by(1)
 
@@ -75,24 +75,26 @@ RSpec.describe Packages::Composer::CreatePackageService, feature_category: :pack
     context 'with an existing package' do
       let(:branch) { project.repository.find_branch('master') }
 
-      context 'belonging to the same project' do
+      context 'when belonging to the same project' do
         before do
           described_class.new(project, user, params).execute
         end
 
         it 'does not create a new package' do
-          expect { subject }
+          expect { execute }
             .to not_change { ::Packages::Composer::Sti::Package.count }
             .and not_change { Packages::Composer::Metadatum.count }
         end
       end
 
-      context 'belonging to another project' do
+      context 'when belonging to another project' do
         let_it_be(:other_project) { create(:project) }
-        let_it_be_with_reload(:other_package) { create(:composer_package_sti, name: package_name, version: 'dev-master', project: other_project) }
+        let_it_be_with_reload(:other_package) do
+          create(:composer_package_sti, name: package_name, version: 'dev-master', project: other_project)
+        end
 
         it 'fails with an error' do
-          expect { subject }
+          expect { execute }
             .to raise_error(/is already taken/)
         end
 
@@ -102,19 +104,21 @@ RSpec.describe Packages::Composer::CreatePackageService, feature_category: :pack
           end
 
           it 'creates the package' do
-            expect { subject }
+            expect { execute }
               .to change { ::Packages::Composer::Sti::Package.count }.by(1)
               .and change { Packages::Composer::Metadatum.count }.by(1)
           end
         end
       end
 
-      context 'same name but of different type' do
+      context 'with the same name but a different type' do
         let(:other_project) { create(:project) }
-        let!(:other_package) { create(:generic_package, name: package_name, version: 'dev-master', project: other_project) }
+        let!(:other_package) do
+          create(:generic_package, name: package_name, version: 'dev-master', project: other_project)
+        end
 
         it 'creates the package' do
-          expect { subject }
+          expect { execute }
             .to change { ::Packages::Composer::Sti::Package.count }.by(1)
             .and change { Packages::Composer::Metadatum.count }.by(1)
         end

@@ -17,7 +17,6 @@ RSpec.describe Mcp::Tools::Pipelines::SavePipelineTool, feature_category: :mcp_s
   describe 'operation selection' do
     context 'when pipeline_id is absent' do
       it 'selects the create mutation' do
-        expect(tool.operation_name).to eq('pipelineCreate')
         expect(tool.graphql_operation).to include('mutation createPipeline')
       end
     end
@@ -26,7 +25,6 @@ RSpec.describe Mcp::Tools::Pipelines::SavePipelineTool, feature_category: :mcp_s
       let(:params) { { pipeline_id: pipeline.id, action: 'retry' } }
 
       it 'selects the retry mutation' do
-        expect(tool.operation_name).to eq('pipelineRetry')
         expect(tool.graphql_operation).to include('mutation mcpRetryPipeline')
       end
     end
@@ -35,9 +33,12 @@ RSpec.describe Mcp::Tools::Pipelines::SavePipelineTool, feature_category: :mcp_s
       let(:params) { { pipeline_id: pipeline.id, action: 'cancel' } }
 
       it 'selects the cancel mutation' do
-        expect(tool.operation_name).to eq('pipelineCancel')
         expect(tool.graphql_operation).to include('mutation mcpCancelPipeline')
       end
+    end
+
+    it 'does not declare operation names in operation metadata' do
+      expect(described_class::OPERATIONS.values).to all(exclude(:operation_name))
     end
 
     context 'when pipeline_id is present without action' do

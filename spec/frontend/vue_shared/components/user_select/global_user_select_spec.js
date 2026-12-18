@@ -41,18 +41,22 @@ describe('Global user select dropdown', () => {
   });
 
   describe('textInputAttrs', () => {
-    it('does not include id when inputId prop is not provided', () => {
+    it('does not include id by default', () => {
       expect(findTokenSelector().props('textInputAttrs')).toEqual({
         'data-testid': 'global-user-select-input',
       });
     });
 
-    it('includes id when inputId prop is provided', async () => {
-      await wrapper.setProps({ inputId: 'my-custom-id' });
+    describe('when inputId prop is provided', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ inputId: 'my-custom-id' });
+      });
 
-      expect(findTokenSelector().props('textInputAttrs')).toEqual({
-        'data-testid': 'global-user-select-input',
-        id: 'my-custom-id',
+      it('includes id', () => {
+        expect(findTokenSelector().props('textInputAttrs')).toEqual({
+          'data-testid': 'global-user-select-input',
+          id: 'my-custom-id',
+        });
       });
     });
   });

@@ -104,17 +104,6 @@ export default {
       return this.instructionType === 'groovy';
     },
   },
-  i18n: {
-    xmlText: s__(
-      `PackageRegistry|Copy and paste this inside your %{codeStart}pom.xml%{codeEnd} %{codeStart}dependencies%{codeEnd} block.`,
-    ),
-    setupText: s__(
-      `PackageRegistry|If you haven't already, add the configuration below to your %{codeStart}pom.xml%{codeEnd} file.`,
-    ),
-    helpText: s__(
-      'PackageRegistry|For more information on the Maven registry, %{linkStart}see the documentation%{linkEnd}.',
-    ),
-  },
   tracking: {
     TRACKING_ACTION_COPY_MAVEN_XML,
     TRACKING_ACTION_COPY_MAVEN_COMMAND,
@@ -145,7 +134,13 @@ export default {
     />
     <template v-if="showMaven">
       <p>
-        <gl-sprintf :message="$options.i18n.xmlText">
+        <gl-sprintf
+          :message="
+            s__(
+              `PackageRegistry|Copy and paste this inside your %{codeStart}pom.xml%{codeEnd} %{codeStart}dependencies%{codeEnd} block.`,
+            )
+          "
+        >
           <template #code="{ content }">
             <code>{{ content }}</code>
           </template>
@@ -171,7 +166,13 @@ export default {
 
       <h3 class="gl-heading-3 gl-mt-5">{{ s__('PackageRegistry|Registry setup') }}</h3>
       <p>
-        <gl-sprintf :message="$options.i18n.setupText">
+        <gl-sprintf
+          :message="
+            s__(
+              `PackageRegistry|If you haven't already, add the configuration below to your %{codeStart}pom.xml%{codeEnd} file.`,
+            )
+          "
+        >
           <template #code="{ content }">
             <code>{{ content }}</code>
           </template>
@@ -184,7 +185,13 @@ export default {
         :tracking-label="$options.tracking.TRACKING_LABEL_CODE_INSTRUCTION"
         multiline
       />
-      <gl-sprintf :message="$options.i18n.helpText">
+      <gl-sprintf
+        :message="
+          s__(
+            'PackageRegistry|For more information on the Maven registry, %{linkStart}see the documentation%{linkEnd}.',
+          )
+        "
+      >
         <template #link="{ content }">
           <gl-link :href="$options.links.MAVEN_HELP_PATH" target="_blank">{{ content }}</gl-link>
         </template>

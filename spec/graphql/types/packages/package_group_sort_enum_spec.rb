@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['PackageGroupSort'] do
+RSpec.describe GitlabSchema.types['PackageGroupSort'], feature_category: :package_registry do
   it 'exposes all package group sort values' do
     expect(described_class.values.keys).to match_array(
       %w[

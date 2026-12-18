@@ -115,8 +115,13 @@ To retry a manual job with previously-specified variables:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254701) in GitLab 19.6.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271800) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `ci_job_variable_limits`. Enabled by default.
 
 {{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
 
 Job variables have [limits](../../administration/cicd/limits.md#limit-job-variables).
 The two size limits are shared with every other kind of CI/CD variable.
@@ -286,6 +291,34 @@ with a different value in each:
 - `deploystacks: [gcp]`
 - `deploystacks: [vultr]`
 
+### Shorten parallel matrix job names with aliases
+
+Long matrix values can cause job names to exceed the 255-character limit.
+Use an [alias](../yaml/_index.md#parallelmatrix) to shorten the generated job name.
+The job's CI/CD variable still contains the full value. For example:
+
+```yaml
+build:
+  stage: build
+  script:
+    - bin/build
+  parallel:
+    matrix:
+      - OS: [ubuntu, alpine]
+        IMAGE:
+          - value: registry.example.com/builder-u20:0.0.3
+            alias: u20
+          - registry.example.com/builder-u22:0.0.1
+```
+
+This example generates these jobs, with `u20` used in the job name instead of the full
+registry path, while `$IMAGE` still resolves to the full value in each job:
+
+- `build: [ubuntu, u20]`
+- `build: [ubuntu, registry.example.com/builder-u22:0.0.1]`
+- `build: [alpine, u20]`
+- `build: [alpine, registry.example.com/builder-u22:0.0.1]`
+
 ### Run a matrix of parallel trigger jobs
 
 You can run a [trigger](../yaml/_index.md#trigger) job multiple times in parallel in a single pipeline,
@@ -340,6 +373,32 @@ deploystacks:
     - ${PROVIDER}-${STACK}
   environment: $PROVIDER/$STACK
 ```
+
+### Set different `script` timeouts for each parallel matrix job
+
+The [`timeout`](../yaml/_index.md#timeout) keyword does not support CI/CD variables,
+so you cannot set a different job timeout for each `parallel:matrix` job.
+Instead, set `timeout` to the longest time any job needs, and set [`RUNNER_SCRIPT_TIMEOUT`](../runners/configure_runners.md#set-script-and-after_script-timeouts)
+in each matrix entry to stop the `script` earlier.
+
+For example:
+
+```yaml
+load-test:
+  timeout: 1h
+  parallel:
+    matrix:
+      - PROFILE: short
+        RUNNER_SCRIPT_TIMEOUT: 10m
+      - PROFILE: long
+        RUNNER_SCRIPT_TIMEOUT: 50m
+  script: ./execute-test.sh
+```
+
+In this example, the `script` in the `short` job stops after 10 minutes, and the `script` in the `long` job
+stops after 50 minutes. When `RUNNER_SCRIPT_TIMEOUT` stops the `script`, the job is marked as failed,
+but `after_script` still runs. To upload artifacts from a job that fails,
+set [`artifacts:when`](../yaml/_index.md#artifactswhen) to `on_failure` or `always`.
 
 ### Use matrix variables in rules
 

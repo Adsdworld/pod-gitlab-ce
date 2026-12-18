@@ -1,6 +1,5 @@
 <script>
 import { GlBadge, GlTooltipDirective } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import { isWithin2Weeks } from '~/vue_shared/access_tokens/utils';
 
 export default {
@@ -32,28 +31,22 @@ export default {
       return false;
     },
   },
-  i18n: {
-    revoked: s__('AccessTokens|Revoked'),
-    expired: s__('AccessTokens|Expired'),
-    expiringSoon: s__('AccessTokens|Expiring soon'),
-    expiringSoonTooltip: s__('AccessTokens|Token expires in less than two weeks.'),
-  },
 };
 </script>
 
 <template>
   <gl-badge v-if="isTokenRevoked" icon="remove" variant="danger">
-    {{ $options.i18n.revoked }}
+    {{ s__('AccessTokens|Revoked') }}
   </gl-badge>
   <gl-badge v-else-if="isTokenExpired" icon="time-out">
-    {{ $options.i18n.expired }}
+    {{ s__('AccessTokens|Expired') }}
   </gl-badge>
   <gl-badge
     v-else-if="isTokenExpiringSoon"
-    v-gl-tooltip.d0="$options.i18n.expiringSoonTooltip"
+    v-gl-tooltip.d0="s__('AccessTokens|Token expires in less than two weeks.')"
     icon="expire"
     variant="warning"
   >
-    {{ $options.i18n.expiringSoon }}
+    {{ s__('AccessTokens|Expiring soon') }}
   </gl-badge>
 </template>

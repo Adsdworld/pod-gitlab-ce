@@ -7,14 +7,12 @@ RSpec.describe 'Jobs (JavaScript fixtures)', feature_category: :continuous_integ
   include JavaScriptFixturesHelpers
   include GraphqlHelpers
 
-  let(:namespace) { create(:namespace, name: 'frontend-fixtures') }
-  let(:project) { create(:project, :repository, namespace: namespace, path: 'builds-project') }
+  # One project for every fixture, so the jobs and count fixtures share a project id.
+  # Jest loads them into one Apollo cache, where both write `project(fullPath)`.
+  let_it_be(:namespace, freeze: false) { create(:namespace, name: 'frontend-fixtures') }
+  let_it_be(:project, freeze: false) { create(:project, :repository, namespace: namespace, path: 'builds-project') }
   let(:user) { project.first_owner }
   let(:pipeline) { create(:ci_pipeline, project: project, sha: project.commit.id) }
-
-  after do
-    remove_repository(project)
-  end
 
   describe Projects::JobsController, type: :controller do
     let!(:delayed) { create(:ci_build, :scheduled, pipeline: pipeline, name: 'delayed job') }

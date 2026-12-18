@@ -30,6 +30,24 @@ RSpec.shared_examples 'protected ref access' do
   end
 
   describe 'scopes' do
+    describe '::maintainer' do
+      let_it_be(:developer_access, freeze: false) { create(described_factory, :developer_access) }
+      let_it_be(:maintainer_access, freeze: false) { create(described_factory, :maintainer_access) }
+
+      it 'includes only maintainer access levels' do
+        expect(described_class.maintainer).to contain_exactly(maintainer_access)
+      end
+    end
+
+    describe '::developer' do
+      let_it_be(:developer_access, freeze: false) { create(described_factory, :developer_access) }
+      let_it_be(:maintainer_access, freeze: false) { create(described_factory, :maintainer_access) }
+
+      it 'includes only developer access levels' do
+        expect(described_class.developer).to contain_exactly(developer_access)
+      end
+    end
+
     describe '::for_role' do
       subject(:for_role) { described_class.for_role }
 
@@ -55,6 +73,30 @@ RSpec.shared_examples 'protected ref access' do
     end
 
     it { is_expected.to eq(levels) }
+  end
+
+  describe '::humanize' do
+    it 'returns the label for an allowed access level' do
+      expect(described_class.humanize(Gitlab::Access::MAINTAINER)).to eq('Maintainers')
+    end
+
+    it 'returns nil for an access level that is not allowed' do
+      expect(described_class.humanize(Gitlab::Access::GUEST)).to be_nil
+    end
+  end
+
+  describe '#type' do
+    it { expect(build(described_factory).type).to eq(:role) }
+  end
+
+  describe '#role?' do
+    it { expect(build(described_factory)).to be_role }
+  end
+
+  describe '#humanize' do
+    it 'returns the label for the access level' do
+      expect(build(described_factory, :maintainer_access).humanize).to eq('Maintainers')
+    end
   end
 
   describe '#check_access(user, current_project)' do
@@ -116,6 +158,20 @@ RSpec.shared_examples 'protected ref access' do
 
           it { is_expected.to be false }
         end
+      end
+
+      context 'and member access is too low' do
+        let(:access_level) { ::Gitlab::Access::MAINTAINER }
+
+        it { is_expected.to be false }
+      end
+    end
+
+    context 'when current_project is not given' do
+      let(:current_project) { nil }
+
+      context 'and member access is high enough' do
+        it { is_expected.to be true }
       end
 
       context 'and member access is too low' do

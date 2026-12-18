@@ -34,7 +34,7 @@ describe('User List', () => {
     store.userListIid = '2';
 
     wrapper = mount(UserList, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         emptyStatePath: '/empty_state.svg',
       },
@@ -107,7 +107,10 @@ describe('User List', () => {
       let parsedReceivedUserIds;
 
       beforeEach(async () => {
-        Api.updateFeatureFlagUserList.mockResolvedValue(userList);
+        // The API responds with the list as saved
+        Api.updateFeatureFlagUserList.mockImplementation((_, list) =>
+          Promise.resolve({ data: list }),
+        );
         click('add-users');
         await nextTick();
         wrapper.find('#add-user-ids').setValue(`${stringifyUserIds(newIds)},`);
@@ -146,7 +149,10 @@ describe('User List', () => {
       let receivedUserIds;
 
       beforeEach(async () => {
-        Api.updateFeatureFlagUserList.mockResolvedValue(userList);
+        // The API responds with the list as saved
+        Api.updateFeatureFlagUserList.mockImplementation((_, list) =>
+          Promise.resolve({ data: list }),
+        );
         click('delete-user-id');
         await nextTick();
         [[, { user_xids: receivedUserIds }]] = Api.updateFeatureFlagUserList.mock.calls;
@@ -188,14 +194,18 @@ describe('User List', () => {
       expect(alert.exists()).toBe(false);
     });
 
-    it('displays the API message when there is one', async () => {
-      store.errorMessage = 'This endpoint has been requested too many times. Try again later.';
+    describe('when the store has an API error message', () => {
+      beforeEach(async () => {
+        store.errorMessage = 'This endpoint has been requested too many times. Try again later.';
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(findAlert().text()).toBe(
-        'This endpoint has been requested too many times. Try again later.',
-      );
+      it('displays the API message', () => {
+        expect(findAlert().text()).toBe(
+          'This endpoint has been requested too many times. Try again later.',
+        );
+      });
     });
   });
 

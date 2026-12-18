@@ -7,19 +7,15 @@ module Gitlab
         include ::Gitlab::Database::SchemaHelpers
         include ::Gitlab::Database::MigrationHelpers::V2
 
-        # skip_check_constraint_verification - check constraints that may be dropped along with
-        #   the retired column. swap_check_constraint_names - false when the migration moves
-        #   the constraint names itself.
-        def swap_columns(
-          table, column1, column2,
-          skip_check_constraint_verification: [], swap_check_constraint_names: true)
+        # @param skip_check_constraint_verification [Array<String>] check constraints that may be
+        #   dropped along with the retired column
+        def swap_columns(table, column1, column2, skip_check_constraint_verification: [])
           ::Gitlab::Database::Migrations::SwapColumns.new(
             migration_context: self,
             table: table,
             column1: column1,
             column2: column2,
-            skip_check_constraint_verification: skip_check_constraint_verification,
-            swap_check_constraint_names: swap_check_constraint_names
+            skip_check_constraint_verification: skip_check_constraint_verification
           ).execute
         end
 

@@ -73,6 +73,21 @@ describe('Too Large Viewer', () => {
     });
   });
 
+  describe('when a line is too long to display', () => {
+    beforeEach(() => createComponent({}, { isLineTooLong: true }));
+
+    it('explains that a line is too long', () => {
+      expect(wrapper.text()).toContain(
+        'The file could not be displayed because it contains a line that is too long.',
+      );
+      expect(wrapper.text()).not.toContain('because it is too large');
+    });
+
+    it('renders links for raw view and download', () => {
+      expect(findLinks()).toHaveLength(2);
+    });
+  });
+
   it('does not render a load it anyway action by default', () => {
     createComponent();
 

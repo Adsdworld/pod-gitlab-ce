@@ -79,10 +79,12 @@ describe('EnvironmentActions Component', () => {
       expect(findDropdownItems()).toHaveLength(actions.length);
     });
 
-    it("should render a disabled action when it's not playable", () => {
-      const dropdownItems = findDropdownItems();
-      const lastDropdownItem = dropdownItems.at(dropdownItems.length - 1);
-      expect(lastDropdownItem.find('button').attributes('disabled')).toBeDefined();
+    describe('when an action is not playable', () => {
+      it('should render a disabled action', () => {
+        const dropdownItems = findDropdownItems();
+        const lastDropdownItem = dropdownItems.at(dropdownItems.length - 1);
+        expect(lastDropdownItem.find('button').attributes('disabled')).toBeDefined();
+      });
     });
   });
 

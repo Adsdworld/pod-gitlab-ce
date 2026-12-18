@@ -138,7 +138,7 @@ export default {
               :size="24"
             />
             <div>
-              <gl-link :href="namespace.webUrl">{{ namespace.fullPath }}</gl-link>
+              <gl-link :href="namespace.webPath">{{ namespace.fullPath }}</gl-link>
               <div
                 v-if="hasDescendantsCount(namespace)"
                 class="gl-text-sm gl-text-subtle"

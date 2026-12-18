@@ -188,7 +188,12 @@ RSpec.describe Gitlab::Import::MergeRequestHelpers, type: :helper, feature_categ
     end
 
     it 'returns a metric with the provided attributes' do
-      expect(metric).to have_attributes(attributes)
+      expect(metric).to have_attributes(
+        attributes.merge(
+          merged_at: be_like_time(attributes[:merged_at]),
+          latest_closed_at: be_like_time(attributes[:latest_closed_at])
+        )
+      )
     end
 
     it 'creates a metric if none currently exists' do

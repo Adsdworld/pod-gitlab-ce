@@ -32,6 +32,24 @@ RSpec.describe AssetsSha, feature_category: :tooling do
 
       expect(files).to include('lib/tasks/gitlab/assets.rake')
     end
+
+    it 'includes config/environments/test.rb, which sets how Sprockets writes the test assets' do
+      files = described_class.send(:assets_impacting_compilation)
+
+      expect(files).to include('config/environments/test.rb')
+    end
+
+    it 'includes GraphQL queries imported through the shared_queries alias, which are compiled into the assets' do
+      files = described_class.send(:assets_impacting_compilation)
+
+      expect(files).to include('app/graphql/queries/pipelines/get_pipeline_details.query.graphql')
+    end
+
+    it 'excludes the MCP GraphQL queries, which are only read by Ruby' do
+      files = described_class.send(:assets_impacting_compilation)
+
+      expect(files).not_to include(a_string_starting_with('app/graphql/queries/mcp/'))
+    end
   end
 
   describe '.sha256_of_assets_impacting_compilation' do

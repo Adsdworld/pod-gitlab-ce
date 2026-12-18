@@ -18,8 +18,8 @@ RSpec.describe 'Project > Tags', :js, feature_category: :source_code_management 
     it 'shows tag information' do
       visit page_url
 
-      expect(page).to have_content 'v1.1.0'
-      expect(page).to have_content 'Version 1.1.0'
+      expect(page).to have_text 'v1.1.0'
+      expect(page).to have_text 'Version 1.1.0'
     end
 
     it 'can create new release' do
@@ -27,7 +27,7 @@ RSpec.describe 'Project > Tags', :js, feature_category: :source_code_management 
       page.find("a[href=\"#{new_project_release_path(project, tag_name: 'v1.1.0')}\"]").click
 
       fill_in "Release notes", with: "new release from tag"
-      expect(page).not_to have_field("Create from")
+      expect(page).to have_no_field("Create from")
       click_button "Create release"
 
       expect(page).to have_current_path(project_release_path(project, 'v1.1.0'))

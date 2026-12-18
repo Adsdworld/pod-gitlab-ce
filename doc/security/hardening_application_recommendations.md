@@ -5,6 +5,13 @@ info: To determine the technical writer assigned to the Stage/Group associated w
 title: Hardening - Application Recommendations
 ---
 
+{{< details >}}
+
+- Tier: Free, Premium, Ultimate
+- Offering: GitLab Self-Managed, GitLab Dedicated
+
+{{< /details >}}
+
 For general hardening guidelines, see the [main hardening documentation](hardening.md).
 
 You control the hardening recommendations for GitLab instances through the
@@ -12,12 +19,13 @@ web interface.
 
 ## Prerequisites
 
-You must have administrator access.
+- Administrator access. If the instance uses Admin Mode,
+  [turn on Admin Mode for your session](../administration/settings/sign_in_restrictions.md#turn-on-admin-mode-for-your-session).
 
 ## System hooks
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **System hooks**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Webhooks|System hooks" >}}.
 
 In a typical hardened environment, internal information is not transmitted or stored
 outside of the system. For an offline environment system, this is
@@ -34,22 +42,28 @@ encouraged for communications through system hooks.
 
 ## Push rules
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Push rules**.
+{{< details >}}
+
+- Tier: Premium, Ultimate
+
+{{< /details >}}
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Push rules" >}}.
 
 Ensure that the following items are selected:
 
-- **Reject unverified users**
+- {{< ui text="PushRule|Reject unverified users" >}}
 - **Do not allow users to remove Git tags with `git push`**
-- **Check whether the commit author is a GitLab user**
-- **Prevent pushing secret files**
+- {{< ui text="PushRules|Check whether the commit author is a GitLab user" >}}
+- {{< ui text="PushRules|Prevent pushing secret files" >}}
 
 The adjustments help limit pushes to established and authorized users.
 
 ## Deploy keys
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Access** > **Deploy keys**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Access" >}} > {{< ui text="Admin|Deploy keys" >}}.
 
 Public deploy keys are used to give read or read/write access to
 all projects on the instance, and are intended for remote automation to access
@@ -60,14 +74,14 @@ the documentation on [deploy keys](../user/project/deploy_keys/_index.md) and
 
 ## General
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **General**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="General" >}}.
 
-Hardening adjustments can be made in 4 sections.
+Make hardening adjustments in the following sections.
 
-### Visibility and access control
+### Visibility and access controls
 
-The default for the following settings is **Private**:
+The default for the following settings is {{< ui text="VisibilityLevel|Private" >}}:
 
 - **Default project visibility**
 - **Default snippet visibility**
@@ -78,14 +92,12 @@ access these resources. This can be adjusted later as needed or at the time of
 their creation. This helps prevent accidental or malicious disclosure of information.
 
 Depending on your security policy and posture, you might wish to set your
-**Restricted visibility level** to **Public**, as this prevents user profiles
+{{< ui text="AdminSettings|Restricted visibility levels" >}} to {{< ui text="VisibilityLevel|Public" >}}, as this prevents user profiles
 from being viewed by non-authenticated users.
 
-In **Import sources**, select only the sources you really need.
-
-A typical deployment has **Enabled Git access protocols** set to **Both SSH and HTTP(S)**.
+A typical deployment has {{< ui text="Enabled Git access protocols" >}} set to {{< ui text="Both SSH and HTTP(S)" >}}.
 However, if one of the Git protocols is not in use by your users, set it to either
-**Only SSH** or **Only HTTP(S)** accordingly. This helps shrink the attack surface.
+{{< ui text="Only SSH" >}} or {{< ui text="Only HTTP(S)" >}} accordingly. This helps shrink the attack surface.
 
 For SSH key types, the following are preferred: `ED25519` (and `ED25519-SK`), `RSA`, and
 `ECDSA` (and `ECDSA-SK`) in that order. `ED25519` is considered as secure as `RSA` when
@@ -96,7 +108,7 @@ algorithm is much faster.
 "Security Key". The `-SK` types are compatible with FIDO/U2F standards and pertain to
 usage with hardware tokens, for example YubiKeys.
 
-`DSA` should be set to "Are forbidden". `DSA` has known flaws, and many cryptographers
+`DSA` should be set to **Are forbidden**. `DSA` has known flaws, and many cryptographers
 are suspicious of and do not support using `ECDSA`.
 
 If GitLab is in FIPS mode, use the following:
@@ -113,21 +125,21 @@ If GitLab is in FIPS mode, use the following:
 - If you are setting up an instance for a new group of users, define your user SSH
   key policy with the maximum bits settings for added security.
 
-In a hardened environment RSS feeds are typically not required, and in **Feed token**,
-select the **Disabled feed token** checkbox.
+If all of your users are coming from specific IP addresses, use {{< ui text="Globally-allowed IP ranges" >}}
+to specifically allow only those addresses. Premium and Ultimate only.
 
-If all of your users are coming from specific IP addresses, use **Global-allowed IP ranges**
-to specifically allow only those addresses.
-
-For more details on **Visibility and access control**, see [visibility and access controls](../administration/settings/visibility_and_access_controls.md).
+For more details on {{< ui text="Visibility and access controls" >}}, see [visibility and access controls](../administration/settings/visibility_and_access_controls.md).
 For information on SSH settings, see
 [SSH keys restrictions](ssh_keys_restrictions.md).
 
 ### Account and limit
 
-For hardening purposes, ensure the checkbox next to **Gravatar enabled** is not selected.
+For hardening purposes, ensure the checkbox next to {{< ui text="Gravatar enabled" >}} is not selected.
 All extraneous communications should be curtailed, and in some environments might be
 restricted. Account avatars can be manually uploaded by users.
+
+In a hardened environment RSS feeds are typically not required, and in {{< ui text="AdminSettings|Feed token" >}},
+select the {{< ui text="AdminSettings|Disable feed token" >}} checkbox.
 
 The settings in this section are intended to help enforce a custom implementation
 of your own specific standards on your users. As the various scenarios are too many
@@ -135,24 +147,29 @@ and too varied, you should review the
 [account and limit settings documentation](../administration/settings/account_and_limit_settings.md)
 and apply changes to enforce your own policies.
 
-### New account restrictions
+### Import and export settings
 
-Ensure new user accounts cannot be created on your hardened instance by ensuring the **Allow new user accounts** checkbox is cleared.
+In {{< ui text="AdminSettings|Import sources" >}}, select only the sources you really need.
 
-In **Email confirmation settings**, ensure that **Hard** is selected. User verification
+### New user account restrictions
+
+Ensure new user accounts cannot be created on your hardened instance by ensuring the {{< ui text="ApplicationSettings|Allow new user accounts" >}} checkbox is cleared.
+
+In {{< ui text="ApplicationSettings|Email confirmation settings" >}}, ensure that {{< ui text="ApplicationSettings|Hard" >}} is selected. User verification
 of their email address is now enforced before access is granted.
 
-The **Minimum password length (number of characters)** default setting is 12 which
+The {{< ui text="ApplicationSettings|Minimum password length (number of characters)" >}} default setting is 12 which
 should be fine as long as additional authentication techniques are used. The password
-should be complex, so ensure that all four of these checkboxes are selected:
+should be complex. In GitLab Premium and Ultimate, ensure that all four of these
+checkboxes are selected:
 
-- **Require numbers**
-- **Require uppercase letters**
-- **Require lowercase letters**
-- **Require symbols**
+- {{< ui text="ApplicationSettings|Require numbers" >}}
+- {{< ui text="ApplicationSettings|Require uppercase letters" >}}
+- {{< ui text="ApplicationSettings|Require lowercase letters" >}}
+- {{< ui text="ApplicationSettings|Require symbols" >}}
 
 If all of your users belong to the same organization that uses a specific domain for
-email addresses, then list that domain in **Domains allowed for new users**. This
+email addresses, then list that domain in {{< ui text="ApplicationSettings|Domains allowed for new users" >}}. This
 prevents those with email addresses in other domains from signing up.
 
 For more detailed information, see
@@ -160,17 +177,17 @@ For more detailed information, see
 
 ### Sign-in restrictions
 
-Two-factor authentication (2FA) should be enabled for all users. Ensure that the
-checkbox next to **Two-factor authentication** (2FA) is selected.
+Two-factor authentication (2FA) should be enabled for all users. In {{< ui text="Two-factor authentication" >}},
+ensure that the {{< ui text="Enforce two-factor authentication" >}} checkbox is selected.
 
-The default setting for **Two-factor grace period** is 48 hours. This should be adjusted
+The default setting for {{< ui text="Two-factor grace period" >}} is 48 hours. This should be adjusted
 to a much lower value, such as 8 hours.
 
-Ensure the checkbox next to **Enable Admin Mode** is selected so that **Admin Mode** is
+Ensure the {{< ui text="Enable Admin Mode" >}} checkbox is selected so that Admin Mode is
 active. This requires users with Admin access to have to use additional
 authentication in order to perform administrative tasks, enforcing additional 2FA by the user.
 
-In **Email notification for unknown sign-ins**, ensure that **Enable email notification**
+In {{< ui text="Email notification for unknown sign-ins" >}}, ensure that {{< ui text="Enable email notification" >}}
 is selected. This sends an email to users when a sign-in occurs from an unrecognized location.
 
 For more detailed information, see
@@ -178,8 +195,8 @@ For more detailed information, see
 
 ## Integrations
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **Integrations**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="Integrations" >}}.
 
 In general, as long as administrators control and monitor usage, integrations
 are fine in a hardened environment. Be cautious about integrations that allow
@@ -189,23 +206,25 @@ process or authenticated user.
 
 ## Metrics and profiling
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **Metrics and profiling**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="Metrics and profiling" >}}.
 
-The main focus for hardening is **Usage statistics**:
+The main focus for hardening is {{< ui text="Usage statistics" >}}:
 
-- You should make sure **Enable version check** is selected. This checks to see if you
+- You should make sure {{< ui text="Enable version check" >}} is selected. This checks to see if you
   are running the latest version of GitLab, and as new versions with new features and
   security patches come out frequently, this helps you stay up to date.
 
 - If your environment is isolated or one where your organizational requirements
   restrict data gathering and statistics reporting to a software vendor, you may have
-  to turn off the **Enable service ping** feature.
+  to turn off Service Ping. Clear the
+  {{< ui text="AdminSettings|Enable Service Ping. When disabled, Service Ping data will not be automatically sent" >}}
+  checkbox.
 
 ## Network
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **Network**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="Network" >}}.
 
 For any setting that enables rate limiting, make sure it is selected. Default values
 should be fine. Additionally there are numerous settings that enable access, and all
@@ -215,10 +234,10 @@ After you've made these adjustments you can fine tune the system to meet perform
 and user needs, which may require disabling and adjusting rate limits or enabling
 accesses. Here are a few notables to keep in mind:
 
-- In **Outbound requests**, if you need to open up access to a limited
+- In {{< ui text="OutboundRequests|Outbound requests" >}}, if you need to open up access to a limited
   number of systems, you can limit access to just those systems by specifying
   IP address or hostname. Also in this section, make sure you've selected
-  **Enforce DNS rebinding attack protection** if you're allowing any access at all.
+  {{< ui text="OutboundRequests|Enforce DNS-rebinding attack protection" >}} if you're allowing any access at all.
 
-- Under **Notes rate limit** and **Users API rate limit** you can exclude specific users
+- Under {{< ui text="Notes rate limits" >}} and {{< ui text="Users API rate limits" >}} you can exclude specific users
   from those limits if needed.

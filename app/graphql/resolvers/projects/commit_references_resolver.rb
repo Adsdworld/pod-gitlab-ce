@@ -4,6 +4,7 @@ module Resolvers
   module Projects
     class CommitReferencesResolver < BaseResolver
       include Gitlab::Graphql::Authorize::AuthorizeResource
+      include ::Repositories::ReadRateLimitable
 
       argument :commit_sha, GraphQL::Types::String,
         required: true,
@@ -18,6 +19,10 @@ module Resolvers
       type ::Types::CommitReferencesType, null: true
 
       def resolve(commit_sha:)
+        raise_resource_not_available_error! unless Ability.allowed?(current_user, :read_code, project)
+
+        check_repository_read_rate_limit!(project)
+
         authorized_find!(oid: commit_sha)
       end
 

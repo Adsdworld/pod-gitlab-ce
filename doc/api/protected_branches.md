@@ -337,6 +337,11 @@ Example response:
 Protect a single repository branch or several project repository
 branches using a wildcard protected branch.
 
+By default, GitLab protects a project's default branch when the branch is created,
+based on the [initial default branch protection](../user/project/repository/branches/default.md#protect-initial-default-branches) settings.
+If the branch or wildcard is already protected, the API returns `409 Conflict`.
+To change an existing protection, update the protected branch instead.
+
 ```plaintext
 POST /projects/:id/protected_branches
 ```
@@ -800,7 +805,7 @@ Supported attributes:
 | `name`                         | string            | Yes      | Name of the branch or wildcard. |
 | `allow_force_push`             | boolean           | No       | If `true`, members who can push to this branch can also force push. |
 | `allowed_to_merge`             | array             | No       | Array of merge access levels, with each described by a hash of the form `{user_id: integer}`, `{group_id: integer}`, `{member_role_id: integer}`, or `{access_level: integer}`. `user_id`, `group_id`, and `access_level` are Premium and Ultimate only. `member_role_id` is Ultimate only. |
-| `allowed_to_push`              | array             | No       | Array of push access levels, with each described by a hash of the form `{user_id: integer}`, `{group_id: integer}`, `{member_role_id: integer}`, `{deploy_key_id: integer}`, or `{access_level: integer}`. `user_id`, `group_id`, and `access_level` are Premium and Ultimate only. `member_role_id` is Ultimate only. |
+| `allowed_to_push`              | array             | No       | Array of push access levels, with each described by a hash of the form `{user_id: integer}`, `{group_id: integer}`, `{member_role_id: integer}`, `{deploy_key_id: integer}`, `{access_level: integer}`, or `{id: integer, _destroy: true}` to destroy an existing access level. `user_id`, `group_id`, and `access_level` are Premium and Ultimate only. `member_role_id` is Ultimate only. |
 | `allowed_to_unprotect`         | array             | No       | Array of unprotect access levels, with each described by a hash of the form `{user_id: integer}`, `{group_id: integer}`, `{member_role_id: integer}`, `{access_level: integer}`, or `{id: integer, _destroy: true}` to destroy an existing access level. `user_id`, `group_id`, and `access_level` are Premium and Ultimate only. `member_role_id` is Ultimate only. Access level `No access` is not available for this field. |
 | `code_owner_approval_required` | boolean           | No       | If `true`, prevents pushes to this branch if it matches an item in the [`CODEOWNERS` file](../user/project/codeowners/_index.md). Premium and Ultimate only. |
 {.sortable}

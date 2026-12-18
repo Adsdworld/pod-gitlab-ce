@@ -36,7 +36,7 @@ export default {
       type: Object,
       required: true,
     },
-    canAdminEnvironment: {
+    canCreateEnvironmentTerminal: {
       type: Boolean,
       required: true,
     },
@@ -85,7 +85,7 @@ export default {
       return this.shouldShowStopButton || this.shouldShowForceStopButton;
     },
     shouldShowTerminalButton() {
-      return this.canAdminEnvironment && this.environment.hasTerminals;
+      return this.canCreateEnvironmentTerminal && this.environment.hasTerminals;
     },
   },
   mounted() {

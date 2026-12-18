@@ -87,7 +87,14 @@ describe('IssuableListRoot component', () => {
         checkboxChecked: false,
         showFriendlyText: false,
         termsAsTokens: true,
+        searchTextOptionLabel: 'Search for this text',
       });
+    });
+
+    it('passes a custom free text option label', () => {
+      createComponent({ searchTextOptionLabel: 'Not supported' });
+
+      expect(findFilteredSearchBar().props('searchTextOptionLabel')).toBe('Not supported');
     });
 
     describe('when "checked-input" event is emitted', () => {

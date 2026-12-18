@@ -7,7 +7,6 @@ module Mcp
         include Mcp::Tools::Concerns::CursorPagination
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'namespace',
           graphql_operation: load_graphql('work_items/list_saved_views.query.graphql')
         }
 
@@ -25,13 +24,6 @@ module Mcp
         end
 
         private
-
-        def ensure_single_parent_identifier!
-          given = [:url, :project_id, :group_id].select { |key| params[key].present? }
-          return if given.length <= 1
-
-          raise ArgumentError, "Provide exactly one of url, project_id, or group_id (got #{given.join(', ')})"
-        end
 
         def ensure_relative_position_is_subscribed!
           return unless params[:sort] == 'RELATIVE_POSITION' && !params[:subscribed_only]

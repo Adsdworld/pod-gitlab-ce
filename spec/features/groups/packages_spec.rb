@@ -6,13 +6,16 @@ RSpec.describe 'Group Packages', feature_category: :package_registry do
   let_it_be(:user) { create(:user) }
   let_it_be(:group) { create(:group) }
 
-  before do
-    sign_in(user)
+  before_all do
     group.add_maintainer(user)
   end
 
+  before do
+    sign_in(user)
+  end
+
   context 'when feature is not available' do
-    context 'packages feature is disabled by config' do
+    context 'when packages feature is disabled by config' do
       before do
         allow(Gitlab.config.packages).to receive(:enabled).and_return(false)
       end

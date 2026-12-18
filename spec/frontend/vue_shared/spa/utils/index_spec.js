@@ -5,28 +5,70 @@ jest.mock('~/vue_shared/spa/utils/dom_utils');
 
 describe('SPA utils index', () => {
   describe('extractNavScopeFromRoute', () => {
-    it('returns empty string when route is undefined', () => {
+    it('returns empty string for an undefined route', () => {
       expect(extractNavScopeFromRoute()).toBe('');
     });
 
-    it('returns empty string when route has no matched property', () => {
-      const route = {};
-      expect(extractNavScopeFromRoute(route)).toBe('');
+    describe('when route has no matched property', () => {
+      let route;
+
+      beforeEach(() => {
+        route = {};
+      });
+
+      it('returns empty string', () => {
+        expect(extractNavScopeFromRoute(route)).toBe('');
+      });
     });
 
-    it('returns empty string when matched array is empty', () => {
-      const route = { matched: [] };
-      expect(extractNavScopeFromRoute(route)).toBe('');
+    describe('when matched array is empty', () => {
+      let route;
+
+      beforeEach(() => {
+        route = { matched: [] };
+      });
+
+      it('returns empty string', () => {
+        expect(extractNavScopeFromRoute(route)).toBe('');
+      });
     });
 
-    it('returns the first segment when path has only one segment', () => {
-      const route = { matched: [{ path: '/dashboard' }] };
-      expect(extractNavScopeFromRoute(route)).toBe('dashboard');
+    describe('when path has only one segment', () => {
+      let route;
+
+      beforeEach(() => {
+        route = { matched: [{ path: '/dashboard' }] };
+      });
+
+      it('returns the first segment', () => {
+        expect(extractNavScopeFromRoute(route)).toBe('dashboard');
+      });
     });
 
-    it('returns the second segment when path has multiple segments', () => {
-      const route = { matched: [{ path: '/groups/my-group' }] };
-      expect(extractNavScopeFromRoute(route)).toBe('groups');
+    describe('when path has multiple segments', () => {
+      let route;
+
+      beforeEach(() => {
+        route = { matched: [{ path: '/groups/my-group' }] };
+      });
+
+      it('returns the second segment', () => {
+        expect(extractNavScopeFromRoute(route)).toBe('groups');
+      });
+    });
+
+    describe('when the top level route has navScope meta', () => {
+      let route;
+
+      beforeEach(() => {
+        route = {
+          matched: [{ path: '/agents', meta: { navScope: '/my-project/-/automate' } }],
+        };
+      });
+
+      it('returns the navScope meta of the top level route', () => {
+        expect(extractNavScopeFromRoute(route)).toBe('/my-project/-/automate');
+      });
     });
   });
 
@@ -42,31 +84,43 @@ describe('SPA utils index', () => {
       expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
-    it('calls updateActiveNavigation when scope changes', () => {
-      const to = { matched: [{ path: '/projects/test' }] };
-      const from = { matched: [{ path: '/groups/test' }] };
+    describe('when scope changes', () => {
+      beforeEach(() => {
+        const to = { matched: [{ path: '/projects/test' }] };
+        const from = { matched: [{ path: '/groups/test' }] };
 
-      activeNavigationWatcher(to, from, mockNext);
+        activeNavigationWatcher(to, from, mockNext);
+      });
 
-      expect(updateActiveNavigation).toHaveBeenCalledWith('projects');
+      it('calls updateActiveNavigation', () => {
+        expect(updateActiveNavigation).toHaveBeenCalledWith('projects');
+      });
     });
 
-    it('does not call updateActiveNavigation when scope remains the same', () => {
-      const to = { matched: [{ path: '/projects/test1' }] };
-      const from = { matched: [{ path: '/projects/test2' }] };
+    describe('when scope remains the same', () => {
+      beforeEach(() => {
+        const to = { matched: [{ path: '/projects/test1' }] };
+        const from = { matched: [{ path: '/projects/test2' }] };
 
-      activeNavigationWatcher(to, from, mockNext);
+        activeNavigationWatcher(to, from, mockNext);
+      });
 
-      expect(updateActiveNavigation).not.toHaveBeenCalled();
+      it('does not call updateActiveNavigation', () => {
+        expect(updateActiveNavigation).not.toHaveBeenCalled();
+      });
     });
 
-    it('calls updateActiveNavigation when from route has no matched routes', () => {
-      const to = { matched: [{ path: '/projects/test' }] };
-      const from = { matched: [] };
+    describe('when from route has no matched routes', () => {
+      beforeEach(() => {
+        const to = { matched: [{ path: '/projects/test' }] };
+        const from = { matched: [] };
 
-      activeNavigationWatcher(to, from, mockNext);
+        activeNavigationWatcher(to, from, mockNext);
+      });
 
-      expect(updateActiveNavigation).toHaveBeenCalledWith('projects');
+      it('calls updateActiveNavigation', () => {
+        expect(updateActiveNavigation).toHaveBeenCalledWith('projects');
+      });
     });
   });
 });

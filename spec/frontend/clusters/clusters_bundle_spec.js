@@ -89,32 +89,40 @@ describe('Clusters', () => {
         expect(cluster.setClusterNewlyCreated).toHaveBeenCalledWith(true);
       });
 
-      it('when the page is refreshed, it should show the "success" banner', () => {
-        jest.spyOn(cluster, 'setClusterNewlyCreated');
-        jest.spyOn(cluster, 'isClusterNewlyCreated').mockReturnValue(true);
+      describe('when the page is refreshed', () => {
+        beforeEach(() => {
+          jest.spyOn(cluster, 'setClusterNewlyCreated');
+          jest.spyOn(cluster, 'isClusterNewlyCreated').mockReturnValue(true);
 
-        cluster.updateContainer(null, 'created');
-        cluster.updateContainer('created', 'created');
+          cluster.updateContainer(null, 'created');
+          cluster.updateContainer('created', 'created');
+        });
 
-        expect(cluster.creatingContainer.classList.contains('hidden')).toBe(true);
-        expect(cluster.successContainer.classList.contains('hidden')).toBe(false);
-        expect(cluster.errorContainer.classList.contains('hidden')).toBe(true);
-        expect(window.location.reload).not.toHaveBeenCalled();
-        expect(cluster.setClusterNewlyCreated).toHaveBeenCalledWith(false);
+        it('should show the "success" banner', () => {
+          expect(cluster.creatingContainer.classList.contains('hidden')).toBe(true);
+          expect(cluster.successContainer.classList.contains('hidden')).toBe(false);
+          expect(cluster.errorContainer.classList.contains('hidden')).toBe(true);
+          expect(window.location.reload).not.toHaveBeenCalled();
+          expect(cluster.setClusterNewlyCreated).toHaveBeenCalledWith(false);
+        });
       });
 
-      it('should not show a banner when status is already `created`', () => {
-        jest.spyOn(cluster, 'setClusterNewlyCreated');
-        jest.spyOn(cluster, 'isClusterNewlyCreated').mockReturnValue(false);
+      describe('when status is already `created`', () => {
+        beforeEach(() => {
+          jest.spyOn(cluster, 'setClusterNewlyCreated');
+          jest.spyOn(cluster, 'isClusterNewlyCreated').mockReturnValue(false);
 
-        cluster.updateContainer(null, 'created');
-        cluster.updateContainer('created', 'created');
+          cluster.updateContainer(null, 'created');
+          cluster.updateContainer('created', 'created');
+        });
 
-        expect(cluster.creatingContainer.classList.contains('hidden')).toBe(true);
-        expect(cluster.successContainer.classList.contains('hidden')).toBe(true);
-        expect(cluster.errorContainer.classList.contains('hidden')).toBe(true);
-        expect(window.location.reload).not.toHaveBeenCalled();
-        expect(cluster.setClusterNewlyCreated).not.toHaveBeenCalled();
+        it('should not show a banner', () => {
+          expect(cluster.creatingContainer.classList.contains('hidden')).toBe(true);
+          expect(cluster.successContainer.classList.contains('hidden')).toBe(true);
+          expect(cluster.errorContainer.classList.contains('hidden')).toBe(true);
+          expect(window.location.reload).not.toHaveBeenCalled();
+          expect(cluster.setClusterNewlyCreated).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -131,14 +139,18 @@ describe('Clusters', () => {
         expect(cluster.errorReasonContainer.textContent).toContain('this is an error');
       });
 
-      it('should show `error` banner when previously `creating`', () => {
-        cluster.updateContainer('creating', 'errored');
+      describe('when previously `creating`', () => {
+        beforeEach(() => {
+          cluster.updateContainer('creating', 'errored');
+        });
 
-        expect(cluster.creatingContainer.classList.contains('hidden')).toBe(true);
+        it('should show `error` banner', () => {
+          expect(cluster.creatingContainer.classList.contains('hidden')).toBe(true);
 
-        expect(cluster.successContainer.classList.contains('hidden')).toBe(true);
+          expect(cluster.successContainer.classList.contains('hidden')).toBe(true);
 
-        expect(cluster.errorContainer.classList.contains('hidden')).toBe(false);
+          expect(cluster.errorContainer.classList.contains('hidden')).toBe(false);
+        });
       });
     });
 
@@ -171,7 +183,7 @@ describe('Clusters', () => {
       expect(cluster.store.toggleFetchEnvironments).toHaveBeenCalled();
     });
 
-    it('updates the store when cluster environments is retrieved', () => {
+    it('updates the store with the retrieved environments', () => {
       expect(cluster.store.updateEnvironments).toHaveBeenCalled();
     });
   });

@@ -88,6 +88,15 @@ RSpec.describe Groups::GroupLinks::DestroyService, '#execute', feature_category:
     end
   end
 
+  context 'when the user cannot delete the link' do
+    let!(:link) { create(:group_group_link, shared_group: shared_group, shared_with_group: group) }
+
+    it 'returns an error and keeps the link' do
+      expect(subject.execute(link)).to include(status: :error, http_status: 404)
+      expect(shared_group.shared_with_group_links.count).to eq(1)
+    end
+  end
+
   context 'when skipping authorization' do
     let!(:link) { create(:group_group_link, shared_group: shared_group, shared_with_group: group) }
 

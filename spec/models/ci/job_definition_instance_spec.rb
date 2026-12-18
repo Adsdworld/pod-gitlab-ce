@@ -29,8 +29,16 @@ RSpec.describe Ci::JobDefinitionInstance, feature_category: :continuous_integrat
   it_behaves_like 'a CI model that detaches archived partitions'
 
   describe 'associations' do
-    it { is_expected.to belong_to(:job) }
-    it { is_expected.to belong_to(:job_definition) }
+    it 'belongs to a job through composite keys' do
+      is_expected.to belong_to(:job).class_name('Ci::Processable').inverse_of(:job_definition_instance)
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
+    it 'belongs to a job definition through composite keys' do
+      is_expected.to belong_to(:job_definition).class_name('Ci::JobDefinition')
+        .with_query_constraints([:job_definition_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
     it { is_expected.to belong_to(:project) }
   end
 

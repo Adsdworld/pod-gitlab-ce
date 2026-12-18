@@ -1,6 +1,6 @@
 <script>
 import { GlModal } from '@gitlab/ui';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import { rootPath } from '~/lib/utils/path_helpers/routes';
 import { createAlert } from '~/alert';
 import { __, s__, sprintf } from '~/locale';

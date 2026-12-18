@@ -2,8 +2,10 @@ import { isEmpty } from 'lodash-es';
 import dateFormat from '~/lib/dateformat';
 import { SECONDS_IN_DAY } from '~/lib/utils/datetime_utility';
 import { convertObjectPropsToCamelCase } from '~/lib/utils/common_utils';
-import { joinPaths } from '~/lib/utils/url_utility';
+import { groupCanonicalPath } from '~/lib/utils/path_helpers/group';
+import { projectPath } from '~/lib/utils/path_helpers/project';
 import { formatNumber } from '~/locale';
+import { METRIC_LINKS, analyticsDashboardsPath } from 'ee_else_ce/analytics/shared/links';
 import { urlQueryToFilter } from '~/vue_shared/components/filtered_search_bar/filtered_search_utils';
 import {
   dateFormats,
@@ -11,7 +13,6 @@ import {
   MAX_METRIC_PRECISION,
   UNITS,
   VALUE_STREAM_METRIC_DISPLAY_UNITS,
-  VALUE_STREAM_METRIC_METADATA,
   VALUE_STREAM_METRIC_TILE_METADATA,
 } from './constants';
 
@@ -150,6 +151,23 @@ export const rawMetricToMetricTile = (metric) => {
 };
 
 /**
+ * Generates a path to a metric's drill-down page for a namespace. Falls back to
+ * the namespace itself when the metric has no drill-down page for that namespace type.
+ *
+ * @param {Object} params
+ * @param {Object} params.links - The metric's `groupPath` and `projectPath` path helpers
+ * @param {String} params.namespacePath - Path of the specified namespace
+ * @param {Boolean} params.isProject - Whether the namespace is a project
+ * @returns {String} The drill-down path
+ */
+export const buildNamespaceMetricPath = ({ links = {}, namespacePath, isProject }) => {
+  const metricPath = isProject ? links.projectPath : links.groupPath;
+  if (metricPath) return metricPath(namespacePath);
+
+  return isProject ? projectPath(namespacePath) : groupCanonicalPath(namespacePath);
+};
+
+/**
  * Generates a URL link to the analytics dashboards index page.
  *
  * @param {Object} params
@@ -157,10 +175,8 @@ export const rawMetricToMetricTile = (metric) => {
  * @param {Boolean} params.isGroup - Whether the namespace is a group (true) or project (false)
  * @returns {String} A URL to the analytics dashboards index
  */
-export const generateAnalyticsDashboardsIndexLink = ({ namespacePath, isGroup = false }) => {
-  const basePath = isGroup ? `groups/${namespacePath}` : namespacePath;
-  return joinPaths(gon.relative_url_root || '', '/', basePath, '/-/analytics/dashboards');
-};
+export const generateAnalyticsDashboardsIndexLink = ({ namespacePath, isGroup = false }) =>
+  analyticsDashboardsPath({ namespacePath, isGroup });
 
 /**
  * Generates a URL link to an analytics dashboard based on the
@@ -177,7 +193,7 @@ export const generateAnalyticsDashboardLink = ({
   isGroup = false,
   dashboardSlug,
 }) => {
-  return joinPaths(generateAnalyticsDashboardsIndexLink({ namespacePath, isGroup }), dashboardSlug);
+  return analyticsDashboardsPath({ namespacePath, isGroup, dashboardSlug });
 };
 
 /**
@@ -213,18 +229,11 @@ export const generateMetricLink = ({
   namespacePath = null,
   isProjectNamespace = false,
 } = {}) => {
-  const { groupLink, projectLink } = VALUE_STREAM_METRIC_METADATA[metricId] ?? {};
-  const hasLinks = groupLink || projectLink;
+  const links = METRIC_LINKS[metricId];
 
-  if (!hasLinks || !namespacePath) return '';
+  if (!links || !namespacePath) return '';
 
-  return joinPaths(
-    '/',
-    gon.relative_url_root,
-    !isProjectNamespace ? 'groups' : '',
-    namespacePath,
-    isProjectNamespace ? projectLink : groupLink,
-  );
+  return buildNamespaceMetricPath({ links, namespacePath, isProject: isProjectNamespace });
 };
 
 /**

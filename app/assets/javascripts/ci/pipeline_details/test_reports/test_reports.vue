@@ -8,14 +8,8 @@ import {
 } from '@gitlab/ui';
 import { mapActions, mapState } from 'pinia';
 import { __, s__, sprintf } from '~/locale';
-import {
-  getParameterValues,
-  updateHistory,
-  setUrlParams,
-  removeParams,
-} from '~/lib/utils/url_utility';
+import { updateHistory, setUrlParams, removeParams } from '~/lib/utils/url_utility';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
-import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { useTestReportsStore } from '../stores/test_reports';
 import {
   SEARCH_ALL_SUITES_THRESHOLD,
@@ -44,7 +38,6 @@ export default {
   directives: {
     GlTooltip: GlTooltipDirective,
   },
-  mixins: [glFeatureFlagsMixin()],
   computed: {
     ...mapState(useTestReportsStore, [
       'isLoading',
@@ -107,14 +100,15 @@ export default {
   },
   async created() {
     await this.fetchSummary();
-    const jobName = getParameterValues('job_name')[0] || '';
-    if (jobName.length > 0) {
-      const indexToSelect = this.getTestSuites.findIndex((test) => test.name === jobName);
+    const jobName = new URLSearchParams(window.location.search).get('job_name');
+    if (!jobName) return;
 
-      this.setSelectedSuiteIndex(indexToSelect);
-      this.setSearchScope(SEARCH_SCOPE_SUITE);
-      this.fetchTestSuite(indexToSelect);
-    }
+    const indexToSelect = this.getTestSuites.findIndex((test) => test.name === jobName);
+    if (indexToSelect === -1) return;
+
+    this.setSelectedSuiteIndex(indexToSelect);
+    this.setSearchScope(SEARCH_SCOPE_SUITE);
+    this.fetchTestSuite(indexToSelect);
   },
   methods: {
     ...mapActions(useTestReportsStore, [
@@ -222,7 +216,6 @@ export default {
       />
       <h4 class="gl-grow">{{ headingText }}</h4>
       <gl-search-box-by-type
-        v-if="glFeatures.junitTestReportSearch"
         :value="searchTerm"
         :debounce="$options.searchDebounce"
         :placeholder="s__('TestReports|Filter by test name or class')"
@@ -256,7 +249,7 @@ export default {
       </template>
     </div>
 
-    <div v-if="isSearching && glFeatures.junitTestReportSearch" data-testid="search-view">
+    <div v-if="isSearching" data-testid="search-view">
       <gl-alert
         v-if="needsFetchConfirmation"
         :dismissible="false"

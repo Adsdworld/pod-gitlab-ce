@@ -44,7 +44,11 @@ module API
         params['events'].each do |raw_event|
           event = ::ContainerRegistry::Event.new(raw_event)
 
-          if event.supported?
+          next unless event.supported?
+
+          # This endpoint skips user authentication, so set the context
+          # manually for logs and the workers enqueued while handling the event.
+          ::Gitlab::ApplicationContext.with_context({ user: event.user }.compact) do
             event.handle!
             event.track!
           end

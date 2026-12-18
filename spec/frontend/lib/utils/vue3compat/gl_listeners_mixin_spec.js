@@ -1,8 +1,5 @@
-import Vue from 'vue';
 import { mount } from '@vue/test-utils';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
-
-const isVue2 = Vue.version.startsWith('2');
 
 describe('glListenersMixin', () => {
   it('returns every parent listener as a callable map entry, on both runtimes', () => {
@@ -33,26 +30,34 @@ describe('glListenersMixin', () => {
     expect(customHandler).toHaveBeenCalledWith('arg');
   });
 
-  it('forwards events exactly once when paired with v-bind="$attrs"', async () => {
-    const clickSpy = jest.fn();
-    const Child = {
-      name: 'PairedChild',
-      mixins: [glListenersMixin],
-      inheritAttrs: false,
-      template: '<button v-bind="$attrs" data-testid="btn" v-on="glListeners()">go</button>',
-    };
-    const wrapper = mount({
-      name: 'PairedParent',
-      components: { Child },
-      template: '<child data-foo="bar" @click="onClick" />',
-      methods: { onClick: clickSpy },
+  describe('when paired with v-bind="$attrs"', () => {
+    let clickSpy;
+    let wrapper;
+
+    beforeEach(() => {
+      clickSpy = jest.fn();
+      const Child = {
+        name: 'PairedChild',
+        mixins: [glListenersMixin],
+        inheritAttrs: false,
+        template: '<button v-bind="$attrs" data-testid="btn" v-on="glListeners()">go</button>',
+      };
+      wrapper = mount({
+        name: 'PairedParent',
+        components: { Child },
+        template: '<child data-foo="bar" @click="onClick" />',
+        methods: { onClick: clickSpy },
+      });
     });
-    await wrapper.find('[data-testid="btn"]').trigger('click');
-    expect(wrapper.find('[data-testid="btn"]').attributes('data-foo')).toBe('bar');
-    // On plain Vue 3 the listener arrives twice (v-bind="$attrs" as onClick
-    // and the v-on object); Vue's mergeProps skips the second registration
-    // because it is the same reference under the same key.
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    it('forwards events exactly once', async () => {
+      await wrapper.find('[data-testid="btn"]').trigger('click');
+      expect(wrapper.find('[data-testid="btn"]').attributes('data-foo')).toBe('bar');
+      // On plain Vue 3 the listener arrives twice (v-bind="$attrs" as onClick
+      // and the v-on object); Vue's mergeProps skips the second registration
+      // because it is the same reference under the same key.
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('forwards events exactly once at a solo site (no v-bind="$attrs")', async () => {
@@ -214,25 +219,4 @@ describe('glListenersMixin', () => {
       expect(absent).toBeUndefined();
     });
   });
-
-  if (isVue2) {
-    it('documents why bare v-bind="$attrs" is not a substitute on Vue 2: $attrs has no listeners', () => {
-      let attrsKeys;
-      const Probe = {
-        name: 'ProbeNaive',
-        inheritAttrs: false,
-        template: '<div />',
-        mounted() {
-          attrsKeys = Object.keys(this.$attrs);
-        },
-      };
-      mount({
-        name: 'ProbeNaiveParent',
-        components: { Probe },
-        template: '<probe data-foo="bar" @click="noop" />',
-        methods: { noop() {} },
-      });
-      expect(attrsKeys).toEqual(['data-foo']);
-    });
-  }
 });

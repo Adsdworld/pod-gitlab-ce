@@ -6,7 +6,7 @@ RSpec.describe DescriptionVersion do
   let_it_be(:group) { create(:group) }
   let_it_be(:project) { create(:project, group: group) }
   let_it_be(:issue) { create(:issue, project: project) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
 
   describe 'associations' do
     it { is_expected.to belong_to :issue }

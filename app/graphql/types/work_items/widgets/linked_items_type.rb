@@ -8,7 +8,7 @@ module Types
         graphql_name 'WorkItemWidgetLinkedItems'
         description 'Represents the linked items widget'
 
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_work_item
 
         implements ::Types::WorkItems::WidgetInterface
 

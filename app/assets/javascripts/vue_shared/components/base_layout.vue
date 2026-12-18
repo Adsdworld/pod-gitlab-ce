@@ -103,7 +103,7 @@ export default {
       this.syncObserverOptions();
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stickyHeaderResizeObserver?.disconnect();
     this.debouncedSyncObserverOptions?.cancel();
   },
@@ -244,7 +244,7 @@ export default {
     >
       <slot name="alerts"></slot>
     </div>
-    <div data-testid="base-layout-content">
+    <div class="gl-base-layout-content" data-testid="base-layout-content">
       <template v-if="loading">
         <slot v-if="glSlots().loading" name="loading"></slot>
         <div v-else role="status" data-testid="base-layout-skeleton">

@@ -12,7 +12,8 @@ module IssueLinks
     private
 
     def permission_to_remove_relation?
-      can?(current_user, :admin_issue_link, source) && can?(current_user, :admin_issue_link, target)
+      Ability.allowed?(current_user, :admin_issue_link, source) &&
+        Ability.allowed?(current_user, :admin_issue_link, target)
     end
 
     def track_event

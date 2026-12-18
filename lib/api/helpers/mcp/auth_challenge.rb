@@ -17,8 +17,9 @@ module API
           super
         end
 
-        # A token GitLab can't find gets the guard's invalid_token 401, as an expired or revoked one
-        # does (RFC 6750 section 3.1), not the 401 of a request without a token.
+        # @note A token GitLab finds but can't use (no user, an unresolved composite identity, an
+        #   invalid identity link) gets the guard's invalid_token 401, as an expired or revoked
+        #   one does (RFC 6750 section 3.1), not the 401 of a request without a token.
         override :find_current_user!
         def find_current_user!
           super
@@ -29,6 +30,14 @@ module API
         end
 
         private
+
+        # @note These endpoints answered a token GitLab can't find with invalid_token before the
+        #   api_invalid_token_for_unknown_token feature flag, so they keep that answer whatever
+        #   its state.
+        override :invalid_token_for_unknown_token?
+        def invalid_token_for_unknown_token?
+          true
+        end
 
         override :bearer_challenge
         def bearer_challenge(error:, error_description:, scope: nil)

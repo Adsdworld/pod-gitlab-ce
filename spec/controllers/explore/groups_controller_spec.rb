@@ -89,6 +89,54 @@ RSpec.describe Explore::GroupsController, feature_category: :groups_and_projects
       it_behaves_like 'groups controller with active parameter'
     end
 
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :explore_listing_web do
+      let(:current_user) { user }
+
+      def request
+        get :index, format: :json
+      end
+
+      def request_with_second_scope
+        sign_in(create(:user))
+        get :index, format: :json
+      end
+    end
+
+    context 'when signed out' do
+      let(:current_user) { nil }
+
+      before do
+        sign_out(user)
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :explore_listing_web, use_second_scope: false do
+        def request
+          get :index, format: :json
+        end
+      end
+
+      it 'limits by IP address' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get :index, format: :json
+
+        expect(Gitlab::ApplicationRateLimiter).to have_received(:throttled_request?)
+          .with(anything, nil, :explore_listing_web, scope: { ip: request.ip })
+      end
+    end
+
+    context 'when the explore_listing_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(explore_listing_rate_limit: false)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :explore_listing_web do
+        def request
+          get :index, format: :json
+        end
+      end
+    end
+
     context 'when restricted visibility level is public' do
       before do
         sign_out(user)

@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Gitlab
-      # This cop looks for delegations to predicate methods with `allow_nil: true` option.
+      # Looks for delegations to predicate methods with `allow_nil: true` option.
       # This construct results in three possible results: true, false and nil.
       # In other words, it does not preserve the strict Boolean nature of predicate method return value.
       # This cop suggests creating a method to handle `nil` delegator and ensure only Boolean type is returned.

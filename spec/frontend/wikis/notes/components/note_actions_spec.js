@@ -1,14 +1,18 @@
 import { GlDisclosureDropdownGroup } from '@gitlab/ui';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
+import { createAlert } from '~/alert';
 import EmojiPicker from '~/emoji/components/picker.vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import waitForPromises from 'helpers/wait_for_promises';
 import NoteActions from '~/wikis/wiki_notes/components/note_actions.vue';
 import AbuseCategorySelector from '~/abuse_reports/components/abuse_category_selector.vue';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import discussionToggleResolveMutation from '~/wikis/wiki_notes/graphql/discussion_toggle_resolve.mutation.graphql';
 
 Vue.use(VueApollo);
+
+jest.mock('~/alert');
 
 describe('WikiNoteActions', () => {
   let wrapper;
@@ -30,6 +34,9 @@ describe('WikiNoteActions', () => {
 
   const createWrapper = (propsData, injectData) => {
     mockApollo = createMockApollo();
+    mockApollo.defaultClient.mutate = jest
+      .fn()
+      .mockResolvedValue({ data: { discussionToggleResolve: { errors: [] } } });
     return shallowMountExtended(NoteActions, {
       apolloProvider: mockApollo,
       provide: {
@@ -166,12 +173,11 @@ describe('WikiNoteActions', () => {
 
       it('resolves the discussion when resolve button is clicked', async () => {
         wrapper = createWrapper({ canResolve: true, discussionId: 'foo123' });
-        mockApollo.defaultClient.mutate = jest.fn();
 
         expect(findResolveButton().exists()).toBe(true);
 
-        await findResolveButton().vm.$emit('click');
-        await nextTick();
+        findResolveButton().vm.$emit('click');
+        await waitForPromises();
 
         expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
           mutation: discussionToggleResolveMutation,
@@ -180,16 +186,16 @@ describe('WikiNoteActions', () => {
             resolve: true,
           },
         });
+        expect(createAlert).not.toHaveBeenCalled();
       });
 
       it('unresolves the discussion when discussion is resolved and resolve button is clicked', async () => {
         wrapper = createWrapper({ canResolve: true, isResolved: true, discussionId: 'foo123' });
-        mockApollo.defaultClient.mutate = jest.fn();
 
         expect(findResolveButton().exists()).toBe(true);
 
-        await findResolveButton().vm.$emit('click');
-        await nextTick();
+        findResolveButton().vm.$emit('click');
+        await waitForPromises();
 
         expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
           mutation: discussionToggleResolveMutation,
@@ -198,6 +204,53 @@ describe('WikiNoteActions', () => {
             resolve: false,
           },
         });
+        expect(createAlert).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        {
+          action: 'resolve',
+          isResolved: false,
+          message: 'Something went wrong while resolving this discussion. Please try again.',
+        },
+        {
+          action: 'reopen',
+          isResolved: true,
+          message: 'Something went wrong while reopening this discussion. Please try again.',
+        },
+      ])(
+        'shows a $action alert and resets loading when the mutation is rejected',
+        async ({ isResolved, message }) => {
+          wrapper = createWrapper({ canResolve: true, isResolved, discussionId: 'foo123' });
+          mockApollo.defaultClient.mutate.mockRejectedValue(new Error('Network error'));
+
+          findResolveButton().vm.$emit('click');
+          await waitForPromises();
+
+          expect(createAlert).toHaveBeenCalledWith({
+            message,
+            error: expect.any(Error),
+            captureError: true,
+          });
+          expect(findResolveButton().props('loading')).toBe(false);
+        },
+      );
+
+      it('shows an alert and resets loading when the mutation payload contains errors', async () => {
+        wrapper = createWrapper({ canResolve: true, isResolved: true, discussionId: 'foo123' });
+        mockApollo.defaultClient.mutate.mockResolvedValue({
+          data: { discussionToggleResolve: { errors: ['Could not reopen discussion'] } },
+        });
+
+        findResolveButton().vm.$emit('click');
+        await waitForPromises();
+
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'Something went wrong while reopening this discussion. Please try again.',
+          error: expect.any(Error),
+          captureError: true,
+        });
+        expect(findResolveButton().props('loading')).toBe(false);
       });
     });
 

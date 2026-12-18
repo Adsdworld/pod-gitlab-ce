@@ -134,7 +134,9 @@ export default normalizeRender({
       });
     },
     onStateUpdated() {
-      this.affectedListTypes.push(ListType.closed);
+      if (!this.affectedListTypes.includes(ListType.closed)) {
+        this.affectedListTypes.push(ListType.closed);
+      }
     },
   },
   render() {

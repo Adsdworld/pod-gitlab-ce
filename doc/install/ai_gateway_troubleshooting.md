@@ -155,6 +155,7 @@ If a request fails, check the response status in the AI Gateway logs:
 - `401`: `AIGW_BILLING_EVENT__API_KEY` is not set, or the token is invalid.
 - `403`: The token does not have the [`ai_features` scope](../security/tokens/access_token_scopes.md)
   or does not belong to a [service account](../user/profile/service_accounts.md#create-a-service-account).
+  For a fine-grained token, the token does not have the `create_ai_billable_usage_event` permission.
 - `404`: The `local_billing_persistence` feature flag is disabled,
   or the GitLab instance does not use an offline license.
 

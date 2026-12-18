@@ -9,7 +9,7 @@ module Packages
     def find_or_create_package!(packages_class, name: params[:name], version: params[:version])
       # safe_find_or_create_by! was originally called here.
       # We merely switched to `find_or_create_by!`
-      # rubocop: disable CodeReuse/ActiveRecord
+      # rubocop: disable CodeReuse/ActiveRecord -- find_or_create_by! replaced safe_find_or_create_by! and needs the scopes and block
       packages_class
         .for_projects(project)
         .not_pending_destruction
@@ -31,7 +31,7 @@ module Packages
     end
 
     def can_create_package?
-      can?(current_user, :create_package, project)
+      Ability.allowed?(current_user, :create_package, project)
     end
 
     def package_protected?(package_name:, package_type:)
@@ -63,9 +63,7 @@ module Packages
     end
 
     def add_build_info(package)
-      if params[:build].present?
-        package.build_infos.new(pipeline: params[:build].pipeline)
-      end
+      package.build_infos.new(pipeline: params[:build].pipeline) if params[:build].present?
     end
   end
 end

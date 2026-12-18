@@ -37,11 +37,11 @@ RSpec.describe 'Merge request > User resolves conflicts', :js, feature_category:
 
   shared_examples 'conflicts are resolved in Interactive mode' do
     it 'conflicts are resolved in Interactive mode' do
-      within find('.files-wrapper .diff-file', text: 'files/ruby/popen.rb') do
+      within '.files-wrapper .diff-file', text: 'files/ruby/popen.rb' do
         click_button 'Use ours'
       end
 
-      within find('.files-wrapper .diff-file', text: 'files/ruby/regex.rb') do
+      within '.files-wrapper .diff-file', text: 'files/ruby/regex.rb' do
         all('button', text: 'Use ours').each do |button|
           button.send_keys(:return)
         end
@@ -59,12 +59,12 @@ RSpec.describe 'Merge request > User resolves conflicts', :js, feature_category:
 
       find_by_testid('file-tree-button').click
 
-      within find('diff-file', text: 'files/ruby/popen.rb') do
+      within 'diff-file', text: 'files/ruby/popen.rb' do
         expect(page).to have_selector('[data-change="added"]', text: "vars = { 'PWD' => path }")
         expect(page).to have_selector('[data-change="added"]', text: "options = { chdir: path }")
       end
 
-      within find('diff-file', text: 'files/ruby/regex.rb') do
+      within 'diff-file', text: 'files/ruby/regex.rb' do
         expect(page).to have_selector('[data-change="added"]', text: "def username_regexp")
         expect(page).to have_selector('[data-change="added"]', text: "def project_name_regexp")
         expect(page).to have_selector('[data-change="added"]', text: "def path_regexp")
@@ -79,13 +79,13 @@ RSpec.describe 'Merge request > User resolves conflicts', :js, feature_category:
     it 'conflicts are resolved in Edit inline mode' do
       expect(find('#conflicts')).to have_content('popen.rb')
 
-      within find('.files-wrapper .diff-file', text: 'files/ruby/popen.rb') do
+      within '.files-wrapper .diff-file', text: 'files/ruby/popen.rb' do
         click_button 'Edit inline'
         wait_for_requests
         editor_set_value("One morning")
       end
 
-      within find('.files-wrapper .diff-file', text: 'files/ruby/regex.rb') do
+      within '.files-wrapper .diff-file', text: 'files/ruby/regex.rb' do
         click_button 'Edit inline'
         wait_for_requests
         editor_set_value("Gregor Samsa woke from troubled dreams")
@@ -162,14 +162,14 @@ RSpec.describe 'Merge request > User resolves conflicts', :js, feature_category:
       end
 
       it 'conflicts can not be resolved in Interactive mode' do
-        within find('.files-wrapper .diff-file', text: 'files/markdown/ruby-style-guide.md') do
+        within '.files-wrapper .diff-file', text: 'files/markdown/ruby-style-guide.md' do
           expect(page).not_to have_content 'Interactive mode'
           expect(page).not_to have_content 'Edit inline'
         end
       end
 
       it 'conflicts are resolved in Edit inline mode', skip: 'https://gitlab.com/gitlab-org/gitlab-foss/issues/48034' do
-        within find('.files-wrapper .diff-file', text: 'files/markdown/ruby-style-guide.md') do
+        within '.files-wrapper .diff-file', text: 'files/markdown/ruby-style-guide.md' do
           wait_for_requests
           find('.files-wrapper .diff-file pre')
           execute_script('ace.edit($(".files-wrapper .diff-file pre")[0]).setValue("Gregor Samsa woke from troubled dreams");')

@@ -125,15 +125,17 @@ RSpec.describe Gitlab::Database::QueryAnalyzers::RestrictAllowedSchemas,
       end
 
       it 'matches the expected result' do
+        subject_call = expect { subject }
+
         case expectation
         when :success
-          expect { subject }.not_to raise_error
+          subject_call.not_to raise_error
         when :ddl_not_allowed
-          expect { subject }.to raise_error(described_class::DDLNotAllowedError)
+          subject_call.to raise_error(described_class::DDLNotAllowedError)
         when :dml_not_allowed
-          expect { subject }.to raise_error(described_class::DMLNotAllowedError)
+          subject_call.to raise_error(described_class::DMLNotAllowedError)
         when :dml_access_denied
-          expect { subject }.to raise_error(described_class::DMLAccessDeniedError)
+          subject_call.to raise_error(described_class::DMLAccessDeniedError)
         else
           raise "invalid expectation: #{expectation}"
         end

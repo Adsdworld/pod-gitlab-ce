@@ -1,3 +1,4 @@
+# @feature_category: deployment_management
 mutation revokeAgentToken($input: ClusterAgentTokenRevokeInput!) {
   clusterAgentTokenRevoke(input: $input) {
     errors

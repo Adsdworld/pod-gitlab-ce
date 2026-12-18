@@ -3,61 +3,66 @@
 require 'spec_helper'
 
 RSpec.describe Ci::TriggerPolicy, feature_category: :continuous_integration do
-  let_it_be_with_refind(:user) { create(:user) }
   let_it_be(:project) { create(:project) }
+  let_it_be(:maintainer) { create(:user, maintainer_of: project) }
+  let_it_be(:admin) { create(:admin) }
   let_it_be_with_refind(:trigger) { create(:ci_trigger, project: project, owner: create(:user)) }
 
-  subject { described_class.new(user, trigger) }
+  subject(:policy) { described_class.new(current_user, trigger) }
 
-  it { is_expected.to delegate_to(ProjectPolicy) }
+  specify { expect(described_class.new(nil, trigger)).to delegate_to(ProjectPolicy) }
 
-  describe '#rules' do
-    context 'when owner is an user' do
+  context 'when the owner and another Maintainer are checked against the same trigger', :request_store do
+    let_it_be(:other_maintainer) { create(:user, maintainer_of: project) }
+
+    before do
+      trigger.update!(owner: maintainer)
+    end
+
+    it 'answers for each user' do
+      expect(Ability.allowed?(maintainer, :update_trigger, trigger)).to be(true)
+      expect(Ability.allowed?(other_maintainer, :update_trigger, trigger)).to be(false)
+    end
+  end
+
+  describe 'update_trigger' do
+    context 'when the user owns the trigger' do
+      let(:current_user) { maintainer }
+
       before do
-        trigger.update!(owner: user)
+        trigger.update!(owner: maintainer)
       end
 
-      context 'when user is maintainer of the project' do
-        before_all do
-          project.add_maintainer(user)
+      it { expect_allowed(:update_trigger) }
+
+      context 'when the project is archived' do
+        let_it_be(:archived_project) { create(:project, :archived, maintainers: maintainer) }
+        let_it_be_with_refind(:archived_trigger) do
+          create(:ci_trigger, project: archived_project, owner: maintainer)
         end
 
-        it { is_expected.to be_allowed(:admin_trigger) }
+        subject(:policy) { described_class.new(current_user, archived_trigger) }
+
+        it { expect_disallowed(:update_trigger) }
       end
     end
 
-    context 'when owner is another user' do
-      context 'when user is maintainer of the project' do
-        before_all do
-          project.add_maintainer(user)
-        end
+    context 'when the user does not own the trigger' do
+      let(:current_user) { maintainer }
 
-        it { is_expected.not_to be_allowed(:admin_trigger) }
-      end
-
-      context 'when user is developer of the project' do
-        before_all do
-          project.add_developer(user)
-        end
-
-        it { is_expected.not_to be_allowed(:admin_trigger) }
-      end
-
-      context 'when user is not member of the project' do
-        it { is_expected.not_to be_allowed(:admin_trigger) }
-      end
+      it { expect_disallowed(:update_trigger) }
     end
 
-    context 'when user is admin user with enabled admin mode', :enable_admin_mode do
-      let_it_be_with_refind(:user) { create(:admin) }
+    context 'when the user is an admin who does not own the trigger' do
+      let(:current_user) { admin }
 
-      it { is_expected.to be_allowed(:admin_trigger) }
-    end
+      context 'with admin mode enabled', :enable_admin_mode do
+        it { expect_allowed(:update_trigger) }
+      end
 
-    context 'when user is admin user without enabled admin mode', :do_not_mock_admin_mode_setting do
-      let_it_be_with_refind(:user) { create(:admin) }
-
-      it { is_expected.to be_allowed(:admin_trigger) }
+      context 'without admin mode enabled' do
+        it { expect_disallowed(:update_trigger) }
+      end
     end
   end
 end

@@ -8,7 +8,7 @@ module Gitlab
 
         expose_attribute :iid, :title, :description, :source_branch,
           :source_branch_sha, :target_branch, :target_branch_sha,
-          :milestone_number, :author, :assignee, :created_at,
+          :milestone_number, :author, :assignee, :assignees, :created_at,
           :updated_at, :merged_at, :source_repository_id,
           :target_repository_id, :source_repository_owner, :merged_by, :provider_id
 
@@ -16,9 +16,9 @@ module Gitlab
         #
         # issue - An instance of `Hash` containing the PR details.
         def self.from_api_response(pr, additional_data = {})
-          # GitHub's singular `assignee` is removed in API version 2026-03-10; we import the first of `assignees`.
-          first_assignee = Array(pr[:assignees]).first
-          assignee = Representation::User.from_api_response(first_assignee) if first_assignee
+          # GitHub's singular `assignee` is removed in API version 2026-03-10, so everything is read from `assignees`.
+          # `assignee` stays as the first of them so nodes on the previous release can still import a newly queued job.
+          assignees = Array(pr[:assignees]).map { |user| Representation::User.from_api_response(user) }
           user = Representation::User.from_api_response(pr[:user]) if pr[:user]
           merged_by = Representation::User.from_api_response(pr[:merged_by]) if pr[:merged_by]
 
@@ -37,7 +37,8 @@ module Gitlab
             state: pr[:state] == 'open' ? :opened : :closed,
             milestone_number: pr.dig(:milestone, :number),
             author: user,
-            assignee: assignee,
+            assignee: assignees.first,
+            assignees: assignees,
             created_at: pr[:created_at],
             updated_at: pr[:updated_at],
             merged_at: pr[:merged_at],
@@ -54,9 +55,16 @@ module Gitlab
           hash[:state] = hash[:state].to_sym
           hash[:author] &&= Representation::User.from_json_hash(hash[:author])
 
-          # Assignees are optional so we only convert it from a Hash if one was
-          # set.
+          # Assignees are optional so we only convert them from a Hash if any were set.
           hash[:assignee] &&= Representation::User.from_json_hash(hash[:assignee])
+          # JSON queued before `assignees` existed only has `assignee`.
+          hash[:assignees] =
+            if hash.key?(:assignees)
+              Array(hash[:assignees]).map { |user| Representation::User.from_json_hash(user) }
+            else
+              Array(hash[:assignee])
+            end
+
           hash[:merged_by] &&= Representation::User.from_json_hash(hash[:merged_by])
 
           new(hash)

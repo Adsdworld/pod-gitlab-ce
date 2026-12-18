@@ -100,5 +100,13 @@ RSpec.describe Emails::Groups do
       is_expected.to have_body_text(deletion_date)
       is_expected.to have_body_text("href=\"#{group_retain_url}\"")
     end
+
+    context 'when the group is removed in 1 day' do
+      let(:deletion_adjourned_period) { 1 }
+
+      it 'uses the singular form' do
+        is_expected.to have_body_text('has been marked for deletion and will be removed in 1 day.')
+      end
+    end
   end
 end

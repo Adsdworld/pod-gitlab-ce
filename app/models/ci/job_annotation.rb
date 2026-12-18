@@ -12,13 +12,13 @@ module Ci
     self.primary_key = :id
 
     belongs_to :job,
-      ->(job_annotation) { in_partition(job_annotation) },
       class_name: 'Ci::Build',
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job_annotations
 
     query_constraints :id, :partition_id
-    partitionable scope: :job, partitioned: true
+    partitionable partitioned: true
 
     validates :data, json_schema: { filename: 'ci_job_annotation_data' }
     validates :name, presence: true, length: { maximum: 255 }

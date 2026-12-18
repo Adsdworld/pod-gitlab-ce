@@ -15,9 +15,7 @@ class AnyFieldValidator < ActiveModel::Validator
   def initialize(*args)
     super
 
-    if options[:fields].blank?
-      raise 'Provide the fields options'
-    end
+    raise 'Provide the fields options' if options[:fields].blank?
   end
 
   def validate(record)

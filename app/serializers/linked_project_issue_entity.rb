@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class LinkedProjectIssueEntity < LinkedIssueEntity
-  include Gitlab::Utils::StrongMemoize
-
   expose :relation_path, override: true do |issue|
     # Make sure the user can admin the links on both issues
     # in order to return the removal link.

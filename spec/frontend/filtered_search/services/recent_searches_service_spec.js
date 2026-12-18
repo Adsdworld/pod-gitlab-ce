@@ -26,30 +26,39 @@ describe('RecentSearchesService', () => {
       });
     });
 
-    it('should reject when unable to parse', () => {
-      jest.spyOn(localStorage, 'getItem').mockReturnValue('fail');
-      const fetchItemsPromise = service.fetch();
+    describe('when unable to parse', () => {
+      beforeEach(() => {
+        jest.spyOn(localStorage, 'getItem').mockReturnValue('fail');
+      });
 
-      return fetchItemsPromise
-        .then(() => {
-          throw new Error();
-        })
-        .catch((error) => {
-          expect(error).toEqual(expect.any(SyntaxError));
-        });
+      it('should reject', () => {
+        const fetchItemsPromise = service.fetch();
+
+        return fetchItemsPromise
+          .then(() => {
+            throw new Error();
+          })
+          .catch((error) => {
+            expect(error).toEqual(expect.any(SyntaxError));
+          });
+      });
     });
 
-    it('should reject when service is unavailable', () => {
-      RecentSearchesService.isAvailable.mockReturnValue(false);
+    describe('when service is unavailable', () => {
+      beforeEach(() => {
+        RecentSearchesService.isAvailable.mockReturnValue(false);
+      });
 
-      return service
-        .fetch()
-        .then(() => {
-          throw new Error();
-        })
-        .catch((error) => {
-          expect(error).toEqual(expect.any(Error));
-        });
+      it('should reject', () => {
+        return service
+          .fetch()
+          .then(() => {
+            throw new Error();
+          })
+          .catch((error) => {
+            expect(error).toEqual(expect.any(Error));
+          });
+      });
     });
 
     it('should return items from localStorage', () => {

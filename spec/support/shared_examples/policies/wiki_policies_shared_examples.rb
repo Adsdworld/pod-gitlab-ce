@@ -13,8 +13,8 @@ RSpec.shared_examples 'model with wiki policies' do
     {}.tap do |permissions|
       permissions[:guest] = %i[read_wiki]
       permissions[:reporter] = permissions[:guest] + %i[download_wiki_code]
-      permissions[:developer] = permissions[:reporter] + %i[create_wiki]
-      permissions[:maintainer] = permissions[:developer] + %i[admin_wiki]
+      permissions[:developer] = permissions[:reporter] + %i[create_wiki delete_wiki]
+      permissions[:maintainer] = permissions[:developer] + %i[admin_wiki delete_wiki]
       permissions[:planner] = permissions[:maintainer]
       permissions[:all] = permissions[:maintainer]
     end

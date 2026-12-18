@@ -41,6 +41,13 @@ RSpec.describe 'getting a wiki page', feature_category: :wiki do
       let(:skipped_data_path) { %i[wiki_page user_permissions] }
     end
 
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type', :read_wiki do
+      let(:boundary_object) { project }
+      let(:wiki_page_fields) { 'versions { nodes { sha } }' }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+      let(:skipped_data_path) { %i[wiki_page versions nodes] }
+    end
+
     it 'returns all fields' do
       expect(wiki_page_data).to include(
         'id' => global_id,

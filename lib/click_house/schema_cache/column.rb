@@ -35,7 +35,7 @@ module ClickHouse
       end
 
       def nullable?
-        type.to_s.start_with?('Nullable(')
+        type.to_s.start_with?('Nullable(', 'LowCardinality(Nullable(')
       end
 
       def to_h

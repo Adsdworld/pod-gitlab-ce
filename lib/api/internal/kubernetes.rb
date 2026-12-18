@@ -25,6 +25,7 @@ module API
 
             desc 'Gets agent info for agentk' do
               detail 'Retrieves agent info for agentk for the given token'
+              success code: 200
             end
             route_setting :authentication, cluster_agent_token_allowed: true
             route_setting :authorization, skip_granular_token_authorization: :kas_jwt_auth
@@ -51,6 +52,7 @@ module API
 
           desc 'Verify agent access to a project' do
             detail 'Verifies if the agent (owning the token) is authorized to access the given project'
+            success code: 204
           end
           route_setting :authentication, cluster_agent_token_allowed: true
           route_setting :authorization, skip_granular_token_authorization: :kas_jwt_auth
@@ -66,6 +68,7 @@ module API
         namespace 'kubernetes/agent_configuration' do
           desc 'POST agent configuration' do
             detail 'Store configuration for an agent'
+            success code: 204
           end
           params do
             requires :agent_id, type: Integer, desc: 'ID of the configured Agent'
@@ -121,6 +124,7 @@ module API
         namespace 'kubernetes/usage_metrics' do
           desc 'POST usage metrics' do
             detail 'Updates usage metrics for agent'
+            success code: 204
           end
           params do
             optional :counters, type: Hash, desc: 'Object that contains metric counters used to increment Kubernetes API proxy operations' do
@@ -156,6 +160,7 @@ module API
         namespace 'kubernetes/agent_events' do
           desc 'POST agent events' do
             detail 'Updates agent events'
+            success code: 204
           end
           params do
             optional :events, type: Hash, desc: 'Array of events' do

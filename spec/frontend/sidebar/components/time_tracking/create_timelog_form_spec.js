@@ -421,7 +421,6 @@ describe('Create Timelog Form', () => {
             },
           },
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -442,7 +441,6 @@ describe('Create Timelog Form', () => {
             },
           },
         },
-        useWorkItemFeatures: true,
       });
     });
   });

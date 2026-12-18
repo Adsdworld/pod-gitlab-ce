@@ -514,7 +514,7 @@ RSpec.describe Gitlab::UsageData::Topology do
 
   def receive_ready_check_query(result: nil, raise_error: nil)
     if raise_error.nil?
-      receive(:ready?).and_return(result.nil? ? true : result)
+      receive(:ready?).and_return(result.nil? || result)
     else
       receive(:ready?).and_raise(raise_error)
     end

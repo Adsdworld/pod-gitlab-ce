@@ -103,6 +103,26 @@ describe('TodosBulkBar', () => {
     expect(wrapper.findByTestId('selected-count').text()).toMatch(/3\s+selected/);
   });
 
+  describe('button styles', () => {
+    it('renders the mark as done button as a confirm button', () => {
+      createComponent({ tab: TABS_INDICES.pending });
+
+      expect(findResolveButton().props('variant')).toBe('confirm');
+    });
+
+    it('renders the remove snooze button as a tertiary button', () => {
+      createComponent({ tab: TABS_INDICES.snoozed });
+
+      expect(findUnsnoozeButton().props('category')).toBe('tertiary');
+    });
+
+    it('renders the mark as pending button as a confirm button', () => {
+      createComponent({ tab: TABS_INDICES.done });
+
+      expect(findRestoreButton().props('variant')).toBe('confirm');
+    });
+  });
+
   describe('button visibility', () => {
     it.each([
       [

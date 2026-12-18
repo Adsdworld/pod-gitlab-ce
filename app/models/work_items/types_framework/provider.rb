@@ -82,7 +82,7 @@ module WorkItems
       # contexts where group and project should answer identically for OKR.
       #
       # Epic gating is unchanged from `filtered_types` (the project-level
-      # `project_epics_enabled?` check still applies on projects).
+      # `WorkItems::ProjectEpics.enabled_for?` check still applies on projects).
       #
       # In CE there is no FF/license filtering, so this is equivalent to
       # `all`. The EE override applies the same disabled-workflow and epic

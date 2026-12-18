@@ -8,7 +8,8 @@ module Integrations
     # namespace -- the earliest point the correct organization is known.
     #
     # The apiBaseUrl + app system token ride the FIT-authenticated link call, so
-    # they are stored here and the installation is forge_direct? immediately.
+    # they are stored here. JiraConnectInstallation#forge_system_token_attributes
+    # decides if a found row keeps the token.
     # Keyed by the Forge installation id (unique per app install); an upgraded
     # Connect row is found by its site (cloud_id) and adopts the id.
     class FindOrCreateInstallationService
@@ -29,9 +30,9 @@ module Integrations
         installation = find_installation
 
         if installation
-          # Upgrade path: an existing (Connect) install adopts the Forge system
-          # token; its Connect fields and subscriptions are kept.
-          installation.update(forge_attrs)
+          # Upgrade path: an existing (Connect) install keeps its Connect fields
+          # and subscriptions.
+          refresh(installation)
           installation
         else
           create_installation
@@ -41,6 +42,12 @@ module Integrations
       private
 
       attr_reader :installation_id, :cloud_id, :organization_id, :forge_attrs
+
+      def refresh(installation)
+        token_attributes = installation.forge_system_token_attributes(forge_attrs[:forge_system_token])
+
+        installation.update(forge_attrs.except(:forge_system_token).merge(token_attributes))
+      end
 
       def find_installation
         JiraConnectInstallation.find_or_backfill_by_forge_token(
@@ -61,7 +68,7 @@ module Integrations
 
         link_refusal
       rescue ActiveRecord::RecordNotUnique
-        find_installation.tap { |installation| installation&.update(forge_attrs) } || link_refusal
+        find_installation.tap { |installation| refresh(installation) if installation } || link_refusal
       end
 
       def link_refusal

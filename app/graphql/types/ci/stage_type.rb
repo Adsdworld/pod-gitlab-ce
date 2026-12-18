@@ -11,6 +11,9 @@ module Types
         description: 'Detailed status of the stage.'
       field :groups, type: Ci::GroupType.connection_type, null: true,
         extras: [:lookahead],
+        directives: granular_scope_directive(
+          permissions: :read_pipeline_stage, boundary: :project, boundary_type: :project
+        ),
         description: 'Group of jobs for the stage.'
       field :id, GraphQL::Types::ID, null: false,
         description: 'ID of the stage.'
@@ -53,6 +56,7 @@ module Types
           :downstream_pipeline, :error_job_messages
         ]
         preloaded_relations << :needs if include_needs
+        preloaded_relations << :job_source if Feature.enabled?(:ci_stage_jobs_preload_job_source, pipeline.project)
 
         ::Ci::Preloaders::CommitStatusPreloader.new(jobs).execute(preloaded_relations)
 

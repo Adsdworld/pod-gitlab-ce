@@ -16,7 +16,7 @@ RSpec.describe Gitlab::Auth::BlockedUserTracker do
       end
     end
 
-    context 'when user is not blocked' do
+    context 'when user is blocked' do
       it 'logs blocked user activity' do
         allow(Gitlab::AppLogger).to receive(:info)
 

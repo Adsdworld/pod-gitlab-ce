@@ -1,6 +1,6 @@
 ---
 stage: Application Security Testing
-group: Static Analysis
+group: Code Scanning
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Remediate
 description: Fix or eliminate the root cause of a vulnerability.
@@ -40,7 +40,7 @@ organization's risk management framework to guide your decision. The guidance he
 it to your organization's risk profile.
 
 If available, use the
-[Security Analyst Agent](../../duo_agent_platform/agents/foundational_agents/security_analyst_agent.md)
+[Security Analyst Agent](../security_analyst_agent.md)
 to accelerate vulnerability remediation. The agent triages, assesses, and
 remediates security findings by providing insights, risk assessments, and remediation guidance.
 

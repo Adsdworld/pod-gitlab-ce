@@ -75,10 +75,8 @@ RSpec.describe Gitlab::Access, feature_category: :permissions do
       expect(described_class.values_with_minimal_access).to include(*described_class.all_values)
     end
 
-    unless Gitlab.ee?
-      it 'does not include MINIMAL_ACCESS in CE' do
-        expect(described_class.values_with_minimal_access).not_to include(described_class::MINIMAL_ACCESS)
-      end
+    it 'does not include MINIMAL_ACCESS in CE', unless: Gitlab.ee? do
+      expect(described_class.values_with_minimal_access).not_to include(described_class::MINIMAL_ACCESS)
     end
   end
 

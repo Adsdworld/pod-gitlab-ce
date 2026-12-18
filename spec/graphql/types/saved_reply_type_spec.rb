@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['SavedReply'] do
+RSpec.describe GitlabSchema.types['SavedReply'], feature_category: :code_review_workflow do
   specify { expect(described_class.graphql_name).to eq('SavedReply') }
 
   it 'has all the required fields' do

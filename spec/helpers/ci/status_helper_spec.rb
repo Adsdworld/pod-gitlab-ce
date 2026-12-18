@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Ci::StatusHelper do
+RSpec.describe Ci::StatusHelper, feature_category: :continuous_integration do
   include IconsHelper
 
   describe "#render_ci_icon" do
@@ -10,6 +10,10 @@ RSpec.describe Ci::StatusHelper do
 
     it "has 'Pipeline' as the status type in the title" do
       is_expected.to include("title=\"Pipeline: passed\"")
+    end
+
+    it "does not have an aria-label attribute" do
+      is_expected.not_to include("aria-label=")
     end
 
     it "has the success status icon" do
@@ -25,6 +29,10 @@ RSpec.describe Ci::StatusHelper do
 
       it "has 'Pipeline' as the status type in the title" do
         is_expected.to include("title=\"Pipeline: passed\"")
+      end
+
+      it "has 'Pipeline' as the accessible name" do
+        is_expected.to include("aria-label=\"Pipeline: passed\"")
       end
 
       it "has the correct status icon" do
@@ -49,14 +57,6 @@ RSpec.describe Ci::StatusHelper do
 
       it "has the provided tooltip placement" do
         is_expected.to include("data-placement=\"right\"")
-      end
-    end
-
-    context "when container is provided" do
-      subject { helper.render_ci_icon("success", container: "my-container") }
-
-      it "has the provided container in data" do
-        is_expected.to include("data-container=\"my-container\"")
       end
     end
 

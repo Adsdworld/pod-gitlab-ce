@@ -35,41 +35,6 @@ RSpec.describe Namespaces::ProjectNamespace, feature_category: :groups_and_proje
     end
   end
 
-  describe '.create_from_project!' do
-    context 'when namespace does not exist' do
-      it 'new project_namespace is not saved' do
-        expect_any_instance_of(described_class) do |instance|
-          expect(instance).not_to receive(:save!)
-        end
-
-        project = Project.new(namespace: nil)
-        described_class.create_from_project!(project)
-      end
-    end
-
-    context 'for new record when namespace exists' do
-      let(:project) { build(:project, organization: organization) }
-      let(:project_namespace) { project.project_namespace }
-
-      it 'syncs the project attributes to project namespace' do
-        project_name = 'project 1 name'
-        project.name = project_name
-
-        described_class.create_from_project!(project)
-        expect(project.project_namespace.name).to eq(project_name)
-        expect(project.project_namespace.organization_id).to eq(project.organization_id)
-      end
-
-      context 'when project has an unsaved project namespace' do
-        it 'saves the same project namespace' do
-          described_class.create_from_project!(project)
-
-          expect(project_namespace).to be_persisted
-        end
-      end
-    end
-  end
-
   describe '#sync_attributes_from_project' do
     context 'with existing project' do
       let(:project) { build(:project, organization: organization) }

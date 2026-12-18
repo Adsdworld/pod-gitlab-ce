@@ -38,7 +38,7 @@ export default {
       },
       error(error) {
         createAlert({
-          message: this.$options.i18n.loadCountsError,
+          message: __('Could not load usage counts. Please refresh the page to try again.'),
           captureError: true,
           error,
         });
@@ -54,15 +54,13 @@ export default {
       mergeRequests: s__('UsageTrends|Merge requests'),
       pipelines: s__('UsageTrends|Pipelines'),
     },
-    loadCountsError: __('Could not load usage counts. Please refresh the page to try again.'),
-    pageTitle: __('Usage trends'),
   },
 };
 </script>
 
 <template>
   <div>
-    <page-heading :heading="$options.i18n.pageTitle" />
+    <page-heading :heading="__('Usage trends')" />
     <div class="gl-my-6 gl-flex gl-flex-col gl-items-start @md/panel:gl-flex-row">
       <gl-skeleton-loader v-if="$apollo.queries.counts.loading" />
       <template v-else>

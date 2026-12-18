@@ -172,7 +172,7 @@ module DesignManagement
       @link_reference_pattern ||= begin
         path_segment = %r{issues/#{Gitlab::Regex.issue}/designs}
         ext = Regexp.new(Regexp.union(SAFE_IMAGE_EXT + DANGEROUS_IMAGE_EXT).source, Regexp::IGNORECASE)
-        valid_char = %r{[[:word:]\.\-\+]}
+        valid_char = %r{[[:word:].\-+]}
         filename_pattern = %r{
           (?<url_filename> #{valid_char}+ \. #{ext})
         }x
@@ -209,7 +209,7 @@ module DesignManagement
     end
 
     def repository
-      project.design_repository
+      DesignManagement.repository_for(project)
     end
 
     def user_notes_count
@@ -246,12 +246,12 @@ module DesignManagement
     end
 
     def validate_file_is_image
-      unless image? || (dangerous_image? && allow_dangerous_images?)
-        message = _('does not have a supported extension. Only %{extension_list} are supported') % {
-          extension_list: valid_file_extensions.to_sentence
-        }
-        errors.add(:filename, message)
-      end
+      return if image?
+      return if dangerous_image? && allow_dangerous_images?
+
+      message = format(_('does not have a supported extension. Only %{extension_list} are supported'),
+        extension_list: valid_file_extensions.to_sentence)
+      errors.add(:filename, message)
     end
 
     def user_notes_count_service

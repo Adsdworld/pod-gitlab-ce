@@ -262,7 +262,8 @@ To run CustomersDot E2E tests locally against staging environment, you will need
 STAGING=1 CP_ADMIN_TOKEN=<TOKEN> GL_ADMIN_TOKEN=<TOKEN> bundle exec rspec spec/ui/purchase/purchase_plan_spec.rb
 ```
 
-**Note** - Token value can be found in GitLab-QA Vault. For details on running tests locally with more options, please refer to [CustomersDot README doc](https://gitlab.com/gitlab-org/customers-gitlab-com/-/blob/staging/README.md)
+You can find the token values in the GitLab-QA Vault.
+For more options to run tests locally, see the [CustomersDot README](https://gitlab.com/gitlab-org/customers-gitlab-com/-/blob/staging/README.md).
 
 ### Tips for running tests locally
 

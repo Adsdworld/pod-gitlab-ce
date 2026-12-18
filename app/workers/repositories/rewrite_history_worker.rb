@@ -8,7 +8,7 @@ module Repositories
     deduplicate :until_executed
     data_consistency :sticky
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     def perform(args = {})
       args = args.with_indifferent_access

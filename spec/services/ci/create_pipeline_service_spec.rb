@@ -212,19 +212,6 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_cache, feature_cat
             expect(Ci::PipelineCreation::Requests.hget(ref_request)).to be_nil
           end
         end
-
-        context 'when track_ref_pipeline_creation feature flag is disabled' do
-          before do
-            stub_feature_flags(track_ref_pipeline_creation: false)
-          end
-
-          it 'does not include the request in PipelineCreatedEvent' do
-            execute_service(pipeline_creation_request: creation_request)
-
-            expect(Ci::TrackPipelineTriggerEventsWorker).to have_received(:perform_async)
-              .with('Ci::PipelineCreatedEvent', event_without_request)
-          end
-        end
       end
 
       it 'records pipeline size in a prometheus histogram' do
@@ -798,18 +785,6 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_cache, feature_cat
         expect(pipeline).to be_persisted
         expect(pipeline).to be_merge_request_event
         expect(pipeline).to be_skipped
-      end
-
-      context 'when the feature flag is disabled' do
-        before do
-          stub_feature_flags(ci_skip_pipeline_from_mr_title: false)
-        end
-
-        it 'does not skip the merge request pipeline' do
-          expect(pipeline).to be_persisted
-          expect(pipeline).to be_merge_request_event
-          expect(pipeline).not_to be_skipped
-        end
       end
     end
 
@@ -1949,12 +1924,10 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_cache, feature_cat
       end
     end
 
-    unless Gitlab.ee?
-      context 'with partition_id param' do
-        it 'raises error' do
-          expect { execute_service(partition_id: ci_testing_partition_id) }
-            .to raise_error(ArgumentError, "Param `partition_id` is not allowed")
-        end
+    context 'with partition_id param', unless: Gitlab.ee? do
+      it 'raises error' do
+        expect { execute_service(partition_id: ci_testing_partition_id) }
+          .to raise_error(ArgumentError, "Param `partition_id` is not allowed")
       end
     end
 
@@ -1996,34 +1969,6 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_cache, feature_cat
           execute_service(
             merge_request: merge_request, pipeline_creation_request: creation_request, source: :merge_request_event
           )
-        end
-
-        context 'when track_ref_pipeline_creation feature flag is disabled' do
-          before do
-            stub_feature_flags(track_ref_pipeline_creation: false)
-          end
-
-          it 'updates the status with `succeeded` and the pipeline ID' do
-            creation_request = ::Ci::PipelineCreation::Requests.start_for_merge_request(merge_request)
-
-            response = execute_service(
-              merge_request: merge_request, pipeline_creation_request: creation_request, source: :merge_request_event
-            )
-
-            successful_request = ::Ci::PipelineCreation::Requests.hget(creation_request)
-            expect(successful_request['pipeline_id']).to eq(response.payload.id)
-            expect(successful_request['status']).to eq(::Ci::PipelineCreation::Requests::SUCCEEDED)
-          end
-
-          it 'triggers GraphQL subscription for the merge request' do
-            creation_request = ::Ci::PipelineCreation::Requests.start_for_merge_request(merge_request)
-
-            expect(GraphqlTriggers).to receive(:ci_pipeline_creation_requests_updated).with(merge_request)
-
-            execute_service(
-              merge_request: merge_request, pipeline_creation_request: creation_request, source: :merge_request_event
-            )
-          end
         end
       end
 
@@ -2355,8 +2300,8 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_cache, feature_cat
         human.composite_identity_enforced!
       end
 
-      # The worker reloads the human without the request override, and the Sidekiq
-      # identity middleware restores the link to the service account.
+      # @note The worker reloads the human without the request override, and the Sidekiq
+      #   identity middleware restores the link to the service account.
       def create_pipeline_in_sidekiq
         described_class.new(project, human, ref: project.default_branch).execute_async('api', {})
 
@@ -2377,6 +2322,100 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_cache, feature_cat
           expect(Ci::Pipeline.last.user).to eq(service_account)
         end
       end
+    end
+  end
+
+  describe 'with ci_config_skip_unneeded_composed_validation' do
+    let(:config) do
+      <<~YAML
+        default:
+          image: ruby:3.4
+          services: [postgres:16]
+          before_script: [echo default]
+          retry: 1
+          interruptible: true
+
+        variables:
+          GLOBAL: global
+
+        .base:
+          stage: test
+          tags: [linux]
+          cache:
+            key: base
+            paths: [vendor/]
+
+        build:
+          stage: build
+          script: make
+          artifacts:
+            paths: [bin/]
+            expire_in: 1 week
+
+        rspec:
+          extends: .base
+          script: rspec
+          needs: [build]
+          dependencies: [build]
+          parallel:
+            matrix:
+              - RUBY: ['3.3', '3.4']
+          rules:
+            - if: $CI_COMMIT_BRANCH == "master"
+              variables:
+                RULE_VAR: rule
+
+        deploy:
+          stage: deploy
+          script: deploy
+          inherit:
+            default: false
+            variables: [GLOBAL]
+          environment:
+            name: production
+            url: https://example.com
+          when: manual
+
+        child:
+          stage: deploy
+          trigger:
+            include: child.yml
+            strategy: depend
+      YAML
+    end
+
+    def create_pipeline
+      described_class.new(project, user, { ref: 'master' }).execute(:push, content: config).payload
+    end
+
+    def jobs(pipeline)
+      pipeline.processables.sort_by(&:name).map do |job|
+        {
+          name: job.name,
+          type: job.type,
+          stage: job.ci_stage.name,
+          when: job.when,
+          allow_failure: job.allow_failure,
+          options: job.options,
+          yaml_variables: job.yaml_variables,
+          environment: job.environment,
+          scheduling_type: job.scheduling_type,
+          needs: job.needs.map(&:name),
+          tags: job.try(:tag_list).to_a.sort
+        }
+      end
+    end
+
+    it 'creates the same jobs as with ci_config_skip_unneeded_composed_validation disabled', :aggregate_failures do
+      pipeline = create_pipeline
+
+      stub_feature_flags(ci_config_skip_unneeded_composed_validation: false)
+      pipeline_with_flag_disabled = create_pipeline
+
+      expect(pipeline).to be_created_successfully
+      expect(pipeline_with_flag_disabled).to be_created_successfully
+      expect(jobs(pipeline).pluck(:name)).to match_array(['build', 'child', 'deploy', 'rspec: [3.3]', 'rspec: [3.4]'])
+      expect(jobs(pipeline)).to eq(jobs(pipeline_with_flag_disabled))
     end
   end
 end

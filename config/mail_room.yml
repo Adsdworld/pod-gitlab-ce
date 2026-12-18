@@ -33,6 +33,12 @@
         <% if config[:redis_ssl_params] %>
         :redis_ssl_params: <%= config[:redis_ssl_params].to_json %>
         <% end %>
+        <% if config[:redis_username] %>
+        :redis_username: <%= config[:redis_username].to_json %>
+        <% end %>
+        <% if config[:redis_credentials_provider] %>
+        :redis_credentials_provider: <%= config[:redis_credentials_provider].to_json %>
+        <% end %>
         :redis_db: <%= config[:redis_db] %>
         :queue: <%= config[:queue] %>
         :worker: <%= config[:worker] %>
@@ -69,6 +75,12 @@
         :redis_url: <%= config[:redis_url].to_json %>
         <% if config[:redis_ssl_params] %>
         :redis_ssl_params: <%= config[:redis_ssl_params].to_json %>
+        <% end %>
+        <% if config[:redis_username] %>
+        :redis_username: <%= config[:redis_username].to_json %>
+        <% end %>
+        <% if config[:redis_credentials_provider] %>
+        :redis_credentials_provider: <%= config[:redis_credentials_provider].to_json %>
         <% end %>
         :namespace: <%= Gitlab::Redis::Queues::MAILROOM_NAMESPACE %>
         <% if config[:sentinels] %>

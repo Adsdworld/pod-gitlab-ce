@@ -19,12 +19,12 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
         end
 
         it 'is able to access project page' do
-          expect(page).to have_content project.name
+          expect(page).to have_text project.name
         end
 
         it 'sees code button', :js, :aggregate_failures do
           find_by_testid('code-dropdown').click
-          expect(page).to have_content _('Code')
+          expect(page).to have_text _('Code')
           expect(page).to be_axe_clean.within_testid('code-dropdown')
         end
       end
@@ -37,12 +37,12 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
         end
 
         it 'is able to access project page' do
-          expect(page).to have_content project.name
+          expect(page).to have_text project.name
         end
 
         it 'does not see code button', :aggregate_failures do
-          expect(page).to have_content project.name
-          expect(page).not_to have_content _('Code')
+          expect(page).to have_text project.name
+          expect(page).to have_no_text _('Code')
         end
       end
     end
@@ -60,8 +60,10 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
       end
 
       it 'shows the empty state without repository actions', :aggregate_failures do
-        expect(page).to have_content(_('No repository'))
-        expect(page).to have_content(_('You do not have permission to create or import a repository.'))
+        expect(page).to have_css('h1', text: project.name)
+        expect(page).to have_css('h1', count: 1)
+        expect(page).to have_css('h2', text: _('No repository'))
+        expect(page).to have_text(_('You do not have permission to create or import a repository.'))
         expect(page).to have_no_link(_('Create empty repository'))
         expect(page).to have_no_link(_('Import repository'))
         expect(page).to have_no_css('#js-project-delete-button')
@@ -75,9 +77,10 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
       end
 
       it 'shows repository actions', :aggregate_failures do
+        expect(page).to have_css('h1', text: project.name)
         expect(page).to have_link(_('Create empty repository'), href: project_repository_path(project))
         expect(page).to have_link(_('Import repository'), href: new_project_import_path(project))
-        expect(page).to have_no_content(_('You do not have permission to create or import a repository.'))
+        expect(page).to have_no_text(_('You do not have permission to create or import a repository.'))
       end
     end
 
@@ -94,7 +97,7 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
         click_button _('Delete project')
 
         within_modal do
-          expect(page).to have_content(_('You are about to delete this project containing:'))
+          expect(page).to have_text(_('You are about to delete this project containing:'))
 
           fill_in 'confirm_name_input', with: project_to_delete.full_path
           click_button _('Yes, delete project')
@@ -127,10 +130,10 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
         click_link 'Create empty repository'
 
         within_testid('detail-layout-content') do
-          expect(page).to have_content('Command line instructions')
+          expect(page).to have_text('Command line instructions')
         end
 
-        expect(page).to have_content("git push --set-upstream origin main")
+        expect(page).to have_text("git push --set-upstream origin main")
       end
     end
 
@@ -138,8 +141,8 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
       let(:user_has_ssh_key) { false }
 
       it 'shows details', :js do
-        expect(page).to have_content(_('The repository for this project is empty'))
-        expect(page).not_to have_content('Git global setup')
+        expect(page).to have_text(_('The repository for this project is empty'))
+        expect(page).to have_no_text('Git global setup')
 
         find_by_testid('code-dropdown').click
 
@@ -149,12 +152,21 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
       end
     end
 
+    shared_examples_for 'shows who can add the first files' do
+      it 'shows the empty state without clone actions', :aggregate_failures do
+        expect(page).to have_text(_('The repository for this project is empty'))
+        expect(page).to have_link(_('Who can add the first files?'))
+        expect(page).to have_no_text(_('Command line instructions'))
+        expect(page).to have_no_css('#js-code-dropdown')
+      end
+    end
+
     shared_examples_for 'shows details of non empty project' do
       let(:user_has_ssh_key) { false }
 
       it 'shows details', :js do
         within_testid('breadcrumb-links') do
-          expect(find('li:last-of-type')).to have_content(project.title)
+          expect(find('li:last-of-type')).to have_text(project.title)
         end
 
         find_by_testid('code-dropdown').click
@@ -193,7 +205,7 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
         it "recommends default_branch_name instead of master" do
           click_link 'Create empty repository'
 
-          expect(page).to have_content("git push --set-upstream origin example_branch")
+          expect(page).to have_text("git push --set-upstream origin example_branch")
         end
       end
 
@@ -205,11 +217,21 @@ RSpec.describe 'Projects > Show > Repository actions', feature_category: :groups
             visit(project_path(project))
           end
 
-          include_examples 'shows details of empty project'
+          include_examples 'shows who can add the first files'
         end
 
-        context 'when signed in' do
+        context 'when signed in as a user who cannot push to the default branch' do
           before do
+            sign_in(user)
+            visit(project_path(project))
+          end
+
+          include_examples 'shows who can add the first files'
+        end
+
+        context 'when signed in as a maintainer' do
+          before do
+            project.add_maintainer(user)
             sign_in(user)
           end
 

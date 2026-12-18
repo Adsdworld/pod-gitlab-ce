@@ -199,7 +199,7 @@ RSpec.describe Ci::JobArtifacts::CreateService, :clean_gitlab_redis_shared_state
         end
 
         it 'fails with argument error' do
-          expect { execute }.to raise_error(ArgumentError, "'foo' is not a valid accessibility")
+          expect { execute }.to raise_error(ArgumentError, /\A'foo' is not a valid accessibility\b/)
         end
       end
     end
@@ -438,13 +438,19 @@ RSpec.describe Ci::JobArtifacts::CreateService, :clean_gitlab_redis_shared_state
     shared_examples_for 'handling existing artifact' do
       context 'when job already has an artifact of the same file type' do
         let!(:existing_artifact) do
-          create(:ci_job_artifact, params[:artifact_type], file_sha256: existing_sha256, job: job)
+          create(:ci_job_artifact, params[:artifact_type].to_sym, file_sha256: existing_sha256, job: job)
         end
 
         context 'when sha256 of uploading artifact is the same of the existing one' do
           let(:existing_sha256) { artifacts_sha256 }
 
-          it 'ignores the changes' do
+          it 'ignores the changes and logs the duplicate', :aggregate_failures do
+            expect(Gitlab::Ci::Artifacts::Logger).to receive(:log_duplicate_upload).with(
+              job, existing_artifact,
+              outcome: :ignored, file_type: params[:artifact_type], incoming_sha256: artifacts_sha256,
+              incoming_size: artifacts_file.size
+            ).and_call_original
+
             expect { execute }.not_to change { Ci::JobArtifact.count }
             expect(execute).to match(a_hash_including(status: :success))
           end
@@ -453,18 +459,73 @@ RSpec.describe Ci::JobArtifacts::CreateService, :clean_gitlab_redis_shared_state
         context 'when sha256 of uploading artifact is different than the existing one' do
           let(:existing_sha256) { '1' * 64 }
 
-          it 'returns error status' do
-            expect(Gitlab::ErrorTracking).to receive(:track_exception).and_call_original
+          shared_examples 'logging the conflict' do |metadata_sha256_match|
+            it 'returns error status and logs the conflict', :aggregate_failures do
+              expect(Gitlab::ErrorTracking).to receive(:track_exception).and_call_original
+              expect(Gitlab::Ci::Artifacts::Logger).to receive(:log_duplicate_upload).with(
+                job, existing_artifact,
+                hash_including(outcome: :conflict, incoming_sha256: artifacts_sha256,
+                  metadata_sha256_match: metadata_sha256_match)
+              ).and_call_original
 
-            expect { execute }.not_to change { Ci::JobArtifact.count }
-            expect(execute).to match(
-              a_hash_including(
-                http_status: :bad_request,
-                message: 'another artifact of the same type already exists',
-                status: :error
+              expect { execute }.not_to change { Ci::JobArtifact.count }
+              expect(execute).to match(
+                a_hash_including(
+                  http_status: :conflict,
+                  message: 'another artifact of the same type already exists',
+                  status: :error
+                )
               )
-            )
+            end
           end
+
+          it_behaves_like 'logging the conflict', nil
+
+          context 'when a metadata file is uploaded' do
+            let(:metadata_sha256) { '2' * 64 }
+            let(:metadata_file) do
+              file_to_upload('spec/fixtures/ci_build_artifacts_metadata.gz', sha256: metadata_sha256)
+            end
+
+            context 'when the stored metadata has the same sha256' do
+              before do
+                create(:ci_job_artifact, :metadata, file_sha256: metadata_sha256, job: job)
+              end
+
+              it_behaves_like 'logging the conflict', true
+            end
+
+            context 'when the stored metadata has a different sha256' do
+              before do
+                create(:ci_job_artifact, :metadata, file_sha256: '3' * 64, job: job)
+              end
+
+              it_behaves_like 'logging the conflict', false
+            end
+
+            context 'when the job has no stored metadata' do
+              it_behaves_like 'logging the conflict', nil
+            end
+          end
+        end
+      end
+
+      context 'when a concurrent upload of the same file commits after the duplicate check' do
+        it 'treats the unique violation as a successful upload', :aggregate_failures do
+          concurrent_artifact = nil
+          allow(job).to receive(:transaction).and_wrap_original do |original, *args, &block|
+            concurrent_artifact ||= create(
+              :ci_job_artifact, params[:artifact_type].to_sym, file_sha256: artifacts_sha256, job: job
+            )
+            original.call(*args, &block)
+          end
+          expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+          expect(Gitlab::Ci::Artifacts::Logger).to receive(:log_duplicate_upload).with(
+            job, an_instance_of(Ci::JobArtifact), hash_including(outcome: :ignored)
+          ).and_call_original
+
+          expect(execute).to match(a_hash_including(status: :success))
+          expect(job.job_artifacts).to contain_exactly(concurrent_artifact)
         end
       end
     end
@@ -549,6 +610,7 @@ RSpec.describe Ci::JobArtifacts::CreateService, :clean_gitlab_redis_shared_state
       let(:remote_store_path) { ObjectStorage::TMP_UPLOAD_PATH }
 
       it_behaves_like 'handling uploads'
+      it_behaves_like 'handling existing artifact'
       it_behaves_like 'handling dotenv', :object_storage
       it_behaves_like 'handling annotations', :object_storage
       it_behaves_like 'handling object storage errors'
@@ -561,6 +623,7 @@ RSpec.describe Ci::JobArtifacts::CreateService, :clean_gitlab_redis_shared_state
       end
 
       it_behaves_like 'handling uploads'
+      it_behaves_like 'handling existing artifact'
       it_behaves_like 'handling dotenv', :local_storage
       it_behaves_like 'handling annotations', :local_storage
       it_behaves_like 'validating requirements'

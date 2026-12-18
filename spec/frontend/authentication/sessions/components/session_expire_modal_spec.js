@@ -180,40 +180,57 @@ describe('SessionExpireModal', () => {
       shownChannel.close();
     });
 
-    it('announces on the shown channel when the modal displays', async () => {
-      createComponent({ announceShown: true });
-      await waitForPromises();
+    describe('when the modal displays', () => {
+      beforeEach(async () => {
+        createComponent({ announceShown: true });
+        await waitForPromises();
+      });
 
-      expect(findModal().props('visible')).toBe(true);
-      expect(onShown).toHaveBeenCalledTimes(1);
-      expect(onShown.mock.calls[0][0].data).toBe(true);
+      it('announces on the shown channel', () => {
+        expect(findModal().props('visible')).toBe(true);
+        expect(onShown).toHaveBeenCalledTimes(1);
+        expect(onShown.mock.calls[0][0].data).toBe(true);
+      });
     });
 
-    it('announces false when a later deadline hides the modal, so subordinates can resume', async () => {
-      const broadcastChannel = new BroadcastChannel(BROADCAST_CHANNEL_SESSION_EXPIRY);
-      createComponent({ announceShown: true });
-      await waitForPromises();
-      expect(findModal().props('visible')).toBe(true);
+    describe('when a later deadline hides the modal', () => {
+      let broadcastChannel;
 
-      broadcastChannel.postMessage(Date.now() + 100000);
-      // Two BroadcastChannel hops: the deadline reaches reset (hides the modal), which then
-      // posts on the shown channel; flush both before asserting the shown-channel receipt.
-      await waitForPromises();
-      await waitForPromises();
+      beforeEach(async () => {
+        broadcastChannel = new BroadcastChannel(BROADCAST_CHANNEL_SESSION_EXPIRY);
+        createComponent({ announceShown: true });
+        await waitForPromises();
+      });
 
-      expect(findModal().props('visible')).toBe(false);
-      expect(onShown).toHaveBeenCalledTimes(2);
-      expect(onShown.mock.calls[1][0].data).toBe(false);
+      afterEach(() => {
+        broadcastChannel.close();
+      });
 
-      broadcastChannel.close();
+      it('announces false, so subordinates can resume', async () => {
+        expect(findModal().props('visible')).toBe(true);
+
+        broadcastChannel.postMessage(Date.now() + 100000);
+        // Two BroadcastChannel hops: the deadline reaches reset (hides the modal), which then
+        // posts on the shown channel; flush both before asserting the shown-channel receipt.
+        await waitForPromises();
+        await waitForPromises();
+
+        expect(findModal().props('visible')).toBe(false);
+        expect(onShown).toHaveBeenCalledTimes(2);
+        expect(onShown.mock.calls[1][0].data).toBe(false);
+      });
     });
 
-    it('does not announce when announceShown is not set', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when announceShown is not set', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findModal().props('visible')).toBe(true);
-      expect(onShown).not.toHaveBeenCalled();
+      it('does not announce', () => {
+        expect(findModal().props('visible')).toBe(true);
+        expect(onShown).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -263,15 +280,19 @@ describe('SessionExpireModal', () => {
       expect(broadcastSessionExpiry).toHaveBeenCalledWith(newDeadlineSeconds);
     });
 
-    it('does not send a request when the cookie expires before the session', async () => {
-      createComponent({
-        sessionTimeout: sessionDeadline,
-        rememberMeExpiresAt: sessionDeadline - 1,
+    describe('when the cookie expires before the session', () => {
+      beforeEach(async () => {
+        createComponent({
+          sessionTimeout: sessionDeadline,
+          rememberMeExpiresAt: sessionDeadline - 1,
+        });
+
+        await advanceToKeepAliveWindow();
       });
 
-      await advanceToKeepAliveWindow();
-
-      expect(global.fetch).not.toHaveBeenCalled();
+      it('does not send a request', () => {
+        expect(global.fetch).not.toHaveBeenCalled();
+      });
     });
 
     it('does not send a request without a remember me cookie', async () => {
@@ -282,16 +303,20 @@ describe('SessionExpireModal', () => {
       expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    it('shows the modal instead when the deadline has already passed', async () => {
-      now = sessionDeadline + 1;
-      createComponent({
-        sessionTimeout: sessionDeadline,
-        rememberMeExpiresAt: sessionDeadline * 2,
+    describe('when the deadline has already passed', () => {
+      beforeEach(async () => {
+        now = sessionDeadline + 1;
+        createComponent({
+          sessionTimeout: sessionDeadline,
+          rememberMeExpiresAt: sessionDeadline * 2,
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(global.fetch).not.toHaveBeenCalled();
-      expect(findModal().props('visible')).toBe(true);
+      it('shows the modal instead', () => {
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(findModal().props('visible')).toBe(true);
+      });
     });
 
     it('does not send another request while one is in flight', async () => {
@@ -325,19 +350,23 @@ describe('SessionExpireModal', () => {
       expect(broadcastSessionExpiry).toHaveBeenCalledWith(newDeadlineSeconds);
     });
 
-    it('still shows the modal at the deadline when every request fails', async () => {
-      global.fetch.mockRejectedValue(new Error('offline'));
-      createComponent({
-        sessionTimeout: sessionDeadline,
-        rememberMeExpiresAt: sessionDeadline + 1,
+    describe('when every request fails', () => {
+      beforeEach(async () => {
+        global.fetch.mockRejectedValue(new Error('offline'));
+        createComponent({
+          sessionTimeout: sessionDeadline,
+          rememberMeExpiresAt: sessionDeadline + 1,
+        });
+
+        await advanceToKeepAliveWindow();
+        await advance(INTERVAL_SESSION_MODAL);
+        await advance(KEEP_ALIVE_LEAD);
       });
 
-      await advanceToKeepAliveWindow();
-      await advance(INTERVAL_SESSION_MODAL);
-      await advance(KEEP_ALIVE_LEAD);
-
-      expect(broadcastSessionExpiry).not.toHaveBeenCalled();
-      expect(findModal().props('visible')).toBe(true);
+      it('still shows the modal at the deadline', () => {
+        expect(broadcastSessionExpiry).not.toHaveBeenCalled();
+        expect(findModal().props('visible')).toBe(true);
+      });
     });
   });
 });

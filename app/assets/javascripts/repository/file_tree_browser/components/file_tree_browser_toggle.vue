@@ -98,7 +98,7 @@ export default {
   >
     <gl-tooltip
       v-if="!isAnimating && !suppressTooltip"
-      custom-class="gl-tooltip file-browser-toggle-tooltip"
+      custom-class="file-browser-toggle-tooltip"
       :target="target"
       placement="left"
       triggers="hover focus"

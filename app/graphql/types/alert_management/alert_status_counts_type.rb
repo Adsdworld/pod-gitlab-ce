@@ -7,7 +7,8 @@ module Types
       graphql_name 'AlertManagementAlertStatusCountsType'
       description "Represents total number of alerts for the represented categories"
 
-      authorize :read_alert_management_alert
+      authorize :read_alert
+      authorize_granular_token permissions: :read_alert, boundary: :project, boundary_type: :project
 
       ::AlertManagement::Alert.status_names.each do |status|
         field status,

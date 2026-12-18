@@ -32,8 +32,8 @@ describe('user_lists/components/new_user_list', () => {
     expect(link.attributes('href')).toBe('/docs/user_lists');
   });
 
-  it('should link the cancel buton back to feature flags', () => {
-    const cancel = wrapper.find('[data-testid="user-list-cancel"');
+  it('should link the cancel button back to feature flags', () => {
+    const cancel = wrapper.find('[data-testid="user-list-cancel"]');
     expect(cancel.attributes('href')).toBe('/feature_flags');
   });
 
@@ -71,16 +71,20 @@ describe('user_lists/components/new_user_list', () => {
         alert = wrapper.findComponent(GlAlert);
       });
 
-      it('should show a flash with the error respopnse', () => {
+      it('should show a flash with the error response', () => {
         expect(alert.text()).toContain('error creating list');
       });
 
-      it('should dismiss the error when the dismiss button is clicked', async () => {
-        alert.find('button').trigger('click');
+      describe('when the dismiss button is clicked', () => {
+        beforeEach(async () => {
+          alert.find('button').trigger('click');
 
-        await nextTick();
+          await nextTick();
+        });
 
-        expect(alert.exists()).toBe(false);
+        it('should dismiss the error', () => {
+          expect(alert.exists()).toBe(false);
+        });
       });
     });
   });

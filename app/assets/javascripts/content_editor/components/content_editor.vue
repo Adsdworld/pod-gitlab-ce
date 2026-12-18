@@ -8,7 +8,6 @@ import { VARIANT_DANGER } from '~/alert';
 import EditorModeSwitcher from '~/vue_shared/components/markdown/editor_mode_switcher.vue';
 import { CONTENT_EDITOR_READY_EVENT, CONTENT_EDITOR_PASTE } from '~/vue_shared/constants';
 import markdownEditorEventHub from '~/vue_shared/components/markdown/eventhub';
-import SidebarMediator from '~/sidebar/sidebar_mediator';
 import { createContentEditor } from '../services/create_content_editor';
 import { ALERT_EVENT, TIPTAP_AUTOFOCUS_OPTIONS } from '../constants';
 import ContentEditorAlert from './content_editor_alert.vue';
@@ -139,6 +138,11 @@ export default {
       required: false,
       default: false,
     },
+    readableWidth: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     hideModeSwitcher: {
       type: Boolean,
       required: false,
@@ -170,6 +174,7 @@ export default {
     return {
       focused: false,
       isLoading: false,
+      awaitingSeed: false,
       latestMarkdown: null,
     };
   },
@@ -210,7 +215,7 @@ export default {
       }
     },
     editable(value) {
-      this.contentEditor.setEditable(value);
+      this.contentEditor.setEditable(value && !this.awaitingSeed);
     },
     editorAriaAttributes(newAttrs) {
       const dom = this.contentEditor?.tiptapEditor?.view?.dom;
@@ -260,7 +265,6 @@ export default {
         threadParticipants,
         codeSuggestionsConfig,
         collaborationProvider,
-        sidebarMediator: SidebarMediator.singleton,
         tiptapOptions: {
           autofocus,
           editable,
@@ -269,7 +273,7 @@ export default {
             attributes: {
               'aria-controls': 'content-editor-suggestions',
               ...this.editorAriaAttributes,
-              class: 'rte-text-box',
+              class: this.readableWidth ? 'rte-text-box md-readable-width' : 'rte-text-box',
             },
           },
         },
@@ -287,11 +291,36 @@ export default {
     // Add event listener for custom resize event
     document.addEventListener('mousedown', this.handleManualResize);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     markdownEditorEventHub.$off(CONTENT_EDITOR_PASTE, this.pasteContent);
+    this.stopAwaitingSeed?.();
     this.contentEditor.dispose();
   },
   methods: {
+    // eslint-disable-next-line vue/no-unused-properties -- Exposes current content for recovery before debounced updates.
+    getSerializedContent() {
+      return this.isDocumentPending() ? null : this.contentEditor.getSerializedContent();
+    },
+    isDocumentPending() {
+      return Boolean(this.collaborationProvider) && !this.collaborationProvider.seeded;
+    },
+    awaitSeed() {
+      const { doc } = this.collaborationProvider;
+      const onUpdate = () => {
+        if (this.isDocumentPending()) return;
+
+        this.stopAwaitingSeed();
+        this.contentEditor.setEditable(this.editable);
+      };
+
+      this.stopAwaitingSeed = () => {
+        doc.off('update', onUpdate);
+        this.awaitingSeed = false;
+      };
+      this.awaitingSeed = true;
+      this.contentEditor.setEditable(false);
+      doc.on('update', onUpdate);
+    },
     editorSelector() {
       return this.contentEditor?.tiptapEditor?.view?.dom?.closest('.js-editor');
     },
@@ -344,6 +373,7 @@ export default {
         await this.contentEditor.setSerializedContent(markdown, options);
         this.notifyLoadingSuccess();
         this.latestMarkdown = markdown;
+        if (this.isDocumentPending()) this.awaitSeed();
       } catch {
         this.contentEditor.setEditable(false);
         this.contentEditor.eventHub.$emit(ALERT_EVENT, {
@@ -383,6 +413,8 @@ export default {
       this.isLoading = false;
     },
     notifyChange() {
+      if (this.isDocumentPending()) return;
+
       this.latestMarkdown = this.contentEditor.getSerializedContent();
 
       this.$emit('change', {
@@ -403,7 +435,7 @@ export default {
       :class="{ 'immersive !gl-border-none !gl-bg-inherit': immersive, 'gl-relative': !immersive }"
     >
       <gl-loading-icon
-        v-if="isLoading"
+        v-if="isLoading || awaitingSeed"
         size="lg"
         :class="{ 'gl-bg-alpha-light-36 dark:gl-bg-alpha-dark-40': !immersive }"
         class="gl-absolute gl-bottom-0 gl-top-0 gl-z-1 gl-flex gl-w-full gl-items-center gl-justify-center"
@@ -432,7 +464,7 @@ export default {
             :supports-quick-actions="supportsQuickActions"
             :hide-attachment-button="disableAttachments"
             :new-comment-template-paths-prop="newCommentTemplatePaths"
-            :class="{ 'gl-pt-0': immersive }"
+            :class="{ 'gl-pt-0': immersive, 'md-readable-width-inset': readableWidth }"
           >
             <template #header-buttons>
               <slot name="header-buttons"></slot>
@@ -447,7 +479,10 @@ export default {
           <slot name="before-content"></slot>
         </div>
         <div v-if="showPlaceholder" class="gl-absolute gl-w-full">
-          <div class="placeholder gl-pt-4 gl-text-disabled" :class="{ 'gl-px-5': !immersive }">
+          <div
+            class="placeholder gl-pt-4 gl-text-disabled"
+            :class="{ 'gl-px-5': !immersive, 'md-readable-width-column': readableWidth }"
+          >
             {{ placeholder }}
           </div>
         </div>

@@ -4,8 +4,6 @@ module Gitlab
   module Graphql
     module Authorize
       class ObjectAuthorization
-        include ::Gitlab::Allowable
-
         attr_reader :abilities, :permitted_scopes
 
         def initialize(abilities, scopes = %i[api read_api])
@@ -31,7 +29,7 @@ module Gitlab
           return true if none?
 
           subject = object.try(:declarative_policy_subject) || object
-          can_all?(current_user, abilities - Array.wrap(skip_abilities).flatten, subject)
+          Ability.all_allowed?(current_user, abilities - Array.wrap(skip_abilities).flatten, subject)
         end
 
         def scopes_ok?(validator)

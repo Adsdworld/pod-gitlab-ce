@@ -84,7 +84,7 @@ export default {
       this.mousetrap.bind(keysFor(FOCUS_FILE_TREE_BROWSER_FILTER_BAR), this.focusSearchInput);
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.mousetrap.unbind(keysFor(FOCUS_FILE_TREE_BROWSER_FILTER_BAR));
   },
   methods: {

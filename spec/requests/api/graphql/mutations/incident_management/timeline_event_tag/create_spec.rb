@@ -30,9 +30,42 @@ RSpec.describe 'Creating a timeline event tag', feature_category: :incident_mana
       project.add_maintainer(user)
     end
 
-    it_behaves_like 'authorizing granular token permissions for GraphQL', :create_timeline_event_tag do
+    it_behaves_like 'authorizing granular token permissions for GraphQL',
+      [:create_timeline_event_tag, :read_timeline_event_tag] do
       let(:boundary_object) { project }
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    end
+
+    context 'when authenticated with a granular personal access token' do
+      let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+          permissions: permissions.map do |permission|
+            ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+          end)
+      end
+
+      context 'with create_timeline_event_tag and read_timeline_event_tag' do
+        let(:permissions) { [:create_timeline_event_tag, :read_timeline_event_tag] }
+
+        it 'returns the created tag', :aggregate_failures do
+          request
+
+          expect_graphql_errors_to_be_empty
+          expect(mutation_response.dig('timelineEventTag', 'name')).to eq(name)
+        end
+      end
+
+      context 'with only create_timeline_event_tag' do
+        let(:permissions) { [:create_timeline_event_tag] }
+
+        it 'creates the tag without returning it', :aggregate_failures do
+          expect { request }.to change { project.incident_management_timeline_event_tags.count }.by(1)
+
+          expect_graphql_errors_to_be_empty
+          expect(mutation_response['timelineEventTag']).to be_nil
+        end
+      end
     end
 
     it 'creates timeline event tag', :aggregate_failures do

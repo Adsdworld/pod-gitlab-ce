@@ -1,8 +1,6 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { GlTableLite } from '@gitlab/ui';
-// fixture located in spec/frontend/fixtures/pipelines.rb
-import fixture from 'test_fixtures/pipelines/pipelines.json';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import { stubComponent } from 'helpers/stub_component';
 import { mockTracking, unmockTracking } from 'helpers/tracking_helper';
@@ -22,6 +20,7 @@ import {
 } from '~/ci/constants';
 
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
+import { mockBranchPipeline } from 'jest/ci/pipelines_page/mock_data';
 
 Vue.use(VueApollo);
 
@@ -39,14 +38,39 @@ describe('Pipelines Table', () => {
     graphqlPath: 'api/graphql',
   };
 
-  const { pipelines } = fixture;
+  const [downstreamPipeline] = mockBranchPipeline.downstream.nodes;
+
+  const firstPipeline = {
+    ...mockBranchPipeline,
+    cancelable: true,
+    userPermissions: { cancelPipeline: true, updatePipeline: true },
+    downstream: {
+      count: 2,
+      nodes: [
+        {
+          ...downstreamPipeline,
+          id: 'gid://gitlab/Ci::Pipeline/971',
+          sourceJob: { ...downstreamPipeline.sourceJob, retried: true },
+        },
+        downstreamPipeline,
+      ],
+    },
+  };
+
+  const pipelines = [
+    firstPipeline,
+    {
+      ...mockBranchPipeline,
+      id: 'gid://gitlab/Ci::Pipeline/970',
+      iid: '188',
+      failedJobsCount: 0,
+    },
+  ];
 
   const defaultProps = {
     pipelines,
     pipelineIdType: PIPELINE_ID_KEY,
   };
-
-  const [firstPipeline] = pipelines;
 
   const createComponent = ({ props = {}, provide = {}, stubs = {}, slots = {} } = {}) => {
     wrapper = mountExtended(PipelinesTable, {
@@ -129,7 +153,7 @@ describe('Pipelines Table', () => {
       });
 
       it('should display the pipeline id', () => {
-        expect(findPipelineInfo().text()).toContain(`#${firstPipeline.id}`);
+        expect(findPipelineInfo().text()).toContain('#972');
       });
     });
 
@@ -139,12 +163,12 @@ describe('Pipelines Table', () => {
       });
 
       it('should render the right number of stages', () => {
-        const stagesLength = firstPipeline.details.stages.length;
+        const stagesLength = firstPipeline.stages.nodes.length;
         expect(findPipelineMiniGraph().props('pipelineStages')).toHaveLength(stagesLength);
       });
 
       it('should render the latest downstream pipelines only', () => {
-        expect(firstPipeline.triggered).toHaveLength(2);
+        expect(firstPipeline.downstream.nodes).toHaveLength(2);
         expect(findPipelineMiniGraph().props('downstreamPipelines')).toHaveLength(1);
       });
 
@@ -155,10 +179,7 @@ describe('Pipelines Table', () => {
               pipelines: [
                 {
                   ...firstPipeline,
-                  details: {
-                    ...firstPipeline.details,
-                    stages: [],
-                  },
+                  stages: { nodes: [] },
                 },
               ],
             },
@@ -208,7 +229,7 @@ describe('Pipelines Table', () => {
         });
 
         it('adds extra rows if pipelines have failed jobs', () => {
-          const pipelinesWithFailedJobs = pipelines.filter((p) => p.failed_builds_count > 0).length;
+          const pipelinesWithFailedJobs = pipelines.filter((p) => p.failedJobsCount > 0).length;
 
           expect(findPipelineFailureWidget().exists()).toBe(true);
           // We add a row to each pipeline with failed jobs
@@ -219,8 +240,7 @@ describe('Pipelines Table', () => {
           expect(findPipelineFailureWidget().props()).toStrictEqual({
             pipelineIid: firstPipeline.iid.toString(),
             pipelinePath: firstPipeline.path,
-            // Make sure the forward slash was removed
-            projectPath: 'frontend-fixtures/pipelines-project',
+            projectPath: 'root/ci-project',
           });
         });
 
@@ -234,11 +254,15 @@ describe('Pipelines Table', () => {
           });
         });
 
-        it('forwards "job-action-executed" with the row item when the widget emits "retried"', () => {
-          findPipelineFailureWidget().vm.$emit('retried');
+        describe('when the widget emits "retried"', () => {
+          beforeEach(() => {
+            findPipelineFailureWidget().vm.$emit('retried');
+          });
 
-          expect(wrapper.emitted('job-action-executed')).toHaveLength(1);
-          expect(wrapper.emitted('job-action-executed')[0][0].iid).toBe(firstPipeline.iid);
+          it('forwards "job-action-executed" with the row item', () => {
+            expect(wrapper.emitted('job-action-executed')).toHaveLength(1);
+            expect(wrapper.emitted('job-action-executed')[0][0].iid).toBe(firstPipeline.iid);
+          });
         });
       });
 
@@ -247,7 +271,7 @@ describe('Pipelines Table', () => {
           createComponent();
         });
 
-        it('does not render', () => {
+        it('does not render the failure widget', () => {
           expect(findTableRows()).toHaveLength(pipelines.length);
           expect(findPipelineFailureWidget().exists()).toBe(false);
         });
@@ -359,18 +383,26 @@ describe('Pipelines Table', () => {
   });
 
   describe('actions header', () => {
-    it('renders the table-header-actions slot content when provided', () => {
-      createComponent({
-        slots: { 'table-header-actions': '<button data-testid="slotted-action">Run</button>' },
+    describe('when the table-header-actions slot is provided', () => {
+      beforeEach(() => {
+        createComponent({
+          slots: { 'table-header-actions': '<button data-testid="slotted-action">Run</button>' },
+        });
       });
 
-      expect(findActionsTh().find('[data-testid="slotted-action"]').exists()).toBe(true);
+      it('renders the slot content', () => {
+        expect(findActionsTh().find('[data-testid="slotted-action"]').exists()).toBe(true);
+      });
     });
 
-    it('shows the default actions label when no slot is provided', () => {
-      createComponent();
+    describe('when no slot is provided', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findActionsTh().text()).toBe('Actions');
+      it('shows the default actions label', () => {
+        expect(findActionsTh().text()).toBe('Actions');
+      });
     });
   });
 });

@@ -63,6 +63,12 @@
       "$ref": "#/definitions/imageDefinition"
     },
     "inputs": true,
+    "inputs_order": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "instance": true,
     "job_timeout": true,
     "manual_confirmation": true,

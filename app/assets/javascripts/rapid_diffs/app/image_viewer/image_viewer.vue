@@ -27,7 +27,7 @@ export default {
     :encode-path="false"
   >
     <template v-if="glSlots()['image-overlay']" #image-overlay="scope">
-      <slot name="image-overlay" v-bind="scope"></slot>
+      <slot name="image-overlay" v-bind="scope" />
     </template>
   </image-diff-viewer>
 </template>

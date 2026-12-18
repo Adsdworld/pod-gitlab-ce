@@ -174,9 +174,9 @@ type DuoWorkflow struct {
 	McpServers                map[string]McpServerConfig
 	LockConcurrentFlow        bool
 	// ServerCapabilities is a list of capability strings provided by Rails.
-	ServerCapabilities  []string
-	TimeoutHTTPRequests bool
-	TimeoutMcpSetup     bool
+	ServerCapabilities       []string
+	TimeoutHTTPRequests      bool
+	SkipInternalMcpHandshake bool
 	// MaxConcurrentActions is how many of the actions workhorse executes
 	// itself (HTTP requests, MCP tool calls, self-hosted tracking) may run at
 	// the same time in one workflow. 0 or 1 runs them one at a time.
@@ -194,6 +194,10 @@ type DuoWorkflow struct {
 	// GitLab API on the agent's behalf. Workhorse doesn't forward it to Duo
 	// Workflow Service.
 	GitlabToken string
+	// ClientIP is the IP of the user a server-side execution runs for, as
+	// recorded by Rails. When set, the requests workhorse makes on the user's
+	// behalf send it as X-Forwarded-For instead of the incoming chain.
+	ClientIP string
 }
 
 // Response represents a structure containing various GitLab-related environment variables.
@@ -208,6 +212,10 @@ type Response struct {
 	// GL_REPOSITORY is an environment variable used by gitlab-shell hooks during
 	// 'git push' and 'git pull'
 	GL_REPOSITORY string // nolint:revive // used as env variable
+
+	// RootNamespace is the X-Gitlab-Namespace header of the authorization
+	// response, for handlers that write the client response themselves
+	RootNamespace string `json:"-"`
 
 	// ID of the scoped user for composite identity
 	GlScopedUserID string
@@ -486,6 +494,7 @@ func (api *API) PreAuthorize(suffix string, r *http.Request) (_ *http.Response, 
 	if err := json.NewDecoder(httpResponse.Body).Decode(authResponse); err != nil {
 		return nil, nil, fmt.Errorf("preAuthorizeHandler: decode authorization response: %v", err)
 	}
+	authResponse.RootNamespace = httpResponse.Header.Get(headers.GitlabNamespaceHeader)
 
 	return httpResponse, authResponse, nil
 }
@@ -591,7 +600,8 @@ var sensitiveHeaders = map[string]bool{
 
 func passResponseBack(httpResponse *http.Response, w http.ResponseWriter, r *http.Request) {
 	// NGINX response buffering is disabled on this path (with
-	// X-Accel-Buffering: no) but we still want to free up the Puma thread
+	// X-Accel-Buffering: no, when nginx_response_buffering_control is on)
+	// but we still want to free up the Puma thread
 	// that generated httpResponse as fast as possible. To do this we buffer
 	// the entire response body in memory before sending it on.
 	responseBody, err := bufferResponse(httpResponse.Body)

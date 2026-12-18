@@ -1,6 +1,5 @@
 <script>
 import { GlButton, GlFormGroup, GlFormInput } from '@gitlab/ui';
-import { s__ } from '~/locale';
 
 export default {
   name: 'LinksToSpamInput',
@@ -8,11 +7,6 @@ export default {
     GlButton,
     GlFormGroup,
     GlFormInput,
-  },
-  i18n: {
-    label: s__('ReportAbuse|Link to spam'),
-    addAnotherText: s__('ReportAbuse|Add another link'),
-    removeLinkText: s__('ReportAbuse|Remove link'),
   },
   props: {
     previousLinks: {
@@ -41,7 +35,7 @@ export default {
     <template v-for="(link, index) in links">
       <div :key="index" class="row">
         <div class="gl-col-lg-8">
-          <gl-form-group :label="$options.i18n.label" :label-for="`spam-link-${index}`">
+          <gl-form-group :label="s__('ReportAbuse|Link to spam')" :label-for="`spam-link-${index}`">
             <div class="gl-flex gl-items-start gl-gap-3">
               <gl-form-input
                 :id="`spam-link-${index}`"
@@ -54,7 +48,7 @@ export default {
               <gl-button
                 v-if="index > 0"
                 icon="remove"
-                :aria-label="$options.i18n.removeLinkText"
+                :aria-label="s__('ReportAbuse|Remove link')"
                 @click="removeInput(index)"
               />
             </div>
@@ -65,7 +59,7 @@ export default {
     <div class="row">
       <div class="gl-col-lg-8">
         <gl-button variant="link" icon="plus" class="gl-float-right" @click="addAnotherInput">
-          {{ $options.i18n.addAnotherText }}
+          {{ s__('ReportAbuse|Add another link') }}
         </gl-button>
       </div>
     </div>

@@ -419,7 +419,7 @@ RSpec.describe Gitlab::Database::MigrationHelpers::AutomaticLockWritesOnTables,
     migration_class = Class.new(schema_class) do
       class << self; attr_accessor :table_name; end
       def change
-        drop_table(self.class.table_name) {}
+        drop_table(self.class.table_name) { nil }
       end
     end
     migration_class.tap { |klass| klass.table_name = table_name }

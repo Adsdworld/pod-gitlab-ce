@@ -29,6 +29,7 @@ module Issues
       # We should not initialize the callback classes during the build service execution because these will be
       # initialized when we call #create below
       @issue = @build_service.execute(initialize_callbacks: false)
+      validate_ticket_creation(@issue)
 
       return error(@issue.errors.full_messages, 422, pass_back: { issue: @issue }) if @issue.errors.any?
 
@@ -134,6 +135,18 @@ module Issues
 
     def authorization_action
       :create_issue
+    end
+
+    # Tickets are only created from Service Desk emails, which run as the Support Bot.
+    def ticket_creation_allowed?
+      current_user.support_bot?
+    end
+
+    def validate_ticket_creation(issue)
+      return unless issue.work_item_type.ticket?
+      return if ticket_creation_allowed?
+
+      issue.errors.add(:work_item_type, s_('WorkItem|ticket can only be created by Service Desk.'))
     end
 
     def skip_cloud_event_publish?(issue)

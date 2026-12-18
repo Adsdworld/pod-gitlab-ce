@@ -156,17 +156,19 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ov
         wrapper = createWrapper();
       });
 
-      it('sets cluster `clusterHealthStatus` status when receives cluster state update event from tabs', async () => {
-        findKubernetesTabs().vm.$emit('update-cluster-state', '');
-        await nextTick();
+      describe.each(['', 'success'])(
+        'when receives cluster state update event "%s" from tabs',
+        (clusterState) => {
+          beforeEach(async () => {
+            findKubernetesTabs().vm.$emit('update-cluster-state', clusterState);
+            await nextTick();
+          });
 
-        expect(findKubernetesStatusBar().props('clusterHealthStatus')).toBe('');
-
-        findKubernetesTabs().vm.$emit('update-cluster-state', 'success');
-        await nextTick();
-
-        expect(findKubernetesStatusBar().props('clusterHealthStatus')).toBe('success');
-      });
+          it('sets cluster `clusterHealthStatus` status', () => {
+            expect(findKubernetesStatusBar().props('clusterHealthStatus')).toBe(clusterState);
+          });
+        },
+      );
     });
 
     describe('Flux resource', () => {
@@ -292,10 +294,14 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ov
         expect(findWorkloadDetailsDrawer().props('configuration')).toEqual(configuration);
       });
 
-      it('toggles the details drawer when receives select-item event from the tabs', () => {
-        findKubernetesTabs().vm.$emit('select-item', mockPodsTableItems[0]);
+      describe('when receives select-item event from the tabs', () => {
+        beforeEach(() => {
+          findKubernetesTabs().vm.$emit('select-item', mockPodsTableItems[0]);
+        });
 
-        expect(toggleDetailsDrawerSpy).toHaveBeenCalledWith(mockPodsTableItems[0], undefined);
+        it('toggles the details drawer', () => {
+          expect(toggleDetailsDrawerSpy).toHaveBeenCalledWith(mockPodsTableItems[0], undefined);
+        });
       });
 
       describe('when receives show-flux-resource-details event from the status bar', () => {
@@ -413,7 +419,7 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ov
             expect(trackEventSpy).toHaveBeenCalledWith(event, {}, undefined);
           });
 
-          it(`calls the mutation when receives '${action}' event`, () => {
+          it('calls the mutation', () => {
             const body = JSON.stringify([
               {
                 op: 'replace',
@@ -433,10 +439,18 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ov
             );
           });
 
-          it('closes the details drawer when mutation is successful', async () => {
+          it('does not close the details drawer before the mutation resolves', () => {
             expect(closeDetailsDrawerSpy).not.toHaveBeenCalled();
-            await waitForPromises();
-            expect(closeDetailsDrawerSpy).toHaveBeenCalledTimes(1);
+          });
+
+          describe('when the mutation has resolved', () => {
+            beforeEach(async () => {
+              await waitForPromises();
+            });
+
+            it('closes the details drawer', () => {
+              expect(closeDetailsDrawerSpy).toHaveBeenCalledTimes(1);
+            });
           });
         });
 
@@ -474,47 +488,51 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ov
         });
       });
 
-      it.each`
-        condition                                             | annotations                       | updateData
-        ${'annotations if they are not present'}              | ${{}}                             | ${fluxReconcileUpdateData}
-        ${'requestedAt field if the annotations are present'} | ${{ 'some-annotation': 'value' }} | ${{ path: '/metadata/annotations/reconcile.fluxcd.io~1requestedAt', value: new Date() }}
+      describe.each`
+        state               | annotations                       | updateData                                                                               | updated
+        ${'no annotations'} | ${{}}                             | ${fluxReconcileUpdateData}                                                               | ${'the annotations'}
+        ${'annotations'}    | ${{ 'some-annotation': 'value' }} | ${{ path: '/metadata/annotations/reconcile.fluxcd.io~1requestedAt', value: new Date() }} | ${'the requestedAt field'}
       `(
-        'updates $condition when receives flux-reconcile event',
-        async ({ annotations, updateData }) => {
-          const kustomization = {
-            ...fluxKustomization,
-            metadata: { ...fluxKustomization.metadata, annotations },
-          };
-          fluxKustomizationQuery = jest.fn().mockReturnValue(kustomization);
+        'when it receives flux-reconcile event and the resource has $state',
+        ({ annotations, updateData, updated }) => {
+          beforeEach(async () => {
+            const kustomization = {
+              ...fluxKustomization,
+              metadata: { ...fluxKustomization.metadata, annotations },
+            };
+            fluxKustomizationQuery = jest.fn().mockReturnValue(kustomization);
 
-          wrapper = createWrapper({
-            apolloProvider: createApolloProvider(),
-            fluxResourcePath: kustomizationResourcePath,
-          });
-          await waitForPromises();
-
-          findKubernetesStatusBar().vm.$emit('show-flux-resource-details', fluxKustomization);
-          await nextTick();
-          findWorkloadDetailsDrawer().vm.$emit('flux-reconcile', fluxKustomization);
-          await waitForPromises();
-
-          const body = JSON.stringify([
-            {
-              op: 'replace',
-              ...updateData,
-            },
-          ]);
-
-          expect(updateFluxResourceMutationMock).toHaveBeenCalledWith(
-            {},
-            {
-              configuration,
+            wrapper = createWrapper({
+              apolloProvider: createApolloProvider(),
               fluxResourcePath: kustomizationResourcePath,
-              data: body,
-            },
-            expect.anything(),
-            expect.anything(),
-          );
+            });
+            await waitForPromises();
+
+            findKubernetesStatusBar().vm.$emit('show-flux-resource-details', fluxKustomization);
+            await nextTick();
+            findWorkloadDetailsDrawer().vm.$emit('flux-reconcile', fluxKustomization);
+            await waitForPromises();
+          });
+
+          it(`updates ${updated}`, () => {
+            const body = JSON.stringify([
+              {
+                op: 'replace',
+                ...updateData,
+              },
+            ]);
+
+            expect(updateFluxResourceMutationMock).toHaveBeenCalledWith(
+              {},
+              {
+                configuration,
+                fluxResourcePath: kustomizationResourcePath,
+                data: body,
+              },
+              expect.anything(),
+              expect.anything(),
+            );
+          });
         },
       );
     });
@@ -534,31 +552,47 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_ov
         });
       });
 
-      it('provides correct pod when emitted from the tabs', async () => {
+      describe('when emitted from the tabs', () => {
         const podToDelete = mockPodsTableItems[0];
-        findKubernetesTabs().vm.$emit('delete-pod', podToDelete);
-        await nextTick();
 
-        expect(findDeletePodModal().props('pod')).toEqual(podToDelete);
+        beforeEach(async () => {
+          findKubernetesTabs().vm.$emit('delete-pod', podToDelete);
+          await nextTick();
+        });
+
+        it('provides correct pod', () => {
+          expect(findDeletePodModal().props('pod')).toEqual(podToDelete);
+        });
       });
 
-      it('provides correct pod when emitted from the details drawer', async () => {
+      describe('when emitted from the details drawer', () => {
         const podToDelete = mockPodsTableItems[1];
-        findKubernetesTabs().vm.$emit('show-resource-details', mockPodsTableItems[1]);
-        await nextTick();
-        findWorkloadDetailsDrawer().vm.$emit('delete-pod', podToDelete);
-        await nextTick();
 
-        expect(findDeletePodModal().props('pod')).toEqual(podToDelete);
+        beforeEach(async () => {
+          findKubernetesTabs().vm.$emit('show-resource-details', mockPodsTableItems[1]);
+          await nextTick();
+          findWorkloadDetailsDrawer().vm.$emit('delete-pod', podToDelete);
+          await nextTick();
+        });
+
+        it('provides correct pod', () => {
+          expect(findDeletePodModal().props('pod')).toEqual(podToDelete);
+        });
       });
 
-      it('closes the details drawer when pod is deleted', async () => {
+      it('does not close the details drawer before a pod is deleted', () => {
         expect(closeDetailsDrawerSpy).not.toHaveBeenCalled();
+      });
 
-        findDeletePodModal().vm.$emit('pod-deleted');
-        await nextTick();
+      describe('when pod is deleted', () => {
+        beforeEach(async () => {
+          findDeletePodModal().vm.$emit('pod-deleted');
+          await nextTick();
+        });
 
-        expect(closeDetailsDrawerSpy).toHaveBeenCalledTimes(1);
+        it('closes the details drawer', () => {
+          expect(closeDetailsDrawerSpy).toHaveBeenCalledTimes(1);
+        });
       });
     });
 

@@ -94,6 +94,25 @@ RSpec.describe SearchService, :with_current_organization, feature_category: :glo
     it { is_expected.to eq('basic') }
   end
 
+  describe '#page' do
+    using RSpec::Parameterized::TableSyntax
+
+    subject { described_class.new(user, search: valid_search, page: page).page }
+
+    where(:page, :expected) do
+      nil   | 1
+      '3'   | 3
+      3     | 3
+      '0'   | 1
+      '-2'  | 1
+      'abc' | 1
+    end
+
+    with_them do
+      it { is_expected.to eq(expected) }
+    end
+  end
+
   describe '#user_requested_scope' do
     it 'returns the scope param as provided by the user' do
       service = described_class.new(user, scope: 'blobs', search: valid_search)
@@ -563,6 +582,28 @@ RSpec.describe SearchService, :with_current_organization, feature_category: :glo
           search: public_project.name).search_objects
 
         expect(search_objects.first).to eq public_project
+      end
+    end
+
+    context 'for the projects scope' do
+      let_it_be(:searchable_group) { create(:group, :private, maintainers: user) }
+      let_it_be(:searchable_projects) do
+        Array.new(5) { |i| create(:project, :private, group: searchable_group, name: "searchable #{i}") }
+      end
+
+      def access_level_queries_for(per_page)
+        Gitlab::SafeRequestStore.clear!
+
+        recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+          described_class.new(user, search: 'searchable', scope: 'projects', per_page: per_page)
+            .search_objects.to_a
+        end
+
+        recorder.log.grep(/FROM "members"/).size
+      end
+
+      it 'resolves the access levels of the page without a query per project', :request_store do
+        expect(access_level_queries_for(5)).to eq(access_level_queries_for(1))
       end
     end
 

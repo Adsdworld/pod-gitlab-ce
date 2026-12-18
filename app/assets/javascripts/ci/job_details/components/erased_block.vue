@@ -35,7 +35,7 @@ export default {
       <template v-if="isErasedByUser">
         <gl-sprintf :message="s__('Job|Job has been erased by %{userLink}')">
           <template #userLink>
-            <gl-link :href="user.web_url" target="_blank">{{ user.username }}</gl-link>
+            <gl-link :href="user.path" target="_blank">{{ user.username }}</gl-link>
           </template>
         </gl-sprintf>
       </template>

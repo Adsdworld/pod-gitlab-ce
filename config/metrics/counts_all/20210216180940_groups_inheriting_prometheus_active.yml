@@ -4,7 +4,7 @@ key_path: counts.groups_inheriting_prometheus_active
 description: Count of active groups inheriting integrations for Prometheus
 product_group: platform_insights
 product_categories:
-- observability
+- incident_management
 value_type: number
 status: removed
 time_frame: all

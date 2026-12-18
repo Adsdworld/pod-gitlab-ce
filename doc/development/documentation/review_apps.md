@@ -11,19 +11,28 @@ changes. The review app lets you preview how your changes appear on the [GitLab 
 
 Review app deployments are available for these projects:
 
-| Project                                                                       | Configuration file |
-| ----------------------------------------------------------------------------- | ------------------ |
-| [GitLab](https://gitlab.com/gitlab-org/gitlab)                                | [`.gitlab/ci/docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/066d02834ef51ff7647672d1d9cc323256177580/.gitlab/ci/docs.gitlab-ci.yml#L1-34) |
-| [Omnibus GitLab](https://gitlab.com/gitlab-org/omnibus-gitlab)                | [`gitlab-ci-config/gitlab-com.yml`](https://gitlab.com/gitlab-org/omnibus-gitlab/-/blob/49ab057ecf75396a453e1e2981e0889a3818842b/gitlab-ci-config/gitlab-com.yml#L328-347) |
-| [GitLab Runner](https://gitlab.com/gitlab-org/gitlab-runner)                  | [`.gitlab/ci/docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab-runner/-/blob/8e2e3b7ace350a8889ff0143a9a0ad3c46322786/.gitlab/ci/docs.gitlab-ci.yml) |
-| [GitLab Charts](https://gitlab.com/gitlab-org/charts/gitlab)                  | [`.gitlab/ci/review-docs.yml`](https://gitlab.com/gitlab-org/charts/gitlab/-/blob/6e8270d0e7c51bdc3de8f8f1429ad68625621eb1/.gitlab/ci/review-docs.yml) |
-| [GitLab Operator](https://gitlab.com/gitlab-org/cloud-native/gitlab-operator) | [`.gitlab-ci.yml`](https://gitlab.com/gitlab-org/cloud-native/gitlab-operator/-/blob/bbf52c863ce4b712369214474e47b3f989e52d48/.gitlab-ci.yml#L234-281) |
+| Project                                                                          | Configuration file |
+|:---------------------------------------------------------------------------------|:-------------------|
+| [GitLab](https://gitlab.com/gitlab-org/gitlab)                                   | [`.gitlab/ci/includes/review-docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/includes/review-docs.gitlab-ci.yml) |
+| [Omnibus GitLab](https://gitlab.com/gitlab-org/omnibus-gitlab)                   | [`gitlab-ci-config/review-docs.yml`](https://gitlab.com/gitlab-org/omnibus-gitlab/-/blob/master/gitlab-ci-config/review-docs.yml) |
+| [GitLab Runner](https://gitlab.com/gitlab-org/gitlab-runner)                     | [`.gitlab/ci/docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab-runner/-/blob/main/.gitlab/ci/docs.gitlab-ci.yml) |
+| [GitLab Charts](https://gitlab.com/gitlab-org/charts/gitlab)                     | [`.gitlab/ci/review-docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/charts/gitlab/-/blob/master/.gitlab/ci/review-docs.gitlab-ci.yml) |
+| [GitLab Operator](https://gitlab.com/gitlab-org/cloud-native/gitlab-operator)    | [`.gitlab/ci/includes/review-docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/cloud-native/gitlab-operator/-/blob/master/.gitlab/ci/includes/review-docs.gitlab-ci.yml) |
+| [GitLab CLI (glab)](https://gitlab.com/gitlab-org/cli)                           | [`.gitlab/ci/review-docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/cli/-/blob/main/.gitlab/ci/review-docs.gitlab-ci.yml) |
+| [Artifact Registry](https://gitlab.com/gitlab-org/ops/artifact-registry)         | [`.gitlab/ci/review-docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/ops/artifact-registry/-/blob/main/.gitlab/ci/review-docs.gitlab-ci.yml) |
+| [Orbit](https://gitlab.com/gitlab-org/orbit/knowledge-graph)                     | [`.gitlab/ci/review-docs.yml`](https://gitlab.com/gitlab-org/orbit/knowledge-graph/-/blob/main/.gitlab/ci/review-docs.yml) |
+| [Patch release notes](https://gitlab.com/gitlab-org/release/patch-release-blogs) | [`.gitlab/ci/review-docs.gitlab-ci.yml`](https://gitlab.com/gitlab-org/release/patch-release-blogs/-/blob/main/.gitlab/ci/review-docs.gitlab-ci.yml) |
 
 ## Deploy a review app
 
-You can deploy a review app by manually triggering the `review-docs-deploy` job in your merge request.
+You can deploy a review app by manually triggering the deploy job in your merge request.
+The deploy and cleanup job names depend on the project:
 
-This job creates a preview of your documentation changes using the Hugo static site generation from
+- Artifact Registry: `docs:review-deploy` and `docs:review-cleanup`
+- Patch release notes: `docs:review:deploy` and `docs:review:cleanup`
+- All other projects: `review-docs-deploy` and `review-docs-cleanup`
+
+The deploy job creates a preview of your documentation changes using the Hugo static site generation from
 the [`docs-gitlab-com`](https://gitlab.com/gitlab-org/technical-writing/docs-gitlab-com) project.
 
 Prerequisites:
@@ -35,19 +44,19 @@ ask a GitLab team member to run it for you.
 
 To deploy a review app:
 
-1. From your merge request, [manually run](../../ci/jobs/job_control.md#run-a-manual-job) the `review-docs-deploy` job.
+1. From your merge request, [manually run](../../ci/jobs/job_control.md#run-a-manual-job) the deploy job.
    This job triggers a [multi-project pipeline](../../ci/pipelines/downstream_pipelines.md#multi-project-pipelines)
    that builds and deploys the documentation site with your changes.
 1. When the pipeline finishes, select **View app** to open the review app in your browser.
 
-The `review-docs-cleanup` job is triggered automatically on merge. This job deletes
+The cleanup job is triggered automatically on merge. This job deletes
 the review app.
 
 ## How documentation review apps work
 
 Documentation review apps follow this process:
 
-1. You manually run the `review-docs-deploy` job in a merge request.
+1. You manually run the deploy job in a merge request.
 1. The job downloads (if outside of `gitlab` project) and runs the
    [`scripts/trigger-build.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/scripts/trigger-build.rb) script with
    the `docs deploy` flag, which triggers a pipeline in the `gitlab-org/technical-writing/docs-gitlab-com`

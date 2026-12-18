@@ -2,8 +2,6 @@
 
 module Submodules
   class UpdateService < Commits::CreateService
-    include Gitlab::Utils::StrongMemoize
-
     def initialize(*args)
       super
 

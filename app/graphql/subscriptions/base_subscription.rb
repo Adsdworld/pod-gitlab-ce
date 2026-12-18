@@ -8,8 +8,10 @@ module Subscriptions
     field_class Types::BaseField
 
     UNAUTHORIZED_ERROR_MESSAGE = 'Unauthorized subscription'
+    CAP_ERROR_MESSAGE = 'Too many subscriptions'
 
-    class_attribute :rate_limit_policy, :coalesce_policy, instance_accessor: false, instance_predicate: false
+    class_attribute :rate_limit_policy, :coalesce_policy, :cap_policy, instance_accessor: false,
+      instance_predicate: false
 
     # Gitlab::Graphql::Subscriptions::ActionCableWithLoadBalancing#trigger enforces it.
     def self.rate_limit(key, scope:)
@@ -21,6 +23,10 @@ module Subscriptions
     # Gitlab::Graphql::Subscriptions::Coalescer.
     def self.coalesce(window: 0.5.seconds)
       self.coalesce_policy = Gitlab::Graphql::Subscriptions::CoalescePolicy.new(window)
+    end
+
+    def self.cap(per_scope:, per_user:)
+      self.cap_policy = Gitlab::Graphql::Subscriptions::CapPolicy.new(per_scope: per_scope, per_user: per_user)
     end
 
     def initialize(object:, context:, field:)
@@ -39,7 +45,7 @@ module Subscriptions
     end
 
     def authorized?(*)
-      raise NotImplementedError
+      raise Gitlab::AbstractMethodError
     end
 
     private
@@ -52,6 +58,28 @@ module Subscriptions
       unauthorized! unless Ability.allowed?(current_user, ability_name, auth_object)
 
       true
+    end
+
+    def enforce_cap!(scope_id)
+      policy = self.class.cap_policy
+      claims = context[:cap_claims]
+      return unless policy && claims && current_user
+
+      name = self.class.graphql_name.camelize(:lower)
+      claim = Gitlab::Graphql::Subscriptions::CapStore.claim(
+        subscription: name, user_id: current_user.id, scope_id: scope_id,
+        per_scope: policy.per_scope, per_user: policy.per_user)
+
+      if claim.granted?
+        claims.push(claim)
+        return
+      end
+
+      Gitlab::Graphql::Subscriptions::RejectedSubscriptions.count(name, claim.reason)
+      Gitlab::AppLogger.info(message: 'GraphQL subscription cap exceeded', subscription: name,
+        cap_reason: claim.reason, Labkit::Fields::GL_USER_ID => current_user.id, scope_id: scope_id)
+
+      raise GraphQL::ExecutionError, CAP_ERROR_MESSAGE
     end
 
     def unauthorized!

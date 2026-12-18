@@ -7,6 +7,7 @@ module Types
       description 'An object containing a collection of Sentry errors, and a detailed error'
 
       authorize :read_sentry_issue
+      authorize_granular_token permissions: :read_sentry_issue, boundary: :project, boundary_type: :project
 
       field :detailed_error,
         description: "Detailed version of a Sentry error on the project. #{SentryFieldCallLimit.description(1)}",

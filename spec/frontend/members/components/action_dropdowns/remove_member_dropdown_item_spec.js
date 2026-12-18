@@ -63,12 +63,16 @@ describe('RemoveMemberDropdownItem', () => {
     expect(findDropdownItem().props('variant')).toEqual('danger');
   });
 
-  it('calls Vuex action to show `remove member` modal when clicked', () => {
-    findDropdownItem().vm.$emit('action');
+  describe('when clicked', () => {
+    beforeEach(() => {
+      findDropdownItem().vm.$emit('action');
+    });
 
-    expect(actions.showRemoveMemberModal).toHaveBeenCalledWith(expect.any(Object), {
-      ...modalData,
-      preventRemoval: false,
+    it('calls Vuex action to show `remove member` modal', () => {
+      expect(actions.showRemoveMemberModal).toHaveBeenCalledWith(expect.any(Object), {
+        ...modalData,
+        preventRemoval: false,
+      });
     });
   });
 });

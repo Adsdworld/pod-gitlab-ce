@@ -133,15 +133,21 @@ RSpec.describe 'Creating a pipeline that includes bundled CI components', featur
           ))
       end
 
+      def without_bundles
+        allow_next_instance_of(::Gitlab::Ci::Components::InstancePath) do |instance_path|
+          allow(instance_path).to receive(:find_bundle).and_return(nil)
+        end
+
+        yield
+      end
+
       def pipeline_shape(pipeline)
         pipeline.builds.sort_by(&:name).map { |build| [build.name, build.options, build.yaml_variables] }
       end
 
       it 'creates the same pipeline as the source path without resolving the source sha' do
-        stub_feature_flags(ci_resolve_components_from_bundle: false)
-        source_pipeline = service.execute(:push, content: project_ci_yaml).payload
+        source_pipeline = without_bundles { service.execute(:push, content: project_ci_yaml).payload }
 
-        stub_feature_flags(ci_resolve_components_from_bundle: true)
         expect_next_instance_of(::Gitlab::Ci::Components::InstancePath) do |instance_path|
           expect(instance_path).not_to receive(:sha)
         end
@@ -154,12 +160,11 @@ RSpec.describe 'Creating a pipeline that includes bundled CI components', featur
         expect(pipeline_shape(bundle_pipeline)).to eq(pipeline_shape(source_pipeline))
       end
 
-      it 'resolves through the bundle when the flag is enabled only for the pipeline project' do
-        stub_feature_flags(ci_resolve_components_from_bundle: project)
-
-        expect_next_instance_of(::Gitlab::Ci::Components::InstancePath) do |instance_path|
-          expect(instance_path).not_to receive(:sha)
-        end
+      it 'tracks component usage by the source project full path' do
+        expect(::Ci::Catalog::Resources::TrackComponentUsageWorker).to receive(:perform_async).with(
+          project.id, user.id,
+          [{ 'full_path' => components_project.full_path, 'sha' => component_sha, 'name' => component_name }]
+        )
 
         expect(pipeline).to be_created_successfully
       end
@@ -199,7 +204,8 @@ RSpec.describe 'Creating a pipeline that includes bundled CI components', featur
           allow(fetch_service).to receive(:execute).and_wrap_original do |original|
             result = original.call
 
-            ServiceResponse.success(payload: result.payload.except(:project, :sha).merge(bundle: bundle))
+            ServiceResponse.success(payload: result.payload.except(:project, :sha)
+              .merge(bundle: bundle, full_path: components_project.full_path))
           end
         end
       end

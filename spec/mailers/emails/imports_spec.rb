@@ -473,6 +473,10 @@ RSpec.describe Emails::Imports, feature_category: :importers do
       )
     end
 
+    let(:destination_sentence) do
+      "reassigned contributions and memberships in #{group.name} (/#{group.full_path}) on #{Gitlab.config.gitlab.url}."
+    end
+
     subject(:email) { Notify.import_source_user_complete('user_id') }
 
     before do
@@ -481,6 +485,8 @@ RSpec.describe Emails::Imports, feature_category: :importers do
 
     it 'sends reassignment complete email with reference to group owners for help' do
       is_expected.to have_subject("Reassignments in #{group.full_path} completed")
+      expect(email.html_part.decoded).to include(destination_sentence)
+      expect(email.text_part.decoded).to include(destination_sentence)
       is_expected.to have_content("Imported from: #{source_user.source_hostname}")
       is_expected.to have_content("Imported to: #{group.name}")
       is_expected.to have_content("Reassigned from: #{source_user.source_name} (@#{source_user.source_username})")

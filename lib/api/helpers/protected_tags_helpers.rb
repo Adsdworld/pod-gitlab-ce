@@ -14,6 +14,7 @@ module API
       end
 
       params :optional_params_ee do
+        # Overridden in EE
       end
 
       params :optional_params do

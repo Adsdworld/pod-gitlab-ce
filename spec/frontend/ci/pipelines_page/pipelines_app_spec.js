@@ -1,4 +1,5 @@
 import { GlCollapsibleListbox, GlLoadingIcon, GlKeysetPagination } from '@gitlab/ui';
+import { removeArgumentsFromDocument } from '@apollo/client/utilities';
 import { createMockSubscription } from 'mock-apollo-client';
 import { print } from 'graphql';
 import Vue, { nextTick } from 'vue';
@@ -7,7 +8,7 @@ import Visibility from 'visibilityjs';
 import { createAlert } from '~/alert';
 import { TEST_HOST } from 'spec/test_constants';
 import { mockTracking } from 'helpers/tracking_helper';
-import createMockApollo from 'helpers/mock_apollo_helper';
+import createMockApollo, { createControlledMockApollo } from 'helpers/mock_apollo_helper';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import waitForPromises from 'helpers/wait_for_promises';
 import setWindowLocation from 'helpers/set_window_location_helper';
@@ -68,7 +69,6 @@ jest.mock('~/graphql_shared/utils', () => ({
 }));
 jest.mock('~/ci/pipeline_details/utils', () => ({
   ...jest.requireActual('~/ci/pipeline_details/utils'),
-  validateParams: jest.fn((params) => ({ ...params })),
   getInitialFilterParams: jest.fn((params) => ({ ...params })),
 }));
 
@@ -114,16 +114,27 @@ describe('Pipelines App', () => {
       [getPipelinesQuery, successHandler],
       [getAllPipelinesCountQuery, countHandler],
     ],
+    pipelineNameFilter = true,
   ) => {
-    return createMockApollo(requestHandlers);
+    const handlers = requestHandlers.flatMap(([query, handler]) => {
+      if (!pipelineNameFilter) {
+        return [[removeArgumentsFromDocument([{ name: 'name' }], query), handler]];
+      }
+
+      return [[query, handler]];
+    });
+
+    return createMockApollo(handlers);
   };
 
   const defaultProps = {
     params: {},
   };
 
-  const createComponent = ({ props = {}, requestHandlers, provide = {} } = {}) => {
-    apolloProvider = createMockApolloProvider(requestHandlers);
+  const createComponent = ({ props = {}, requestHandlers, provide = {}, apollo } = {}) => {
+    const glFeatures = provide.glFeatures ?? { pipelineNameFilter: true };
+    apolloProvider =
+      apollo ?? createMockApolloProvider(requestHandlers, Boolean(glFeatures.pipelineNameFilter));
 
     subscriptionHandler = jest.fn(() => {
       mockSubscription = createMockSubscription();
@@ -145,6 +156,7 @@ describe('Pipelines App', () => {
         identityVerificationPath: '#',
         usesExternalConfig: false,
         hasGitlabCi: false,
+        glFeatures,
         ...provide,
       },
       stubs: {
@@ -188,9 +200,10 @@ describe('Pipelines App', () => {
     it('initializes filterParams via getInitialFilterParams with props params', async () => {
       createComponent({ props: { params: { status: 'failed' } } });
       await waitForPromises();
-      expect(pipelineDetailsUtils.getInitialFilterParams).toHaveBeenCalledWith({
-        status: 'failed',
-      });
+      expect(pipelineDetailsUtils.getInitialFilterParams).toHaveBeenCalledWith(
+        { status: 'failed' },
+        { pipelineNameFilter: true },
+      );
       expect(successHandler).toHaveBeenCalledWith(expect.objectContaining({ status: 'FAILED' }));
     });
 
@@ -220,77 +233,93 @@ describe('Pipelines App', () => {
   });
 
   describe('empty state', () => {
-    it('shows error empty state when there is an error', async () => {
-      createComponent({
-        requestHandlers: [[getPipelinesQuery, failedHandler]],
+    describe('when there is an error', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [[getPipelinesQuery, failedHandler]],
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findPipelineErrorState().exists()).toBe(true);
+      it('shows error empty state', () => {
+        expect(findPipelineErrorState().exists()).toBe(true);
+      });
     });
 
-    it('shows tab empty state when not on the All tab', async () => {
-      const dynamicHandler = jest.fn().mockImplementation((variables) => {
-        if (variables.scope === 'TAGS' || variables.scope === 'FINISHED') {
-          return Promise.resolve(mockPipelinesDataEmpty);
-        }
-        return Promise.resolve(mockGetPipelinesResponse);
+    describe('when not on the All tab', () => {
+      beforeEach(async () => {
+        const dynamicHandler = jest.fn().mockImplementation((variables) => {
+          if (variables.scope === 'TAGS' || variables.scope === 'FINISHED') {
+            return Promise.resolve(mockPipelinesDataEmpty);
+          }
+          return Promise.resolve(mockGetPipelinesResponse);
+        });
+
+        createComponent({
+          requestHandlers: [[getPipelinesQuery, dynamicHandler]],
+        });
+
+        await waitForPromises();
       });
 
-      createComponent({
-        requestHandlers: [[getPipelinesQuery, dynamicHandler]],
+      it('shows tab empty state', async () => {
+        findTabs().vm.$emit('on-change-tab', 'tags');
+
+        await waitForPromises();
+
+        expect(findPipelinesEmptyState().exists()).toBe(true);
+        expect(findPipelinesEmptyState().props('title')).toBe('There are currently no pipelines.');
+
+        findTabs().vm.$emit('on-change-tab', 'finished');
+
+        await waitForPromises();
+
+        expect(findPipelinesEmptyState().exists()).toBe(true);
+        expect(findPipelinesEmptyState().props('title')).toBe(
+          'There are currently no finished pipelines.',
+        );
       });
-
-      await waitForPromises();
-
-      findTabs().vm.$emit('on-change-tab', 'tags');
-
-      await waitForPromises();
-
-      expect(findPipelinesEmptyState().exists()).toBe(true);
-      expect(findPipelinesEmptyState().props('title')).toBe('There are currently no pipelines.');
-
-      findTabs().vm.$emit('on-change-tab', 'finished');
-
-      await waitForPromises();
-
-      expect(findPipelinesEmptyState().exists()).toBe(true);
-      expect(findPipelinesEmptyState().props('title')).toBe(
-        'There are currently no finished pipelines.',
-      );
     });
 
-    it('shows no ci empty state when there are no pipelines and hasGitlabCi is false', async () => {
-      createComponent({
-        requestHandlers: [[getPipelinesQuery, emptyHandler]],
+    describe('when there are no pipelines and hasGitlabCi is false', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [[getPipelinesQuery, emptyHandler]],
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findNoCiEmptyState().exists()).toBe(true);
-      expect(findTable().exists()).toBe(false);
-      expect(findFilteredSearch().exists()).toBe(false);
-      expect(findTabs().exists()).toBe(false);
-      expect(findNavControls().exists()).toBe(false);
+      it('shows no ci empty state', () => {
+        expect(findNoCiEmptyState().exists()).toBe(true);
+        expect(findTable().exists()).toBe(false);
+        expect(findFilteredSearch().exists()).toBe(false);
+        expect(findTabs().exists()).toBe(false);
+        expect(findNavControls().exists()).toBe(false);
+      });
     });
 
-    it('shows tab empty state when there are no pipelines and hasGitlabCi is true', async () => {
-      createComponent({
-        requestHandlers: [[getPipelinesQuery, emptyHandler]],
-        provide: {
-          hasGitlabCi: true,
-        },
+    describe('when there are no pipelines and hasGitlabCi is true', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [[getPipelinesQuery, emptyHandler]],
+          provide: {
+            hasGitlabCi: true,
+          },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findPipelinesEmptyState().exists()).toBe(true);
-      expect(findTabs().exists()).toBe(true);
-      expect(findNavControls().exists()).toBe(true);
-      expect(findTable().exists()).toBe(false);
-      expect(findFilteredSearch().exists()).toBe(true);
-      expect(findNoCiEmptyState().exists()).toBe(false);
+      it('shows tab empty state', () => {
+        expect(findPipelinesEmptyState().exists()).toBe(true);
+        expect(findTabs().exists()).toBe(true);
+        expect(findNavControls().exists()).toBe(true);
+        expect(findTable().exists()).toBe(false);
+        expect(findFilteredSearch().exists()).toBe(true);
+        expect(findNoCiEmptyState().exists()).toBe(false);
+      });
     });
 
     it('does not render external config empty state', async () => {
@@ -396,6 +425,18 @@ describe('Pipelines App', () => {
       expect(findTabs().exists()).toBe(true);
     });
 
+    it('renders the All, Finished, Branches and Tags tabs', async () => {
+      createComponent();
+
+      await waitForPromises();
+
+      expect(
+        findTabs()
+          .props('tabs')
+          .map(({ name }) => name),
+      ).toEqual(['All', 'Finished', 'Branches', 'Tags']);
+    });
+
     it('displays All tab pipeline count', async () => {
       createComponent();
 
@@ -407,6 +448,97 @@ describe('Pipelines App', () => {
         name: 'All',
         scope: 'all',
         isLoading: false,
+      });
+      expect(countHandler).toHaveBeenCalled();
+    });
+
+    describe('when the All tab count exceeds 1000', () => {
+      let limitedCountHandler;
+
+      beforeEach(async () => {
+        limitedCountHandler = jest.fn().mockResolvedValue({
+          data: {
+            project: {
+              ...mockPipelinesCount.data.project,
+              pipelines: { ...mockPipelinesCount.data.project.pipelines, count: 1001 },
+            },
+          },
+        });
+
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successHandler],
+            [getAllPipelinesCountQuery, limitedCountHandler],
+          ],
+        });
+
+        await waitForPromises();
+      });
+
+      it('shows the threshold label', () => {
+        expect(print(getAllPipelinesCountQuery)).toContain('count(limit: 1000)');
+        expect(limitedCountHandler).toHaveBeenCalled();
+        expect(findTabs().props('tabs')[0].count).toBe('1,000+');
+      });
+    });
+
+    describe('when the All tab total is at the 1000 limit', () => {
+      beforeEach(async () => {
+        const atLimitCountHandler = jest.fn().mockResolvedValue({
+          data: {
+            project: {
+              ...mockPipelinesCount.data.project,
+              pipelines: { ...mockPipelinesCount.data.project.pipelines, count: 1000 },
+            },
+          },
+        });
+
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successHandler],
+            [getAllPipelinesCountQuery, atLimitCountHandler],
+          ],
+        });
+
+        await waitForPromises();
+      });
+
+      it('shows the exact count', () => {
+        expect(findTabs().props('tabs')[0].count).toBe(1000);
+      });
+    });
+
+    describe('when filtering only by name', () => {
+      let limitedCountHandler;
+
+      beforeEach(async () => {
+        limitedCountHandler = jest.fn().mockResolvedValue({
+          data: {
+            project: {
+              ...mockPipelinesCount.data.project,
+              pipelines: { ...mockPipelinesCount.data.project.pipelines, count: 1001 },
+            },
+          },
+        });
+
+        createComponent({
+          props: { params: { name: 'Nightly build' } },
+          requestHandlers: [
+            [getPipelinesQuery, successHandler],
+            [getAllPipelinesCountQuery, limitedCountHandler],
+          ],
+        });
+
+        await waitForPromises();
+      });
+
+      it('bounds the count', () => {
+        expect(print(getAllPipelinesCountQuery)).toContain('count(limit: 1000)');
+        expect(limitedCountHandler).toHaveBeenCalledWith({
+          fullPath: 'gitlab-org/gitlab',
+          name: 'Nightly build',
+        });
+        expect(findTabs().props('tabs')[0].count).toBe('1,000+');
       });
     });
 
@@ -433,15 +565,14 @@ describe('Pipelines App', () => {
       expect(findTabs().props('tabs')[0].count).toBe('1,000+');
     });
 
-    it.each`
+    describe.each`
       scope         | params
       ${'all'}      | ${{ scope: null }}
       ${'finished'} | ${{ scope: 'FINISHED' }}
       ${'branches'} | ${{ scope: 'BRANCHES' }}
       ${'tags'}     | ${{ scope: 'TAGS' }}
-    `(
-      'when the scope is $scope, then the query should be called with $params',
-      async ({ scope, params }) => {
+    `('when the scope is $scope', ({ scope, params }) => {
+      beforeEach(async () => {
         createComponent();
 
         jest.spyOn(urlUtils, 'updateHistory');
@@ -451,7 +582,9 @@ describe('Pipelines App', () => {
         findTabs().vm.$emit('on-change-tab', scope);
 
         await waitForPromises();
+      });
 
+      it(`calls the query with the ${scope} scope params`, () => {
         expect(successHandler).toHaveBeenCalledWith(expect.objectContaining(params));
 
         // inital load does not start with a scope
@@ -460,8 +593,8 @@ describe('Pipelines App', () => {
             url: `${TEST_HOST}/?scope=${scope}`,
           });
         }
-      },
-    );
+      });
+    });
   });
 
   describe('nav links', () => {
@@ -507,26 +640,30 @@ describe('Pipelines App', () => {
       });
     });
 
-    it('shows an error alert when clearing runner cache fails', async () => {
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, successHandler],
-          [getAllPipelinesCountQuery, countHandler],
-          [clearRunnerCacheMutation, clearCacheMutationFailedHandler],
-        ],
+    describe('when clearing runner cache fails', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successHandler],
+            [getAllPipelinesCountQuery, countHandler],
+            [clearRunnerCacheMutation, clearCacheMutationFailedHandler],
+          ],
+        });
+
+        await waitForPromises();
+
+        findNavControls().vm.$emit('reset-runners-cache');
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      findNavControls().vm.$emit('reset-runners-cache');
-
-      await waitForPromises();
-
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'Something went wrong while cleaning runners cache.',
-      });
-      expect(Sentry.captureException).toHaveBeenCalledWith(new Error(), {
-        tags: { component: 'PipelinesAppRoot' },
+      it('shows an error alert', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'Something went wrong while cleaning runners cache.',
+        });
+        expect(Sentry.captureException).toHaveBeenCalledWith(new Error(), {
+          tags: { component: 'PipelinesAppRoot' },
+        });
       });
     });
   });
@@ -550,24 +687,292 @@ describe('Pipelines App', () => {
       expect(countHandler).toHaveBeenLastCalledWith({ fullPath: 'gitlab-org/gitlab', ref: 'main' });
     });
 
-    it('preserves a ref called Any while omitting the Any trigger author', async () => {
+    it.each(['ref', 'tag'])(
+      'preserves a %s literally called Any while omitting the Any trigger author',
+      async (type) => {
+        createComponent();
+        await waitForPromises();
+
+        findFilteredSearch().vm.$emit('filter-pipelines', [
+          { type, value: { data: 'Any', operator: '=' } },
+          { type: 'username', value: { data: 'Any', operator: '=' } },
+        ]);
+        await waitForPromises();
+
+        expect(findFilteredSearch().props('params')).toEqual({ ref: 'Any' });
+        expect(successHandler).toHaveBeenLastCalledWith(expect.objectContaining({ ref: 'Any' }));
+        expect(successHandler.mock.lastCall[0]).not.toHaveProperty('username');
+        expect(countHandler).toHaveBeenLastCalledWith({
+          fullPath: 'gitlab-org/gitlab',
+          ref: 'Any',
+        });
+        expect(new URL(window.location.href).searchParams.get('ref')).toBe('Any');
+      },
+    );
+
+    describe.each([false, undefined])('with pipelineNameFilter set to %s', (pipelineNameFilter) => {
+      beforeEach(async () => {
+        createComponent({ provide: { glFeatures: { pipelineNameFilter } } });
+        await waitForPromises();
+      });
+
+      it('ignores a name token while applying existing filters to both requests and the URL', async () => {
+        findFilteredSearch().vm.$emit('filter-pipelines', [
+          { type: 'name', value: { data: 'Nightly build', operator: '=' } },
+          { type: 'status', value: { data: 'failed', operator: '=' } },
+        ]);
+        await waitForPromises();
+
+        expect(findFilteredSearch().props('params')).toEqual({ status: 'failed' });
+        expect(successHandler).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status: 'FAILED' }),
+        );
+        expect(successHandler.mock.lastCall[0]).not.toHaveProperty('name');
+        expect(countHandler).toHaveBeenLastCalledWith({
+          fullPath: 'gitlab-org/gitlab',
+          status: 'FAILED',
+        });
+        expect(new URL(window.location.href).searchParams.has('name')).toBe(false);
+      });
+    });
+
+    it.each(['Nightly build', 'Any', 'build+test', 'Release "candidate" / тест'])(
+      'combines the exact name %s with other filters in the list query and the URL',
+      async (name) => {
+        jest.spyOn(urlUtils, 'updateHistory');
+        createComponent();
+        await waitForPromises();
+        await triggerNextPage();
+        countHandler.mockClear();
+
+        findFilteredSearch().vm.$emit('filter-pipelines', [
+          { type: 'name', value: { data: name, operator: '=' } },
+          { type: 'status', value: { data: 'failed', operator: '=' } },
+          { type: 'ref', value: { data: 'main', operator: '=' } },
+        ]);
+        await waitForPromises();
+
+        expect(successHandler).toHaveBeenLastCalledWith({
+          fullPath: 'gitlab-org/gitlab',
+          first: 15,
+          last: null,
+          after: null,
+          before: null,
+          scope: null,
+          name,
+          status: 'FAILED',
+          ref: 'main',
+        });
+        expect(countHandler).not.toHaveBeenCalled();
+        const url = new URL(urlUtils.updateHistory.mock.lastCall[0].url);
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+          name,
+          status: 'failed',
+          ref: 'main',
+          scope: 'all',
+        });
+        expect(findFilteredSearch().props('params')).toEqual({
+          name,
+          status: 'failed',
+          ref: 'main',
+        });
+      },
+    );
+
+    describe('when paginating and changing tabs', () => {
+      beforeEach(async () => {
+        jest.spyOn(urlUtils, 'updateHistory');
+        createComponent({ props: { params: { name: 'Nightly build' } } });
+        await waitForPromises();
+      });
+
+      it('keeps the name filter', async () => {
+        await triggerNextPage();
+
+        expect(successHandler).toHaveBeenLastCalledWith(
+          expect.objectContaining({ name: 'Nightly build', after: mockPageInfo.endCursor }),
+        );
+
+        findTabs().vm.$emit('on-change-tab', 'finished');
+        await waitForPromises();
+
+        expect(successHandler).toHaveBeenLastCalledWith(
+          expect.objectContaining({ name: 'Nightly build', scope: 'FINISHED', after: null }),
+        );
+        expect(urlUtils.updateHistory).toHaveBeenLastCalledWith({
+          url: `${TEST_HOST}/?scope=finished&name=Nightly+build`,
+        });
+      });
+    });
+
+    it('clears the name filter from both queries and the URL', async () => {
+      setWindowLocation(`${TEST_HOST}/?name=Nightly+build&scope=all`);
+      jest.spyOn(urlUtils, 'updateHistory');
+      createComponent({ props: { params: { name: 'Nightly build' } } });
+      await waitForPromises();
+
+      findFilteredSearch().vm.$emit('filter-pipelines', []);
+      await waitForPromises();
+
+      expect(successHandler.mock.lastCall[0]).not.toHaveProperty('name');
+      expect(countHandler).toHaveBeenLastCalledWith({ fullPath: 'gitlab-org/gitlab' });
+      expect(urlUtils.updateHistory).toHaveBeenLastCalledWith({ url: `${TEST_HOST}/?scope=all` });
+      expect(findFilteredSearch().props('params')).toEqual({});
+    });
+
+    it('removes the name from a shared URL while keeping the status filter', async () => {
+      setWindowLocation(`${TEST_HOST}/?name=Nightly+build&status=failed&scope=all`);
+      createComponent({ props: { params: { name: 'Nightly build', status: 'failed' } } });
+      await waitForPromises();
+
+      findFilteredSearch().vm.$emit('filter-pipelines', [
+        { type: 'status', value: { data: 'failed', operator: '=' } },
+      ]);
+      await waitForPromises();
+
+      expect(new URL(window.location.href).searchParams.has('name')).toBe(false);
+      expect(new URL(window.location.href).searchParams.get('status')).toBe('failed');
+      expect(successHandler.mock.lastCall[0]).not.toHaveProperty('name');
+      expect(countHandler).toHaveBeenLastCalledWith({
+        fullPath: 'gitlab-org/gitlab',
+        status: 'FAILED',
+      });
+    });
+
+    it('ignores Any for the trigger author while filtering a pipeline named Any', async () => {
       createComponent();
       await waitForPromises();
 
       findFilteredSearch().vm.$emit('filter-pipelines', [
-        { type: 'ref', value: { data: 'Any', operator: '=' } },
+        { type: 'name', value: { data: 'Any', operator: '=' } },
         { type: 'username', value: { data: 'Any', operator: '=' } },
       ]);
       await waitForPromises();
 
-      expect(findFilteredSearch().props('params')).toEqual({ ref: 'Any' });
-      expect(successHandler).toHaveBeenLastCalledWith(expect.objectContaining({ ref: 'Any' }));
-      expect(successHandler.mock.lastCall[0]).not.toHaveProperty('username');
+      expect(findFilteredSearch().props('params')).toEqual({ name: 'Any' });
       expect(countHandler).toHaveBeenLastCalledWith({
         fullPath: 'gitlab-org/gitlab',
-        ref: 'Any',
+        name: 'Any',
       });
-      expect(new URL(window.location.href).searchParams.get('ref')).toBe('Any');
+    });
+
+    it('shows a filtered empty state and keeps the search available', async () => {
+      createComponent({
+        props: { params: { name: 'Missing pipeline' } },
+        requestHandlers: [
+          [getPipelinesQuery, emptyHandler],
+          [getAllPipelinesCountQuery, countHandler],
+        ],
+      });
+      await waitForPromises();
+
+      expect(findPipelinesEmptyState().props('title')).toBe('No pipelines match your filters.');
+      expect(findFilteredSearch().exists()).toBe(true);
+      expect(findNoCiEmptyState().exists()).toBe(false);
+    });
+
+    describe('counts with combined name filters', () => {
+      const nameFilter = { type: 'name', value: { data: 'Nightly build', operator: '=' } };
+      const statusFilter = { type: 'status', value: { data: 'failed', operator: '=' } };
+
+      describe.each([
+        ['status', 'failed'],
+        ['ref', 'main'],
+        ['source', 'web'],
+        ['username', 'pipeline-bot'],
+      ])('when a name is combined with %s', (type, value) => {
+        beforeEach(async () => {
+          createComponent({ props: { params: { name: 'Nightly build', [type]: value } } });
+          await waitForPromises();
+        });
+
+        it('skips the count and badge', () => {
+          expect(successHandler).toHaveBeenCalledWith(
+            expect.objectContaining({ name: 'Nightly build' }),
+          );
+          expect(countHandler).not.toHaveBeenCalled();
+          expect(findTabs().props('tabs')[0]).toMatchObject({ count: undefined, isLoading: false });
+        });
+      });
+
+      describe('when filtering by name', () => {
+        beforeEach(async () => {
+          createComponent({ props: { params: { name: 'Nightly build' } } });
+          await waitForPromises();
+        });
+
+        it('hides the previous badge after adding another filter and restores it after removing it', async () => {
+          const originalCount = findTabs().props('tabs')[0].count;
+          countHandler.mockClear();
+          findFilteredSearch().vm.$emit('filter-pipelines', [nameFilter, statusFilter]);
+          await waitForPromises();
+
+          expect(countHandler).not.toHaveBeenCalled();
+          expect(findTabs().props('tabs')[0]).toMatchObject({ count: undefined, isLoading: false });
+
+          findFilteredSearch().vm.$emit('filter-pipelines', [nameFilter]);
+          await waitForPromises();
+
+          expect(findTabs().props('tabs')[0].count).toBe(originalCount);
+
+          findFilteredSearch().vm.$emit('filter-pipelines', []);
+          await waitForPromises();
+
+          expect(countHandler).toHaveBeenLastCalledWith({ fullPath: 'gitlab-org/gitlab' });
+          expect(findTabs().props('tabs')[0].count).toBe(originalCount);
+        });
+      });
+
+      it('keeps a pending count hidden after another filter is added', async () => {
+        let resolveCount;
+        const pendingCount = new Promise((resolve) => {
+          resolveCount = resolve;
+        });
+        const pendingCountHandler = jest.fn().mockReturnValue(pendingCount);
+
+        createComponent({
+          props: { params: { name: 'Nightly build' } },
+          requestHandlers: [
+            [getPipelinesQuery, successHandler],
+            [getAllPipelinesCountQuery, pendingCountHandler],
+          ],
+        });
+        await waitForPromises();
+
+        expect(findTabs().props('tabs')[0].isLoading).toBe(true);
+        findFilteredSearch().vm.$emit('filter-pipelines', [nameFilter, statusFilter]);
+        await waitForPromises();
+
+        expect(findTabs().props('tabs')[0]).toMatchObject({ count: undefined, isLoading: false });
+        resolveCount(mockPipelinesCount);
+        await waitForPromises();
+
+        expect(pendingCountHandler).toHaveBeenCalledTimes(1);
+        expect(findTabs().props('tabs')[0]).toMatchObject({ count: undefined, isLoading: false });
+      });
+
+      describe('when the page becomes visible', () => {
+        beforeEach(async () => {
+          let changeCallback;
+          jest.spyOn(Visibility, 'change').mockImplementation((callback) => {
+            changeCallback = callback;
+          });
+          jest.spyOn(Visibility, 'hidden').mockReturnValue(true);
+          createComponent({ props: { params: { name: 'Nightly build', status: 'failed' } } });
+          await waitForPromises();
+          successHandler.mockClear();
+
+          jest.spyOn(Visibility, 'hidden').mockReturnValue(false);
+          await changeCallback();
+          await waitForPromises();
+        });
+
+        it('does not refetch a skipped count', () => {
+          expect(successHandler).toHaveBeenCalledTimes(1);
+          expect(countHandler).not.toHaveBeenCalled();
+          expect(findTabs().props('tabs')[0]).toMatchObject({ count: undefined, isLoading: false });
+        });
+      });
     });
 
     describe('getInitialFilterParams / validated params', () => {
@@ -578,7 +983,9 @@ describe('Pipelines App', () => {
 
         await waitForPromises();
 
-        expect(pipelineDetailsUtils.getInitialFilterParams).toHaveBeenCalledWith(propsParams);
+        expect(pipelineDetailsUtils.getInitialFilterParams).toHaveBeenCalledWith(propsParams, {
+          pipelineNameFilter: true,
+        });
         expect(findFilteredSearch().props('params')).toEqual(propsParams);
       });
     });
@@ -715,23 +1122,27 @@ describe('Pipelines App', () => {
       });
     });
 
-    it('captures error when mutation response has errors', async () => {
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, successHandler],
-          [getAllPipelinesCountQuery, countHandler],
-          [setSortPreferenceMutation, setSortPreferenceMutationFailedHandler],
-        ],
+    describe('when mutation response has errors', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successHandler],
+            [getAllPipelinesCountQuery, countHandler],
+            [setSortPreferenceMutation, setSortPreferenceMutationFailedHandler],
+          ],
+        });
+
+        await waitForPromises();
+
+        findPipelineKeyCollapsibleBox().vm.$emit('select', PIPELINE_IID_KEY);
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      findPipelineKeyCollapsibleBox().vm.$emit('select', PIPELINE_IID_KEY);
-
-      await waitForPromises();
-
-      expect(Sentry.captureException).toHaveBeenCalledWith(new Error('oh no!'), {
-        tags: { component: 'PipelinesAppRoot' },
+      it('captures error', () => {
+        expect(Sentry.captureException).toHaveBeenCalledWith(new Error('oh no!'), {
+          tags: { component: 'PipelinesAppRoot' },
+        });
       });
     });
   });
@@ -760,20 +1171,24 @@ describe('Pipelines App', () => {
       });
     });
 
-    it('updates query variables when going to next page', async () => {
-      await waitForPromises();
+    describe('when going to next page', () => {
+      beforeEach(async () => {
+        await waitForPromises();
 
-      await triggerNextPage();
-
-      expect(successHandler).toHaveBeenCalledWith({
-        fullPath: 'gitlab-org/gitlab',
-        first: 15,
-        last: null,
-        before: null,
-        after: mockPageInfo.endCursor,
-        scope: null,
+        await triggerNextPage();
       });
-      expect(findPagination().props()).toMatchObject({});
+
+      it('updates query variables', () => {
+        expect(successHandler).toHaveBeenCalledWith({
+          fullPath: 'gitlab-org/gitlab',
+          first: 15,
+          last: null,
+          before: null,
+          after: mockPageInfo.endCursor,
+          scope: null,
+        });
+        expect(findPagination().props()).toMatchObject({});
+      });
     });
   });
 
@@ -784,14 +1199,16 @@ describe('Pipelines App', () => {
         .mockImplementation((params) => ({ ...params }));
     });
 
-    it.each(['after', 'before'])(
-      'restores an %s cursor when opening the list',
-      async (direction) => {
-        const cursor = 'cursor+/=';
+    describe.each(['after', 'before'])('when opening the list with an %s cursor', (direction) => {
+      const cursor = 'cursor+/=';
+
+      beforeEach(async () => {
         setWindowLocation(`${TEST_HOST}/?${new URLSearchParams({ [direction]: cursor })}`);
         createComponent();
         await waitForPromises();
+      });
 
+      it('restores the cursor', () => {
         expect(successHandler).toHaveBeenLastCalledWith(
           expect.objectContaining({
             after: direction === 'after' ? cursor : null,
@@ -800,104 +1217,141 @@ describe('Pipelines App', () => {
             last: direction === 'before' ? 15 : null,
           }),
         );
-      },
-    );
+      });
+    });
 
-    it.each`
+    describe.each`
       event     | cursorKey   | cursor
       ${'next'} | ${'after'}  | ${mockPageInfo.endCursor}
       ${'prev'} | ${'before'} | ${mockPageInfo.startCursor}
-    `(
-      'persists the cursor and filters when selecting $event',
-      async ({ event, cursorKey, cursor }) => {
+    `('when selecting $event', ({ event, cursorKey, cursor }) => {
+      beforeEach(async () => {
         setWindowLocation(`${TEST_HOST}/?ref=feature%2Btest&scope=branches&after=old&before=old`);
         createComponent({ props: { params: { ref: 'feature+test' } } });
         await waitForPromises();
 
         findPagination().vm.$emit(event);
         await waitForPromises();
+      });
 
+      it('persists the cursor and filters', () => {
         expect(Object.fromEntries(new URL(window.location.href).searchParams)).toEqual({
           ref: 'feature+test',
           scope: 'branches',
           [cursorKey]: cursor,
         });
-      },
-    );
-
-    it.each(['tab', 'filter'])('clears the cursor when changing the %s', async (change) => {
-      setWindowLocation(`${TEST_HOST}/?after=old`);
-      createComponent();
-      await waitForPromises();
-
-      if (change === 'tab') {
-        findTabs().vm.$emit('on-change-tab', 'finished');
-      } else {
-        findFilteredSearch().vm.$emit('filter-pipelines', [
-          { type: 'status', value: { data: 'failed', operator: '=' } },
-        ]);
-      }
-      await waitForPromises();
-
-      expect(new URL(window.location.href).searchParams.has('after')).toBe(false);
-      expect(new URL(window.location.href).searchParams.has('before')).toBe(false);
-      expect(successHandler).toHaveBeenLastCalledWith(
-        expect.objectContaining({ after: null, before: null, first: 15, last: null }),
-      );
+      });
     });
 
-    it('restores the page, tab and filters when navigating browser history', async () => {
-      createComponent();
-      await waitForPromises();
-      const pushState = jest.spyOn(window.history, 'pushState');
-      const filteredSearch = findFilteredSearch().vm;
+    describe.each(['tab', 'filter'])('when changing the %s', (change) => {
+      beforeEach(async () => {
+        setWindowLocation(`${TEST_HOST}/?after=old`);
+        createComponent();
+        await waitForPromises();
 
-      setWindowLocation(
-        `${TEST_HOST}/?before=previous&scope=finished&status=failed&ref=feature%2Btest`,
-      );
-      pipelineDetailsUtils.getInitialFilterParams.mockReturnValueOnce({
-        status: 'failed',
-        ref: 'feature+test',
+        if (change === 'tab') {
+          findTabs().vm.$emit('on-change-tab', 'finished');
+        } else {
+          findFilteredSearch().vm.$emit('filter-pipelines', [
+            { type: 'status', value: { data: 'failed', operator: '=' } },
+          ]);
+        }
+        await waitForPromises();
       });
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      await waitForPromises();
 
-      expect(successHandler).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          before: 'previous',
-          after: null,
-          first: null,
-          last: 15,
-          scope: 'FINISHED',
-          status: 'FAILED',
+      it('clears the cursor', () => {
+        expect(new URL(window.location.href).searchParams.has('after')).toBe(false);
+        expect(new URL(window.location.href).searchParams.has('before')).toBe(false);
+        expect(successHandler).toHaveBeenLastCalledWith(
+          expect.objectContaining({ after: null, before: null, first: 15, last: null }),
+        );
+      });
+    });
+
+    describe('when navigating browser history', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
+
+      it('restores the page, tab and filters', async () => {
+        const pushState = jest.spyOn(window.history, 'pushState');
+        const filteredSearch = findFilteredSearch().vm;
+
+        setWindowLocation(
+          `${TEST_HOST}/?before=previous&scope=finished&status=failed&ref=feature%2Btest`,
+        );
+        pipelineDetailsUtils.getInitialFilterParams.mockReturnValueOnce({
+          status: 'failed',
           ref: 'feature+test',
-        }),
-      );
-      expect(findFilteredSearch().props('params')).toEqual({
-        status: 'failed',
-        ref: 'feature+test',
+        });
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await waitForPromises();
+
+        expect(successHandler).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            before: 'previous',
+            after: null,
+            first: null,
+            last: 15,
+            scope: 'FINISHED',
+            status: 'FAILED',
+            ref: 'feature+test',
+          }),
+        );
+        expect(findFilteredSearch().props('params')).toEqual({
+          status: 'failed',
+          ref: 'feature+test',
+        });
+        expect(pipelineDetailsUtils.getInitialFilterParams).toHaveBeenLastCalledWith(
+          {
+            before: 'previous',
+            scope: 'finished',
+            status: 'failed',
+            ref: 'feature+test',
+          },
+          { pipelineNameFilter: true },
+        );
+        expect(findFilteredSearch().vm).not.toBe(filteredSearch);
+        expect(pushState).not.toHaveBeenCalled();
       });
-      expect(pipelineDetailsUtils.getInitialFilterParams).toHaveBeenLastCalledWith({
-        before: 'previous',
-        scope: 'finished',
-        status: 'failed',
-        ref: 'feature+test',
+
+      it('restores the name filter', async () => {
+        setWindowLocation(`${TEST_HOST}/?name=Nightly+build&status=failed`);
+        pipelineDetailsUtils.getInitialFilterParams.mockReturnValueOnce({
+          name: 'Nightly build',
+          status: 'failed',
+        });
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await waitForPromises();
+
+        expect(pipelineDetailsUtils.getInitialFilterParams).toHaveBeenLastCalledWith(
+          { name: 'Nightly build', status: 'failed' },
+          { pipelineNameFilter: true },
+        );
+        expect(successHandler).toHaveBeenLastCalledWith(
+          expect.objectContaining({ name: 'Nightly build', status: 'FAILED' }),
+        );
       });
-      expect(findFilteredSearch().vm).not.toBe(filteredSearch);
-      expect(pushState).not.toHaveBeenCalled();
     });
 
-    it('keeps the filtered search mounted when applying filters', async () => {
-      createComponent();
-      await waitForPromises();
-      const filteredSearch = findFilteredSearch().vm;
+    describe('when applying filters', () => {
+      let filteredSearch;
 
-      findFilteredSearch().vm.$emit('filter-pipelines', [
-        { type: 'username', value: { data: 'Any', operator: '=' } },
-      ]);
-      await waitForPromises();
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+        filteredSearch = findFilteredSearch().vm;
 
-      expect(findFilteredSearch().vm).toBe(filteredSearch);
+        findFilteredSearch().vm.$emit('filter-pipelines', [
+          { type: 'username', value: { data: 'Any', operator: '=' } },
+        ]);
+        await waitForPromises();
+      });
+
+      it('keeps the filtered search mounted', () => {
+        expect(findFilteredSearch().vm).toBe(filteredSearch);
+      });
     });
   });
 
@@ -947,17 +1401,21 @@ describe('Pipelines App', () => {
         await waitForPromises();
       });
 
-      it('displays an alert message when the mutation fails', async () => {
-        const retriedPipeline = mockGetPipelinesResponse.data.project.pipelines.nodes[0];
-        findTable().vm.$emit('retry-pipeline', retriedPipeline);
+      describe('when the mutation fails', () => {
+        beforeEach(async () => {
+          const retriedPipeline = mockGetPipelinesResponse.data.project.pipelines.nodes[0];
+          findTable().vm.$emit('retry-pipeline', retriedPipeline);
 
-        await waitForPromises();
-
-        expect(createAlert).toHaveBeenCalledWith({
-          message: 'The pipeline could not be retried.',
+          await waitForPromises();
         });
-        expect(Sentry.captureException).toHaveBeenCalledWith('Something went wrong', {
-          tags: { component: 'PipelinesAppRoot' },
+
+        it('displays an alert message', () => {
+          expect(createAlert).toHaveBeenCalledWith({
+            message: 'The pipeline could not be retried.',
+          });
+          expect(Sentry.captureException).toHaveBeenCalledWith('Something went wrong', {
+            tags: { component: 'PipelinesAppRoot' },
+          });
         });
       });
     });
@@ -1002,14 +1460,15 @@ describe('Pipelines App', () => {
       expect(subscriptionHandler).not.toHaveBeenCalled();
     });
 
-    it.each(['status', 'page'])(
-      'keeps the pending %s query intact when a subscription event arrives',
-      async (change) => {
-        let resolvePipelines;
+    describe.each(['status', 'page'])('when the %s changes', (change) => {
+      let resolvePipelines;
+      let pipelinesHandler;
+
+      beforeEach(async () => {
         const pendingPipelines = new Promise((resolve) => {
           resolvePipelines = resolve;
         });
-        const pipelinesHandler = jest
+        pipelinesHandler = jest
           .fn()
           .mockResolvedValueOnce(mockGetPipelinesResponse)
           .mockReturnValueOnce(pendingPipelines);
@@ -1030,57 +1489,73 @@ describe('Pipelines App', () => {
           ]);
         }
         await waitForPromises();
+      });
 
+      it('fetches the pending query and shows the loading icon', () => {
         expect(pipelinesHandler).toHaveBeenCalledTimes(2);
         expect(findLoadingIcon().exists()).toBe(true);
+      });
 
-        const writeQuerySpy = jest.spyOn(apolloProvider.defaultClient.cache, 'writeQuery');
-        mockSubscription.next({ data: { ciPipelineStatusesUpdated: { id: mockOlderPipelineId } } });
+      describe('when a subscription event arrives', () => {
+        let writeQuerySpy;
+
+        beforeEach(async () => {
+          writeQuerySpy = jest.spyOn(apolloProvider.defaultClient.cache, 'writeQuery');
+          mockSubscription.next({
+            data: { ciPipelineStatusesUpdated: { id: mockOlderPipelineId } },
+          });
+          await waitForPromises();
+        });
+
+        it('keeps the pending query intact', async () => {
+          expect(writeQuerySpy).not.toHaveBeenCalled();
+          expect(findLoadingIcon().exists()).toBe(true);
+          resolvePipelines(mockGetPipelinesResponse);
+          await waitForPromises();
+
+          expect(findLoadingIcon().exists()).toBe(false);
+          expect(findTable().props('pipelines')).toEqual(
+            mockGetPipelinesResponse.data.project.pipelines.nodes,
+          );
+          expect(createAlert).not.toHaveBeenCalled();
+        });
+      });
+    });
+
+    it.each([true, false, undefined])(
+      'calls the debounced batch query with pipelineNameFilter set to %s',
+      async (pipelineNameFilter) => {
+        createComponent({
+          provide: { glFeatures: { pipelineNameFilter } },
+          requestHandlers: [
+            [getPipelinesQuery, successDynamicHandler],
+            [getAllPipelinesCountQuery, countHandler],
+          ],
+        });
+
         await waitForPromises();
 
-        expect(writeQuerySpy).not.toHaveBeenCalled();
-        expect(findLoadingIcon().exists()).toBe(true);
-        resolvePipelines(mockGetPipelinesResponse);
+        successDynamicHandler.mockClear();
+
+        mockSubscription.next({
+          data: {
+            ciPipelineStatusesUpdated: {
+              id: firstMockPipeline.id,
+            },
+          },
+        });
+
         await waitForPromises();
 
-        expect(findLoadingIcon().exists()).toBe(false);
-        expect(findTable().props('pipelines')).toEqual(
-          mockGetPipelinesResponse.data.project.pipelines.nodes,
+        expect(successDynamicHandler).toHaveBeenCalledWith(
+          expect.objectContaining({
+            fullPath: 'gitlab-org/gitlab',
+            ids: [firstMockPipeline.id],
+            first: 1,
+          }),
         );
-        expect(createAlert).not.toHaveBeenCalled();
       },
     );
-
-    it('calls debounced batch query when subscription fires for visible pipelines', async () => {
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, successDynamicHandler],
-          [getAllPipelinesCountQuery, countHandler],
-        ],
-      });
-
-      await waitForPromises();
-
-      successDynamicHandler.mockClear();
-
-      mockSubscription.next({
-        data: {
-          ciPipelineStatusesUpdated: {
-            id: firstMockPipeline.id,
-          },
-        },
-      });
-
-      await waitForPromises();
-
-      expect(successDynamicHandler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          fullPath: 'gitlab-org/gitlab',
-          ids: [firstMockPipeline.id],
-          first: 1,
-        }),
-      );
-    });
 
     it('ignores updates for pipelines not in the current view', async () => {
       createComponent({
@@ -1108,38 +1583,166 @@ describe('Pipelines App', () => {
       expect(singlePipelineHandler).not.toHaveBeenCalled();
     });
 
-    it('fetches newly created pipelines when on the first page and the All tab', async () => {
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, successDynamicHandler],
-          [getAllPipelinesCountQuery, countHandler],
-          [getSinglePipelineQuery, singlePipelineHandler],
-        ],
-      });
+    describe('when on the first page and the All tab', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successDynamicHandler],
+            [getAllPipelinesCountQuery, countHandler],
+            [getSinglePipelineQuery, singlePipelineHandler],
+          ],
+        });
 
-      await waitForPromises();
+        await waitForPromises();
 
-      successDynamicHandler.mockClear();
+        successDynamicHandler.mockClear();
 
-      mockSubscription.next({
-        data: {
-          ciPipelineStatusesUpdated: {
-            id: mockNewPipelineId,
+        mockSubscription.next({
+          data: {
+            ciPipelineStatusesUpdated: {
+              id: mockNewPipelineId,
+            },
           },
-        },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(singlePipelineHandler).toHaveBeenCalledWith({
-        fullPath: 'gitlab-org/gitlab',
-        id: mockNewPipelineId,
+      it('fetches newly created pipelines', () => {
+        expect(singlePipelineHandler).toHaveBeenCalledWith({
+          fullPath: 'gitlab-org/gitlab',
+          id: mockNewPipelineId,
+        });
+        expect(findTable().props('pipelines')[0].id).toBe(mockNewPipelineId);
       });
     });
 
-    it.each(['finished', 'branches', 'tags'])(
-      'does not fetch new pipelines when on the %s tab',
-      async (scope) => {
+    describe('paginated views', () => {
+      const { nodes } = mockGetPipelinesResponse.data.project.pipelines;
+      const pipelineIds = nodes.map(({ id }) => id);
+      const getDisplayedPipelineIds = () =>
+        findTable()
+          .props('pipelines')
+          .map(({ id }) => id);
+      const paginatedResponse = {
+        data: {
+          project: {
+            ...mockGetPipelinesResponse.data.project,
+            pipelines: {
+              ...mockGetPipelinesResponse.data.project.pipelines,
+              pageInfo: { ...mockPageInfo, hasPreviousPage: true },
+            },
+          },
+        },
+      };
+
+      const setup = async () => {
+        const paginatedHandler = ({ before, after }) =>
+          before || after ? paginatedResponse : mockGetPipelinesResponse;
+        const controlledApollo = createControlledMockApollo([
+          [getPipelinesQuery, paginatedHandler],
+          [getAllPipelinesCountQuery, countHandler],
+          [getSinglePipelineQuery, singlePipelineHandler],
+        ]);
+        createComponent({ apollo: controlledApollo.apolloProvider });
+        await controlledApollo.resolveAll();
+        return controlledApollo;
+      };
+
+      const receiveNewPipeline = () => {
+        mockSubscription.next({ data: { ciPipelineStatusesUpdated: { id: mockNewPipelineId } } });
+      };
+
+      describe.each(['after', 'before'])('when the URL uses the %s cursor', (cursor) => {
+        let resolveQuery;
+
+        beforeEach(async () => {
+          setWindowLocation(`${TEST_HOST}/?${cursor}=cursor`);
+          ({ resolveQuery } = await setup());
+
+          receiveNewPipeline();
+          await resolveQuery(getSinglePipelineQuery);
+        });
+
+        it('keeps the current rows', () => {
+          expect(getDisplayedPipelineIds()).toEqual(pipelineIds);
+          expect(singlePipelineHandler).not.toHaveBeenCalled();
+        });
+      });
+
+      describe.each(['page', 'tab', 'filter'])(
+        'when the %s changes before the new pipeline arrives',
+        (change) => {
+          let resolveQuery;
+
+          beforeEach(async () => {
+            ({ resolveQuery } = await setup());
+            receiveNewPipeline();
+          });
+
+          it('keeps the current rows', async () => {
+            expect(singlePipelineHandler).toHaveBeenCalledTimes(1);
+
+            if (change === 'page') {
+              findPagination().vm.$emit('next');
+            } else if (change === 'tab') {
+              findTabs().vm.$emit('on-change-tab', 'finished');
+            } else {
+              findFilteredSearch().vm.$emit('filter-pipelines', mockPipelinesFilteredSearch);
+            }
+            await nextTick();
+            await resolveQuery(getPipelinesQuery);
+            await resolveQuery(getSinglePipelineQuery);
+
+            expect(getDisplayedPipelineIds()).toEqual(pipelineIds);
+          });
+        },
+      );
+
+      describe('when the URL has a before cursor', () => {
+        let query;
+
+        beforeEach(async () => {
+          setWindowLocation(`${TEST_HOST}/?before=cursor`);
+          const { client, resolveQuery } = await setup();
+          query = jest.spyOn(client, 'query');
+
+          mockSubscription.next({
+            data: { ciPipelineStatusesUpdated: { id: firstMockPipeline.id } },
+          });
+          await waitForPromises();
+          await resolveQuery(getPipelinesQuery);
+        });
+
+        it('still refreshes visible pipelines', () => {
+          expect(query).toHaveBeenCalledWith(
+            expect.objectContaining({
+              variables: expect.objectContaining({ ids: [firstMockPipeline.id] }),
+            }),
+          );
+          expect(getDisplayedPipelineIds()).toEqual(pipelineIds);
+        });
+      });
+
+      it('reports a failed lookup even if the user has left the first page', async () => {
+        const { resolveQuery, rejectQuery } = await setup();
+        const error = new Error('Could not fetch new pipeline');
+        receiveNewPipeline();
+
+        findPagination().vm.$emit('next');
+        await nextTick();
+        await resolveQuery(getPipelinesQuery);
+        await rejectQuery(getSinglePipelineQuery, error);
+
+        expect(getDisplayedPipelineIds()).toEqual(pipelineIds);
+        expect(Sentry.captureException).toHaveBeenCalledWith(error, {
+          tags: { component: 'PipelinesAppRoot' },
+        });
+      });
+    });
+
+    describe.each(['finished', 'branches', 'tags'])('when on the %s tab', (scope) => {
+      beforeEach(async () => {
         createComponent({
           requestHandlers: [
             [getPipelinesQuery, successDynamicHandler],
@@ -1161,124 +1764,142 @@ describe('Pipelines App', () => {
         });
 
         await waitForPromises();
+      });
 
+      it('does not fetch new pipelines', () => {
         expect(singlePipelineHandler).not.toHaveBeenCalled();
-      },
-    );
-
-    it('shows error alert when batch query fails', async () => {
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, failedDynamicHandler],
-          [getAllPipelinesCountQuery, countHandler],
-        ],
       });
+    });
 
-      await waitForPromises();
+    describe('when batch query fails', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, failedDynamicHandler],
+            [getAllPipelinesCountQuery, countHandler],
+          ],
+        });
 
-      mockSubscription.next({
-        data: {
-          ciPipelineStatusesUpdated: {
-            id: firstMockPipeline.id,
+        await waitForPromises();
+
+        mockSubscription.next({
+          data: {
+            ciPipelineStatusesUpdated: {
+              id: firstMockPipeline.id,
+            },
           },
-        },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'Something went wrong while updating pipeline information',
-      });
-      expect(Sentry.captureException).toHaveBeenCalledWith(new Error('Batch query failed'), {
-        tags: { component: 'PipelinesAppRoot' },
+      it('shows error alert', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'Something went wrong while updating pipeline information',
+        });
+        expect(Sentry.captureException).toHaveBeenCalledWith(new Error('Batch query failed'), {
+          tags: { component: 'PipelinesAppRoot' },
+        });
       });
     });
 
-    it('does not make API calls when tab is hidden', async () => {
-      jest.spyOn(Visibility, 'hidden').mockReturnValue(true);
+    describe('when tab is hidden', () => {
+      beforeEach(async () => {
+        jest.spyOn(Visibility, 'hidden').mockReturnValue(true);
 
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, successDynamicHandler],
-          [getAllPipelinesCountQuery, countHandler],
-          [getSinglePipelineQuery, singlePipelineHandler],
-        ],
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successDynamicHandler],
+            [getAllPipelinesCountQuery, countHandler],
+            [getSinglePipelineQuery, singlePipelineHandler],
+          ],
+        });
+
+        await waitForPromises();
+
+        successDynamicHandler.mockClear();
+
+        mockSubscription.next({
+          data: {
+            ciPipelineStatusesUpdated: { id: mockOlderPipelineId },
+          },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      successDynamicHandler.mockClear();
-
-      mockSubscription.next({
-        data: {
-          ciPipelineStatusesUpdated: { id: mockOlderPipelineId },
-        },
+      it('does not make API calls', () => {
+        expect(successDynamicHandler).not.toHaveBeenCalled();
+        expect(singlePipelineHandler).not.toHaveBeenCalled();
       });
-
-      await waitForPromises();
-
-      expect(successDynamicHandler).not.toHaveBeenCalled();
-      expect(singlePipelineHandler).not.toHaveBeenCalled();
     });
 
-    it('refreshes statuses when coming back to a tab', async () => {
+    describe('when coming back to a tab', () => {
       let changeCallback;
 
-      jest.spyOn(Visibility, 'change').mockImplementation((cb) => {
-        changeCallback = cb;
+      beforeEach(async () => {
+        jest.spyOn(Visibility, 'change').mockImplementation((cb) => {
+          changeCallback = cb;
+        });
+        jest.spyOn(Visibility, 'hidden').mockReturnValue(true);
+
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successDynamicHandler],
+            [getAllPipelinesCountQuery, countHandler],
+          ],
+        });
+
+        await waitForPromises();
+
+        successDynamicHandler.mockClear();
+        countHandler.mockClear();
       });
-      jest.spyOn(Visibility, 'hidden').mockReturnValue(true);
 
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, successDynamicHandler],
-          [getAllPipelinesCountQuery, countHandler],
-        ],
+      it('refreshes statuses', async () => {
+        // Simulate tab becoming visible
+        jest.spyOn(Visibility, 'hidden').mockReturnValue(false);
+        changeCallback();
+
+        await nextTick();
+
+        expect(findLoadingIcon().exists()).toBe(false);
+
+        await waitForPromises();
+
+        expect(successDynamicHandler).toHaveBeenCalledTimes(1);
+        expect(countHandler).toHaveBeenCalledTimes(1);
       });
-
-      await waitForPromises();
-
-      successDynamicHandler.mockClear();
-      countHandler.mockClear();
-
-      // Simulate tab becoming visible
-      jest.spyOn(Visibility, 'hidden').mockReturnValue(false);
-      changeCallback();
-
-      await nextTick();
-
-      expect(findLoadingIcon().exists()).toBe(false);
-
-      await waitForPromises();
-
-      expect(successDynamicHandler).toHaveBeenCalledTimes(1);
-      expect(countHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('does not fetch new pipelines when there are active filters', async () => {
-      createComponent({
-        requestHandlers: [
-          [getPipelinesQuery, successDynamicHandler],
-          [getAllPipelinesCountQuery, countHandler],
-          [getSinglePipelineQuery, singlePipelineHandler],
-        ],
+    describe('when there are active filters', () => {
+      beforeEach(async () => {
+        createComponent({
+          requestHandlers: [
+            [getPipelinesQuery, successDynamicHandler],
+            [getAllPipelinesCountQuery, countHandler],
+            [getSinglePipelineQuery, singlePipelineHandler],
+          ],
+        });
+
+        await waitForPromises();
+
+        findFilteredSearch().vm.$emit('filter-pipelines', mockPipelinesFilteredSearch);
+
+        await waitForPromises();
+
+        mockSubscription.next({
+          data: {
+            ciPipelineStatusesUpdated: { id: mockNewPipelineId },
+          },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      findFilteredSearch().vm.$emit('filter-pipelines', mockPipelinesFilteredSearch);
-
-      await waitForPromises();
-
-      mockSubscription.next({
-        data: {
-          ciPipelineStatusesUpdated: { id: mockNewPipelineId },
-        },
+      it('does not fetch new pipelines', () => {
+        expect(singlePipelineHandler).not.toHaveBeenCalled();
       });
-
-      await waitForPromises();
-
-      expect(singlePipelineHandler).not.toHaveBeenCalled();
     });
   });
 

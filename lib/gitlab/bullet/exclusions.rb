@@ -17,7 +17,9 @@ module Gitlab
 
           file = properties['exclude'].first
 
-          raise "Bullet: File used by #{config_file} doesn't exist, validate the #{file} exclusion!" unless File.exist?(file)
+          unless File.exist?(file)
+            raise "Bullet: File used by #{config_file} doesn't exist, validate the #{file} exclusion!"
+          end
         end
       end
 

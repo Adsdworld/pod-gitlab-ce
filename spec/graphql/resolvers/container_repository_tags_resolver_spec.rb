@@ -13,7 +13,7 @@ RSpec.describe Resolvers::ContainerRepositoryTagsResolver, feature_category: :co
 
   describe '#resolve' do
     shared_examples 'fetching via tags and filter in place' do
-      context 'by name' do
+      context 'when fetching tag names' do
         subject { resolver(args).map(&:name) }
 
         before do
@@ -26,19 +26,19 @@ RSpec.describe Resolvers::ContainerRepositoryTagsResolver, feature_category: :co
         end
 
         context 'with sorting and filtering' do
-          context 'name_asc' do
+          context 'with name_asc sort' do
             let(:args) { { sort: 'NAME_ASC' } }
 
             it { is_expected.to eq(%w[123 aaa bab bbb ccc]) }
           end
 
-          context 'name_desc' do
+          context 'with name_desc sort' do
             let(:args) { { sort: 'NAME_DESC' } }
 
             it { is_expected.to eq(%w[ccc bbb bab aaa 123]) }
           end
 
-          context 'filter by name' do
+          context 'when filtering by name' do
             let(:args) { { sort: 'NAME_DESC', name: 'b' } }
 
             it { is_expected.to eq(%w[bbb bab]) }
@@ -64,7 +64,7 @@ RSpec.describe Resolvers::ContainerRepositoryTagsResolver, feature_category: :co
         allow(repository.gitlab_api_client).to receive(:supports_gitlab_api?).and_return(true)
       end
 
-      context 'get the page size based on first and last param' do
+      context 'when getting the page size based on first and last params' do
         it 'sends the page size based on first if next page is asked' do
           args = { sort: 'NAME_ASC', first: 10 }
           expect(repository).to receive(:tags_page).with(hash_including(page_size: args[:first]))

@@ -327,9 +327,9 @@ describe('content_editor/components/bubble_menus/table_bubble_menu', () => {
         await wrapper.findByRole('button', { name: 'Align column left' }).trigger('click');
 
         expect(tableAlignments()).toEqual([
-          ['left', 'left', 'right'],
-          ['left', 'left', 'left'],
-          ['left', 'left', 'left'],
+          [null, 'left', 'right'],
+          [null, 'left', null],
+          [null, 'left', null],
         ]);
         expect(tiptapEditor.state.selection.toJSON()).toEqual({
           type: 'text',
@@ -369,8 +369,8 @@ describe('content_editor/components/bubble_menus/table_bubble_menu', () => {
 
         expect(tableAlignments()).toEqual([
           ['center', 'center', 'right'],
-          ['center', 'left', 'left'],
-          ['center', 'left', 'left'],
+          ['center', null, null],
+          ['center', null, null],
         ]);
         expect(tiptapEditor.state.selection.toJSON()).toEqual({
           type: 'text',
@@ -410,8 +410,8 @@ describe('content_editor/components/bubble_menus/table_bubble_menu', () => {
 
         expect(tableAlignments()).toEqual([
           ['right', 'center', 'right'],
-          ['right', 'left', 'left'],
-          ['right', 'left', 'left'],
+          ['right', null, null],
+          ['right', null, null],
         ]);
         expect(tiptapEditor.state.selection.toJSON()).toEqual({
           type: 'text',
@@ -434,7 +434,7 @@ describe('content_editor/components/bubble_menus/table_bubble_menu', () => {
       it.each`
         anchor        | head          | action                   | expected
         ${'Header 1'} | ${'Header 2'} | ${'Align column center'} | ${['center', 'center', 'right']}
-        ${'Header 3'} | ${'Header 2'} | ${'Align column left'}   | ${['left', 'left', 'left']}
+        ${'Header 3'} | ${'Header 2'} | ${'Align column left'}   | ${[null, 'left', 'left']}
       `(
         '$action aligns every column from "$anchor" to "$head" and keeps the selection',
         async ({ anchor, head, action, expected }) => {

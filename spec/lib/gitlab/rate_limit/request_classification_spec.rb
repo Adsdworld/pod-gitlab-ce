@@ -80,6 +80,14 @@ RSpec.describe Gitlab::RateLimit::RequestClassification, feature_category: :rate
     it { is_expected.not_to match('/api/v4/oauth/userinfo') }
   end
 
+  describe 'ACTION_CABLE_PATH_REGEX' do
+    subject { described_class::ACTION_CABLE_PATH_REGEX }
+
+    it { is_expected.to match('/-/cable') }
+    it { is_expected.not_to match('/-/cable/extra') }
+    it { is_expected.not_to match('/group/project/-/cable') }
+  end
+
   describe '#authenticated_requester' do
     subject { request.send(:authenticated_requester) }
 
@@ -121,6 +129,48 @@ RSpec.describe Gitlab::RateLimit::RequestClassification, feature_category: :rate
       let(:request) { request_class.new(Rack::MockRequest.env_for('/oauth/token', method: 'POST').merge(env)) }
 
       it { is_expected.to be_nil }
+    end
+
+    context 'on the ActionCable upgrade' do
+      let(:path) { '/-/cable' }
+
+      it { is_expected.to eq(user) }
+
+      context 'with a personal access token in the PRIVATE-TOKEN header' do
+        let_it_be(:personal_access_token) { create(:personal_access_token, user: user, scopes: [:read_user]) }
+
+        let(:env) { { 'HTTP_PRIVATE_TOKEN' => personal_access_token.token } }
+
+        it { is_expected.to eq(user) }
+      end
+
+      context 'with an unknown token' do
+        let(:env) { { 'HTTP_AUTHORIZATION' => 'Bearer unknown' } }
+
+        it { is_expected.to be_nil }
+      end
+
+      context 'without a token' do
+        let(:env) { {} }
+
+        it { is_expected.to be_nil }
+      end
+
+      context 'with a relative URL root' do
+        let(:path) { '/gitlab/root/-/cable' }
+
+        before do
+          stub_config_setting(relative_url_root: '/gitlab/root')
+        end
+
+        it { is_expected.to eq(user) }
+      end
+    end
+
+    it 'identifies the requester as before routing' do
+      expect(Gitlab::Auth::RequestAuthenticator).to receive(:new).with(request, before_routing: true).and_call_original
+
+      request.send(:authenticated_requester)
     end
   end
 
@@ -316,6 +366,35 @@ RSpec.describe Gitlab::RateLimit::RequestClassification, feature_category: :rate
       '/v2/mygroup/dependency_proxy/containers/alpine/blobs/sha256:cafebabe/upload'           | false
       '/v2/mygroup/dependency_proxy/containers/alpine/blobs/sha256:cafebabe/upload/authorize' | false
       '/jwt/auth'                                                                             | false
+    end
+
+    with_them do
+      it { is_expected.to eq(expected) }
+
+      context 'when the application is mounted at a relative URL' do
+        before do
+          stub_config_setting(relative_url_root: '/gitlab/root')
+        end
+
+        it { is_expected.to eq(expected) }
+      end
+    end
+  end
+
+  describe '#matches_protected_path?' do
+    subject { request.send(:matches_protected_path?, paths) }
+
+    where(:paths, :path, :expected) do
+      %w[/users]          | '/users'                 | true
+      %w[/users]          | '/users/unlock'          | true
+      %w[/users]          | '/users/sign_up'         | true
+      %w[/users]          | '/o/my-org/users/unlock' | true
+
+      %w[/users/unlock]   | '/users/unlock'          | true
+      %w[/users/password] | '/users/unlock'          | false
+      %w[/users]          | '/groups/users/unlock'   | false
+      %w[/users]          | '/api/v4/users/unlock'   | false
+      %w[/users]          | '/o/users/unlock'        | false
     end
 
     with_them do

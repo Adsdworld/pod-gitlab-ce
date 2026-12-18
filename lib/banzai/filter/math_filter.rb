@@ -36,6 +36,11 @@ module Banzai
         doc.xpath(XPATH_MATH_STYLE).each do |node|
           break if render_nodes_limit_reached?(@nodes_count)
 
+          if code_in_math_pre?(node)
+            node.remove_attribute(MATH_STYLE_ATTR)
+            next
+          end
+
           if node.name == 'pre' && node[LANG_ATTR] == 'math' && !node[MATH_STYLE_ATTR]
             node.set_attribute(MATH_STYLE_ATTR, 'display')
           end
@@ -44,6 +49,12 @@ module Banzai
 
           @nodes_count += 1
         end
+      end
+
+      def code_in_math_pre?(node)
+        parent = node.parent
+
+        node.name == 'code' && parent.name == 'pre' && parent[LANG_ATTR] == 'math'
       end
 
       def render_nodes_limit_reached?(count)

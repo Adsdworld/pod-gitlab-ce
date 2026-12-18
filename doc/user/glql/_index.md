@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: GitLab Query Language (GLQL)
 ---
@@ -56,6 +56,7 @@ see [GLQL fields](fields.md).
 - Combining `=` with another comparison on the same date or range field [changed](https://gitlab.com/gitlab-org/glql/-/merge_requests/516) to return an error in GitLab 19.5. Previously only one of the two conditions was applied.
 - `not in` operator [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/537) in GitLab 19.5 for list filters on analytics data sources.
 - An empty list with the `in` operator [changed](https://gitlab.com/gitlab-org/glql/-/merge_requests/549) to return an error in GitLab 19.6. Previously, analytics data sources returned no rows and other data sources ignored the filter.
+- More than one `=` comparison on the same single-value field, such as `milestone = "a" and milestone = "b"`, [changed](https://gitlab.com/gitlab-org/glql/-/merge_requests/579) to return an error in GitLab 19.7. Previously, the query matched either value. To match any of several values, use `in`.
 
 {{< /history >}}
 
@@ -221,6 +222,8 @@ query: type = Issue AND project = "gitlab-org/gitlab" AND assignee = currentUser
 
 This source displays a view with columns `Title`, `Workflow`, and `Priority`.
 
+An alias cannot start with `__`, because GitLab reserves that prefix.
+
 ### Display types
 
 The `display` parameter controls how an embedded view renders query results, for example as a
@@ -303,6 +306,7 @@ limit: <number>
 - List values in field parameters [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/522) in GitLab 19.5.
 - Fixed-day `granularity` values [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/528) in GitLab 19.5.
 - `origin` parameter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/529) in GitLab 19.5.
+- Relative dates in `origin` [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/536) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -358,17 +362,20 @@ Each data source page lists the default granularity per dimension.
 `origin` is an optional second parameter on every date dimension. It sets the instant from which
 fixed-day buckets are counted.
 
-The value is an ISO 8601 date or date-time. Write a date bare, like filter dates
+The value is an ISO 8601 date or date-time, or a relative date. Write a date bare, like filter dates
 (`origin=2026-07-16`). A date-time must be quoted (`origin="2026-07-16T00:00:00Z"`). A time zone
 offset is converted to UTC. Fractional seconds are not accepted.
 Bucket labels use calendar dates and do not show time-of-day boundaries, so an `origin` with a time
 of day labels each bucket by the UTC date it starts on.
 
+A relative date, such as `-60d`, `-2w`, `-1m`, or `-1y`, works like the relative dates in filters.
+When the query runs, GLQL converts the relative date to an absolute date at midnight UTC.
+For example, `-60d` becomes midnight UTC 60 days before the current date, so the buckets move with
+a rolling date filter.
+Functions such as `today()` are not accepted.
+
 `origin` is only valid with a fixed-day granularity. Both `created(granularity=weekly, origin=...)`
 and `created(origin=...)` alone, which uses the calendar default, return an error.
-
-Relative values such as `-60d` or `today()` are not accepted. Support is proposed in
-[issue 230](https://gitlab.com/gitlab-org/glql/-/work_items/230).
 
 For example, this query compares merge requests merged in two consecutive 30-day periods:
 
@@ -387,6 +394,12 @@ sort: merged asc
 The `origin` aligns the 30-day buckets with the start of the selected period, so the query returns
 one row per period. Empty buckets are omitted.
 
+To keep the buckets aligned with a rolling date range, use the same relative date in the filter and
+in `origin`.
+For example, `merged >= -60d and merged < today()` with `merged(granularity=30d, origin=-60d)`
+returns the last two complete 30-day periods.
+Use `>=` in the filter, because `merged > -60d` starts the range at 11:59 PM on the day `origin` names.
+
 ### Custom aliases
 
 {{< history >}}
@@ -401,6 +414,8 @@ Use the `as` keyword to rename dimension or metric columns:
 dimensions: language as "Language", ideName as "IDE"
 metrics: totalCount as "Total", acceptanceRate as "Acceptance Rate"
 ```
+
+An alias cannot start with `__`, because GitLab reserves that prefix.
 
 You can include the same [parameterized field](#field-parameters) more than
 once with different parameters:

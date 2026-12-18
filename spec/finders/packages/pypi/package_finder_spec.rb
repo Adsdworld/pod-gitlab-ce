@@ -22,13 +22,13 @@ RSpec.describe Packages::Pypi::PackageFinder, feature_category: :package_registr
   describe 'execute' do
     subject { described_class.new(user, scope, params).execute }
 
-    context 'within a project' do
+    context 'in a project' do
       let(:scope) { project }
 
       it { is_expected.to eq(package2) }
     end
 
-    context 'within a group' do
+    context 'in a group' do
       let(:scope) { group }
 
       it { is_expected.to eq(package2) }

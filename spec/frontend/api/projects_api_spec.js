@@ -250,15 +250,19 @@ describe('~/api/projects_api.js', () => {
       });
     });
 
-    it('requests inherited members of a project when requested', async () => {
-      const expectedUrl = `/api/${mockApiVersion}/projects/1/members/all`;
-
+    describe('when inherited members are requested', () => {
       const response = [{ id: 0, username: 'root' }];
 
-      mock.onGet(expectedUrl).replyOnce(HTTP_STATUS_OK, response);
+      beforeEach(() => {
+        const expectedUrl = `/api/${mockApiVersion}/projects/1/members/all`;
 
-      await expect(projectsApi.getProjectMembers(projectId, true)).resolves.toMatchObject({
-        data: response,
+        mock.onGet(expectedUrl).replyOnce(HTTP_STATUS_OK, response);
+      });
+
+      it('requests inherited members of a project', async () => {
+        await expect(projectsApi.getProjectMembers(projectId, true)).resolves.toMatchObject({
+          data: response,
+        });
       });
     });
   });

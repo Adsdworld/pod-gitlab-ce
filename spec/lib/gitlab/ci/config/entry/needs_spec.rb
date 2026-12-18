@@ -73,7 +73,7 @@ RSpec.describe ::Gitlab::Ci::Config::Entry::Needs, feature_category: :pipeline_c
       end
     end
 
-    context 'when wrong needs type is used' do
+    context 'when needs contain unknown keys' do
       let(:config) { [{ job: 'job_name', artifacts: true, some: :key }] }
 
       describe '#valid?' do

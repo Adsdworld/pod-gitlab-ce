@@ -109,7 +109,7 @@ FactoryBot.define do
     fingerprint { SecureRandom.hex }
     severity { "major" }
 
-    Gitlab::Ci::Reports::CodequalityReports::SEVERITY_PRIORITIES.keys.each do |s|
+    Gitlab::Ci::Reports::CodequalityReports::SEVERITY_PRIORITIES.each_key do |s|
       trait s.to_sym do
         severity { s }
       end

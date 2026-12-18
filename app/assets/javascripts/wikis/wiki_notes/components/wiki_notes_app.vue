@@ -2,11 +2,11 @@
 import { GlAlert } from '@gitlab/ui';
 import { cloneDeep } from 'lodash-es';
 import { produce } from 'immer';
-import { __ } from '~/locale';
 import wikiPageQuery from '~/wikis/graphql/wiki_page.query.graphql';
 import SkeletonNote from '~/vue_shared/components/notes/skeleton_note.vue';
 import wikiDiscussionSortOrder from '~/wikis/wiki_notes/graphql/wiki_discussion_sort_order.query.graphql';
-import { WIKI_NOTES_SORT_ORDER } from '~/wikis/constants';
+import { scrollToElement } from '~/lib/utils/scroll_utils';
+import { WIKI_NOTES_LIST_ID, WIKI_NOTES_SORT_ORDER } from '~/wikis/constants';
 import WikiPageAwardEmoji from '~/wikis/components/wiki_page_award_emoji.vue';
 import OrderedLayout from './ordered_layout.vue';
 import PlaceholderNote from './placeholder_note.vue';
@@ -15,12 +15,6 @@ import WikiCommentForm from './wiki_comment_form.vue';
 import WikiDiscussion from './wiki_discussion.vue';
 
 export default {
-  i18n: {
-    loadingFailedErrText: __(
-      'Something went wrong while fetching comments. Please refresh the page.',
-    ),
-    retryText: __('Retry'),
-  },
   name: 'WikiNotesApp',
   components: {
     GlAlert,
@@ -48,11 +42,16 @@ export default {
         return [];
       },
       result({ data }) {
+        const isFirstResult = !this.noteableId;
         this.noteableId = data?.wikiPage?.id || '';
         this.discussions = cloneDeep(data?.wikiPage?.discussions?.nodes) || [];
         this.userPermissions = data?.wikiPage?.userPermissions || {};
         this.pageAwardEmoji = data?.wikiPage?.awardEmoji?.nodes || [];
         this.isPageSubscribed = data?.wikiPage?.subscribed ?? false;
+
+        if (isFirstResult && window.location.hash === `#${WIKI_NOTES_LIST_ID}`) {
+          this.$nextTick(() => scrollToElement(`#${WIKI_NOTES_LIST_ID}`));
+        }
       },
     },
   },
@@ -194,17 +193,17 @@ export default {
       });
     },
   },
+  WIKI_NOTES_LIST_ID,
 };
 </script>
 <template>
-  <div class="wiki-comments gl-px-5">
+  <div class="wiki-comments">
     <wiki-page-award-emoji
       v-if="noteableId"
       :awards="pageAwardEmoji"
       :noteable-id="noteableId"
       :can-award-emoji="Boolean(userPermissions.awardEmoji)"
       :is-subscribed="isPageSubscribed"
-      class="gl-mt-5"
     />
     <wiki-notes-activity-header />
     <ordered-layout :slot-keys="slotKeys">
@@ -229,12 +228,12 @@ export default {
           v-if="loadingFailed"
           :dismissible="false"
           variant="danger"
-          :primary-button-text="$options.i18n.retryText"
+          :primary-button-text="__('Retry')"
           @primary-action="wikiPageData.refetch()"
         >
-          {{ $options.i18n.loadingFailedErrText }}
+          {{ __('Something went wrong while fetching comments. Please refresh the page.') }}
         </gl-alert>
-        <ul v-else id="notes-list" class="notes main-notes-list timeline">
+        <ul v-else :id="$options.WIKI_NOTES_LIST_ID" class="notes main-notes-list timeline">
           <template v-for="discussion in sortedDiscussions">
             <skeleton-note
               v-if="discussion.isSkeletonNote"

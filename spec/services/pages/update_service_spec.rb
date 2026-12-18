@@ -3,8 +3,9 @@
 require 'spec_helper'
 
 RSpec.describe Pages::UpdateService, feature_category: :pages do
-  let_it_be(:user) { create(:user) }
   let_it_be_with_reload(:project) { create(:project) }
+  let_it_be(:maintainer) { create(:user, maintainer_of: project) }
+  let_it_be(:developer) { create(:user, developer_of: project) }
   let(:domain) { 'my.domain.com' }
   let(:params) do
     {
@@ -21,11 +22,7 @@ RSpec.describe Pages::UpdateService, feature_category: :pages do
 
   describe '#execute' do
     context 'with sufficient permissions' do
-      let(:service) { described_class.new(project, user, params) }
-
-      before do
-        allow(service).to receive(:can?).with(user, :update_pages, project).and_return(true)
-      end
+      let(:service) { described_class.new(project, maintainer, params) }
 
       context 'when updating page setting succeeds' do
         it 'updates page settings' do
@@ -98,7 +95,7 @@ RSpec.describe Pages::UpdateService, feature_category: :pages do
     end
 
     context 'with insufficient permissions' do
-      let(:service) { described_class.new(project, user, params) }
+      let(:service) { described_class.new(project, developer, params) }
 
       it 'returns a forbidden response' do
         result = service.execute

@@ -872,7 +872,8 @@ RSpec.describe Note, feature_category: :team_planning do
                                         cache_key: [note1, "note"],
                                         project: note1.project,
                                         rendered: note1.note_html,
-                                        author: note1.author
+                                        author: note1.author,
+                                        record: note1
                                       }
                                     }]).and_call_original
 
@@ -885,7 +886,8 @@ RSpec.describe Note, feature_category: :team_planning do
                                         cache_key: [note2, "note"],
                                         project: note2.project,
                                         rendered: note2.note_html,
-                                        author: note2.author
+                                        author: note2.author,
+                                        record: note2
                                       }
                                     }]).and_call_original
 
@@ -964,13 +966,13 @@ RSpec.describe Note, feature_category: :team_planning do
       it "returns last_edited_at" do
         note.last_edited_at = timestamp
 
-        expect(note.last_edited_at).to eq(timestamp)
+        expect(note.last_edited_at).to be_like_time(timestamp)
       end
     end
 
     context "without last_edited_at" do
       it "returns updated_at" do
-        expect(note.last_edited_at).to eq(timestamp + 5.hours)
+        expect(note.last_edited_at).to be_like_time(timestamp + 5.hours)
       end
     end
   end
@@ -1735,9 +1737,42 @@ RSpec.describe Note, feature_category: :team_planning do
     end
   end
 
+  describe '.internal_supported_for_type?' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:type, :supported) do
+      nil              | true
+      'Note'           | true
+      'DiscussionNote' | true
+      'DiffNote'       | false
+      'LegacyDiffNote' | false
+    end
+
+    with_them do
+      it { expect(described_class.internal_supported_for_type?(type)).to be(supported) }
+    end
+  end
+
   describe '.simple_sorts' do
     it 'does not contain name sorts' do
       expect(described_class.simple_sorts.grep(/name/)).to be_empty
+    end
+  end
+
+  describe '#merge_requests' do
+    context 'when the note is on a commit' do
+      let(:merge_request) { create(:merge_request) }
+      let(:sha) { merge_request.merge_request_diff.merge_request_diff_commits.last.sha }
+      let(:note) { build(:note_on_commit, project: merge_request.project, commit_id: sha) }
+
+      it 'checks the feature flag with the project as actor' do
+        stub_feature_flags(merge_request_by_commit_sha_without_cross_join: merge_request.project)
+
+        aggregate_failures do
+          expect(note.merge_requests).to contain_exactly(merge_request)
+          expect(note.merge_requests.to_sql).not_to include('merge_request_diffs')
+        end
+      end
     end
   end
 
@@ -1847,8 +1882,8 @@ RSpec.describe Note, feature_category: :team_planning do
       expect(build(:note_on_commit).noteable_ability_name).to eq('commit')
     end
 
-    it 'returns alert_management_alert for an alert note' do
-      expect(build(:note_on_alert).noteable_ability_name).to eq('alert_management_alert')
+    it 'returns alert for an alert note' do
+      expect(build(:note_on_alert).noteable_ability_name).to eq('alert')
     end
 
     it 'returns wiki page for a wiki page note' do
@@ -2275,6 +2310,28 @@ RSpec.describe Note, feature_category: :team_planning do
           expect { subject.reload }.to match_query_count(1).for_model(NoteDiffFile).and(
             match_query_count(1).for_model(DiffNotePosition))
         end
+      end
+    end
+
+    describe '.with_api_search_entity_associations' do
+      let_it_be(:issue_note) { create(:note_on_issue) }
+      let_it_be(:merge_request_note) { create(:note_on_merge_request) }
+      let_it_be(:commit_note) { create(:note_on_commit) }
+
+      subject(:notes) do
+        described_class.id_in([issue_note, merge_request_note, commit_note]).with_api_search_entity_associations.to_a
+      end
+
+      it 'preloads authors for all notes and noteables for non-commit notes', :aggregate_failures do
+        expect(notes).to contain_exactly(issue_note, merge_request_note, commit_note)
+        expect(notes.map { |note| note.association(:author) }).to all(be_loaded)
+        expect(notes.reject(&:for_commit?).map { |note| note.association(:noteable) }).to all(be_loaded)
+      end
+    end
+
+    describe '.inc_duo_relations_for_view', unless: Gitlab.ee? do
+      it 'adds no preloads' do
+        expect(described_class.inc_duo_relations_for_view.preload_values).to be_empty
       end
     end
 

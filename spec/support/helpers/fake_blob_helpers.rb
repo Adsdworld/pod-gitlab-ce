@@ -14,10 +14,10 @@ module FakeBlobHelpers
       @mode = mode
 
       @lfs_pointer = lfs.present?
-      if @lfs_pointer
-        @lfs_oid = SecureRandom.hex(20)
-        @lfs_size = 1.megabyte
-      end
+      return unless @lfs_pointer
+
+      @lfs_oid = SecureRandom.hex(20)
+      @lfs_size = 1.megabyte
     end
 
     alias_method :name, :path

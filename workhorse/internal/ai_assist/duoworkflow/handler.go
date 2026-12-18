@@ -88,9 +88,10 @@ func (h *Handler) Shutdown(ctx context.Context) error {
 }
 
 const (
-	errorTypeQuotaExceeded = "quota_exceeded"
-	errorTypeLocked        = "locked"
-	errorTypeOther         = "other"
+	errorTypeQuotaExceeded    = "quota_exceeded"
+	errorTypePermissionDenied = "permission_denied"
+	errorTypeLocked           = "locked"
+	errorTypeOther            = "other"
 )
 
 // The transport the client used to reach the handler. All are reported under
@@ -158,6 +159,8 @@ func (h *Handler) handleWebSocketConnection(r *http.Request, conn *websocket.Con
 		h.handleInitializationError(r, ws)
 		return
 	}
+
+	runner.abnormalCloseStopSignal = newOneShotStopSignal(h.rdb)
 
 	h.registerAndExecuteRunner(r, transportWebSocket, runner, func(err error) {
 		h.handleWebSocketExecutionError(r, ws, err)
@@ -275,9 +278,9 @@ func (h *Handler) registerAndExecuteRunner(r *http.Request, transport string, ru
 	}()
 
 	if err := runner.Execute(runner.session.Context()); err != nil {
-		log.WithRequest(r).WithError(err).WithFields(log.Fields{
+		log.WithRequest(r).WithError(err).WithFields(runner.teardownLogFields(log.Fields{
 			"duration_ms": time.Since(start).Milliseconds(),
-		}).Error("error executing workflow")
+		})).Error("error executing workflow")
 
 		reportError(err)
 	}

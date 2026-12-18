@@ -68,6 +68,7 @@ export default {
   watch: {
     refParam() {
       this.ciConfigVariables = null;
+      this.currentRefVariables = [];
       this.clearTimeouts();
       this.startManualPolling();
     },
@@ -75,7 +76,7 @@ export default {
   mounted() {
     this.startManualPolling();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.clearTimeouts();
   },
   methods: {
@@ -141,16 +142,22 @@ export default {
       this.populateForm();
     },
     async executeQuery(failOnCacheMiss = false) {
+      const requestRef = this.refParam;
+
       try {
         const result = await this.$apollo.query({
           query: ciConfigVariablesQuery,
           variables: {
             fullPath: this.projectPath,
-            ref: this.refParam,
+            ref: requestRef,
             failOnCacheMiss,
           },
           fetchPolicy: fetchPolicies.NO_CACHE,
         });
+
+        if (requestRef !== this.refParam) {
+          return false;
+        }
 
         this.ciConfigVariables = result.data?.project?.ciConfigVariables;
 
@@ -161,6 +168,10 @@ export default {
 
         return false;
       } catch (error) {
+        if (requestRef !== this.refParam) {
+          return false;
+        }
+
         this.handleQueryError(error);
         return true;
       }

@@ -9,13 +9,11 @@ class AddFunctionalIndexOnCiJobArtifactStatesForGeoBucket < Gitlab::Database::Mi
   BUCKET_COUNT = 100_000
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/614
     add_concurrent_index(
       :ci_job_artifact_states,
       "(job_artifact_id % #{BUCKET_COUNT})",
       name: INDEX_NAME
     )
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

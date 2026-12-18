@@ -47,11 +47,12 @@ module Gitlab
 
     attr_reader :actor, :protocol, :authentication_abilities,
       :repository_path, :redirected_path, :auth_result_type,
-      :cmd, :changes, :push_options, :gitaly_context, :personal_access_token, :oauth_access_token
+      :cmd, :changes, :push_options, :gitaly_context, :personal_access_token, :oauth_access_token,
+      :supports_pending_repository_creation
     attr_accessor :container
 
     def self.error_message(key)
-      self.ancestors.each do |cls|
+      ancestors.each do |cls|
         return cls.const_get(:ERROR_MESSAGES, false).fetch(key)
       rescue NameError, KeyError
         next
@@ -60,7 +61,7 @@ module Gitlab
       raise ArgumentError, "No error message defined for #{key}"
     end
 
-    def initialize(actor, container, protocol, authentication_abilities:, repository_path: nil, redirected_path: nil, auth_result_type: nil, push_options: nil, gitaly_context: nil, personal_access_token: nil, oauth_access_token: nil) # rubocop:disable Metrics/ParameterLists -- it needs a refactoring to resolve
+    def initialize(actor, container, protocol, authentication_abilities:, repository_path: nil, redirected_path: nil, auth_result_type: nil, push_options: nil, gitaly_context: nil, personal_access_token: nil, oauth_access_token: nil, supports_pending_repository_creation: false) # rubocop:disable Metrics/ParameterLists -- it needs a refactoring to resolve
       @actor     = actor
       @container = container
       @protocol  = protocol
@@ -72,6 +73,7 @@ module Gitlab
       @gitaly_context = gitaly_context
       @personal_access_token = personal_access_token
       @oauth_access_token = oauth_access_token
+      @supports_pending_repository_creation = supports_pending_repository_creation
     end
 
     def check(cmd, changes)
@@ -117,6 +119,11 @@ module Gitlab
         deploy_key? &&
         deploy_key.has_access_to?(container) &&
         project? && repository_access_level != ::Featurable::DISABLED
+    end
+
+    # @return [Boolean] whether the repository must be created during git-receive-pack
+    def pending_repository_creation?
+      false
     end
 
     # @return [Symbol] the name of a Declarative Policy ability to check
@@ -216,9 +223,7 @@ module Gitlab
     def check_protocol!
       return if request_from_ci_build?
 
-      unless protocol_allowed?
-        raise ForbiddenError, "Git access over #{protocol.upcase} is not allowed"
-      end
+      raise ForbiddenError, "Git access over #{protocol.upcase} is not allowed" unless protocol_allowed?
     end
 
     def check_active_user!
@@ -338,29 +343,21 @@ module Gitlab
     end
 
     def check_upload_pack_disabled!
-      if http? && upload_pack_disabled_over_http?
-        raise ForbiddenError, error_message(:upload_pack_disabled_over_http)
-      end
+      raise ForbiddenError, error_message(:upload_pack_disabled_over_http) if http? && upload_pack_disabled_over_http?
     end
 
     def check_receive_pack_disabled!
-      if http? && receive_pack_disabled_over_http?
-        raise ForbiddenError, error_message(:receive_pack_disabled_over_http)
-      end
+      raise ForbiddenError, error_message(:receive_pack_disabled_over_http) if http? && receive_pack_disabled_over_http?
     end
 
     def check_command_existence!
-      unless ALL_COMMANDS.include?(cmd)
-        raise ForbiddenError, error_message(:command_not_allowed)
-      end
+      raise ForbiddenError, error_message(:command_not_allowed) unless ALL_COMMANDS.include?(cmd)
     end
 
     def check_db_accessibility!
       return unless receive_pack?
 
-      if Gitlab::Database.read_only?
-        raise ForbiddenError, push_to_read_only_message
-      end
+      raise ForbiddenError, push_to_read_only_message if Gitlab::Database.read_only?
     end
 
     def check_organization_maintenance!
@@ -406,14 +403,10 @@ module Gitlab
     def check_push_access!
       check_read_only_push!
 
-      if project&.self_or_ancestors_archived?
-        raise ForbiddenError, error_message(:archived)
-      end
+      raise ForbiddenError, error_message(:archived) if project&.self_or_ancestors_archived?
 
       if deploy_key?
-        unless deploy_key.can_push_to?(project)
-          raise ForbiddenError, error_message(:deploy_key_upload)
-        end
+        raise ForbiddenError, error_message(:deploy_key_upload) unless deploy_key.can_push_to?(project)
       elsif user
         # User access is verified in check_change_access!
       else
@@ -443,9 +436,7 @@ module Gitlab
           user_can_push? ||
           project&.any_branch_allows_collaboration?(user_access.user)
 
-        unless can_push
-          raise ForbiddenError, error_message(:push_code)
-        end
+        raise ForbiddenError, error_message(:push_code) unless can_push
       else
         check_access!
       end
@@ -574,9 +565,7 @@ module Gitlab
     end
 
     def check_size_before_push!
-      if check_size_limit? && size_checker.above_size_limit?
-        raise ForbiddenError, size_checker.error_message.push_error
-      end
+      raise ForbiddenError, size_checker.error_message.push_error if check_size_limit? && size_checker.above_size_limit?
     end
 
     def check_push_size!

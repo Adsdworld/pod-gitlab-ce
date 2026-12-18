@@ -21,6 +21,7 @@ title: Post-migration contribution and membership mapping
 - Enabled on GitLab.com in GitLab 17.7 for [Bitbucket Server](https://gitlab.com/gitlab-org/gitlab/-/issues/509897), [Gitea](https://gitlab.com/gitlab-org/gitlab/-/issues/498390), and [GitHub](https://gitlab.com/gitlab-org/gitlab/-/issues/499993).
 - Enabled on GitLab Self-Managed in GitLab 17.8 for [Bitbucket Server](https://gitlab.com/gitlab-org/gitlab/-/issues/509897), [Gitea](https://gitlab.com/gitlab-org/gitlab/-/issues/498390), and [GitHub](https://gitlab.com/gitlab-org/gitlab/-/issues/499993).
 - Reassigning contributions to a personal namespace owner when importing to a personal namespace [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/525342) in GitLab 18.3 [with a feature flag](../../../administration/feature_flags/_index.md) named `user_mapping_to_personal_namespace_owner`. Disabled by default.
+- Feature flag `importer_user_mapping` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/508944) in GitLab 18.3.
 - [Generally available](https://gitlab.com/gitlab-org/gitlab/-/issues/508945) in GitLab 18.4 for direct transfer. Feature flag `bulk_import_importer_user_mapping` removed.
 - Reassigning contributions to service accounts, project bots, and group
   bots [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/573124) in GitLab
@@ -206,7 +207,7 @@ Placeholder users are created on the destination instance while a group or proje
 To filter for placeholder users created during imports for an entire instance:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. In the search box, filter users by **type**.
 
 ### Creating placeholder users
@@ -222,7 +223,7 @@ Placeholder users are created per import source and per top-level group:
 > Placeholder users are associated only with the top-level group.
 > When you delete a subgroup or project, their placeholder users
 > no longer reference any contributions in the top-level group.
-> For testing, you should use a designated top-level group.
+> For testing, see [test a migration](../_index.md#test-a-migration).
 > Deleting placeholder users is proposed in [issue 519391](https://gitlab.com/gitlab-org/gitlab/-/issues/519391)
 > and [issue 537340](https://gitlab.com/gitlab-org/gitlab/-/issues/537340).
 

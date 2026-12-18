@@ -11,6 +11,22 @@ module Gitlab
           TOO_LARGE_ERROR = 'interpolated config is too large'
           BLOCK_REGEXP = Gitlab::UntrustedRegexp.new('(?<block>\$\[\[\s*(?<data>\S{1}.*?\S{1})\s*\]\])')
           BLOCK_PREFIX = '$[['
+          INPUTS_CONTEXT = 'inputs'
+
+          # @param value [Object] the string to scan
+          # @return [Array<String>] names of the inputs read through `$[[ inputs.<name> ]]`
+          # @note The blocks are collected without being evaluated.
+          def self.input_names(value)
+            return [] unless value.is_a?(String) && value.include?(BLOCK_PREFIX)
+
+            BLOCK_REGEXP.scan(value).filter_map do |_block, data|
+              context, name = data.split('|').first.to_s.strip.split('.', 3)
+              next unless context == INPUTS_CONTEXT && name
+
+              # An indexed access such as `inputs.list[0]` still reads the `list` input.
+              name.split('[').first
+            end
+          end
 
           def initialize(config, ctx, size_tracker: nil)
             @config = Interpolation::Config.fabricate(config)

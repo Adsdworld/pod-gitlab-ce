@@ -45,16 +45,48 @@ RSpec.describe 'Session expiry header', :clean_gitlab_redis_sessions, feature_ca
       expect(header).to be_present
     end
 
-    # Group SAML alone (the gitlab.com case) must not open the gate.
+    # Group SAML alone (the gitlab.com case) is not a SAML instance.
     context 'when only group SAML is configured' do
       before do
         stub_omniauth_config(providers: [{ name: 'group_saml' }])
+        stub_feature_flags(session_expire_modal_on_inactivity: false)
       end
 
       it 'is not returned' do
         get root_path
 
         expect(header).to be_nil
+      end
+
+      context 'when session_expire_modal_on_inactivity is enabled for the user' do
+        before do
+          stub_feature_flags(session_expire_modal_on_inactivity: user)
+        end
+
+        it 'is returned' do
+          get root_path
+
+          expect(header).to be_present
+        end
+
+        it 'is returned on a session authenticated API request', :aggregate_failures do
+          get api('/projects')
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(header).to be_present
+        end
+      end
+
+      context 'when session_expire_modal_on_inactivity is enabled for another user' do
+        before do
+          stub_feature_flags(session_expire_modal_on_inactivity: create(:user))
+        end
+
+        it 'is not returned' do
+          get root_path
+
+          expect(header).to be_nil
+        end
       end
     end
 
@@ -63,9 +95,19 @@ RSpec.describe 'Session expiry header', :clean_gitlab_redis_sessions, feature_ca
         stub_feature_flags(session_expire_modal_on_saml_instances: false)
       end
 
-      it 'is not returned' do
+      it 'is not returned, even with session_expire_modal_on_inactivity enabled' do
         get root_path
 
+        expect(header).to be_nil
+      end
+    end
+
+    context 'when the response is marked Cache-Control: public' do
+      it 'is not returned' do
+        get '/oauth/discovery/keys'
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.headers['Cache-Control']).to include('public')
         expect(header).to be_nil
       end
     end
@@ -74,12 +116,12 @@ RSpec.describe 'Session expiry header', :clean_gitlab_redis_sessions, feature_ca
   context 'when sessions expire from the time of sign-in' do
     before do
       stub_application_setting(session_expire_from_init: true)
-      stub_feature_flags(session_expire_modal_on_saml_instances: false)
+      stub_feature_flags(session_expire_modal_on_saml_instances: false, session_expire_modal_on_inactivity: false)
       stub_omniauth_config(providers: [{ name: 'group_saml' }])
       login_as(user)
     end
 
-    it 'is returned regardless of SAML and the flag' do
+    it 'is returned regardless of SAML and the flags' do
       get root_path
 
       expect(header).to be_present

@@ -136,7 +136,7 @@ module Tasks
             missing.each { |name| record(name, nil, :failed, 'not found in any database') }
           end
 
-          abort "\nNo slot matching #{DISCOVERY_PATTERN} on any database. Is Siphon set up?" if @results.empty?
+          abort "\nNo slot matching #{DISCOVERY_PATTERN} on any database. Is Siphon set up?" if @results.empty? # rubocop:disable Rails/Exit -- used only in rake tasks
 
           puts
           puts 'Summary'
@@ -148,7 +148,7 @@ module Tasks
           warned.each { |result| warn "  WARNING  #{result[:name]} (#{result[:database]}): #{result[:reason]}" }
           failed.each { |result| warn "  FAILED   #{result[:name]}: #{result[:reason]}" }
 
-          abort "\n#{failed.size} of #{@results.size} slots failed." if failed.any?
+          abort "\n#{failed.size} of #{@results.size} slots failed." if failed.any? # rubocop:disable Rails/Exit -- used only in rake tasks
 
           puts
           puts summary_line(ok, warned)

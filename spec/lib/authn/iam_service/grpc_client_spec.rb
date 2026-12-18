@@ -52,6 +52,7 @@ RSpec.describe Authn::IamService::GrpcClient, feature_category: :system_access d
       :revoke_user_client_tokens | :revoke_user_client_tokens | :oauth_tokens_stub | ::Gitlab::Iam::Auth::V1::InternalOAuthTokensServiceRevokeUserClientTokensRequest | ::Gitlab::Iam::Auth::V1::InternalOAuthTokensServiceRevokeUserClientTokensResponse | { subject: '42', client_id: 'test-client-id' }
       :upsert_oauth_refresh_token | :upsert | :oauth_doorkeeper_refresh_tokens_stub | ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceUpsertRequest | ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceUpsertResponse | { client_id: 'test-client-id' }
       :bulk_upsert_oauth_refresh_tokens | :bulk_upsert | :oauth_doorkeeper_refresh_tokens_stub | ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceBulkUpsertRequest | ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceBulkUpsertResponse | { tokens: [{ client_id: 'test-client-id' }] }
+      :bulk_delete_oauth_refresh_tokens | :bulk_delete | :oauth_doorkeeper_refresh_tokens_stub | ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceBulkDeleteRequest | ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceBulkDeleteResponse | { token_ids: [{ owning_cell_id: 1, source_id: 7 }] }
       # rubocop:enable Layout/LineLength
     end
 
@@ -199,6 +200,21 @@ RSpec.describe Authn::IamService::GrpcClient, feature_category: :system_access d
     end
   end
 
+  describe '#bulk_delete_oauth_refresh_tokens' do
+    it 'sends one token id per entry, in order' do
+      expect(oauth_doorkeeper_refresh_tokens_stub).to receive(:bulk_delete) do |request, **|
+        expect(request.token_ids.map { |id| [id.owning_cell_id, id.source_id] }).to eq([[1, 7], [2, 8]])
+
+        ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceBulkDeleteResponse.new
+      end
+
+      client.bulk_delete_oauth_refresh_tokens(token_ids: [
+        { owning_cell_id: 1, source_id: 7 },
+        { owning_cell_id: 2, source_id: 8 }
+      ])
+    end
+  end
+
   describe '#upsert_oauth_refresh_token' do
     let(:signature) { Digest::SHA512.hexdigest('refresh-token') }
     let(:revoked_at) { Google::Protobuf::Timestamp.new(seconds: Time.current.to_i) }
@@ -338,6 +354,28 @@ RSpec.describe Authn::IamService::GrpcClient, feature_category: :system_access d
           Authn::IamAuthService::IAM_AUTH_TOKEN_HEADER => iam_secret
         )
       end
+
+      context 'when the metrics interceptor is in the chain and IAM is unavailable' do
+        let(:counter) { instance_double(Prometheus::Client::Counter, increment: nil) }
+        let(:histogram) { instance_double(Prometheus::Client::Histogram, observe: nil) }
+
+        before do
+          allow(::Gitlab::Iam::Auth::V1::InternalOAuthTokensService::Stub).to receive(:new).and_call_original
+          allow(Gitlab::Metrics).to receive_messages(prometheus_metrics_enabled?: true, counter: counter,
+            histogram: histogram)
+          allow(fake_active_call).to receive(:request_response).and_raise(GRPC::Unavailable)
+        end
+
+        it 'still fails closed on the revocation check and records the status', :aggregate_failures do
+          expect { client.token_revoked?(jti: SecureRandom.uuid) }
+            .to raise_error(described_class::RequestError) { |e| expect(e.reason).to eq(:unavailable) }
+
+          expect(counter).to have_received(:increment).with(
+            { grpc_service: 'gitlab.iam.auth.v1.InternalOAuthTokensService', grpc_method: 'IsRevoked',
+              grpc_code: 'Unavailable' }
+          )
+        end
+      end
     end
   end
 
@@ -416,50 +454,62 @@ RSpec.describe Authn::IamService::GrpcClient, feature_category: :system_access d
       end
     end
 
-    context 'when report_invalid_requests is false' do
-      subject(:client) { described_class.new(report_invalid_requests: false) }
-
-      where(:error_class, :tracked) do
-        GRPC::InvalidArgument | false
-        GRPC::Unavailable     | true
-        GRPC::Internal        | true
+    context 'with a reason that is a normal answer for the RPC' do
+      where(:rpc, :stub_name, :stub_method, :error_class) do
+        :reject_login_challenge        | :login_stub                         | :reject        | GRPC::InvalidArgument
+        :reject_login_challenge        | :login_stub                         | :reject        | GRPC::NotFound
+        :reject_login_challenge        | :login_stub                         | :reject        | GRPC::FailedPrecondition
+        :get_consent_challenge         | :consent_stub                       | :get           | GRPC::InvalidArgument
+        :get_consent_challenge         | :consent_stub                       | :get           | GRPC::NotFound
+        :get_consent_challenge         | :consent_stub                       | :get           | GRPC::FailedPrecondition
+        :reject_consent_challenge      | :consent_stub                       | :reject        | GRPC::InvalidArgument
+        :reject_consent_challenge      | :consent_stub                       | :reject        | GRPC::NotFound
+        :reject_consent_challenge      | :consent_stub                       | :reject        | GRPC::FailedPrecondition
+        :accept_login_challenge        | :login_stub                         | :accept        | GRPC::InvalidArgument
+        :accept_login_challenge        | :login_stub                         | :accept        | GRPC::NotFound
+        :accept_login_challenge        | :login_stub                         | :accept        | GRPC::FailedPrecondition
+        :accept_consent_challenge      | :consent_stub                       | :accept        | GRPC::NotFound
+        :accept_consent_challenge      | :consent_stub                       | :accept        | GRPC::FailedPrecondition
+        :get_oauth_application         | :oauth_clients_stub                 | :get_client    | GRPC::NotFound
+        :delete_oauth_application      | :oauth_clients_stub                 | :delete_client | GRPC::NotFound
+        :oauth_refresh_token_active?   | :oauth_doorkeeper_refresh_tokens_stub | :get_state   | GRPC::NotFound
       end
 
       with_them do
         let(:error) { error_class.new('upstream details') }
 
-        it 'still raises, and does not track invalid requests', :aggregate_failures do
-          expect { client.health }.to raise_error(described_class::RequestError)
+        it 'raises an expected RequestError without tracking it', :aggregate_failures do
+          allow(send(stub_name)).to receive(stub_method).and_raise(error)
 
-          if tracked
-            expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error)
-          else
-            expect(Gitlab::ErrorTracking).not_to have_received(:track_exception)
-          end
+          expect { client.public_send(rpc) }
+            .to raise_error(described_class::RequestError) { |e| expect(e).to be_expected }
+          expect(Gitlab::ErrorTracking).not_to have_received(:track_exception)
         end
       end
     end
 
-    context 'when report_not_found is false' do
-      subject(:client) { described_class.new(report_not_found: false) }
-
-      where(:error_class, :tracked) do
-        GRPC::NotFound    | false
-        GRPC::Unavailable | true
-        GRPC::Internal    | true
+    context 'with a reason that is not a normal answer for the RPC' do
+      where(:rpc, :stub_name, :stub_method, :error_class) do
+        :accept_consent_challenge     | :consent_stub                         | :accept        | GRPC::InvalidArgument
+        :get_consent_challenge        | :consent_stub                         | :get           | GRPC::Internal
+        :reject_login_challenge       | :login_stub                           | :reject        | GRPC::Unauthenticated
+        :get_oauth_application        | :oauth_clients_stub                   | :get_client    | GRPC::InvalidArgument
+        :get_oauth_application        | :oauth_clients_stub                   | :get_client    | GRPC::FailedPrecondition
+        :delete_oauth_application     | :oauth_clients_stub                   | :delete_client | GRPC::FailedPrecondition
+        :create_oauth_application     | :oauth_clients_stub                   | :create_client | GRPC::NotFound
+        :token_revoked?               | :oauth_tokens_stub                    | :is_revoked    | GRPC::NotFound
+        :oauth_refresh_token_active?  | :oauth_doorkeeper_refresh_tokens_stub | :get_state     | GRPC::InvalidArgument
       end
 
       with_them do
         let(:error) { error_class.new('upstream details') }
 
-        it 'still raises, and does not track not-found errors', :aggregate_failures do
-          expect { client.health }.to raise_error(described_class::RequestError)
+        it 'raises an unexpected RequestError and tracks it', :aggregate_failures do
+          allow(send(stub_name)).to receive(stub_method).and_raise(error)
 
-          if tracked
-            expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error)
-          else
-            expect(Gitlab::ErrorTracking).not_to have_received(:track_exception)
-          end
+          expect { client.public_send(rpc) }
+            .to raise_error(described_class::RequestError) { |e| expect(e).not_to be_expected }
+          expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(error)
         end
       end
     end
@@ -496,6 +546,7 @@ RSpec.describe Authn::IamService::GrpcClient, feature_category: :system_access d
         allow(::Gitlab::X509::Certificate).to receive(:ca_certs_bundle).and_return('cert-data')
         allow(GRPC::Core::ChannelCredentials).to receive(:new).with('cert-data').and_return(tls_credentials)
         allow(auth_stub).to receive(:health).and_return(::Gitlab::Iam::Auth::V1::HealthResponse.new)
+        allow(Gitlab::Metrics).to receive(:prometheus_metrics_enabled?).and_return(false)
       end
 
       it 'configures the gRPC channel with the address as-is and the expected credentials' do
@@ -512,6 +563,28 @@ RSpec.describe Authn::IamService::GrpcClient, feature_category: :system_access d
           timeout: described_class::TIMEOUT_SECONDS
         )
       end
+    end
+  end
+
+  describe 'metrics interceptor' do
+    before do
+      allow(auth_stub).to receive(:health).and_return(::Gitlab::Iam::Auth::V1::HealthResponse.new)
+      allow(Gitlab::Metrics).to receive(:prometheus_metrics_enabled?).and_return(true)
+    end
+
+    it 'adds the metrics interceptor when Prometheus metrics are enabled' do
+      client.health
+
+      expect(::Gitlab::Iam::Auth::V1::AuthService::Stub).to have_received(:new).with(
+        anything,
+        anything,
+        interceptors: [
+          Labkit::Correlation::GRPC::ClientInterceptor.instance,
+          an_instance_of(Authn::IamService::ServiceTokenInterceptor),
+          an_instance_of(Authn::IamService::MetricsInterceptor)
+        ],
+        timeout: described_class::TIMEOUT_SECONDS
+      )
     end
   end
 

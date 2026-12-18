@@ -28,6 +28,8 @@ module MergeRequests
         execute_for_branch(branch)
       rescue Gitlab::Access::AccessDeniedError
         errors << 'User access was denied'
+      rescue ::Issuable::Callbacks::Base::Error => e
+        errors << e.message
       rescue RateLimitedService::RateLimitedError
         errors << 'Merge request creation rate limit exceeded. Try again later.'
       rescue StandardError => e
@@ -79,9 +81,7 @@ module MergeRequests
         errors << "Merge requests are not enabled for project #{target_project.full_path}"
       end
 
-      if branches.size > LIMIT
-        errors << "Too many branches pushed (#{branches.size} were pushed, limit is #{LIMIT})"
-      end
+      errors << "Too many branches pushed (#{branches.size} were pushed, limit is #{LIMIT})" if branches.size > LIMIT
 
       if target_option_given? && !valid_target_option?
         errors << 'A merge_request.target push option value must be a branch name'
@@ -159,7 +159,7 @@ module MergeRequests
         project: target_project,
         current_user: current_user,
         params: update_params(merge_request)
-      ).execute(merge_request)
+      ).execute_without_rate_limiting(merge_request)
 
       collect_errors_from_merge_request(merge_request) unless merge_request.valid?
     end
@@ -191,9 +191,7 @@ module MergeRequests
         params[:milestone_id] = milestone.id if milestone
       end
 
-      if params.key?(:description)
-        params[:description] = params[:description].gsub('\n', "\n")
-      end
+      params[:description] = params[:description].gsub('\n', "\n") if params.key?(:description)
 
       params
     end

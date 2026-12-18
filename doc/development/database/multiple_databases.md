@@ -1,5 +1,5 @@
 ---
-stage: Runtime
+stage: Tenant Scale
 group: Cells Infrastructure
 info: Any user with at least the Maintainer role can merge updates to this content. For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
 title: Multiple Databases
@@ -32,7 +32,7 @@ Each table of GitLab needs to have a `gitlab_schema` assigned:
 | `gitlab_ci_cell_local` | See [Cells / Organizations schemas](../cells/_index.md#available-cells--organization-schemas) | |
 | `gitlab_geo` | All Geo tables that are being stored in the `geo:` database (for example, `project_registry`, `secondary_usage_data`) | |
 | `gitlab_internal` | All internal tables of Rails and PostgreSQL (for example, `ar_internal_metadata`, `schema_migrations`, `pg_*`) | |
-| `gitlab_pm` | All tables that store `package_metadata`| It is an alias for `gitlab_main`, to be replaced with `gitlab_sec` |
+| `gitlab_pm` | All Package Metadata Database (PMDB) tables stored in the `pm:` database | Falls back to `main` when `pm:` is not configured |
 | `gitlab_sec` | All Security and Vulnerability feature tables stored in the `sec:` database | |
 | `gitlab_sec_cell_local` | See [Cells / Organizations schemas](../cells/_index.md#available-cells--organization-schemas) | Cell-local, non-customer reference data on the `sec:` database that has no sharding key (for example, malware advisories) |
 | `gitlab_shared` | Deprecated, refer `gitlab_shared_cell_local` or `gitlab_shared_org` | |
@@ -47,7 +47,7 @@ The usage of schema enforces the base class to be used:
 - `Ci::ApplicationRecord` for `gitlab_ci`
 - `Geo::TrackingBase` for `gitlab_geo`
 - `Gitlab::Database::SharedModel` for `gitlab_shared`
-- `PackageMetadata::ApplicationRecord` for `gitlab_pm`
+- `PackageMetadata::ApplicationRecord`, which inherits from `PmApplicationRecord`, for `gitlab_pm`
 - `SecApplicationRecord` for `gitlab_sec`
 
 ### Defining a sharding key for all cell-local tables
@@ -90,7 +90,12 @@ might be missing some of those application-defined `gitlab_shared` tables (like 
 
 ### The special purpose of `gitlab_pm`
 
-`gitlab_pm` stores package metadata describing public repositories. This data is used for the license compliance and dependency scanning product categories and is maintained by the [Composition Analysis Group](https://handbook.gitlab.com/handbook/engineering/development/sec/secure/composition-analysis/). It is an alias for `gitlab_main` intended to make it easier to route to a different database in the future.
+`gitlab_pm` stores package metadata describing public repositories. This data is used for the license compliance and dependency scanning product categories and is maintained by the [Composition Analysis Group](https://handbook.gitlab.com/handbook/engineering/development/sec/secure/composition-analysis/).
+
+The `pm` connection holds the `gitlab_pm` tables.
+When `pm:` is a separate database, the `gitlab:db:lock_writes` Rake task locks writes to these tables on the other databases.
+When `pm:` is not configured in `config/database.yml`, the connection falls back to `main`,
+and the tables stay in the `main` database.
 
 ## Migrations
 

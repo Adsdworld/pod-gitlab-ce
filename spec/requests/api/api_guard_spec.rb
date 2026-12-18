@@ -31,6 +31,20 @@ RSpec.describe API::APIGuard, feature_category: :system_access do
       end
     end
 
+    it 'answers RevocationCheckUnavailableError with a 503 and Retry-After, without a challenge', :aggregate_failures do
+      app.get 'willfail' do
+        raise Gitlab::Auth::RevocationCheckUnavailableError
+      end
+
+      get api('/willfail')
+
+      expect(response).to have_gitlab_http_status(:service_unavailable)
+      expect(response.headers['Retry-After'])
+        .to eq(Authn::Tokens::IamOauthToken::REVOCATION_CHECK_RETRY_AFTER_SECONDS.to_s)
+      expect(json_response['message']).to eq('Authentication is temporarily unavailable. Try again later.')
+      expect(response.headers).not_to have_key('WWW-Authenticate')
+    end
+
     context 'with an insufficient scope' do
       let(:challenge) do
         'Bearer realm="Protected by OAuth 2.0", error="insufficient_scope", ' \
@@ -159,6 +173,27 @@ RSpec.describe API::APIGuard, feature_category: :system_access do
     end
   end
 
+  describe 'personal access token resolution' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:personal_access_token) { create(:personal_access_token, user: user, scopes: [:api]) }
+
+    def token_lookups
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        get '/api/v4/user/status', headers: { 'PRIVATE-TOKEN' => personal_access_token.token }
+      end
+
+      expect(response).to have_gitlab_http_status(:ok)
+
+      recorder.occurrences_starting_with('SELECT "personal_access_tokens".* FROM "personal_access_tokens"').values.sum
+    end
+
+    # Through the full stack, so the API helpers, the admin-mode check and the DPoP check all run.
+    # Each builds its own auth finder, and without a request-scoped memo each repeats the lookup.
+    it 'reads the token row once for the whole request' do
+      expect(token_lookups).to eq(1)
+    end
+  end
+
   describe '#find_user_from_sources' do
     let_it_be(:user) { create(:user) }
     let_it_be(:personal_access_token) { create(:personal_access_token, user: user) }
@@ -217,6 +252,40 @@ RSpec.describe API::APIGuard, feature_category: :system_access do
 
         expect(response).to have_gitlab_http_status(:unauthorized)
       end
+
+      context 'with a token GitLab cannot find' do
+        it 'answers a personal access token with invalid_token', :aggregate_failures do
+          get api('/whoami'), headers: { 'Private-Token' => 'glpat-notarealtokenatall0000' }
+
+          expect(response).to have_gitlab_http_status(:unauthorized)
+          expect(json_response).to eq('error' => 'invalid_token', 'error_description' => 'Bad Access Token.')
+          expect(response.headers['WWW-Authenticate'])
+            .to include('error="invalid_token"', 'error_description="Bad Access Token."')
+        end
+
+        it 'answers a Bearer token without a prefix, looked up as OAuth and then as a personal access token, the same',
+          :aggregate_failures do
+          get api('/whoami'), headers: { 'Authorization' => 'Bearer notarealtokenatall0000' }
+
+          expect(response).to have_gitlab_http_status(:unauthorized)
+          expect(json_response).to eq('error' => 'invalid_token', 'error_description' => 'Bad Access Token.')
+          expect(response.headers['WWW-Authenticate']).to include('error="invalid_token"')
+        end
+
+        context 'when the api_invalid_token_for_unknown_token feature flag is disabled' do
+          before do
+            stub_feature_flags(api_invalid_token_for_unknown_token: false)
+          end
+
+          it 'answers with the 401 of a request without a token', :aggregate_failures do
+            get api('/whoami'), headers: { 'Private-Token' => 'glpat-notarealtokenatall0000' }
+
+            expect(response).to have_gitlab_http_status(:unauthorized)
+            expect(json_response).to eq('message' => '401 Unauthorized')
+            expect(response.headers).not_to have_key('WWW-Authenticate')
+          end
+        end
+      end
     end
 
     context 'on the namespace-inheritable branch (endpoint calls authenticate_with)' do
@@ -253,6 +322,49 @@ RSpec.describe API::APIGuard, feature_category: :system_access do
 
       it 'rejects a non-PAT credential supplied in the registered location' do
         get api('/whoami'), headers: { 'Private-Token' => oauth_token.plaintext_token }
+
+        expect(response).to have_gitlab_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe 'IAM access token revocation check' do
+    include_context 'with IAM authentication setup'
+
+    let_it_be(:user) { create(:user) }
+
+    let(:iam_jwt_token) do
+      create_iam_access_token(user: user, scopes: %w[api], issuer: iam_issuer, private_key: private_key, kid: kid)
+    end
+
+    before do
+      stub_feature_flags(iam_svc_oauth: user)
+    end
+
+    subject(:request_user) { get api('/user'), headers: { 'Authorization' => "Bearer #{iam_jwt_token}" } }
+
+    context 'when IAM cannot answer' do
+      before do
+        stub_iam_revocation_check_failure
+      end
+
+      it 'returns 503 with Retry-After and no challenge', :aggregate_failures do
+        request_user
+
+        expect(response).to have_gitlab_http_status(:service_unavailable)
+        expect(response.headers['Retry-After'])
+          .to eq(Authn::Tokens::IamOauthToken::REVOCATION_CHECK_RETRY_AFTER_SECONDS.to_s)
+        expect(response.headers).not_to have_key('WWW-Authenticate')
+      end
+    end
+
+    context 'when IAM reports the token revoked' do
+      before do
+        stub_iam_revocation_check(revoked: true)
+      end
+
+      it 'returns 401' do
+        request_user
 
         expect(response).to have_gitlab_http_status(:unauthorized)
       end

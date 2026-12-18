@@ -13,8 +13,8 @@ module Gitlab
         @authentication_context = authentication_context
       end
 
-      EMPTY = self.new(nil, nil, nil, nil).freeze
-      IAM_REVOCATION_CHECK_FAILED = self.new(nil, nil, :iam_revocation_check_failed, nil).freeze
+      EMPTY = new(nil, nil, nil, nil).freeze
+      IAM_REVOCATION_CHECK_FAILED = new(nil, nil, :iam_revocation_check_failed, nil).freeze
 
       def ci?(for_project)
         type == :ci &&
@@ -69,6 +69,10 @@ module Gitlab
 
       def oauth_access_token
         authentication_context[:oauth_access_token]
+      end
+
+      def ci_job
+        authentication_context[:ci_job]
       end
 
       def access_token

@@ -37,8 +37,16 @@ module Projects
 
           delete_tags
         rescue TimeoutError, ::Faraday::Error => e
-          ::Gitlab::ErrorTracking.track_exception(e, tags_count: tag_names&.size, container_repository_id: container_repository&.id)
-          error('error while deleting tags', nil, pass_back: { deleted: deleted_tags, exception_class_name: e.class.name })
+          ::Gitlab::ErrorTracking.track_exception(
+            e,
+            tags_count: tag_names&.size,
+            container_repository_id: container_repository&.id
+          )
+          error(
+            'error while deleting tags',
+            nil,
+            pass_back: { deleted: deleted_tags, exception_class_name: e.class.name }
+          )
         end
 
         private
@@ -51,12 +59,14 @@ module Projects
           tag_names.each do |name|
             raise TimeoutError if timeout?(start_time)
 
-            if container_repository.delete_tag(name)
-              deleted_tags.append(name)
-            end
+            deleted_tags.append(name) if container_repository.delete_tag(name)
           end
 
-          deleted_tags.any? ? success(deleted: deleted_tags) : error("could not delete tags: #{tag_names.join(', ')}".truncate(1000))
+          if deleted_tags.any?
+            success(deleted: deleted_tags)
+          else
+            error("could not delete tags: #{tag_names.join(', ')}".truncate(1000))
+          end
         end
 
         def filter_out_invalid!

@@ -13,11 +13,13 @@ module Organizations
     end
 
     def organization_show_app_data(organization)
-      organization_user = organization.membership_for(current_user)
+      organization_user = ::Organizations::OrganizationUser.membership_for(organization, current_user)
 
       {
         organization: organization.slice(:name, :path),
         can_admin_organization: can?(current_user, :update_organization, organization),
+        can_access_organization_admin_area: ::Organizations::Release.enabled?(:org_admin_area, organization) &&
+          can?(current_user, :access_organization_admin_area, organization),
         can_leave_organization: can?(current_user, :delete_organization_user, organization_user),
         organization_user_gid: organization_user&.to_global_id
       }.to_json
@@ -64,29 +66,8 @@ module Organizations
       }.to_json
     end
 
-    def organization_groups_new_app_data(organization)
-      {
-        default_visibility_level: default_group_visibility,
-        groups_organization_path: groups_organization_path(organization)
-      }.merge(shared_organization_groups_app_data(organization)).to_json
-    end
-
-    def organization_groups_edit_app_data(organization, group)
-      {
-        group: group.slice(:id, :full_name, :name, :visibility_level, :path, :full_path)
-      }.merge(shared_organization_groups_app_data(organization)).to_json
-    end
-
     def admin_organizations_index_app_data
       shared_organization_index_app_data.to_json
-    end
-
-    def organization_projects_edit_app_data(organization, project)
-      {
-        projects_organization_path: groups_and_projects_organization_path(organization, { display: 'projects' }),
-        preview_markdown_path: preview_markdown_organizations_path,
-        project: project.slice(:id, :name, :full_name, :description)
-      }.to_json
     end
 
     def organization_activity_app_data(organization)
@@ -135,23 +116,6 @@ module Organizations
         can_create_organization: Organizations::Release.enabled?(:org_creation, current_user) &&
           can?(current_user, :create_organization)
       }
-    end
-
-    def shared_organization_groups_app_data(organization)
-      {
-        base_path: root_url,
-        groups_and_projects_organization_path:
-          groups_and_projects_organization_path(organization, { display: 'groups' }),
-        available_visibility_levels: available_visibility_levels_for_group(organization),
-        restricted_visibility_levels: restricted_visibility_levels,
-        path_maxlength: ::Namespace::URL_MAX_LENGTH,
-        path_pattern: Gitlab::PathRegex::NAMESPACE_FORMAT_REGEX_JS
-      }
-    end
-
-    def available_visibility_levels_for_group(organization)
-      group = Group.new(organization: organization)
-      available_visibility_levels(group)
     end
 
     # See UsersHelper#admin_users_paths for inspiration to this method

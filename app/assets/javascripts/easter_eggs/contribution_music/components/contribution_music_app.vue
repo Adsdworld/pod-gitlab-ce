@@ -118,7 +118,7 @@ export default {
         window.visualViewport?.addEventListener('resize', this.scheduleDraw);
         this.watchPixelRatio();
       },
-      beforeDestroy() {
+      beforeUnmount() {
         window.removeEventListener('resize', this.scheduleDraw);
         window.visualViewport?.removeEventListener('resize', this.scheduleDraw);
         cancelAnimationFrame(this.drawFrame);
@@ -497,7 +497,7 @@ export default {
   mounted() {
     this.load();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.copyStateTimeout);
     clearTimeout(this.colorsTimeout);
     this.player.destroy();

@@ -76,12 +76,12 @@
     - c.with_heading do
       %span.gl-text-danger= s_('Profiles|Delete account')
     - c.with_description do
-      - if current_user.can_be_removed? && can?(current_user, :destroy_user, current_user)
+      - if current_user.can_be_removed? && can?(current_user, :delete_user, current_user)
         = s_('Profiles|Deleting your account has the following effects:')
       - if !current_user.can_be_removed?
         = s_('Profiles|Your account is currently the sole owner in the following:')
     - c.with_body do
-      - if current_user.can_be_removed? && can?(current_user, :destroy_user, current_user)
+      - if current_user.can_be_removed? && can?(current_user, :delete_user, current_user)
         = render 'users/deletion_guidance', user: current_user
 
         -# Delete button here

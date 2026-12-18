@@ -10,9 +10,12 @@ module Mcp
         PARENT_PARAMS = %i[url group_id].freeze
 
         register_version VERSIONS[:v0_1_0], {
-          graphql_operation: load_graphql('groups/get_group.query.graphql'),
-          operation_name: 'group'
+          graphql_operation: load_graphql('groups/get_group.query.graphql')
         }
+
+        def governed_containers
+          [resolve_group]
+        end
 
         def build_variables
           { fullPath: resolve_group.full_path }

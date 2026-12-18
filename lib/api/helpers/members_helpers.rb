@@ -21,12 +21,48 @@ module API
         public_send("find_#{source_type}!", id) # rubocop:disable GitlabSecurity/PublicSend
       end
 
+      def check_member_add_update_rate_limit!(source, member_count: 1)
+        check_member_rate_limit!(:member_add_update, source, cost: member_add_update_rate_limit_cost(member_count))
+      end
+
+      def check_member_notification_email_rate_limit!(source)
+        check_member_rate_limit!(:member_notification_email, source)
+      end
+
+      def check_member_rate_limit!(key, source, cost: 1)
+        check_rate_limit!(
+          key,
+          scope: ::Gitlab::ApplicationRateLimiter.parent_scope(source).merge(user: current_user),
+          cost: cost
+        )
+      end
+
+      # @note One unit per member, so adding many members at once counts the same as one at a time.
+      #   Capped at the limit, so a request with more members than the limit can still succeed.
+      # @param member_count [Integer]
+      # @return [Integer]
+      def member_add_update_rate_limit_cost(member_count)
+        return 1 if member_count <= 1
+
+        limit = ::Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits.limit_for(:member_add_update)
+
+        [member_count, limit].min
+      end
+
       def authorize_read_source_member!(source_type, source)
         authorize! :"read_#{source_type}_member", source
       end
 
-      def authorize_admin_source_member!(source_type, source)
-        authorize! :"admin_#{source_type}_member", source
+      # @param source_type [String] 'project' or 'group'
+      # @param source [Project, Group] the source the invitation belongs to
+      # @param project_permission [Symbol] the permission checked when the source is a project
+      # @param group_permission [Symbol] the permission checked when the source is a group
+      def authorize_source_invitation!(source_type, source, project_permission:, group_permission:)
+        if source_type == 'project'
+          authorize! project_permission, source
+        else
+          authorize! group_permission, source
+        end
       end
 
       def authorize_invite_source_member!(source_type, source)
@@ -46,7 +82,10 @@ module API
         members = deep ? find_all_members(source) : source_members(source).connected_to_user
         members = members.allow_cross_joins_across_databases(url: "https://gitlab.com/gitlab-org/gitlab/-/issues/417456")
         members = members.includes(:user)
-        members = members.references(:user).merge(User.search(params[:query], use_minimum_char_limit: false)) if params[:query].present?
+        if params[:query].present?
+          members = members.references(:user).merge(User.search(params[:query], use_minimum_char_limit: false))
+        end
+
         members = members.where(user_id: params[:user_ids]) if params[:user_ids].present?
         members
       end
@@ -103,13 +142,9 @@ module API
         result = instance.execute
 
         # Only reachable in EE, when the project's membership is locked
-        if instance.membership_locked
-          not_allowed!('Members cannot be added because membership is locked')
-        end
+        not_allowed!('Members cannot be added because membership is locked') if instance.membership_locked
 
-        if result[:status] == :error && result[:http_status] == :unauthorized
-          raise Gitlab::Access::AccessDeniedError
-        end
+        raise Gitlab::Access::AccessDeniedError if result[:status] == :error && result[:http_status] == :unauthorized
 
         # prefer responding with model validations, if present
         member = instance.single_member

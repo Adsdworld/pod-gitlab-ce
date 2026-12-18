@@ -1,4 +1,4 @@
-import { resolveOrganizationScope } from '~/lib/utils/path_helpers/utils';
+import { resolveOrganizationScope, withProjectFullPath } from '~/lib/utils/path_helpers/utils';
 
 describe('~/lib/utils/path_helpers/utils', () => {
   afterEach(() => {
@@ -18,14 +18,14 @@ describe('~/lib/utils/path_helpers/utils', () => {
         });
       });
 
-      it('opts out of organization scoping when null', () => {
+      it('opts out of organization scoping for a null organizationPath', () => {
         expect(resolveOrganizationScope(['foo/bar', { organizationPath: null }])).toEqual({
           organizationPath: null,
           routeArgs: ['foo/bar', {}],
         });
       });
 
-      it('falls back to the request organization path when undefined', () => {
+      it('falls back to the request organization path for an undefined organizationPath', () => {
         expect(resolveOrganizationScope(['foo/bar', { organizationPath: undefined }])).toEqual({
           organizationPath: 'acme',
           routeArgs: ['foo/bar', {}],
@@ -96,6 +96,55 @@ describe('~/lib/utils/path_helpers/utils', () => {
         organizationPath: 'acme',
         routeArgs: args,
       });
+    });
+  });
+
+  describe('withProjectFullPath', () => {
+    let path;
+    let buildPath;
+
+    beforeEach(() => {
+      path = jest.fn(() => '/route');
+      buildPath = jest.fn(() => path);
+    });
+
+    it('does not build the path helper until the wrapper is called', () => {
+      withProjectFullPath(buildPath);
+
+      expect(buildPath).not.toHaveBeenCalled();
+    });
+
+    it('builds the path helper on each call', () => {
+      const pathHelper = withProjectFullPath(buildPath);
+
+      pathHelper('foo/bar');
+      pathHelper('foo/bar');
+
+      expect(buildPath).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['a nested namespace', ['foo/bar/baz'], ['foo/bar', 'baz']],
+      ['an organization path', ['o/acme/foo/bar'], ['o/acme/foo', 'bar']],
+      ['a project without a namespace', ['baz'], ['', 'baz']],
+      [
+        'route arguments and options',
+        ['foo/bar', 5, { format: 'json' }],
+        ['foo', 'bar', 5, { format: 'json' }],
+      ],
+    ])('splits %s into namespace and project arguments', (_, args, expectedArgs) => {
+      expect(withProjectFullPath(buildPath)(...args)).toBe('/route');
+      expect(path).toHaveBeenCalledWith(...expectedArgs);
+    });
+
+    it.each([
+      ['undefined', undefined, 'Route missing required keys: projectFullPath'],
+      ['null', null, 'Route missing required keys: projectFullPath'],
+      ['an empty string', '', 'Route missing required keys: projectFullPath'],
+      ['an object', { projectFullPath: 'foo/bar' }, 'projectFullPath must be a string'],
+    ])('throws given %s', (_, projectFullPath, message) => {
+      expect(() => withProjectFullPath(buildPath)(projectFullPath)).toThrow(new Error(message));
+      expect(path).not.toHaveBeenCalled();
     });
   });
 });

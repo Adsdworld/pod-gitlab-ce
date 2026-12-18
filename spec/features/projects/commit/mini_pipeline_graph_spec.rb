@@ -26,7 +26,7 @@ RSpec.describe 'Mini Pipeline Graph in Commit View', :js, feature_category: :sou
     end
 
     it 'displays the graphql pipeline stage' do
-      expect(page).to have_selector('[data-testid="pipeline-mini-graph-dropdown"]')
+      expect(page).to have_css('[data-testid="pipeline-mini-graph-dropdown"]')
 
       build.drop
     end
@@ -52,19 +52,19 @@ RSpec.describe 'Mini Pipeline Graph in Commit View', :js, feature_category: :sou
     end
 
     it 'display icon with status' do
-      expect(page).to have_selector('[data-testid="status_running_borderless-icon"]')
+      expect(page).to have_css('[data-testid="status_running_borderless-icon"]')
     end
 
     it 'displays a mini pipeline graph' do
-      expect(page).to have_selector('[data-testid="pipeline-summary-pipeline-mini-graph"]')
+      expect(page).to have_css('[data-testid="pipeline-summary-pipeline-mini-graph"]')
 
       find_by_testid('pipeline-mini-graph-dropdown-toggle').click
 
       wait_for_requests
 
       within_testid('pipeline-mini-graph-dropdown') do
-        expect(page).to have_selector('[data-testid="status_running_borderless-icon"]')
-        expect(page).to have_content(build.stage_name)
+        expect(page).to have_css('[data-testid="status_running_borderless-icon"]')
+        expect(page).to have_text(build.stage_name)
       end
 
       build.drop
@@ -77,7 +77,7 @@ RSpec.describe 'Mini Pipeline Graph in Commit View', :js, feature_category: :sou
     end
 
     it 'does not display a mini pipeline graph' do
-      expect(page).not_to have_selector('[data-testid="pipeline-mini-graph"]')
+      expect(page).to have_no_css('[data-testid="pipeline-mini-graph"]')
     end
   end
 end

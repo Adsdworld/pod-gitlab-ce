@@ -198,7 +198,7 @@ RSpec.describe 'Value Stream Analytics', :js, feature_category: :value_stream_ma
       end
 
       def first_stage_title
-        stage_table.all(stage_table_event_title_selector).first.text
+        stage_table.first(stage_table_event_title_selector).text
       end
 
       def expect_to_be_sorted(direction)

@@ -61,7 +61,7 @@ describe('MergeRequestHeader component', () => {
     useNotes().noteableData.targetType = 'merge_request';
 
     wrapper = shallowMount(MergeRequestHeader, {
-      pinia,
+      global: { plugins: [pinia] },
       apolloProvider: createMockApollo([[getStateQuery, stateQueryHandler]]),
       provide: {
         hidden,

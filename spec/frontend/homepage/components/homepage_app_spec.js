@@ -11,6 +11,13 @@ import { lastPushEvent } from './mocks/last_push_event_mock';
 
 jest.mock('~/homepage/utils/performance');
 
+// Explicit stub so the `ee_component` import behaves the same in EE and FOSS test runs.
+const RebasedPromoStub = {
+  name: 'RebasedPromo',
+  props: ['placement'],
+  template: '<div></div>',
+};
+
 describe('HomepageApp', () => {
   const MOCK_ACTIVITY_PATH = '/activity/path';
 
@@ -22,6 +29,7 @@ describe('HomepageApp', () => {
   const findActivityWidget = () => wrapper.findComponent(ActivityWidget);
   const findQuickAccessWidget = () => wrapper.findComponent(QuickAccessWidget);
   const findUseGitlabLocallyWidget = () => wrapper.findComponent(UseGitlabLocallyWidget);
+  const findRebasedPromo = () => wrapper.findComponent(RebasedPromoStub);
 
   function createWrapper(props = {}) {
     wrapper = shallowMountExtended(HomepageApp, {
@@ -29,6 +37,9 @@ describe('HomepageApp', () => {
         activityPath: MOCK_ACTIVITY_PATH,
         lastPushEvent,
         ...props,
+      },
+      stubs: {
+        RebasedPromo: RebasedPromoStub,
       },
     });
   }
@@ -96,10 +107,30 @@ describe('HomepageApp', () => {
       expect(findUseGitlabLocallyWidget().exists()).toBe(false);
     });
 
-    it('renders when showUseGitlabLocallyWidget is true', () => {
-      createWrapper({ showUseGitlabLocallyWidget: true });
+    describe('when showUseGitlabLocallyWidget is true', () => {
+      beforeEach(() => {
+        createWrapper({ showUseGitlabLocallyWidget: true });
+      });
 
-      expect(findUseGitlabLocallyWidget().exists()).toBe(true);
+      it('renders', () => {
+        expect(findUseGitlabLocallyWidget().exists()).toBe(true);
+      });
+    });
+  });
+
+  describe('RebasedPromo', () => {
+    it('does not render by default', () => {
+      expect(findRebasedPromo().exists()).toBe(false);
+    });
+
+    describe('when showRebasedPromo is true', () => {
+      beforeEach(() => {
+        createWrapper({ showRebasedPromo: true });
+      });
+
+      it('renders with the homepage placement', () => {
+        expect(findRebasedPromo().props('placement')).toBe('homepage');
+      });
     });
   });
 });

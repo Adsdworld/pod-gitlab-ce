@@ -203,8 +203,6 @@ were removed once the feature flags they supported were cleaned up.
   `Onboarding::SubscriptionNamespaceCreateService`, then
   `Onboarding::FinishService`, then redirects to
   `users_sign_up_customers_portal_redirect_path`.
-- `Registrations::GroupsController` (`create` and `import`) calls
-  `Onboarding::FinishService`.
 - `Registrations::CustomersPortalRedirectController#show` is the final leg
   for subscription and trial users. It redirects to CustomersDot with
   `auto_submit_sso=true`.

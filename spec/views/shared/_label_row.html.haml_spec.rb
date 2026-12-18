@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 require 'spec_helper'
 
-RSpec.describe 'shared/_label_row.html.haml' do
+RSpec.describe 'shared/_label_row.html.haml', feature_category: :team_planning do
   let(:group) { build_stubbed(:group) }
   let(:label) { build_stubbed(:group_label, group: group).present(issuable_subject: group) }
 

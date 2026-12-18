@@ -29,7 +29,7 @@ module BulkImports
           return if File.directory?(bundle_path)
           return if Gitlab::Utils::FileInfo.linked?(bundle_path)
 
-          portable.design_repository.create_from_bundle(bundle_path)
+          ::DesignManagement.repository_for(portable).create_from_bundle(bundle_path)
         end
 
         def after_run(_)

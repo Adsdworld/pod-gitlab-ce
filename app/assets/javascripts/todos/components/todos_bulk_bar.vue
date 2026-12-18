@@ -45,7 +45,6 @@ export default {
     },
   },
   i18n: {
-    snoozeTitle: s__('Todos|Snooze selected items'),
     unsnoozeTitle: s__('Todos|Remove snooze for selected items'),
     resolveTitle: s__('Todos|Mark selected items as done'),
     restoreTitle: s__('Todos|Mark selected items as pending'),
@@ -58,7 +57,7 @@ export default {
         responseKey: 'bulkResolveTodos',
         trackingLabel: 'bulk_resolve',
         getMessage: (count) =>
-          n__('Todos|Marked 1 to-do as done', 'Todos|Marked %d to-dos as done', count),
+          n__('Todos|Marked %d to-do as done', 'Todos|Marked %d to-dos as done', count),
         undoMethod: undoable ? 'bulkRestore' : null,
       });
     },
@@ -69,7 +68,7 @@ export default {
         variables: { todoIDs: ids },
         responseKey: 'undoMarkAllAsDone',
         trackingLabel: 'bulk_restore',
-        getMessage: (count) => n__('Todos|Restored 1 to-do', 'Todos|Restored %d to-dos', count),
+        getMessage: (count) => n__('Todos|Restored %d to-do', 'Todos|Restored %d to-dos', count),
         undoMethod: undoable ? 'bulkResolve' : null,
       });
     },
@@ -80,7 +79,7 @@ export default {
         variables: { todoIDs: ids, snoozeUntil: until },
         responseKey: 'bulkSnoozeTodos',
         trackingLabel: 'bulk_snooze',
-        getMessage: (count) => n__('Todos|Snoozed 1 to-do', 'Todos|Snoozed %d to-dos', count),
+        getMessage: (count) => n__('Todos|Snoozed %d to-do', 'Todos|Snoozed %d to-dos', count),
         undoMethod: undoable ? 'bulkUnsnooze' : null,
       });
     },
@@ -92,7 +91,7 @@ export default {
         responseKey: 'bulkUnsnoozeTodos',
         trackingLabel: 'bulk_unsnooze',
         getMessage: (count) =>
-          n__('Todos|Removed snooze from 1 to-do', 'Todos|Removed snooze from %d to-dos', count),
+          n__('Todos|Removed snooze from %d to-do', 'Todos|Removed snooze from %d to-dos', count),
         undoMethod: null,
       });
     },
@@ -101,20 +100,21 @@ export default {
 </script>
 
 <template>
-  <div class="gl-flex gl-flex-grow gl-flex-row gl-items-baseline gl-justify-between gl-gap-1">
+  <div class="gl-flex gl-flex-grow gl-flex-row gl-items-center gl-justify-between gl-gap-1">
     <span data-testid="selected-count">
       <gl-sprintf :message="n__('Todos|%{count} selected', 'Todos|%{count} selected', ids.length)">
         <template #count>
-          <strong>{{ ids.length }}</strong>
+          {{ ids.length }}
         </template>
       </gl-sprintf>
     </span>
-    <div class="gl-flex gl-gap-3">
+    <div class="gl-flex gl-gap-2">
       <snooze-time-picker v-if="showSnooze" @snooze-until="(until) => bulkSnooze(ids, until)" />
       <gl-button
         v-if="showUnsnooze"
         v-gl-tooltip
         data-testid="bulk-action-unsnooze"
+        category="tertiary"
         icon="time-out"
         :title="$options.i18n.unsnoozeTitle"
         :aria-label="$options.i18n.unsnoozeTitle"
@@ -124,6 +124,7 @@ export default {
         v-if="showResolve"
         v-gl-tooltip
         data-testid="bulk-action-resolve"
+        variant="confirm"
         icon="check"
         :title="$options.i18n.resolveTitle"
         :aria-label="$options.i18n.resolveTitle"
@@ -133,6 +134,7 @@ export default {
         v-if="showRestore"
         v-gl-tooltip
         data-testid="bulk-action-restore"
+        variant="confirm"
         icon="redo"
         :title="$options.i18n.restoreTitle"
         :aria-label="$options.i18n.restoreTitle"

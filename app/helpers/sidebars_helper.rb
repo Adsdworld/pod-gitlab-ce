@@ -30,16 +30,20 @@ module SidebarsHelper
   end
 
   def super_sidebar_context(user, group:, project:, panel:, panel_type:)
-    return super_sidebar_logged_out_context(panel: panel, panel_type: panel_type) unless user
+    unless user
+      return super_sidebar_logged_out_context(panel: panel, panel_type: panel_type, resource: project || group)
+    end
 
     super_sidebar_logged_in_context(user, group: group, project: project, panel: panel, panel_type: panel_type)
   end
 
-  def super_sidebar_shared_context(panel:, panel_type:)
+  def super_sidebar_shared_context(panel:, panel_type:, resource: nil)
+    menu_items = super_sidebar_current_menu_items(panel, panel_type)
+
     super_sidebar_instance_version_data.merge(super_sidebar_whats_new_data).merge({
       is_logged_in: false,
       compare_plans_url: compare_plans_url,
-      current_menu_items: panel.super_sidebar_menu_items,
+      current_menu_items: with_feature_catalog_tier_gating(menu_items, resource),
       current_context_header: panel.super_sidebar_context_header,
       support_path: support_url,
       display_whats_new: display_whats_new?,
@@ -51,8 +55,8 @@ module SidebarsHelper
     })
   end
 
-  def super_sidebar_logged_out_context(panel:, panel_type:)
-    super_sidebar_shared_context(panel: panel, panel_type: panel_type).merge({
+  def super_sidebar_logged_out_context(panel:, panel_type:, resource: nil)
+    super_sidebar_shared_context(panel: panel, panel_type: panel_type, resource: resource).merge({
       allow_signup: allow_signup?.to_s,
       pinned_items: super_sidebar_default_pins(panel_type)
     })
@@ -61,7 +65,7 @@ module SidebarsHelper
   def super_sidebar_logged_in_context(user, group:, project:, panel:, panel_type:)
     saved_pins = pins_with_merged_defaults(user)
 
-    super_sidebar_shared_context(panel: panel, panel_type: panel_type).merge({
+    super_sidebar_shared_context(panel: panel, panel_type: panel_type, resource: project || group).merge({
       is_logged_in: true,
       is_admin: user.can_admin_all_resources?,
       name: user.name,
@@ -143,8 +147,7 @@ module SidebarsHelper
               context = group_sidebar_context(group, user, **context_adds)
               Sidebars::Groups::SuperSidebarPanel.new(context)
             when 'profile'
-              context = Sidebars::Context.new(current_user: user, container: user, **context_adds)
-              Sidebars::UserSettings::Panel.new(context)
+              user_settings_sidebar_panel(user, context_adds)
             when 'user_profile'
               context = Sidebars::Context.new(current_user: user, container: viewed_user, **context_adds)
               Sidebars::UserProfile::Panel.new(context)
@@ -189,6 +192,32 @@ module SidebarsHelper
     fallback_sidebar_panel(nav, context_adds, user)
   end
 
+  SETTINGS_SIDE_NAV_MENU_IDS = {
+    'project' => 'settings_menu',
+    'group' => 'settings_menu',
+    'admin' => 'admin_settings_menu',
+    'organization_admin' => 'settings_menu',
+    'profile' => 'settings_menu'
+  }.freeze
+
+  # Returns the id of the active settings menu to render as side navigation, if any.
+  def settings_side_nav_menu_id(panel, panel_type)
+    menu_id = SETTINGS_SIDE_NAV_MENU_IDS[panel_type]
+    return unless menu_id
+    return unless Feature.enabled?(:settings_side_navigation, current_user)
+
+    menu_id if panel.super_sidebar_menu_items.any? { |item| item[:id] == menu_id && item[:is_active] }
+  end
+
+  def super_sidebar_current_menu_items(panel, panel_type)
+    settings_menu_id = settings_side_nav_menu_id(panel, panel_type)
+    return panel.super_sidebar_menu_items unless settings_menu_id
+
+    panel.super_sidebar_menu_items.map do |item|
+      item[:id] == settings_menu_id ? item.merge(keep_collapsed: true) : item
+    end
+  end
+
   def command_palette_data(project: nil, current_ref: nil)
     return {} unless project&.repo_exists?
     return {} if project.empty_repo?
@@ -223,7 +252,14 @@ module SidebarsHelper
   end
 
   def feature_catalog_explore_pages_available?(user, project:, group:)
-    Onboarding::FeatureLibrary::ExplorePagesBuilder.available?(user: user, resource: project || group)
+    Onboarding::FeatureLibrary::ExplorePagesSerializer.available?(user: user, resource: project || group)
+  end
+
+  def user_settings_sidebar_panel(user, context_adds)
+    context = Sidebars::Context.new(current_user: user, container: user, **context_adds)
+    return Sidebars::UserProfile::Panel.new(context) if Sidebars::UserProfile::Menus::SettingsMenu.enabled_for?(user)
+
+    Sidebars::UserSettings::Panel.new(context)
   end
 
   def fallback_sidebar_panel(nav, context_adds, user = nil)
@@ -469,6 +505,28 @@ module SidebarsHelper
     return user.pinned_nav_items unless merge_default_pins?(user)
 
     Users::Pins::MergeDefaultsService.merge(user.pinned_nav_items, default_pins_by_panel)
+  end
+
+  # Feature catalog tier badges are upgrade prompts, so an item whose tier the viewer's plan
+  # already includes is marked ungated. Uses the same plan context as the catalog Explore pages.
+  # Add-ons are left unmarked: no plan includes them, so their badge always shows.
+  def with_feature_catalog_tier_gating(menu_items, resource)
+    return menu_items if resource.nil? || menu_items.blank?
+
+    plan_context_class = Onboarding::FeatureLibrary::CurrentPlanContext
+    plan_context = nil
+
+    menu_items.map do |menu|
+      next menu unless menu[:items]&.any? { |item| plan_context_class.paid_plan_tier?(item[:tier]) }
+
+      plan_context ||= plan_context_class.new(resource: resource)
+
+      menu.merge(items: menu[:items].map do |item|
+        next item unless plan_context_class.paid_plan_tier?(item[:tier])
+
+        item.merge(tier_gated: !plan_context.includes_tier?(item[:tier]))
+      end)
+    end
   end
 end
 

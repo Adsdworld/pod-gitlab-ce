@@ -84,6 +84,8 @@ request with context-aware code fixes. For more information, see
 {{< history >}}
 
 - Introduced in [epic 17885](https://gitlab.com/groups/gitlab-org/-/work_items/20152) in GitLab 18.10 as a [beta](../../../policy/development_stages_support.md#beta) feature with a [feature flag](../../../administration/feature_flags/_index.md) named `duo_secret_detection_false_positive`. [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/227074).
+- [Generally available](https://gitlab.com/groups/gitlab-org/-/work_items/21233) in GitLab 19.1.
+- Feature flag `duo_secret_detection_false_positive` [removed](https://gitlab.com/gitlab-org/gitlab/-/issues/593648) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -155,7 +157,8 @@ To resolve the vulnerability:
 1. In the dropdown list that appears, select **Activity**, then select **Vulnerability Resolution available** in the **GitLab Duo (AI)** category.
 1. Select outside the filter field. The vulnerability severity totals and list of matching vulnerabilities are updated.
 1. Select the SAST vulnerability you want resolved.
-   - A blue icon is shown next to vulnerabilities that support Vulnerability Resolution.
+   - If {{< ui text="DuoSAST|Turn on SAST vulnerability resolution workflow" >}} is off for the project,
+     a blue icon appears next to vulnerabilities that support Vulnerability Resolution.
 1. In the upper-right corner, select **Resolve with AI**. If that button is not shown, select
    **AI actions**, then select **Resolve with AI**. If this project is a public project, be aware
    that creating an MR will publicly expose the vulnerability and offered resolution. To create the
@@ -368,12 +371,19 @@ as a side effect of other changes. The vulnerability might also be no longer det
 because the analyzer that reported it no longer scans its language. For an example, see
 [vulnerability changes](../sast/gitlab_advanced_sast.md#vulnerability-changes).
 When a security scan runs and a vulnerability is no longer
-detected in the default branch, the scanner adds **No longer detected** to the record's activity log
+detected in the default branch, the scanner adds a no longer detected entry to the record's activity log
 but the record's status does not change. Instead, you should check and confirm the
 vulnerability has been resolved and if so,
 [manually change its status to **Resolved**](#change-the-status-of-a-vulnerability). You can also
 use a [vulnerability management policy](../policies/vulnerability_management_policy.md) to
 automatically change the status of vulnerabilities matching specific criteria to **Resolved**.
+
+Secret detection vulnerabilities are an exception. A removed secret is still exposed, so GitLab does
+not treat the vulnerability as fixed. The scanner does not add a no longer detected entry to the
+activity log, and a vulnerability management policy does not resolve the vulnerability. To close the
+vulnerability, revoke or rotate the secret, then manually change the status to
+{{< ui text="VulnerabilityStatusTypes|Resolved" >}}.
+For more information, see [remediate a leaked secret](../secret_detection/pipeline/_index.md#remediate-a-leaked-secret).
 
 For secret detection vulnerabilities, GitLab also hides the secret's location and file contents
 when a full scan no longer detects the secret. For more information, see
@@ -404,13 +414,17 @@ When you dismiss a vulnerability you must choose one of the following reasons:
 
 - The permission allowing users with the `Developer` role to change the status of a vulnerability (`admin_vulnerability`) was [deprecated](https://gitlab.com/gitlab-org/gitlab/-/issues/424133) in GitLab 16.4 and [removed](https://gitlab.com/gitlab-org/gitlab/-/issues/412693) in GitLab 17.0.
 - The **Comment** text box was [added](https://gitlab.com/gitlab-org/gitlab/-/issues/451480) in GitLab 17.9.
+- The `update_vulnerability_status` and `dismiss_vulnerability` custom permissions were [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/561772) in GitLab 19.7.
 
 {{< /history >}}
 
 Prerequisites:
 
-- You must have the Security Manager, Maintainer, or Owner role for the project, or a custom role with the
-  `admin_vulnerability` permission.
+- You must have the Security Manager, Maintainer, or Owner role for the project, or a custom role with
+  one of these permissions:
+  - `admin_vulnerability`, to change the status to any status.
+  - `update_vulnerability_status`, to change the status to any status except {{< ui text="VulnerabilityStatusTypes|Dismissed" >}}.
+  - `dismiss_vulnerability`, to change the status to {{< ui text="VulnerabilityStatusTypes|Dismissed" >}}.
 
 To change a vulnerability's status from its Vulnerability Page:
 
@@ -425,6 +439,32 @@ To change a vulnerability's status from its Vulnerability Page:
 
 Details of the status change, including who made the change and when, are recorded in the
 **Activity** section of the vulnerability page.
+
+## Comment on a vulnerability
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/273800) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `vulnerability_top_level_comments`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Add a comment to a vulnerability without changing its status.
+
+Prerequisites:
+
+- The Security Manager, Developer, Maintainer, or Owner role for the project.
+
+To comment on a vulnerability:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Navigation|Secure" >}} > {{< ui text="Vulnerability report" >}}.
+1. Select the vulnerability's description.
+1. At the bottom of the {{< ui text="Vulnerability|Activity" >}} section, enter your comment.
+1. Select {{< ui text="vulnerability|Add comment" >}}.
 
 ## Set a due date for a vulnerability
 

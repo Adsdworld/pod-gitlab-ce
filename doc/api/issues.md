@@ -21,6 +21,12 @@ Use this API to manage [issues](../user/project/issues/_index.md). You can:
 - Track issue movement and promotion between projects and epics.
 - Control access and visibility with authorization checks.
 
+> [!note]
+> The work items REST API is available in [beta](../policy/development_stages_support.md#beta).
+> Use it to manage issues, tasks, epics, and other work item types with one API.
+> For more information, see the [work items REST API](https://api.gitlab.com/rest/#tag/work-items).
+> To share feedback, use [issue 639137](https://gitlab.com/gitlab-org/gitlab/-/work_items/639137).
+
 If a user is not a member of a private project, a `GET`
 request on that project results in a `404` status code.
 
@@ -36,10 +42,10 @@ Responses in this API are [paginated](rest/_index.md#pagination) and return 20 r
 Lists all issues the authenticated user has access to. By default, returns only issues created by the current user.
 
 > [!note]
-> On GitLab.com, when the `restrict_global_issues_scope_all` feature flag is enabled, listing issues
-> across the entire instance with `scope=all` is not supported on this endpoint and returns
-> `400 Bad Request`. To list issues you created or are assigned to, use `scope=created_by_me`
-> or `scope=assigned_to_me`. To list all issues in a group or project, use the
+> On GitLab.com, listing issues across the entire instance with `scope=all` is not supported
+> on this endpoint and returns `400 Bad Request`.
+> To list issues you created or are assigned to, use `scope=created_by_me` or `scope=assigned_to_me`.
+> To list all issues in a group or project, use the
 > [group](#list-all-group-issues) or [project](#list-all-project-issues) issues endpoint.
 > This restriction does not apply to GitLab Self-Managed or GitLab Dedicated.
 
@@ -86,7 +92,7 @@ Supported attributes:
 | `non_archived`                  | boolean       | No         | Return issues only from non-archived projects. If `false`, the response returns issues from both archived and non-archived projects. Default is `true`.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `not`                           | Hash          | No         | Return issues that do not match the parameters supplied. Accepts: `assignee_id`, `assignee_username`, `author_id`, `author_username`, `iids`, `iteration_id`, `iteration_title`, `labels`, `milestone`, `milestone_id` and `weight`.                                                                                                                                                                                                                                                                                                                                   |
 | `order_by`                      | string        | No         | Return issues ordered by `created_at`, `due_date`, `label_priority`, `milestone_due`, `popularity`, `priority`, `relative_position`, `title`, `updated_at`, or `weight` fields. Default is `created_at`.                                                                                                                                                                                                                                                                                                                                                               |
-| `scope`                         | string        | No         | Return issues for the given scope: `created_by_me`, `assigned_to_me` or `all`. Defaults to `created_by_me`. On GitLab.com, when the `restrict_global_issues_scope_all` feature flag is enabled, `scope=all` returns `400 Bad Request` on this endpoint.                                                                                                                                                                                                                                                                          |
+| `scope`                         | string        | No         | Return issues for the given scope: `created_by_me`, `assigned_to_me` or `all`. Defaults to `created_by_me`. On GitLab.com, `scope=all` returns `400 Bad Request` on this endpoint.                                                                                                                                                                                                                                                                          |
 | `search`                        | string        | No         | Search issues against their `title` and `description`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `sort`                          | string        | No         | Return issues sorted in `asc` or `desc` order. Default is `desc`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `state`                         | string        | No         | Return `all` issues or just those that are `opened` or `closed`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -99,7 +105,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/issues"
 ```
 
@@ -331,7 +338,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/groups/4/issues"
 ```
 
@@ -549,7 +557,8 @@ Read more on [pagination](rest/_index.md#pagination).
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/projects/4/issues"
 ```
 
@@ -723,7 +732,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/issues/41"
 ```
 
@@ -875,6 +885,12 @@ property:
 
 ## Retrieve a project issue
 
+{{< history >}}
+
+- `lock_version` response attribute [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/639799) in GitLab 19.7.
+
+{{< /history >}}
+
 Retrieves a specified issue for a project.
 
 If the project is private or the issue is confidential, you need to provide credentials to authorize.
@@ -894,7 +910,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/projects/4/issues/41"
 ```
 
@@ -953,6 +970,7 @@ Example response:
    "created_at" : "2016-01-04T15:31:46.176Z",
    "closed_at" : null,
    "closed_by" : null,
+   "lock_version": 3,
    "subscribed": false,
    "user_notes_count": 1,
    "due_date": null,
@@ -1211,6 +1229,7 @@ For more information, see [content creation rate limits](../rate_limits/content_
 {{< history >}}
 
 - Rate limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268180) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `work_item_update_rate_limit`. Disabled by default.
+- `lock_version` request and response attributes [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/639799) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -1219,7 +1238,7 @@ For more information, see [content creation rate limits](../rate_limits/content_
 
 Updates a specified issue for a project. This request is also used to close or reopen an issue using the `state_event` parameter
 
-By default, this endpoint is rate limited to 1,000 requests every minute for each user.
+By default, this endpoint is rate limited to 1,200 requests every minute for each user.
 The limit is shared with other issue, epic, and work item updates in the UI, the REST API, and GraphQL.
 Administrators can change the limit with the `work_item_update_limit` [application setting](settings.md#available-settings).
 After you reach the limit, you receive
@@ -1262,6 +1281,7 @@ Supported attributes:
 | `epic_iid`     | integer | No | IID of the epic to add the issue to. Valid values are greater than or equal to 0. (deprecated, [scheduled for removal](https://gitlab.com/gitlab-org/gitlab/-/issues/35157) in API version 5). Premium and Ultimate only. |
 | `issue_type`   | string  | No       | Updates the type of issue. One of `issue`, `incident`, or `test_case`. |
 | `labels`       | string  | No       | Comma-separated label names for an issue. Set to an empty string to unassign all labels. If a label does not already exist, this creates a new project label and assigns it to the issue. The number of labels on an issue is limited. For more information, see [maximum number of labels on a work item](../administration/instance_limits.md#maximum-number-of-labels-on-a-work-item). |
+| `lock_version` | integer | No       | The `lock_version` of the issue when you last retrieved it. If the title or description changed after that, requests that change the title or description return `409 Conflict`. If not provided, the update is applied without this check. |
 | `milestone_id` | integer | No       | The global ID of a milestone to assign the issue to. Set to `0` or provide an empty value to unassign a milestone. Mutually exclusive with `milestone`.|
 | `milestone`    | string  | No       | The title of a project or ancestor-group milestone to assign the issue to. Matched exactly (case-sensitive). Mutually exclusive with `milestone_id`. |
 | `remove_labels`| string  | No       | Comma-separated label names to remove from an issue.                                                       |
@@ -1272,6 +1292,11 @@ Supported attributes:
 | `updated_at`   | string  | No       | When the issue was updated. Date time string, ISO 8601 formatted, for example `2016-03-11T03:45:40Z` (requires administrator or project owner rights). Empty string or null values are not accepted.|
 | `weight`       | integer | No       | The weight of the issue. Valid values are greater than or equal to 0. Premium and Ultimate only.           |
 {.sortable}
+
+The `lock_version` protects only the title and description. It increments only when one of them
+changes, so changes to other attributes, like labels or assignees, don't cause conflicts.
+If you receive a `409 Conflict`, retrieve the issue again and retry the update with the new
+`lock_version`. Label and state changes in the same request might already be applied.
 
 Example request:
 
@@ -1437,7 +1462,7 @@ If successful, returns [`204 No Content`](rest/troubleshooting.md#status-codes).
 
 ## Reorder an issue
 
-Reorders a specified issue in a project. You can see the results when [sorting issues manually](../user/project/issues/sorting_issue_lists.md#manual-sorting).
+Reorders a specified issue in a project. You can see the results when [sorting issues manually](../user/project/issues/sorting_issue_lists.md#sort-manually).
 
 ```plaintext
 PUT /projects/:id/issues/:issue_iid/reorder
@@ -1476,7 +1501,7 @@ Moves a specified issue to a different project. If the target project is the sou
 If a given label or milestone with the same name also exists in the target
 project, it's then assigned to the issue being moved.
 
-By default, this endpoint is rate limited to 30 requests every minute for each user.
+By default, this endpoint is rate limited to 100 requests every minute for each user.
 The limit is shared with cloning issues and with moving and cloning issues in the UI and GraphQL.
 Administrators can change the limit with the `work_item_move_limit` [application setting](settings.md#available-settings).
 After you reach the limit, you receive
@@ -1497,7 +1522,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request POST \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --form to_project_id=5 \
   --url "https://gitlab.example.com/api/v4/projects/4/issues/85/move"
 ```
@@ -1642,7 +1668,7 @@ Clones a specified issue to a given project. Copies as much data as possible as 
 
 If you have insufficient permissions, an error message with status code `400` is returned.
 
-By default, this endpoint is rate limited to 30 requests every minute for each user.
+By default, this endpoint is rate limited to 100 requests every minute for each user.
 The limit is shared with moving issues and with moving and cloning issues in the UI and GraphQL.
 Administrators can change the limit with the `work_item_move_limit` [application setting](settings.md#available-settings).
 After you reach the limit, you receive
@@ -2335,7 +2361,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/projects/5/issues/93/time_stats"
 ```
 
@@ -2375,7 +2402,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/projects/1/issues/11/related_merge_requests"
 ```
 
@@ -2541,7 +2569,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/projects/1/issues/11/closed_by"
 ```
 
@@ -2625,8 +2654,9 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
-  -url "https://gitlab.example.com/api/v4/projects/5/issues/93/participants"
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
+  --url "https://gitlab.example.com/api/v4/projects/5/issues/93/participants"
 ```
 
 Example response:
@@ -2676,7 +2706,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/projects/5/issues/93/user_agent_detail"
 ```
 
@@ -2725,7 +2756,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
+curl --request POST \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --form 'file=@/path/to/file.png' \
   --form 'url=http://example.com' \
   --form 'url_text=Example website' \
@@ -2765,8 +2797,9 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
-  -url "https://gitlab.example.com/api/v4/projects/5/issues/93/metric_images"
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
+  --url "https://gitlab.example.com/api/v4/projects/5/issues/93/metric_images"
 ```
 
 Example response:
@@ -2814,8 +2847,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
-  --request PUT \
+curl --request PUT \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --form 'url=http://example.com' \
   --form 'url_text=Example website' \
   --url "https://gitlab.example.com/api/v4/projects/5/issues/93/metric_images/1"
@@ -2855,8 +2888,8 @@ Supported attributes:
 Example request:
 
 ```shell
-curl --header "PRIVATE-TOKEN: <your_access_token>" \
-  --request DELETE \
+curl --request DELETE \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
   --url "https://gitlab.example.com/api/v4/projects/5/issues/93/metric_images/1"
 ```
 

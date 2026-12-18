@@ -28,7 +28,8 @@ class CreateAgentPlatformSessionsMv < ClickHouse::Migration
       )
       ENGINE = AggregatingMergeTree
       PARTITION BY session_year
-      ORDER BY (namespace_path, user_id, session_id, flow_type);
+      ORDER BY (namespace_path, user_id, session_id, flow_type)
+      #{allow_dimensions_outside_sorting_key};
     SQL
 
     execute <<~SQL

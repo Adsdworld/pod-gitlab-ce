@@ -5,12 +5,22 @@ module Projects
     include Gitlab::ShellAdapter
     include ContainerRegistry::Protection::Concerns::TagRule
     include Namespaces::DeletionFailureTracking
+    include Gitlab::HandlesRemovalOf
+
+    handles_removal_of :ml_candidate_latest_metrics, by: :delete_ml_records
+    # Deleted by EE. Without EE the tables stay empty.
+    handles_removal_of :import_sync_attachment_uploads, by: :destroy_import_sync_attachment_uploads!
+    handles_removal_of :merge_request_code_owner_rule_syncs, by: :destroy_merge_request_code_owner_rule_syncs!
+    handles_removal_of :ai_catalog_item_consumer_variables, by: :destroy_ai_catalog_item_consumer_variables!
+    handles_removal_of :ai_model_boundaries, by: :destroy_model_boundaries!
 
     DestroyError = Class.new(StandardError)
     BATCH_SIZE = 100
+    LABEL_LINKS_BATCH_SIZE = 500
     # Deleted in this order, leaf tables first, so no statement cascades through another ml_* table.
-    # No foreign key points at the three leaf tables, so their rows take a larger batch.
+    # No foreign key points at the four leaf tables, so their rows take a larger batch.
     ML_DELETE_BATCH_SIZES = {
+      ::Ml::CandidateLatestMetric => 5000,
       ::Ml::CandidateMetric => 5000,
       ::Ml::CandidateParam => 5000,
       ::Ml::CandidateMetadata => 5000,
@@ -31,7 +41,7 @@ module Projects
     end
 
     def execute
-      unless can?(current_user, :remove_project, project)
+      unless Ability.allowed?(current_user, :remove_project, project)
         cancel_deletion
         return false
       end
@@ -112,10 +122,10 @@ module Projects
         .with_repository_storage_moves
         .merge(::Snippets::RepositoryStorageMove.scheduled_or_started)
 
-      if snippets_with_active_moves.exists?
-        raise_error(s_("DeleteProject|Couldn't remove the project. " \
-          "A related snippet repository storage move is in progress. Try again when it's complete."))
-      end
+      return unless snippets_with_active_moves.exists?
+
+      raise_error(s_("DeleteProject|Couldn't remove the project. " \
+        "A related snippet repository storage move is in progress. Try again when it's complete."))
     end
 
     def trash_project_repositories!
@@ -127,15 +137,15 @@ module Projects
         raise_error(s_('DeleteProject|Failed to remove wiki repository. Please try again or contact administrator.'))
       end
 
-      unless remove_repository(project.design_management_repository&.repository)
-        raise_error(s_('DeleteProject|Failed to remove design repository. Please try again or contact administrator.'))
-      end
+      return if remove_repository(project.design_management_repository&.repository)
+
+      raise_error(s_('DeleteProject|Failed to remove design repository. Please try again or contact administrator.'))
     end
 
     def trash_relation_repositories!
-      unless remove_snippets
-        raise_error(s_('DeleteProject|Failed to remove project snippets. Please try again or contact administrator.'))
-      end
+      return if remove_snippets
+
+      raise_error(s_('DeleteProject|Failed to remove project snippets. Please try again or contact administrator.'))
     end
 
     def remove_snippets
@@ -151,9 +161,9 @@ module Projects
     end
 
     def destroy_events!
-      unless remove_events
-        raise_error(s_('DeleteProject|Failed to remove events. Please try again or contact administrator.'))
-      end
+      return if remove_events
+
+      raise_error(s_('DeleteProject|Failed to remove events. Please try again or contact administrator.'))
     end
 
     def remove_events
@@ -234,6 +244,7 @@ module Projects
       destroy_merge_request_diffs!
       delete_environments
       delete_lfs_objects_projects
+      delete_label_links
       delete_notes
       delete_ml_records
 
@@ -265,13 +276,14 @@ module Projects
     def destroy_mr_diff_relations!
       delete_batch_size = 1000
 
-      project.merge_requests.each_batch(column: :iid, of: BATCH_SIZE) do |relation|
-        merge_request_ids = relation.pluck_primary_key
+      # Slicing by diff caps each delete pass at BATCH_SIZE diffs, however many diffs a merge request has.
+      MergeRequestDiff.by_project_id(project.id).each_batch(of: BATCH_SIZE) do |diffs|
+        merge_request_diff_ids = diffs.pluck_primary_key
 
         loop do
           inner_query = MergeRequestDiffFile
             .select(:merge_request_diff_id, :relative_order)
-            .where(merge_request_diff_id: MergeRequestDiff.where(merge_request_id: merge_request_ids).select(:id))
+            .where(merge_request_diff_id: merge_request_diff_ids)
             .limit(delete_batch_size)
 
           # rubocop:disable Layout/LineLength -- complex SQL tuple condition
@@ -419,6 +431,29 @@ module Projects
     end
 
     # rubocop: disable CodeReuse/ActiveRecord -- Direct AR usage required for batched DELETE without loading records into memory
+    def delete_label_links
+      return unless Feature.enabled?(:batch_delete_label_links_on_project_destroy, project)
+
+      deleted_count = 0
+
+      project.labels.each_batch(of: BATCH_SIZE) do |labels|
+        labels.pluck_primary_key.each do |label_id|
+          LabelLink
+            .where(namespace_id: project.project_namespace_id, label_id: label_id)
+            .each_batch(of: LABEL_LINKS_BATCH_SIZE) { |batch| deleted_count += batch.delete_all }
+        end
+      end
+
+      Gitlab::AppLogger.info(
+        class: self.class.name,
+        project_id: project.id,
+        message: 'Deleting label links completed',
+        deleted_label_link_count: deleted_count
+      )
+    end
+    # rubocop: enable CodeReuse/ActiveRecord
+
+    # rubocop: disable CodeReuse/ActiveRecord -- Direct AR usage required for batched DELETE without loading records into memory
     def delete_notes
       deleted_count = 0
 
@@ -442,7 +477,6 @@ module Projects
 
     # rubocop: disable CodeReuse/ActiveRecord -- Direct AR usage required for batched DELETE without loading records into memory
     def delete_ml_records
-      return unless Feature.enabled?(:batch_delete_ml_records_on_project_destroy, project)
       # Every other ml_* table references ml_experiments or ml_models, so most projects stop here.
       return unless ::Ml::Experiment.exists?(project_id: project.id) || ::Ml::Model.exists?(project_id: project.id)
 

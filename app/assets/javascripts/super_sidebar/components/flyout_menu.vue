@@ -149,7 +149,7 @@ export default {
 
     this.cleanup = autoUpdate(target, flyout, updatePosition);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     // Clean up the autoUpdate listener
     if (this.cleanup) {
       this.cleanup();

@@ -41,11 +41,6 @@ export default {
       this.$refs.deleteForm.submit();
     },
   },
-  i18n: {
-    destroy: __('Destroy'),
-    title: __('Confirm destroy application'),
-    body: __('Are you sure that you want to destroy %{application}'),
-  },
   modal: {
     actionPrimary: {
       text: __('Destroy'),
@@ -66,13 +61,13 @@ export default {
 <template>
   <gl-modal
     ref="deleteModal"
-    :title="$options.i18n.title"
+    :title="__('Confirm destroy application')"
     :action-primary="$options.modal.actionPrimary"
     :action-secondary="$options.modal.actionSecondary"
     modal-id="delete-application-modal"
     size="sm"
     @primary="deleteApplication"
-    ><gl-sprintf :message="$options.i18n.body">
+    ><gl-sprintf :message="__('Are you sure that you want to destroy %{application}')">
       <template #application>
         <strong>{{ name }}</strong>
       </template></gl-sprintf

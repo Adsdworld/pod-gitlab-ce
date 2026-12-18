@@ -126,6 +126,9 @@ These filters are available for work items:
 - Weight
   - Operators: `is`, `is not`
 
+The {{< ui text="SearchToken|Assignee" >}} and {{< ui text="Author" >}} dropdown lists show only active users.
+To filter by a blocked or deactivated user, type their username without the `@`, then press <kbd>Enter</kbd>.
+
 To access filters you've used recently, on the left side of the filter bar, select the
 {{< ui text="Recent searches" >}} ({{< icon name="history" >}}) dropdown list.
 
@@ -312,8 +315,7 @@ To link a work item from another project, enter its URL or its full reference, s
 
 ## Related topics
 
-- [Linked issues](../project/issues/related_issues.md)
-- [Linked epics](../group/epics/linked_epics.md)
+- [Linked items](linked_items.md)
 - [Issue boards](../project/issue_board.md)
 - [Labels](../project/labels.md)
 - [Iterations](../group/iterations/_index.md)

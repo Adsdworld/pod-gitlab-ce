@@ -13,7 +13,6 @@ export default {
       ),
       buttonText: s__('AlertManagement|Authorize external service'),
     },
-    moreInformation: s__('AlertManagement|More information'),
   },
   components: {
     GlEmptyState,
@@ -39,7 +38,7 @@ export default {
       <div class="gl-block">
         <span>{{ $options.i18n.emptyState.info }}</span>
         <gl-link :href="alertsHelpUrl" target="_blank">
-          {{ $options.i18n.moreInformation }}
+          {{ s__('AlertManagement|More information') }}
         </gl-link>
       </div>
     </template>

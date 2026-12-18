@@ -48,9 +48,9 @@ module Gitlab
               "exceeds maximum of #{bytes_to_human_size(max_archive_size)}"
         end
 
-        unless job.artifacts_metadata?
-          raise Error, "Job `#{job.name}` (#{@job.id}) has missing artifacts metadata and cannot be extracted!"
-        end
+        return if job.artifacts_metadata?
+
+        raise Error, "Job `#{job.name}` (#{@job.id}) has missing artifacts metadata and cannot be extracted!"
       end
 
       def read_zip_file!(file_path)

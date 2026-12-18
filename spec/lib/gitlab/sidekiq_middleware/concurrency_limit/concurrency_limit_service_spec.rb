@@ -40,6 +40,17 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitServ
     end
   end
 
+  describe '.status' do
+    it 'delegates to the limit manager' do
+      status = { effective_limit: 5, source: :adaptive }
+      expect_next_instance_of(Gitlab::SidekiqMiddleware::ConcurrencyLimit::LimitManager) do |manager|
+        expect(manager).to receive(:status).and_return(status)
+      end
+
+      expect(described_class.status(worker_class_name)).to eq(status)
+    end
+  end
+
   describe '.over_the_limit? with an enqueue limit' do
     it 'uses the supplied limit without resolving an execution-time default' do
       expect_next_instance_of(described_class) do |instance|
@@ -390,25 +401,95 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitServ
     end
   end
 
+  def expect_one_pipelined_round_trip
+    expect(Gitlab::Redis::QueuesMetadata).to receive(:with).once.and_wrap_original do |original, &block|
+      original.call do |redis|
+        expect(redis).to receive(:pipelined).once.and_call_original
+        expect(redis).not_to receive(:mget)
+        expect(redis).not_to receive(:hlen)
+
+        block.call(redis)
+      end
+    end
+  end
+
   describe '.over_the_limit?' do
+    include ConcurrencyLimitHelpers
+
     subject(:over_the_limit?) { described_class.over_the_limit?(worker_class_name) }
 
-    it 'returns true if over the limit' do
-      expect_next_instance_of(described_class) do |instance|
-        expect(instance).to receive(:concurrent_worker_count).and_return(10)
-        expect(instance).to receive(:current_limit).and_return(10)
-      end
+    before do
+      worker_class.concurrency_limit -> { 4 }
+    end
+
+    it 'returns true at the limit' do
+      fill_executing_slots(worker_class_name, 4)
 
       expect(over_the_limit?).to be(true)
     end
 
-    it 'return false if under the limit' do
-      expect_next_instance_of(described_class) do |instance|
-        expect(instance).to receive(:concurrent_worker_count).and_return(9)
-        expect(instance).to receive(:current_limit).and_return(10)
+    it 'returns false under the limit' do
+      fill_executing_slots(worker_class_name, 3)
+
+      expect(over_the_limit?).to be(false)
+    end
+
+    it 'reads the limit and the count in one round trip' do
+      described_class.set_current_limit!(worker_class_name, limit: 3)
+      fill_executing_slots(worker_class_name, 3)
+
+      expect_one_pipelined_round_trip
+
+      expect(over_the_limit?).to be(true)
+    end
+
+    it 'reads only the stored limit of an unlimited worker, as it rarely has one' do
+      worker_class.concurrency_limit -> { 0 }
+
+      expect(Gitlab::Redis::QueuesMetadata).to receive(:with).once.and_wrap_original do |original, &block|
+        original.call do |redis|
+          expect(redis).to receive(:mget).once.and_call_original
+          expect(redis).not_to receive(:pipelined)
+          expect(redis).not_to receive(:hlen)
+
+          block.call(redis)
+        end
       end
 
       expect(over_the_limit?).to be(false)
+    end
+
+    it 'checks an unlimited worker against a stored limit, reading the count only then', :aggregate_failures do
+      worker_class.concurrency_limit -> { 0 }
+      described_class.set_current_limit!(worker_class_name, limit: 2)
+      fill_executing_slots(worker_class_name, 2)
+
+      recorder = RedisCommands::Recorder.new(pattern: "{#{worker_class_name.underscore}}") { over_the_limit? }
+
+      expect(over_the_limit?).to be(true)
+      expect(recorder.log.map { |command| command.first.to_s.downcase }).to eq(%w[mget hlen])
+    end
+
+    it 'returns true for a paused worker without reading Redis' do
+      worker_class.concurrency_limit -> { -1 }
+
+      expect(Gitlab::Redis::QueuesMetadata).not_to receive(:with)
+
+      expect(over_the_limit?).to be(true)
+    end
+
+    it 'returns false without reading Redis when execution tracking is disabled' do
+      stub_feature_flags(sidekiq_concurrency_limit_middleware: false)
+
+      expect(Gitlab::Redis::QueuesMetadata).not_to receive(:with)
+
+      expect(over_the_limit?).to be(false)
+    end
+
+    it 'returns true for a given negative limit without reading Redis' do
+      expect(Gitlab::Redis::QueuesMetadata).not_to receive(:with)
+
+      expect(described_class.over_the_limit?(worker_class_name, limit: -1)).to be(true)
     end
   end
 
@@ -430,10 +511,10 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitServ
     describe '.track_scoped_execution_start' do
       subject(:reason) { described_class.track_scoped_execution_start(worker_class_name, scope, 'namespace:1') }
 
-      it 'returns :scope when the scope is at its share of the limit' do
+      it 'returns a deferral when the scope is at its share of the limit' do
         executing('1|namespace:1', '1|namespace:1')
 
-        expect(reason).to eq(:scope)
+        expect(reason).to eq(described_class::Deferral.new(reason: :scope, limit: 4, scope_limit: 2))
       end
 
       it 'does not count a scope key that is a prefix of another' do
@@ -460,6 +541,12 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitServ
 
           expect(reason).to be_nil
         end
+
+        it 'returns a deferral without a scope limit at the worker limit' do
+          executing('1|namespace:1', '1|namespace:1', '1', '1')
+
+          expect(reason).to eq(described_class::Deferral.new(reason: :limit, limit: 4, scope_limit: nil))
+        end
       end
     end
 
@@ -476,7 +563,8 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitServ
         described_class.reserve_resumed_jobs(worker_class_name, %w[a1 a2], scope, 'namespace:1')
 
         expect(described_class.reserve_resumed_jobs(worker_class_name, %w[b1], scope, 'namespace:4')).to eq(0)
-        expect(described_class.track_scoped_execution_start(worker_class_name, scope, 'namespace:5')).to eq(:limit)
+        expect(described_class.track_scoped_execution_start(worker_class_name, scope, 'namespace:5'))
+          .to have_attributes(reason: :limit)
         expect(service.concurrent_worker_count).to eq(4)
       end
     end
@@ -524,6 +612,28 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitServ
 
         expect(over_the_limit?).to be(true)
       end
+
+      it 'is false without reading Redis when execution tracking is disabled' do
+        stub_feature_flags(sidekiq_concurrency_limit_middleware: false)
+
+        expect(Gitlab::Redis::QueuesMetadata).not_to receive(:with)
+
+        expect(over_the_limit?).to be(false)
+      end
+
+      it 'is true for a paused worker without reading the limit or the count' do
+        worker_class.concurrency_limit -> { -1 }
+
+        expect(Gitlab::Redis::QueuesMetadata).not_to receive(:with)
+
+        expect(over_the_limit?).to be(true)
+      end
+
+      it 'is true for a given negative limit without reading the count' do
+        expect(Gitlab::Redis::QueuesMetadata).not_to receive(:with)
+
+        expect(described_class.free_slot_over_the_limit?(worker_class_name, limit: -1)).to be(true)
+      end
     end
 
     describe '.track_free_slot_execution_start' do
@@ -535,24 +645,25 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitServ
         expect(reason).to be_nil
       end
 
-      it 'returns :limit at the limit' do
+      it 'returns a deferral at the limit' do
         fill_executing_slots(worker_class_name, 4)
 
-        expect(reason).to eq(:limit)
+        expect(reason).to eq(described_class::Deferral.new(reason: :limit, limit: 4, scope_limit: nil))
       end
 
-      it 'returns nil when the worker has no limit' do
+      it 'admits the job untracked when the worker has no limit', :aggregate_failures do
         worker_class.concurrency_limit -> { 0 }
         fill_executing_slots(worker_class_name, 4)
 
-        expect(reason).to be_nil
+        expect(reason).to eq(:untracked)
+        expect(service.concurrent_worker_count).to eq(4)
       end
 
       it 'admits against the limit minus the reserve once the oldest queued job is past the age cap' do
         defer_job(worker_class_name, deferred_at: 6.minutes.ago)
         fill_executing_slots(worker_class_name, 3)
 
-        expect(reason).to eq(:limit)
+        expect(reason).to have_attributes(reason: :limit, limit: 3)
       end
 
       it 'admits a resumed job holding a reservation at the limit', :aggregate_failures do

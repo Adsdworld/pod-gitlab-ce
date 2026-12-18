@@ -5,7 +5,6 @@ import { mapState } from 'vuex';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import FileIcon from '~/vue_shared/components/file_icon.vue';
 import HighlightedText from '~/vue_shared/components/highlighted_text.vue';
-import { s__ } from '~/locale';
 import { InternalEvents } from '~/tracking';
 import {
   EVENT_CLICK_CLIPBOARD_BUTTON,
@@ -56,10 +55,6 @@ export default {
       required: true,
     },
   },
-  i18n: {
-    fileLink: s__('GlobalSearch|Open file in repository'),
-    isHeaderOnly: s__('GlobalSearch|File name match only'),
-  },
   computed: {
     ...mapState(['query']),
     gfmCopyText() {
@@ -102,7 +97,7 @@ export default {
 
       <gl-link
         :href="fileUrl"
-        :title="$options.i18n.fileLink"
+        :title="s__('GlobalSearch|Open file in repository')"
         class="gl-font-bold !gl-text-link"
         :class="codeTheme"
         @click="trackHeaderClick"
@@ -127,7 +122,7 @@ export default {
       <gl-label
         v-if="isHeaderOnly"
         :background-color="$options.DEFAULT_HEADER_LABEL_COLOR"
-        :title="$options.i18n.isHeaderOnly"
+        :title="s__('GlobalSearch|File name match only')"
         class="gl-self-center"
       />
     </div>

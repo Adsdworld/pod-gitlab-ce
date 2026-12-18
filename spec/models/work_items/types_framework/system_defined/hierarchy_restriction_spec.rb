@@ -49,16 +49,18 @@ RSpec.describe WorkItems::TypesFramework::SystemDefined::HierarchyRestriction, f
         :incident   | :task       | 1
         :epic       | :epic       | 7
         :epic       | :issue      | 1
+        :epic       | :test_case  | 1
         :epic       | :ticket     | 1
         :objective  | :objective  | 9
         :objective  | :key_result | 1
+        :test_case  | :task       | 1
         :ticket     | :task       | 1
       end
 
       with_them do
         it 'correctly defines hierarchy restrictions' do
           # Define EE-only types
-          ee_types = %i[epic objective key_result]
+          ee_types = %i[epic objective key_result test_case]
 
           # Skip if either type is EE-only and we're in CE
           if (ee_types.include?(parent_type_sym) || ee_types.include?(child_type_sym)) && !Gitlab.ee?

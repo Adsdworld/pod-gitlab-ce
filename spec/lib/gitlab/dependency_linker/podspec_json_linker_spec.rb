@@ -94,5 +94,42 @@ RSpec.describe Gitlab::DependencyLinker::PodspecJsonLinker, feature_category: :s
     it 'does not link subspec names' do
       expect(subject).not_to include(link('NSURLConnection', 'https://cocoapods.org/pods/NSURLConnection'))
     end
+
+    context 'when `dependencies` is not a hash' do
+      let(:file_content) do
+        <<-CONTENT.strip_heredoc
+          {
+            "dependencies": ["Alamofire"],
+            "subspecs": [{ "dependencies": "wrong" }]
+          }
+        CONTENT
+      end
+
+      it 'does not link it' do
+        expect(subject).not_to include(%(<a href))
+      end
+    end
+
+    context 'when `subspecs` is malformed' do
+      where(subspecs: ['[1]', '[true]', '{ "a": {} }'])
+
+      with_them do
+        let(:file_content) { %({ "name": "AFNetworking", "subspecs": #{subspecs} }) }
+
+        it 'links the rest of the file' do
+          expect(subject).to include(link('AFNetworking', 'https://cocoapods.org/pods/AFNetworking'))
+        end
+      end
+    end
+
+    context 'when the top level is not a hash' do
+      where(file_content: ['[1]', '1', 'true'])
+
+      with_them do
+        it 'does not link anything' do
+          expect(subject).not_to include(%(<a href))
+        end
+      end
+    end
   end
 end

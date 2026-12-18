@@ -40,6 +40,11 @@ Where entitlement comes from depends on the type of instance.
 - Offline GitLab Self-Managed instances. An active `AddOnPurchase` for the Secrets Manager add-on gives `offline_paid`. Anything else gives `blocked` with `subscription_grace_period_expired`, so offline instances have no grace window.
 - GitLab Self-Managed trial licenses, and instances with no license. These resolve to `ineligible`.
 
+On GitLab.com, the `secrets_manager_gitlab_com_access_override` ops feature flag is a stopgap for top-level groups that have no usage subscription in CustomersDot.
+When the flag is enabled for a top-level group, the resolver returns `paid` for that group without asking CustomersDot.
+The flag has no effect for subgroup actors or outside GitLab.com, and the group still needs a Premium or Ultimate plan.
+Enable it only for individual top-level groups, never globally or by percentage.
+
 ## What each state allows
 
 | State | Initialize and provision | Read in UI and GraphQL | Read in CI and through the API | Create and update | Delete a secret | Permissions and deprovision |
@@ -66,9 +71,10 @@ The checks live in these places:
 
 Check authorization before you resolve the entitlement, so a user without access can't make GitLab call CustomersDot.
 The policy conditions that read the entitlement carry a high manual `score`, so the role checks run first.
-`EnforcesWriteEntitlement` checks the `read_*_secrets_manager_status` ability before it looks up the entitlement.
-Only the `EnforcesWriteEntitlement` order is behind the `secrets_manager_authorize_before_entitlement_lookup` feature flag.
-The policy `score` applies either way.
+`EnforcesWriteEntitlement` checks the mutation's abilities against the policy first, and allows the write when they pass.
+When the policy denies the write, the concern checks the `read_*_secrets_manager_status` ability before it looks up the entitlement.
+The concern returns the entitlement reason only if the write passes again on an uncached policy whose entitlement permits every action.
+Otherwise, the denial comes from the caller's role, and the mutation returns not found.
 
 ## Trials and add-ons
 
@@ -124,6 +130,7 @@ Secrets Manager emits two usage events:
 Entitlement does not block either event.
 Both carry the entitlement state and blocked reason as metadata, and CustomersDot decides how to rate them.
 Opted-out namespaces on GitLab.com and unenrolled GitLab Self-Managed instances do not emit `secrets_stored`.
+Top-level groups with the `secrets_manager_gitlab_com_access_override` feature flag enabled emit neither event.
 
 Secret counts are kept up to date by `ReconcileNamespaceSecretCountWorker`.
 It runs after every secret create and delete, after deprovision, and from a daily cron.

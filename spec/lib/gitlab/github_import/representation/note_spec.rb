@@ -3,7 +3,7 @@
 require 'fast_spec_helper'
 
 RSpec.describe Gitlab::GithubImport::Representation::Note, feature_category: :importers do
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00) }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0) }
   let(:updated_at) { Time.new(2017, 1, 1, 12, 15) }
 
   shared_examples 'a Note' do

@@ -15,6 +15,8 @@ import AutocompleteHelper, {
 import { HTTP_STATUS_OK, HTTP_STATUS_INTERNAL_SERVER_ERROR } from '~/lib/utils/http_status';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 import { EMOJI_THUMBS_UP } from '~/emoji/constants';
+import { currentReviewers } from '~/graphql_shared/issuable_client_state';
+import SidebarMediator from '~/sidebar/sidebar_mediator';
 import {
   MOCK_MEMBERS,
   MOCK_COMMANDS,
@@ -39,6 +41,7 @@ jest.mock('~/emoji', () => ({
 }));
 
 jest.mock('~/graphql_shared/issuable_client_state', () => ({
+  currentReviewers: jest.fn().mockReturnValue([]),
   currentAssignees: jest.fn().mockReturnValue({
     1: [
       {
@@ -343,20 +346,23 @@ describe('createDataSource', () => {
     expect(mock.history.get).toHaveLength(1);
   });
 
-  it('floats mentioned usernames to the top before applying the limit', async () => {
+  it('passes mentioned usernames to the sorter before applying the limit', async () => {
     mock
       .onGet('/source')
       .reply(HTTP_STATUS_OK, [{ username: 'aaa' }, { username: 'bbb' }, { username: 'ccc' }]);
 
+    const sorter = jest.fn((items) => [...items].reverse());
     const dataSource = createDataSource({
       source: '/source',
       searchFields: ['username'],
+      sorter,
       limit: 2,
     });
 
-    const results = await dataSource.search('/assign', '', { prioritizeUsernames: ['ccc'] });
+    const results = await dataSource.search('/assign', '', { mentioned: ['ccc'] });
 
-    expect(results).toEqual([{ username: 'ccc' }, { username: 'aaa' }]);
+    expect(sorter).toHaveBeenCalledWith(expect.any(Array), '', { mentioned: ['ccc'] });
+    expect(results).toEqual([{ username: 'ccc' }, { username: 'bbb' }]);
   });
 
   describe('with thread participants', () => {
@@ -388,15 +394,6 @@ describe('createDataSource', () => {
     it('keeps starts-with matches above them', async () => {
       const results = await search(undefined, 'r', {
         threadParticipants: ['nancee_simonis', 'milford'],
-      });
-
-      expect(results.map((u) => u.username)).toEqual(['root', 'nancee_simonis', 'milford']);
-    });
-
-    it('keeps already-mentioned users above them for member quick actions', async () => {
-      const results = await search('/assign', '', {
-        prioritizeUsernames: ['root'],
-        threadParticipants: ['nancee_simonis'],
       });
 
       expect(results.map((u) => u.username)).toEqual(['root', 'nancee_simonis', 'milford']);
@@ -703,16 +700,11 @@ describe('AutocompleteHelper', () => {
 
     mock.onGet('/new/members').reply(HTTP_STATUS_OK, MOCK_NEW_MEMBERS);
 
-    const sidebarMediator = {
-      store: {
-        assignees: MOCK_ASSIGNEES,
-        reviewers: MOCK_REVIEWERS,
-      },
-    };
+    SidebarMediator.singleton = { store: { assignees: MOCK_ASSIGNEES } };
+    currentReviewers.mockReturnValue(MOCK_REVIEWERS);
 
     autocompleteHelper = new AutocompleteHelper({
       dataSourceUrls,
-      sidebarMediator,
     });
 
     dateNowOld = Date.now();
@@ -722,6 +714,8 @@ describe('AutocompleteHelper', () => {
 
   afterEach(() => {
     mock.restore();
+    currentReviewers.mockReturnValue([]);
+    SidebarMediator.singleton = null;
 
     delete gl.GfmAutoComplete;
 
@@ -783,6 +777,37 @@ describe('AutocompleteHelper', () => {
     },
   );
 
+  it('lists assignees for /unassign when the sidebar loads after the editor', async () => {
+    SidebarMediator.singleton = null;
+    autocompleteHelper = new AutocompleteHelper({ dataSourceUrls });
+    SidebarMediator.singleton = { store: { assignees: MOCK_ASSIGNEES } };
+
+    const results = await autocompleteHelper
+      .getDataSource('user', { command: '/unassign' })
+      .search('/unassign');
+
+    expect(results.map(({ username }) => username)).toEqual(
+      MOCK_ASSIGNEES.map(({ username }) => username),
+    );
+  });
+
+  it('lists mentioned users above thread participants for member quick actions', async () => {
+    mock.onGet('/thread-members').reply(HTTP_STATUS_OK, [
+      { username: 'root', name: 'Administrator' },
+      { username: 'milford', name: 'Carla Weissnat' },
+      { username: 'nancee_simonis', name: 'Carol Hagenes' },
+    ]);
+    autocompleteHelper = new AutocompleteHelper({
+      dataSourceUrls: { ...dataSourceUrls, members: '/thread-members' },
+    });
+
+    const results = await autocompleteHelper
+      .getDataSource('user', { command: '/assign' })
+      .search('/assign', '', { mentioned: ['root'], threadParticipants: ['nancee_simonis'] });
+
+    expect(results.map(({ username }) => username)).toEqual(['root', 'nancee_simonis', 'milford']);
+  });
+
   describe('when the form excludes commands', () => {
     beforeEach(() => {
       setHTMLFixture('<div data-exclude-commands="shrug, confidential"><div></div></div>');
@@ -842,9 +867,10 @@ describe('AutocompleteHelper', () => {
       'for "$command", shows users and only agents with the matching trigger',
       async ({ command, assignees, reviewers, shownAgent }) => {
         mock.onGet('/agent-members').reply(HTTP_STATUS_OK, members);
+        currentReviewers.mockReturnValue(reviewers);
+        SidebarMediator.singleton = { store: { assignees } };
         autocompleteHelper = new AutocompleteHelper({
           dataSourceUrls: { ...dataSourceUrls, members: '/agent-members' },
-          sidebarMediator: { store: { assignees, reviewers } },
         });
 
         const results = await autocompleteHelper.getDataSource('user', { command }).search();
@@ -865,9 +891,10 @@ describe('AutocompleteHelper', () => {
       'for "$command", shows every candidate whatever their agent status',
       async ({ command, assignees, reviewers }) => {
         mock.onGet('/agent-members').reply(HTTP_STATUS_OK, members);
+        currentReviewers.mockReturnValue(reviewers);
+        SidebarMediator.singleton = { store: { assignees } };
         autocompleteHelper = new AutocompleteHelper({
           dataSourceUrls: { ...dataSourceUrls, members: '/agent-members' },
-          sidebarMediator: { store: { assignees, reviewers } },
         });
 
         const results = await autocompleteHelper.getDataSource('user', { command }).search();
@@ -882,14 +909,34 @@ describe('AutocompleteHelper', () => {
       'for "%s", shows only current reviewers',
       async (command) => {
         mock.onGet('/agent-members').reply(HTTP_STATUS_OK, members);
+        currentReviewers.mockReturnValue([reviewerAgent]);
+        SidebarMediator.singleton = { store: { assignees: [] } };
         autocompleteHelper = new AutocompleteHelper({
           dataSourceUrls: { ...dataSourceUrls, members: '/agent-members' },
-          sidebarMediator: { store: { assignees: [], reviewers: [reviewerAgent] } },
         });
 
         const results = await autocompleteHelper.getDataSource('user', { command }).search();
 
         expect(results.map(({ username }) => username)).toEqual([reviewerAgent.username]);
+      },
+    );
+
+    it.each(['/assign_reviewer', '/reviewer', '/request_review'])(
+      'for "%s", still shows current reviewers, to request their review again',
+      async (command) => {
+        mock.onGet('/agent-members').reply(HTTP_STATUS_OK, members);
+        currentReviewers.mockReturnValue([reviewerAgent]);
+        SidebarMediator.singleton = { store: { assignees: [] } };
+        autocompleteHelper = new AutocompleteHelper({
+          dataSourceUrls: { ...dataSourceUrls, members: '/agent-members' },
+        });
+
+        const results = await autocompleteHelper.getDataSource('user', { command }).search();
+
+        expect(results.map(({ username }) => username)).toEqual([
+          user.username,
+          reviewerAgent.username,
+        ]);
       },
     );
   });
@@ -898,12 +945,8 @@ describe('AutocompleteHelper', () => {
     beforeEach(() => {
       document.body.dataset.page = 'projects:work_items:show';
 
-      autocompleteHelper = new AutocompleteHelper({
-        dataSourceUrls,
-        sidebarMediator: {
-          store: { assignees: [], reviewers: [] },
-        },
-      });
+      SidebarMediator.singleton = { store: { assignees: [] } };
+      autocompleteHelper = new AutocompleteHelper({ dataSourceUrls });
 
       autocompleteHelper.tiptapEditor = {
         view: {
@@ -995,10 +1038,45 @@ describe('AutocompleteHelper', () => {
       expect.any(Array),
       'bc',
       expect.objectContaining({
-        key: ['title'],
+        key: 'title',
       }),
     );
   });
+
+  it.each(['ux', 'ux '])('ranks the exact title match first for query "%s"', async (query) => {
+    mock
+      .onGet('/ux-labels')
+      .reply(HTTP_STATUS_OK, [{ title: 'UX debt' }, { title: 'ux::research' }, { title: 'UX' }]);
+    autocompleteHelper = new AutocompleteHelper({
+      dataSourceUrls: { ...dataSourceUrls, labels: '/ux-labels' },
+    });
+
+    const dataSource = autocompleteHelper.getDataSource('label', { command: '/label' });
+    const results = await dataSource.search('/label', query);
+
+    expect(results[0].title).toBe('UX');
+  });
+
+  it.each`
+    query    | expected
+    ${'eco'} | ${['Eco', 'Éco', 'Aeco']}
+    ${'éco'} | ${['Éco', 'Eco', 'Aeco']}
+  `(
+    'ranks titles equal to "$query" without accents before other matches',
+    async ({ query, expected }) => {
+      mock
+        .onGet('/accented-labels')
+        .reply(HTTP_STATUS_OK, [{ title: 'Aeco' }, { title: 'Éco' }, { title: 'Eco' }]);
+      autocompleteHelper = new AutocompleteHelper({
+        dataSourceUrls: { ...dataSourceUrls, labels: '/accented-labels' },
+      });
+
+      const dataSource = autocompleteHelper.getDataSource('label', { command: '/label' });
+      const results = await dataSource.search('/label', query);
+
+      expect(results.map(({ title }) => title)).toEqual(expected);
+    },
+  );
 
   it('filters items correctly for the second time, when the first command was different', async () => {
     let dataSource = autocompleteHelper.getDataSource('label', { command: '/label' });
@@ -1126,7 +1204,7 @@ describe('AutocompleteHelper', () => {
       async (command) => {
         setCurrentUser({ username: 'zoe' });
         // /remove_reviewer lists only current reviewers.
-        autocompleteHelper.sidebarMediator = { store: { assignees: [], reviewers: members } };
+        currentReviewers.mockReturnValue(members);
 
         expect(await search(command, '')).toEqual(['zoe', 'will', 'vic', 'bob']);
       },

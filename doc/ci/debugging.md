@@ -376,6 +376,30 @@ For example, remove jobs that `rules` always exclude, or use fewer
 On GitLab Self-Managed, administrators can change the timeout with the
 `GITLAB_CI_PIPELINE_SEED_TIMEOUT_SECONDS` [environment variable](../administration/environment_variables.md).
 
+### Error: `The number of jobs defined in the configuration exceeds the limit`
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273615) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `ci_pipeline_job_candidates_limit`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this limit is controlled by a feature flag.
+> For more information, see the history.
+
+An instance administrator can define a [maximum number of jobs](../administration/cicd/limits.md#maximum-number-of-jobs-defined-in-a-pipeline-configuration)
+per pipeline, including jobs that `rules` exclude from the pipeline. On GitLab.com, the limit is 3000 jobs.
+On GitLab Self-Managed and GitLab Dedicated, the limit is disabled by default.
+If the configuration defines more jobs than the limit, the pipeline fails with this error.
+
+To resolve this error, reduce the number of jobs defined in the configuration:
+
+- Remove jobs that `rules` always exclude.
+- Move jobs that run only in some pipelines to a separate file, and include the file
+  with [`include:rules`](yaml/includes.md#use-rules-with-include).
+- Split the configuration with [parent-child pipelines](pipelines/downstream_pipelines.md#parent-child-pipelines).
+
 ### Error: `Identity verification is required in order to run CI jobs`
 
 {{< details >}}
@@ -384,6 +408,16 @@ On GitLab Self-Managed, administrators can change the timeout with the
 - Offering: GitLab.com
 
 {{< /details >}}
+
+{{< history >}}
+
+- Identity verification for service accounts [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280356) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `identity_verification_service_accounts`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of identity verification for service accounts is controlled by a feature flag.
+> For more information, see the history.
 
 When using GitLab-hosted runners on GitLab.com with a free plan,
 if you see an error message that says `Identity verification is required in order to run CI jobs`,
@@ -406,6 +440,17 @@ Alternatively, you can:
 - Purchase additional compute minutes for your namespace.
 - Use project or group runners instead of GitLab-hosted runners.
 - Ask your group owner to set up self-managed runners.
+
+If a project or group access token triggered the pipeline,
+the user who created the token must complete identity verification.
+If that user no longer exists or is banned, a verified user must create a new access token.
+
+If a service account triggered the pipeline:
+
+- If a user created the service account, that user must complete identity verification.
+  If that user no longer exists or is banned, a verified user must create a new service account.
+- If GitLab created the service account, a user with the Owner role for the top-level group,
+  or the owner of the personal namespace, must complete identity verification.
 
 ### `A CI/CD pipeline must run and be successful before merge` message
 
@@ -558,13 +603,17 @@ To resolve this, see the [workaround in issue 352382](https://gitlab.com/gitlab-
 
 ### `config should be an array of hashes` error message
 
-You might see an error similar to the following when using multiple [`!reference` tags](yaml/yaml_optimization.md#reference-tags) in an array:
+You might see an error similar to the following when you use a `!reference` tag
+as an item in an array:
 
 ```plaintext
 This GitLab CI configuration is invalid: jobs:my_job_name:parallel:matrix config should be an array of hashes.
 ```
 
-While the `script`, `rules`, and `stages` keywords support using multiple reference tags, other keywords expecting an array do not.
+Only some keywords support `!reference` array items.
+Other keywords that expect an array return this error,
+or a similar one like `config should be an array of strings`.
+For the list of supported keywords and alternatives, see [`!reference` tags](yaml/yaml_optimization.md#reference-tags).
 You can [use nesting to work around this limitation](https://gitlab.com/gitlab-org/gitlab/-/issues/439828#note_1918858137),
 or use [YAML anchors](yaml/yaml_optimization.md#anchors) instead.
 

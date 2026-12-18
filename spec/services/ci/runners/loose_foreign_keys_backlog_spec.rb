@@ -6,7 +6,7 @@ RSpec.describe Ci::Runners::LooseForeignKeysBacklog, feature_category: :runner_c
   let(:backlog) { described_class.new }
 
   before do
-    create_list(:ci_runner_machine, 4).each(&:delete)
+    create_list(:ci_runner_manager, 4).each(&:delete)
     # Pending records of other tables, including ci_runners, are not counted.
     create(:ci_runner).delete
     create(:ci_build).delete

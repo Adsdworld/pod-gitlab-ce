@@ -5,8 +5,8 @@ module Gitlab
     class Config
       module Interpolation
         class Inputs
-          def initialize(specs, params)
-            @spec_inputs = ::Ci::Inputs::Builder.new(specs)
+          def initialize(specs, params, interpolate_defaults: false)
+            @spec_inputs = ::Ci::Inputs::Builder.new(specs, interpolate_defaults: interpolate_defaults)
             @params = params.to_h
             @params_errors = []
 

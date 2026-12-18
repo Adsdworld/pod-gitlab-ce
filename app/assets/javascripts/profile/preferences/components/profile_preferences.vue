@@ -52,7 +52,7 @@ export default {
     this.schemeOnCreate = this.getSelectedScheme();
     this.darkSchemeOnCreate = this.getSelectedDarkScheme();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.formEl.removeEventListener('ajax:beforeSend', this.handleLoading);
     this.formEl.removeEventListener('ajax:success', this.handleSuccess);
     this.formEl.removeEventListener('ajax:error', this.handleError);

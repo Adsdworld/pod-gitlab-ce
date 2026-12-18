@@ -164,6 +164,20 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::WorkerExecutionTrack
     end
   end
 
+  describe '#pipeline_concurrent_worker_count' do
+    it 'counts executing jobs like #concurrent_worker_count', :aggregate_failures do
+      Gitlab::Redis::QueuesMetadata.with { |c| c.hset(tracking_hash, (1..3).flat_map { |i| [i, i] }) }
+      count = nil
+
+      Gitlab::Redis::QueuesMetadata.with do |c|
+        c.pipelined { |pipeline| count = service.pipeline_concurrent_worker_count(pipeline) }
+      end
+
+      expect(count.value).to eq(3)
+      expect(count.value).to eq(service.concurrent_worker_count)
+    end
+  end
+
   describe 'pending resumed jobs tracking' do
     let(:pending_key) { "#{redis_key_prefix}:{#{worker_class_name.underscore}}:pending_resumed" }
 

@@ -54,15 +54,13 @@ module ApplicationSettings
     end
 
     def update_settings
-      validate_classification_label_param!(application_setting, :external_authorization_service_default_label) unless bypass_external_auth?
-
-      if application_setting.errors.any?
-        return false
+      unless bypass_external_auth?
+        validate_classification_label_param!(application_setting, :external_authorization_service_default_label)
       end
 
-      if params[:enabled_git_access_protocol] == 'all'
-        params[:enabled_git_access_protocol] = ''
-      end
+      return false if application_setting.errors.any?
+
+      params[:enabled_git_access_protocol] = '' if params[:enabled_git_access_protocol] == 'all'
 
       update_terms(@params.delete(:terms))
       update_default_branch_protection_defaults(@params[:default_branch_protection_defaults])

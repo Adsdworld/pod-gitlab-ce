@@ -16,7 +16,7 @@ module Gitlab
 
       class << self
         def using_connection(connection)
-          previous_connection = self.overriding_connection
+          previous_connection = overriding_connection
 
           unless previous_connection.nil? || previous_connection.equal?(connection)
             raise "Cannot change connection for Gitlab::Database::SharedModel "\
@@ -49,7 +49,7 @@ module Gitlab
         end
 
         def connection
-          if connection = self.overriding_connection
+          if connection = overriding_connection
             connection
           else
             super

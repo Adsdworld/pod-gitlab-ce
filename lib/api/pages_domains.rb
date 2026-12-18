@@ -29,9 +29,7 @@ module API
 
       def normalize_params_file_to_string
         params.each do |k, v|
-          if v.is_a?(Hash) && v.key?(:tempfile)
-            params[k] = v[:tempfile].to_a.join('')
-          end
+          params[k] = v[:tempfile].to_a.join('') if v.is_a?(Hash) && v.key?(:tempfile)
         end
       end
     end
@@ -108,7 +106,11 @@ module API
       end
 
       desc 'Create Pages domain' do
-        detail 'Creates a Pages domain in a specified project. You must have permissions to create Pages domains.'
+        detail 'Creates a Pages domain in a specified project. You must have permissions to create Pages domains. ' \
+          'This endpoint has a rate limit of 50 requests per day for each user by default. Administrators can ' \
+          'change the limit with the `pages_domain_create_limit` application setting. Exceeding the limit returns ' \
+          '`429 Too Many Requests`. The rate limit is behind a feature flag named `pages_domain_rate_limits`, ' \
+          'disabled by default.'
         success Entities::PagesDomain
         tags %w[gitlab_pages]
       end
@@ -145,6 +147,7 @@ module API
       desc 'Update Pages domain' do
         detail 'Updates a specified Pages domain in a project. You must have permissions to change an existing ' \
           'Pages domain.'
+        success Entities::PagesDomain
         tags %w[gitlab_pages]
       end
       params do
@@ -178,7 +181,11 @@ module API
       end
 
       desc 'Verify Pages domain' do
-        detail 'Verifies a specified Pages domain in a project. You must have permissions to update Pages domains.'
+        detail 'Verifies a specified Pages domain in a project. You must have permissions to update Pages domains. ' \
+          'This endpoint has a rate limit of 5 requests per minute for each user by default. Administrators can ' \
+          'change the limit with the `pages_domain_verify_limit` application setting. Exceeding the limit returns ' \
+          '`429 Too Many Requests`. The rate limit is behind a feature flag named `pages_domain_rate_limits`, ' \
+          'disabled by default. This feature was introduced in GitLab 17.7.'
         success Entities::PagesDomain
         tags %w[gitlab_pages]
       end

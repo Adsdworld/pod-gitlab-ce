@@ -25,7 +25,7 @@ module Gitlab
       # so we trust the env and skip the local enforcement.
       def match_ci_env!(task_name)
         if %w[true 1].include?(ENV['FOSS_ONLY'].to_s)
-          abort "#{task_name} cannot run with FOSS_ONLY=#{ENV['FOSS_ONLY']}; EE routes would be missing."
+          abort "#{task_name} cannot run with FOSS_ONLY=#{ENV['FOSS_ONLY']}; EE routes would be missing." # rubocop:disable Rails/Exit -- used only in rake tasks
         end
 
         return if ENV['CI']
@@ -170,8 +170,8 @@ module Gitlab
         # https://gitlab.com/gitlab-org/gitlab/-/blob/4202e37329fb343ae674db79593ce04427ebab6b/config/routes.rb#L368
         #
         # Only a route whose first two parts are the project path qualifies;
-        # `/-/projects/*namespace_id/:id` is an organization-scoped page and
-        # takes the standard treatment below.
+        # `/admin/projects/*namespace_id/:id` is an admin page and takes the
+        # standard treatment below.
         if global_route.name.include?('namespace_project') &&
             global_route.path.spec.to_s.start_with?('/*namespace_id/')
           return generate_project_path_helper(global_route)
@@ -187,21 +187,16 @@ module Gitlab
       def generate_project_path_helper(global_route)
         shorthand_route_name = global_route.name.sub('namespace_project', 'project')
 
-        global_jsdoc, global_path_helper_name, global_path_helper =
+        global_jsdoc, _, global_path_helper =
           generate_global_path_helper(global_route, rails_route_name: shorthand_route_name)
 
-        private_global_path_helper_name = private_path_helper_name(global_path_helper_name)
         jsdoc = project_full_path_jsdoc(global_jsdoc)
         project_path_helper_name = "#{shorthand_route_name}_path".camelize(:lower)
 
         <<~JS
-            #{jsdoc}export const #{project_path_helper_name} = /*#__PURE__*/ (projectFullPath, ...args) => {
-              const #{private_global_path_helper_name} = #{global_path_helper};
-
-              const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-              return #{private_global_path_helper_name}(namespacePath, projectPath, ...args);
-            };
+          #{jsdoc}export const #{project_path_helper_name} = /*#__PURE__*/ withProjectFullPath(
+            () => #{global_path_helper}
+          );
         JS
       end
 
@@ -316,7 +311,7 @@ module Gitlab
       end
 
       def utils_import_statement(path_helpers)
-        imports = %w[resolveOrganizationScope splitProjectFullPath].select do |name|
+        imports = %w[resolveOrganizationScope withProjectFullPath].select do |name|
           path_helpers.include?(name)
         end
 
@@ -387,6 +382,16 @@ module Gitlab
             const projectPath = splitProjectFullPath[splitProjectFullPath.length - 1];
 
             return { namespacePath, projectPath };
+          };
+
+          // Splits `projectFullPath` for the private `namespaceProject` helper that
+          // `buildPath` returns. The helper is created on each call.
+          export const withProjectFullPath = (buildPath) => (projectFullPath, ...args) => {
+            const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
+
+            const namespaceProjectPath = buildPath();
+
+            return namespaceProjectPath(namespacePath, projectPath, ...args);
           };
         JS
       end

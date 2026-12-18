@@ -76,6 +76,17 @@ module Observability
       ::Gitlab::Access::DEVELOPER => 'EDITOR'
     }.freeze
 
+    MINT_OUTCOMES = {
+      ConfigurationError => 'configuration_error',
+      AuthenticationError => 'authentication_error',
+      NetworkError => 'network_error',
+      UnexpectedRoleError => 'unexpected_role',
+      StandardError => 'unexpected_error'
+    }.freeze
+
+    MintResult = Struct.new(:outcome, :role, :upstream_status, :tokens, keyword_init: true)
+    private_constant :MINT_OUTCOMES, :MintResult
+
     TokenResponse = Struct.new(:access_jwt, :refresh_jwt, keyword_init: true) do
       def self.from_json(data)
         data ||= {}
@@ -104,7 +115,22 @@ module Observability
       @access_resource = access_resource
     end
 
+    # @return [Hash] the per-user tokens, or an empty hash on a known failure
+    # @raise [StandardError] any other error, after it is recorded as unexpected_error
     def generate_tokens
+      result = mint_session
+      record_mint(result)
+      result.tokens
+    end
+
+    private
+
+    attr_reader :o11y_settings, :user, :access_resource
+
+    # @return [MintResult]
+    def mint_session
+      role = nil
+      response = nil
       validate!
 
       # Resolve the role before minting anything: if this raises
@@ -114,10 +140,10 @@ module Observability
       role = signoz_role
       assertion = mint_gitlab_assertion(role)
       response = exchange_with_signoz(assertion)
-      parse_response(response)
+      parse_response(response, role)
     rescue ConfigurationError, AuthenticationError, NetworkError => e
       Gitlab::ErrorTracking.log_exception(e)
-      {}
+      failed_mint(MINT_OUTCOMES.fetch(e.class), role, response)
     rescue UnexpectedRoleError => e
       # Unlike the errors above (expected, operational failures -- bad config,
       # a flaky network, SigNoz being down), this indicates the upstream
@@ -126,12 +152,57 @@ module Observability
       # runtime hiccup. Track it distinctly so it pages/alerts rather than
       # blending into ordinary "SigNoz was unreachable" noise.
       Gitlab::ErrorTracking.track_exception(e, user_id: user.id)
-      {}
+      failed_mint(MINT_OUTCOMES.fetch(e.class), role, response)
+    rescue StandardError
+      record_mint(failed_mint(MINT_OUTCOMES.fetch(StandardError), role, response))
+      raise
     end
 
-    private
+    # @param outcome [String]
+    # @param role [String, nil]
+    # @param response [HTTParty::Response, nil]
+    # @return [MintResult]
+    def failed_mint(outcome, role, response)
+      MintResult.new(outcome: outcome, role: role, upstream_status: response&.code&.to_i, tokens: {})
+    end
 
-    attr_reader :o11y_settings, :user, :access_resource
+    # @param result [MintResult]
+    # @return [void]
+    def record_mint(result)
+      Gitlab::AuthLogger.info(
+        {
+          message: 'Observability BFF session mint',
+          Labkit::Fields::CLASS_NAME => self.class.name,
+          Labkit::Fields::GL_USER_ID => user&.id,
+          Labkit::Fields::GL_NAMESPACE_ID => o11y_settings&.group&.id,
+          Labkit::Fields::HTTP_STATUS_CODE => result.upstream_status,
+          access_resource_type: (access_resource.class.name if access_resource),
+          access_resource_id: access_resource&.id,
+          o11y_host: o11y_host,
+          o11y_role: result.role,
+          outcome: result.outcome
+        }.compact
+      )
+
+      mint_counter.increment({ outcome: result.outcome, role: result.role || 'none' })
+
+      nil
+    end
+
+    # @return [Prometheus::Client::Counter]
+    def mint_counter
+      Gitlab::Metrics.counter(
+        :gitlab_observability_bff_session_mints_total,
+        'Observability BFF session mints by outcome and asserted SigNoz role'
+      )
+    end
+
+    # @return [String, nil]
+    def o11y_host
+      URI.parse(o11y_settings&.o11y_service_url.to_s).host
+    rescue URI::InvalidURIError
+      nil
+    end
 
     def validate!
       raise ConfigurationError, 'O11y settings are not set' if o11y_settings.blank?
@@ -308,26 +379,10 @@ module Observability
       }
     end
 
-    # The BFF endpoint sits behind a dedicated ALB listener in mTLS "Verify
-    # with trust store" mode, on a different host/port than the instance's
-    # normal o11y_service_url (used for session-context/UI calls). Both the
-    # listener and the client cert/key are net-new infrastructure (see
-    # documentation#142) and may not be configured yet -- while bff_mtls is
-    # disabled we fall back to o11y_service_url with no client cert, which
-    # will simply be rejected by SigNoz once the mTLS listener is enforced.
-    #
-    # bff_url and mtls_options both gate on mtls_fully_configured? (rather
-    # than each independently checking listener vs. cert config) so the two
-    # never disagree: we either target the dedicated listener with the
-    # client cert attached, or (mTLS disabled) the plain o11y_service_url
-    # with no cert. A partial configuration with mTLS enabled raises
-    # ConfigurationError instead of degrading -- see mtls_fully_configured?.
+    # @return [String]
     def bff_url
-      return URI.join(o11y_settings.o11y_service_url, BFF_PATH).to_s unless mtls_fully_configured?
-
       uri = URI.parse(o11y_settings.o11y_service_url)
-      uri.host = mtls_config.listener_host
-      uri.port = mtls_config.listener_port
+      uri.port = mtls_config.listener_port if mtls_fully_configured?
       URI.join(uri.to_s, BFF_PATH).to_s
     end
 
@@ -337,46 +392,51 @@ module Observability
       { pem: mtls_pem }
     end
 
-    # Fails closed: the `enabled` flag expresses operator intent. When it is
-    # set but any part of the configuration is missing (listener host/port
-    # unset, cert files absent), we raise rather than silently falling back
-    # to the plain o11y_service_url with no client cert -- otherwise a cert
-    # rotation failure or config drift after mTLS enforcement would quietly
-    # revert this exchange to an unprotected channel with only a log warning
-    # to show for it. With `enabled: false` the fallback is intentional
-    # (the mTLS listener is net-new infrastructure, documentation#142, and
-    # does not exist yet for most instances).
+    # @note Fails closed: an enabled but incomplete config raises rather than
+    #   falling back to the plain channel with no client cert.
+    # @return [Boolean]
     def mtls_fully_configured?
       return @mtls_fully_configured if defined?(@mtls_fully_configured)
       return @mtls_fully_configured = false unless mtls_config.enabled
 
-      listener = mtls_listener_configured?
+      port = mtls_config.listener_port.present?
       cert = mtls_client_cert_configured?
 
-      unless listener && cert
+      unless port && cert
         raise ConfigurationError,
           "O11y BFF mTLS is enabled but incompletely configured " \
-            "(listener configured: #{listener}, client cert configured: #{cert})"
+            "(listener port configured: #{port}, client cert configured: #{cert})"
       end
 
       @mtls_fully_configured = true
     end
 
     def mtls_pem
-      @mtls_pem ||= [
-        File.read(mtls_config.certificate_file),
-        File.read(mtls_config.private_key_file)
-      ].join("\n")
+      @mtls_pem ||= begin
+        cert_pem = File.read(mtls_config.certificate_file)
+        key_pem = File.read(mtls_config.private_key_file)
+        cert = OpenSSL::X509::Certificate.new(cert_pem)
+        key = OpenSSL::PKey.read(key_pem)
+        raise ConfigurationError, 'mTLS client key file holds no private key' unless private_key?(key)
+        raise ConfigurationError, 'mTLS client cert and key do not match' unless cert.check_private_key(key)
+
+        [cert_pem, key_pem].join("\n")
+      end
     rescue Errno::ENOENT, Errno::EACCES => e
       raise ConfigurationError, "Failed to read mTLS client certificate files: #{e.message}"
+    rescue OpenSSL::OpenSSLError => e
+      raise ConfigurationError, "mTLS client certificate files are not valid PEM (#{e.class.name})"
+    end
+
+    def private_key?(key)
+      key.private_to_der
+      true
+    rescue OpenSSL::PKey::PKeyError
+      false
     end
 
     def mtls_config
       Gitlab.config.observability.bff_mtls
-    end
-
-    def mtls_listener_configured?
-      mtls_config.listener_host.present? && mtls_config.listener_port.present?
     end
 
     def mtls_client_cert_configured?
@@ -386,7 +446,10 @@ module Observability
         File.exist?(mtls_config.private_key_file)
     end
 
-    def parse_response(response)
+    # @param response [HTTParty::Response]
+    # @param role [String]
+    # @return [MintResult]
+    def parse_response(response, role)
       if response.code.to_i != 200
         Gitlab::AppLogger.warn(
           message: 'O11y BFF session exchange failed',
@@ -394,7 +457,7 @@ module Observability
           response_code: response.code
         )
 
-        return {}
+        return failed_mint('upstream_rejected', role, response)
       end
 
       body = response.body.to_s.strip
@@ -402,9 +465,9 @@ module Observability
 
       data = Gitlab::Json::SafeParser.parse(body)
       tokens = TokenResponse.from_json(data)
-      return {} unless tokens.present?
+      return failed_mint(MINT_OUTCOMES.fetch(AuthenticationError), role, response) unless tokens.present?
 
-      tokens.to_h
+      MintResult.new(outcome: 'success', role: role, upstream_status: response.code.to_i, tokens: tokens.to_h)
     rescue JSON::ParserError => e
       raise AuthenticationError, "Invalid response format from O11y service: #{e.message}"
     end

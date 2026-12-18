@@ -4,6 +4,8 @@ module WorkItems
   module WidgetableService
     extend ActiveSupport::Concern
 
+    STATE_AND_STATUS_CHANGES_ERROR = 'State event and status widget cannot be changed at the same time'
+
     included do
       attr_reader :widget_params
     end
@@ -50,7 +52,8 @@ module WorkItems
     end
 
     def params_include_state_and_status_changes?
-      params.include?(:state_event) && widget_params.dig(:status_widget, :status)
+      params.include?(:state_event) &&
+        (widget_params.dig(:status_widget, :status) || widget_params.dig(:status_widget, :name).present?)
     end
 
     private

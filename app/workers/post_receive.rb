@@ -11,7 +11,7 @@ class PostReceive
   include Gitlab::Experiment::Dsl
   include ::Gitlab::ExclusiveLeaseHelpers
 
-  feature_category :source_code_management
+  feature_category :repository_services
   urgency :high
   worker_resource_boundary :cpu
   weight 5

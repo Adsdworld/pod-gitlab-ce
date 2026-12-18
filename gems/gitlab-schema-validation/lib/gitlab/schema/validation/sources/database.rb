@@ -124,7 +124,7 @@ module Gitlab
 
           # A trigger on a partitioned table is cloned onto every partition under the same name.
           def fetch_triggers
-            # rubocop:disable Rails/SquishedSQLHeredocs
+            # rubocop:disable-next Rails/SquishedSQLHeredocs
             sql = <<~SQL
               SELECT triggers.tgname, pg_get_triggerdef(triggers.oid), functions.prosrc
               FROM pg_catalog.pg_trigger triggers
@@ -135,7 +135,6 @@ module Gitlab
               AND triggers.tgparentid = 0
               AND nsp.nspname IN ($1, $2)
             SQL
-            # rubocop:enable Rails/SquishedSQLHeredocs
 
             with_default_deparse_settings { connection.select_rows(sql, schemas) }
           end
@@ -156,7 +155,7 @@ module Gitlab
 
           # pg_attrdef also holds the generation expression of a generated column, which is not a default.
           def fetch_tables
-            # rubocop:disable Rails/SquishedSQLHeredocs
+            # rubocop:disable-next Rails/SquishedSQLHeredocs
             sql = <<~SQL
               SELECT
                 table_information.relname  AS table_name,
@@ -177,7 +176,6 @@ module Gitlab
               AND table_information.relkind IN ('r', 'p')
               AND schema_information.nspname IN ($1, $2)
             SQL
-            # rubocop:enable Rails/SquishedSQLHeredocs
 
             with_default_deparse_settings { connection.exec_query(sql, schemas).group_by { |row| row['table_name'] } }
           end
@@ -195,7 +193,7 @@ module Gitlab
           # A partitioned index (relkind 'I') stays invalid until every partition has its child. It counts as valid,
           # so the missing child index is reported instead.
           def fetch_indexes
-            # rubocop:disable Rails/SquishedSQLHeredocs
+            # rubocop:disable-next Rails/SquishedSQLHeredocs
             sql = <<~SQL
               SELECT index_class.relname, pg_get_indexdef(index_info.indexrelid),
                 parent_namespace.nspname, parent.relname,
@@ -210,14 +208,13 @@ module Gitlab
               WHERE index_class.relname NOT LIKE '%_pkey' AND index_namespace.nspname IN ($1, $2)
               AND c.conname IS NULL;
             SQL
-            # rubocop:enable Rails/SquishedSQLHeredocs
 
             with_default_deparse_settings { connection.select_rows(sql, schemas) }
           end
 
           def index_map
-            @index_map ||= indexes.each_with_object({}) do |index, map| # rubocop:disable Rails/IndexBy -- This gem does not depend on ActiveSupport.
-              map[index.name] = index
+            @index_map ||= indexes.to_h do |index|
+              [index.name, index]
             end
           end
 
@@ -230,7 +227,7 @@ module Gitlab
           end
 
           def fetch_fks
-            # rubocop:disable Rails/SquishedSQLHeredocs
+            # rubocop:disable-next Rails/SquishedSQLHeredocs
             sql = <<~SQL
               SELECT
                 pg_namespace.nspname::text AS schema,
@@ -244,14 +241,13 @@ module Gitlab
               AND pg_namespace.nspname = $1
               AND pg_constraint.conparentid = 0
             SQL
-            # rubocop:enable Rails/SquishedSQLHeredocs
 
             connection.exec_query(sql, [connection.current_schema])
           end
 
           # Fetch all the sequences
           def fetch_sequences
-            # rubocop:disable Rails/SquishedSQLHeredocs
+            # rubocop:disable-next Rails/SquishedSQLHeredocs
             sql = <<~SQL
               SELECT
                 c.relname AS sequence_name,
@@ -282,7 +278,6 @@ module Gitlab
                 AND n.nspname IN ($1, $2)
               ORDER BY c.relname, n.nspname
             SQL
-            # rubocop:enable Rails/SquishedSQLHeredocs
 
             connection.exec_query(sql, schemas).group_by { |seq| "#{seq['schema']}.#{seq['sequence_name']}" }
           end

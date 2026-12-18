@@ -150,29 +150,24 @@ describe('MarkdownDrawer', () => {
       expect(Object.keys(cache)).toHaveLength(1);
     });
 
-    it('when the document changes, fetches it and caches it as well', async () => {
-      expect(getRenderedMarkdown).toHaveBeenCalledTimes(1);
-      expect(Object.keys(cache)).toHaveLength(1);
+    describe('when the document changes', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ documentPath: '/test/me2' });
+        await nextTick();
+      });
 
-      await wrapper.setProps({ documentPath: '/test/me2' });
-      await nextTick();
+      it('fetches it and caches it as well', () => {
+        expect(getRenderedMarkdown).toHaveBeenCalledTimes(2);
+        expect(Object.keys(cache)).toHaveLength(2);
+      });
 
-      expect(getRenderedMarkdown).toHaveBeenCalledTimes(2);
-      expect(Object.keys(cache)).toHaveLength(2);
-    });
+      it('gets an already fetched document from the cache', async () => {
+        await wrapper.setProps({ documentPath: defaultProps.documentPath });
+        await nextTick();
 
-    it('when re-using an already fetched document, gets it from the cache', async () => {
-      await wrapper.setProps({ documentPath: '/test/me2' });
-      await nextTick();
-
-      expect(getRenderedMarkdown).toHaveBeenCalledTimes(2);
-      expect(Object.keys(cache)).toHaveLength(2);
-
-      await wrapper.setProps({ documentPath: defaultProps.documentPath });
-      await nextTick();
-
-      expect(getRenderedMarkdown).toHaveBeenCalledTimes(2);
-      expect(Object.keys(cache)).toHaveLength(2);
+        expect(getRenderedMarkdown).toHaveBeenCalledTimes(2);
+        expect(Object.keys(cache)).toHaveLength(2);
+      });
     });
   });
 

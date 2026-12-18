@@ -3,13 +3,12 @@ const defaultPageInfo = {
   hasNextPage: false,
   hasPreviousPage: false,
   startCursor: null,
-  endCursor: null,
 };
 
-export const mockApolloResponse = ({ hasNextPage = false, key, data }) => ({
+export const mockApolloResponse = ({ hasNextPage = false, endCursor = null, key, data }) => ({
   data: {
     [key]: {
-      pageInfo: { ...defaultPageInfo, hasNextPage },
+      pageInfo: { ...defaultPageInfo, hasNextPage, endCursor },
       nodes: data,
     },
   },

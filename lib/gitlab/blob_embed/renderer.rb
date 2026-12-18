@@ -40,7 +40,7 @@ module Gitlab
 
       # Returns the embed HTML String, or nil if the blob cannot be embedded for any reason.
       #
-      # Our references are content addressed (full SHA1!), so a blob that legitimately
+      # Our references are content addressed (full SHA-1 or SHA-256!), so a blob that legitimately
       # cannot be embedded (like a binary) *never* can be: cache that result, too.
       # We don't cache read failures, though, so that it might retry on next load.
       def render

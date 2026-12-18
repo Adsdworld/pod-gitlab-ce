@@ -10,6 +10,7 @@ import { addAriaLabels } from './accessibility';
 import { renderImageLightbox } from './render_image_lightbox';
 import renderMarkdownTables from './render_markdown_tables';
 import markPrintScaleTables from './mark_print_scale_tables';
+import markMediaParagraphs from './mark_media_paragraphs';
 import initPopovers from './init_popovers';
 import { GFM_POPOVER_SELECTOR, GFM_LIGHTBOX_IMAGE_SELECTOR } from './constants';
 
@@ -43,6 +44,7 @@ export function renderGFM(element) {
   const popoverEls = arrayFromAll(GFM_POPOVER_SELECTOR);
   const taskListCheckboxEls = arrayFromAll('.task-list-item-checkbox');
   const imageEls = arrayFromAll(GFM_LIGHTBOX_IMAGE_SELECTOR);
+  const readableParagraphEls = arrayFromAll('.md-readable-width > :is(p, a)');
 
   syntaxHighlight(highlightEls);
   renderKroki(krokiEls);
@@ -53,6 +55,7 @@ export function renderGFM(element) {
   renderJSONTableHTML(tableHTMLEls);
   renderMarkdownTables(mdTableEls);
   markPrintScaleTables(mdTableEls);
+  markMediaParagraphs(readableParagraphEls);
   highlightCurrentUser(userEls);
   initPopovers(popoverEls);
   addAriaLabels(taskListCheckboxEls);

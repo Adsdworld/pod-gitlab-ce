@@ -109,25 +109,27 @@ describe('Snippet Visibility Edit component', () => {
         },
       );
 
-      it('when project snippet, renders special private description', () => {
-        createComponent({ propsData: { isProjectSnippet: true }, deep: true });
-
-        expect(findRadiosData()[0]).toEqual({
-          value: VISIBILITY_LEVEL_PRIVATE_STRING,
-          icon: SNIPPET_VISIBILITY.private.icon,
-          text: SNIPPET_VISIBILITY.private.label,
-          description: SNIPPET_VISIBILITY.private.description_project,
+      describe('when project snippet', () => {
+        beforeEach(() => {
+          createComponent({ propsData: { isProjectSnippet: true }, deep: true });
         });
-      });
 
-      it('when project snippet, renders special public description', () => {
-        createComponent({ propsData: { isProjectSnippet: true }, deep: true });
+        it('renders special private description', () => {
+          expect(findRadiosData()[0]).toEqual({
+            value: VISIBILITY_LEVEL_PRIVATE_STRING,
+            icon: SNIPPET_VISIBILITY.private.icon,
+            text: SNIPPET_VISIBILITY.private.label,
+            description: SNIPPET_VISIBILITY.private.description_project,
+          });
+        });
 
-        expect(findRadiosData()[2]).toEqual({
-          value: VISIBILITY_LEVEL_PUBLIC_STRING,
-          icon: SNIPPET_VISIBILITY.public.icon,
-          text: SNIPPET_VISIBILITY.public.label,
-          description: SNIPPET_VISIBILITY.public.description_project,
+        it('renders special public description', () => {
+          expect(findRadiosData()[2]).toEqual({
+            value: VISIBILITY_LEVEL_PUBLIC_STRING,
+            icon: SNIPPET_VISIBILITY.public.icon,
+            text: SNIPPET_VISIBILITY.public.label,
+            description: SNIPPET_VISIBILITY.public.description_project,
+          });
         });
       });
     });

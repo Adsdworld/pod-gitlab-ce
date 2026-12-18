@@ -182,11 +182,11 @@ In the following steps, replace `<ssh_host_key_path>` with the one you're using:
    - For OpenSSH:
 
      ```shell
-     # Debian or Ubuntu installations
-     sudo service ssh reload
+     # Debian or Ubuntu
+     sudo systemctl reload ssh
 
-     # CentOS installations
-     sudo service sshd reload
+     # AlmaLinux, RHEL, Oracle Linux, Amazon Linux 2023, or SUSE
+     sudo systemctl reload sshd
      ```
 
    - For `gitlab-sshd`:

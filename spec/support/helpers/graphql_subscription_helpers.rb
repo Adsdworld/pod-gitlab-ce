@@ -17,8 +17,9 @@ module Spec
         # taken before the block runs; that way a subscription left over from a
         # previous example cannot satisfy the wait.
         #
-        # @param subscription_name [String, nil] optional GraphQL operation name to
-        #   wait for specifically, for pages that register more than one subscription
+        # Pass a GraphQL operation name to wait for one subscription, for pages that
+        # register more than one. Use a Regexp when the CE and EE operations have
+        # different names.
         def wait_for_new_graphql_subscription(subscription_name = nil)
           existing_ids = graphql_subscription_ids
 
@@ -29,7 +30,7 @@ module Spec
             next new_ids.any? if subscription_name.nil?
 
             subscriptions = graphql_subscriptions
-            new_ids.any? { |id| subscriptions[id]&.operation_name == subscription_name }
+            new_ids.any? { |id| subscription_name === subscriptions[id]&.operation_name }
           end
         end
 

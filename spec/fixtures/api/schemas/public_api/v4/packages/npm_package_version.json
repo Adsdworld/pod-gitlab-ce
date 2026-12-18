@@ -8,6 +8,7 @@
       "type": "object",
       "required": ["shasum", "tarball"],
       "properties" : {
+        "integrity": { "type": "string" },
         "shasum": { "type": "string" },
         "tarball": { "type": "string" }
       }

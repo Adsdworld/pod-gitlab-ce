@@ -22,6 +22,28 @@ RSpec.describe BulkImports::RelationExportWorker, feature_category: :importers d
   end
 
   describe '#perform' do
+    context 'when the offline export does not exist' do
+      let(:offline_export_id) { non_existing_record_id }
+
+      it 'does not start exporting relations', :aggregate_failures do
+        expect(BulkImports::FileTransfer).not_to receive(:config_for)
+        expect(BulkImports::UserContributionsExportWorker).not_to receive(:perform_async)
+
+        expect { described_class.new.perform(*job_args) }.not_to change { BulkImports::Export.count }
+      end
+    end
+
+    context 'when the offline export is canceled' do
+      let(:offline_export_id) { create(:offline_export, :canceled).id }
+
+      it 'does not begin exporting any relation' do
+        expect(BulkImports::FileTransfer).not_to receive(:config_for)
+        expect(BulkImports::UserContributionsExportWorker).not_to receive(:perform_async)
+
+        expect { described_class.new.perform(*job_args) }.not_to change { BulkImports::Export.count }
+      end
+    end
+
     context 'when user or portable does not exist' do
       it 'does not raise and returns early' do
         expect(BulkImports::FileTransfer).not_to receive(:config_for)

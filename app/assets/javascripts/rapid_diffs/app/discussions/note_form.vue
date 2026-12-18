@@ -1,4 +1,5 @@
 <script>
+import { mapState } from 'pinia';
 import { GlButton, GlSprintf, GlLink, GlAlert, GlFormCheckbox } from '@gitlab/ui';
 import { __ } from '~/locale';
 import { mergeUrlParams } from '~/lib/utils/url_utility';
@@ -9,11 +10,14 @@ import { COMMENT_FORM } from '~/notes/i18n';
 import { createAlert } from '~/alert';
 import { getNoteFormErrorMessages } from '~/notes/utils';
 import { CODE_SUGGESTIONS_OFF } from '~/rapid_diffs/utils/code_suggestions';
+import CommentFieldLayout from '~/notes/components/comment_field_layout.vue';
+import { useNotes } from '~/notes/store/legacy_notes';
 
 export default {
   name: 'NoteForm',
   i18n: COMMENT_FORM,
   components: {
+    CommentFieldLayout,
     MarkdownEditor,
     GlButton,
     GlSprintf,
@@ -125,6 +129,10 @@ export default {
     };
   },
   computed: {
+    ...mapState(useNotes, ['getNoteableData']),
+    noteableData() {
+      return { discussion_locked: Boolean(this.getNoteableData.discussion_locked) };
+    },
     codeSuggestionsConfig() {
       return this.codeSuggestions?.() ?? CODE_SUGGESTIONS_OFF;
     },
@@ -264,32 +272,34 @@ export default {
     </gl-alert>
     <div class="flash-container gl-mb-5"></div>
     <form ref="form" class="edit-note common-note-form js-quick-submit gfm-form">
-      <!-- Diff comments cannot be internal notes, so keep /internal_note out of the autocomplete. -->
-      <markdown-editor
-        ref="markdownEditor"
-        v-model="editedNoteBody"
-        data-exclude-commands="internal_note"
-        :code-suggestions-config="codeSuggestionsConfig"
-        :render-markdown-path="renderMarkdownPath"
-        :markdown-docs-path="endpoints.markdownDocs"
-        :noteable-type="noteableType"
-        :form-field-props="formFieldProps"
-        :autosave-key="autosaveKey"
-        :autocomplete-data-sources="autocompleteDataSources"
-        :thread-participants="threadParticipants"
-        :disabled="isSubmitting"
-        supports-quick-actions
-        :autofocus="autofocus"
-        :restore-from-autosave="restoreFromAutosave"
-        @input="$emit('input', $event)"
-        @keydown.shift.meta.enter="handleKeySubmit(true)"
-        @keydown.shift.ctrl.enter="handleKeySubmit(true)"
-        @keydown.meta.enter.exact="handleKeySubmit()"
-        @keydown.ctrl.enter.exact="handleKeySubmit()"
-        @keydown.exact.up="editMyLastNote()"
-        @keydown.exact.esc="cancel(true)"
-        @handle-suggest-dismissed="$emit('handle-suggest-dismissed')"
-      />
+      <comment-field-layout :noteable-data="noteableData">
+        <!-- Diff comments cannot be internal notes, so keep /internal_note out of the autocomplete. -->
+        <markdown-editor
+          ref="markdownEditor"
+          v-model="editedNoteBody"
+          data-exclude-commands="internal_note"
+          :code-suggestions-config="codeSuggestionsConfig"
+          :render-markdown-path="renderMarkdownPath"
+          :markdown-docs-path="endpoints.markdownDocs"
+          :noteable-type="noteableType"
+          :form-field-props="formFieldProps"
+          :autosave-key="autosaveKey"
+          :autocomplete-data-sources="autocompleteDataSources"
+          :thread-participants="threadParticipants"
+          :disabled="isSubmitting"
+          supports-quick-actions
+          :autofocus="autofocus"
+          :restore-from-autosave="restoreFromAutosave"
+          @input="$emit('input', $event)"
+          @keydown.shift.meta.enter="handleKeySubmit(true)"
+          @keydown.shift.ctrl.enter="handleKeySubmit(true)"
+          @keydown.meta.enter.exact="handleKeySubmit()"
+          @keydown.ctrl.enter.exact="handleKeySubmit()"
+          @keydown.exact.up="editMyLastNote()"
+          @keydown.exact.esc="cancel(true)"
+          @handle-suggest-dismissed="$emit('handle-suggest-dismissed')"
+        />
+      </comment-field-layout>
       <div class="gl-mt-3">
         <template v-if="showResolveDiscussionToggle">
           <label v-if="discussionResolved" class="gl-mb-0 gl-py-3">

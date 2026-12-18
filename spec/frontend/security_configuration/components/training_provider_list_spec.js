@@ -31,7 +31,6 @@ import {
   updateSecurityTrainingProvidersErrorResponse,
   testProjectPath,
   testProviderIds,
-  testProviderName,
 } from '../mock_data';
 
 Vue.use(VueApollo);
@@ -48,30 +47,6 @@ const TEST_TRAINING_PROVIDERS_ALL_ENABLED = getSecurityTrainingProvidersData({
   },
 });
 const TEST_TRAINING_PROVIDERS_DEFAULT = TEST_TRAINING_PROVIDERS_ALL_DISABLED;
-
-const TEMP_PROVIDER_LOGOS = {
-  Kontra: {
-    svg: '<svg>Kontra</svg>',
-  },
-  'Secure Code Warrior': {
-    svg: '<svg>Secure Code Warrior</svg>',
-  },
-};
-jest.mock('~/security_configuration/constants', () => {
-  return {
-    TEMP_PROVIDER_URLS: jest.requireActual('~/security_configuration/constants').TEMP_PROVIDER_URLS,
-    // NOTE: Jest hoists all mocks to the top so we can't use TEMP_PROVIDER_LOGOS
-    // here directly.
-    TEMP_PROVIDER_LOGOS: {
-      Kontra: {
-        svg: '<svg>Kontra</svg>',
-      },
-      'Secure Code Warrior': {
-        svg: '<svg>Secure Code Warrior</svg>',
-      },
-    },
-  };
-});
 
 describe('TrainingProviderList component', () => {
   let wrapper;
@@ -223,20 +198,19 @@ describe('TrainingProviderList component', () => {
         await waitForQueryToBeLoaded();
       });
 
-      const providerIndexArray = [0, 1];
+      it.each([
+        [0, 'kontra-logo.svg'],
+        [1, 'scw-logo.svg'],
+        [2, 'secureflag-logo.svg'],
+      ])('renders a decorative image for provider %s', (index, filename) => {
+        const logo = findLogos().at(index);
 
-      it.each(providerIndexArray)('displays the correct width for provider %s', (provider) => {
-        expect(findLogos().at(provider).attributes('style')).toBe('width: 18px;');
-      });
-
-      it.each(providerIndexArray)('has a11y decorative attribute for provider %s', (provider) => {
-        expect(findLogos().at(provider).attributes('role')).toBe('presentation');
-      });
-
-      it.each(providerIndexArray)('renders the svg content for provider %s', (provider) => {
-        expect(findLogos().at(provider).html()).toContain(
-          TEMP_PROVIDER_LOGOS[testProviderName[provider]].svg,
-        );
+        expect(logo.element.tagName).toBe('IMG');
+        expect(logo.element.src).toBe(`file-mock-${filename}`);
+        expect(logo.attributes()).toMatchObject({
+          alt: '',
+          width: '18',
+        });
       });
     });
 

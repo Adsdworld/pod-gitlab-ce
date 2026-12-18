@@ -1,3 +1,98 @@
+// `.md-media-paragraph` is set in behaviors/markdown/mark_media_paragraphs.js and
+// content_editor/components/wrappers/paragraph.vue
+:is(.md, .rte-text-box).md-readable-width {
+  > * {
+    max-width: $md-readable-width;
+    margin-inline: auto;
+  }
+
+  > :is(.markdown-table, .markdown-code-block, .content-editor-code-block, .md-media-paragraph, figure, .glql-facade) {
+    width: fit-content;
+    min-width: min(100%, #{$md-readable-width});
+    max-width: 100%;
+  }
+
+  > :is(table, img) {
+    max-width: 100%;
+  }
+
+  > .md-media-paragraph {
+    display: block;
+  }
+
+  > .md-media-paragraph :is(img:not([width], [height], .ProseMirror-separator), video) {
+    max-width: 100%;
+  }
+
+  > .markdown-table {
+    align-items: self-start;
+  }
+
+  // Set from the Mermaid sandbox in render_sandboxed_mermaid.js
+  > :is(.markdown-code-block, .content-editor-diagram) iframe {
+    width: var(--mermaid-natural-width, 100%);
+    max-width: 100%;
+  }
+}
+
+// The text column of `.md-readable-width`, for elements outside it, like editor fields
+.md-readable-width-column {
+  max-width: $md-readable-width;
+  margin-left: max(0px, (100% - #{$md-readable-width}) / 2);
+  margin-right: auto;
+}
+
+// Full-width rows, like editor toolbars, with their content in that text column
+.md-readable-width-inset {
+  padding-inline: max(#{$gl-spacing-scale-3}, (100% - #{$md-readable-width}) / 2) !important;
+}
+
+// The table's container draws its outer frame, so the outermost cell borders are removed
+@mixin md-table-without-outer-cell-borders {
+  &:dir(ltr) {
+    > thead > tr > th,
+    > tbody > tr > td,
+    > tbody > tr > th,
+    > tfoot > tr > td,
+    > tfoot > tr > th {
+      &:first-child {
+        border-left-width: 0;
+      }
+
+      &:last-child {
+        border-right-width: 0;
+      }
+    }
+  }
+
+  &:dir(rtl) {
+    > thead > tr > th,
+    > tbody > tr > td,
+    > tbody > tr > th,
+    > tfoot > tr > td,
+    > tfoot > tr > th {
+      &:first-child {
+        border-right-width: 0;
+      }
+
+      &:last-child {
+        border-left-width: 0;
+      }
+    }
+  }
+
+  > thead:first-of-type > tr:first-child > th {
+    border-top: 0;
+  }
+
+  > tbody > tr:last-child > td,
+  > tbody > tr:last-child > th,
+  > tfoot > tr:last-child > td,
+  > tfoot > tr:last-child > th {
+    border-bottom: 0;
+  }
+}
+
 /**
  * Apply Markup (Markdown/AsciiDoc) typography
  *
@@ -51,6 +146,10 @@
   img {
     max-width: 100%;
     vertical-align: baseline;
+  }
+
+  img:not(.emoji, .gl-avatar) {
+    @apply gl-rounded-lg;
   }
 
   img[width][height] {
@@ -264,53 +363,12 @@
     // The container draws the table's outer frame; the outermost cell
     // borders are removed below to avoid double borders.
     border: 1px solid var(--gl-border-color-default);
-    border-radius: $gl-border-radius-base;
+    @apply gl-rounded-lg;
     overflow: hidden;
     timeline-scope: --gl-table-scroll-x, --gl-table-scroll-y;
 
     table:not(.code) {
-      &:dir(ltr) {
-        > thead > tr > th,
-        > tbody > tr > td,
-        > tbody > tr > th,
-        > tfoot > tr > td,
-        > tfoot > tr > th {
-          &:first-child {
-            border-left-width: 0;
-          }
-
-          &:last-child {
-            border-right-width: 0;
-          }
-        }
-      }
-
-      &:dir(rtl) {
-        > thead > tr > th,
-        > tbody > tr > td,
-        > tbody > tr > th,
-        > tfoot > tr > td,
-        > tfoot > tr > th {
-          &:first-child {
-            border-right-width: 0;
-          }
-
-          &:last-child {
-            border-left-width: 0;
-          }
-        }
-      }
-
-      > thead:first-of-type > tr:first-child > th {
-        border-top: 0;
-      }
-
-      > tbody > tr:last-child > td,
-      > tbody > tr:last-child > th,
-      > tfoot > tr:last-child > td,
-      > tfoot > tr:last-child > th {
-        border-bottom: 0;
-      }
+      @include md-table-without-outer-cell-borders;
     }
 
     &::before,
@@ -394,6 +452,16 @@
       display: block;
       margin: 16px 0;
       overflow-x: auto;
+    }
+
+    // Matches the .gl-table-shadow-overlay frame that markdown_table.vue mounts later.
+    // Nested tables never mount (render_markdown_tables.js), so they stay unframed.
+    &:not(.gl-table-shadow > *, [data-sticky-header] > *, .md :is(td, th) *) {
+      width: fit-content;
+      max-width: 100%;
+      border: 1px solid var(--gl-border-color-default);
+      @apply gl-rounded-lg;
+      @include md-table-without-outer-cell-borders;
     }
 
     td,
@@ -558,6 +626,13 @@
     box-shadow: inset 0 -1px 0 var(--gl-border-color-default);
   }
 
+  // The sticky header's inset shadow already draws this line. The rich text
+  // editor renders the header row inside tbody.
+  [data-sticky-header] > table:not(.code) > thead:first-of-type + tbody > tr:first-child > *,
+  [data-sticky-header] > table:not(.code) > tbody:first-of-type > tr:first-child + tr > * {
+    border-top: 0;
+  }
+
   table:dir(rtl) th {
     text-align: right;
   }
@@ -566,7 +641,7 @@
     @apply gl-mb-5;
     line-height: 1.6em;
     overflow-x: auto;
-    @apply gl-rounded-base;
+    @apply gl-rounded-lg;
 
     // Multi-line code blocks should scroll horizontally
     code {
@@ -958,7 +1033,7 @@
   .exampleblock > div:nth-of-type(1) {
     @apply gl-border;
     border-width: $gl-border-size-3;
-    @apply gl-rounded-base;
+    @apply gl-rounded-lg;
     padding: $gl-padding-12 $gl-padding-24;
 
     p {

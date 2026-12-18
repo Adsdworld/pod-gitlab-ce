@@ -44,7 +44,7 @@ module Gitlab
         end
 
         def ldap_config
-          @ldap_config ||= Gitlab::Auth::Ldap::Config.new(self.provider)
+          @ldap_config ||= Gitlab::Auth::Ldap::Config.new(provider)
         end
 
         # Overrding this method as LDAP allows email as the username !

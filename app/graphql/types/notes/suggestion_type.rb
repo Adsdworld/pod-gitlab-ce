@@ -6,6 +6,8 @@ module Types
     class SuggestionType < BaseObject
       graphql_name 'Suggestion'
 
+      authorize_granular_token parent_authorizes: :read_note
+
       # rubocop:disable GraphQL/ExtractType -- mirror the flat REST Suggestion entity (from_*/to_*) for parity
       field :applied, GraphQL::Types::Boolean, null: false,
         description: 'Indicates whether the suggestion has been applied.'

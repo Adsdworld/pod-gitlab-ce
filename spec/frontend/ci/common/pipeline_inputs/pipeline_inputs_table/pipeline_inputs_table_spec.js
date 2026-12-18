@@ -103,18 +103,31 @@ describe('PipelineInputsTable', () => {
   });
 
   describe('description column', () => {
-    it('renders markdown when description exists', () => {
-      createComponent();
+    describe('when description exists', () => {
+      beforeEach(() => {
+        createComponent({
+          props: {
+            inputs: [
+              { ...defaultProps.inputs[0], description: 'This is a **markdown** description' },
+            ],
+          },
+        });
+      });
 
-      expect(findMarkdown().exists()).toBe(true);
-      expect(findMarkdown().props('markdown')).toBe('This is a **markdown** description');
+      it('renders markdown', () => {
+        expect(findMarkdown().exists()).toBe(true);
+        expect(findMarkdown().props('markdown')).toBe('This is a **markdown** description');
+      });
     });
 
-    it('renders a dash when description is empty', () => {
-      createComponent();
+    describe('when description is empty', () => {
+      beforeEach(() => {
+        createComponent({ props: { inputs: [{ ...defaultProps.inputs[0], description: '' }] } });
+      });
 
-      // The second input in defaultProps has an empty description
-      expect(findDescriptionCells().at(1).findComponent(GlIcon).exists()).toBe(true);
+      it('renders a dash', () => {
+        expect(findDescriptionCells().at(0).findComponent(GlIcon).exists()).toBe(true);
+      });
     });
   });
 
@@ -175,19 +188,24 @@ describe('PipelineInputsTable', () => {
   });
 
   describe('event handling', () => {
-    it('processes change and emits update event when a DynamicValueRenderer emits an update', async () => {
-      createComponent();
+    describe('when a DynamicValueRenderer emits an update', () => {
       const updatedItem = defaultProps.inputs[0];
       const newValue = 'new value';
-      await findDynamicValueRenderer().vm.$emit('update', {
-        item: updatedItem,
-        value: newValue,
+
+      beforeEach(async () => {
+        createComponent();
+        await findDynamicValueRenderer().vm.$emit('update', {
+          item: updatedItem,
+          value: newValue,
+        });
       });
 
-      expect(wrapper.emitted().update).toHaveLength(1);
-      expect(wrapper.emitted().update[0][0]).toEqual({
-        ...updatedItem,
-        value: newValue,
+      it('processes change and emits update event', () => {
+        expect(wrapper.emitted().update).toHaveLength(1);
+        expect(wrapper.emitted().update[0][0]).toEqual({
+          ...updatedItem,
+          value: newValue,
+        });
       });
     });
   });

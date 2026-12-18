@@ -1,7 +1,8 @@
 const boolEnv = (value) => {
+  if (value === undefined || value === '') return undefined;
   if (value === 'true') return true;
   if (value === 'false') return false;
-  return undefined;
+  throw new Error(`Expected true or false. Got "${value}".`);
 };
 
 let SOURCEMAPS = boolEnv(process.env.FE_SOURCEMAPS);

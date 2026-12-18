@@ -3,6 +3,8 @@
 module Resolvers
   module WorkItems
     class DescriptionTemplatesResolver < BaseResolver
+      include ::WorkItems::DescriptionTemplateTokenBoundary
+
       type ::Types::WorkItems::DescriptionTemplateType.connection_type, null: true
 
       argument :name, GraphQL::Types::String,
@@ -15,21 +17,27 @@ module Resolvers
       argument :search, GraphQL::Types::String,
         required: false,
         description: "Search for DescriptionTemplates by name.",
-        deprecated: { milestone: '17.8', reason: 'search on template names is performed on the FE only' }
+        deprecated: { milestone: '17.8', reason: 'Use `nameSearch`' }
+
+      argument :name_search, GraphQL::Types::String,
+        required: false,
+        description: 'Filter templates by name using a case-insensitive partial match.'
 
       alias_method :namespace, :object
 
-      def resolve(**_args)
+      def resolve(name_search: nil, **_args)
         project = fetch_root_templates_project(namespace)
         return unless project
 
         templates = Array.wrap(::TemplateFinder.new(:issues, project).execute)
 
         filter_project_templates_for_group(templates) if namespace.is_a?(Group)
+        templates = filter_by_name(templates, name_search)
 
         return if templates.blank?
 
-        templates
+        boundary = token_boundary_for(namespace)
+        templates.map { |template| with_token_boundary(template, boundary) }
 
       rescue Gitlab::Template::Finders::RepoTemplateFinder::FileNotFoundError, ActiveRecord::RecordNotFound
       end
@@ -66,6 +74,13 @@ module Resolvers
 
         # If the duplicates in this case exist, we omit the project level duplicates
         templates.reject! { |t| t.category == "Project Templates" } if has_equivalent_group_template
+      end
+
+      def filter_by_name(templates, name_search)
+        return templates if name_search.blank?
+
+        term = name_search.strip.downcase
+        templates.select { |template| template.name.downcase.include?(term) }
       end
     end
   end

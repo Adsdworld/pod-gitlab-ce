@@ -100,6 +100,8 @@ RSpec.describe 'sharding key foreign key strength', feature_category: :cell do
     Gitlab::Database::PostgresForeignKey.by_constrained_table_name(child).each do |fk|
       parent = fk.referenced_table_name
       next if parent == root
+      # A SET NULL reference does not make the referenced table the key-carrying parent.
+      next if fk.on_delete_nullify?
 
       parent_entry = Gitlab::Database::Dictionary.entries.find_by_table_name(parent)
       next if parent_entry.nil?

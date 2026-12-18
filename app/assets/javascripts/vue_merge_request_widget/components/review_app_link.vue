@@ -41,6 +41,7 @@ export default {
     rel="noopener noreferrer nofollow"
     is-unsafe-link
     :class="cssClass"
+    data-testid="review-app-link"
     data-track-action="open_review_app"
     data-track-label="review_app"
   >

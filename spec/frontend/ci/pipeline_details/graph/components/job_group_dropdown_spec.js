@@ -102,16 +102,20 @@ describe('job group dropdown component', () => {
     expect(findTriggerButton().text()).toContain(group.size.toString());
   });
 
-  it('renders stage name when provided', () => {
-    createComponent({
-      props: {
-        stageName: 'my-stage-name',
-      },
-      mountFn: mount,
+  describe('when a stage name is provided', () => {
+    beforeEach(() => {
+      createComponent({
+        props: {
+          stageName: 'my-stage-name',
+        },
+        mountFn: mount,
+      });
     });
 
-    expect(findJobItem().props()).toMatchObject({
-      stageName: 'my-stage-name',
+    it('renders the stage name', () => {
+      expect(findJobItem().props()).toMatchObject({
+        stageName: 'my-stage-name',
+      });
     });
   });
 
@@ -179,13 +183,12 @@ describe('job group dropdown component', () => {
   });
 
   describe('job status', () => {
-    it.each`
+    describe.each`
       statusGroup  | shouldHaveFailedClass
       ${'success'} | ${false}
       ${'failed'}  | ${true}
-    `(
-      'when status is $statusGroup, failed class presence should be $shouldHaveFailedClass',
-      ({ statusGroup, shouldHaveFailedClass }) => {
+    `('when status is $statusGroup', ({ statusGroup, shouldHaveFailedClass }) => {
+      beforeEach(() => {
         const testGroup = {
           ...group,
           status: {
@@ -198,15 +201,17 @@ describe('job group dropdown component', () => {
           props: { group: testGroup },
           mountFn: mount,
         });
+      });
 
+      it(`failed class presence is ${shouldHaveFailedClass}`, () => {
         expect(
           findDisclosureDropdown()
             .find('button')
             .attributes('class')
             .includes('ci-job-item-failed'),
         ).toBe(shouldHaveFailedClass);
-      },
-    );
+      });
+    });
   });
 
   describe('failed jobs', () => {

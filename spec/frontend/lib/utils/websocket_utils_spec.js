@@ -56,159 +56,209 @@ describe('WebSocket Utils', () => {
         expect(typeof connection.close).toBe('function');
       });
 
-      it('should create WebSocket instance when connect is called', () => {
-        createAndConnectSocket();
+      describe('when connect is called', () => {
+        beforeEach(() => {
+          createAndConnectSocket();
+        });
 
-        expect(global.WebSocket).toHaveBeenCalledWith(TEST_URL);
-        expect(global.WebSocket).toHaveBeenCalledTimes(1);
+        it('should create WebSocket instance', () => {
+          expect(global.WebSocket).toHaveBeenCalledWith(TEST_URL);
+          expect(global.WebSocket).toHaveBeenCalledTimes(1);
+        });
       });
     });
 
     describe('event handlers', () => {
-      it('should call custom event handlers when WebSocket events occur', () => {
+      describe('when custom open and message handlers are given', () => {
         const mockOnOpen = jest.fn();
         const mockOnMessage = jest.fn();
-        createAndConnectSocket(TEST_URL, {
-          onOpen: mockOnOpen,
-          onMessage: mockOnMessage,
+
+        beforeEach(() => {
+          createAndConnectSocket(TEST_URL, {
+            onOpen: mockOnOpen,
+            onMessage: mockOnMessage,
+          });
         });
 
-        mockWebSocket.onopen({ type: 'open' });
-        expect(mockOnOpen).toHaveBeenCalledTimes(1);
-        expect(mockOnOpen).toHaveBeenCalledWith({ type: 'open' });
+        it('should call custom event handlers', () => {
+          mockWebSocket.onopen({ type: 'open' });
+          expect(mockOnOpen).toHaveBeenCalledTimes(1);
+          expect(mockOnOpen).toHaveBeenCalledWith({ type: 'open' });
 
-        const messageEvent = { type: 'message', data: 'test message' };
-        mockWebSocket.onmessage(messageEvent);
-        expect(mockOnMessage).toHaveBeenCalledTimes(1);
-        expect(mockOnMessage).toHaveBeenCalledWith(messageEvent);
+          const messageEvent = { type: 'message', data: 'test message' };
+          mockWebSocket.onmessage(messageEvent);
+          expect(mockOnMessage).toHaveBeenCalledTimes(1);
+          expect(mockOnMessage).toHaveBeenCalledWith(messageEvent);
+        });
       });
 
-      it('should call onError and onClose handlers', () => {
+      describe('when custom error and close handlers are given', () => {
         const mockOnError = jest.fn();
         const mockOnClose = jest.fn();
-        createAndConnectSocket(TEST_URL, {
-          onError: mockOnError,
-          onClose: mockOnClose,
+
+        beforeEach(() => {
+          createAndConnectSocket(TEST_URL, {
+            onError: mockOnError,
+            onClose: mockOnClose,
+          });
         });
 
-        const errorEvent = { type: 'error', message: 'Connection failed' };
-        mockWebSocket.onerror(errorEvent);
-        expect(mockOnError).toHaveBeenCalledTimes(1);
-        expect(mockOnError).toHaveBeenCalledWith(errorEvent);
+        it('should call onError and onClose handlers', () => {
+          const errorEvent = { type: 'error', message: 'Connection failed' };
+          mockWebSocket.onerror(errorEvent);
+          expect(mockOnError).toHaveBeenCalledTimes(1);
+          expect(mockOnError).toHaveBeenCalledWith(errorEvent);
 
-        const closeEvent = { type: 'close', code: 1000 };
-        mockWebSocket.onclose(closeEvent);
-        expect(mockOnClose).toHaveBeenCalledTimes(1);
-        expect(mockOnClose).toHaveBeenCalledWith(closeEvent);
+          const closeEvent = { type: 'close', code: 1000 };
+          mockWebSocket.onclose(closeEvent);
+          expect(mockOnClose).toHaveBeenCalledTimes(1);
+          expect(mockOnClose).toHaveBeenCalledWith(closeEvent);
+        });
       });
 
-      it('should call onError handler when WebSocket constructor throws', () => {
+      describe('when WebSocket constructor throws', () => {
         const mockOnError = jest.fn();
-
         const constructorError = new Error('WebSocket constructor failed');
-        global.WebSocket.mockImplementation(() => {
-          throw constructorError;
-        });
-        createAndConnectSocket(TEST_URL, { onError: mockOnError });
 
-        expect(mockOnError).toHaveBeenCalledTimes(1);
-        expect(mockOnError).toHaveBeenCalledWith(constructorError);
+        beforeEach(() => {
+          global.WebSocket.mockImplementation(() => {
+            throw constructorError;
+          });
+          createAndConnectSocket(TEST_URL, { onError: mockOnError });
+        });
+
+        it('should call onError handler', () => {
+          expect(mockOnError).toHaveBeenCalledTimes(1);
+          expect(mockOnError).toHaveBeenCalledWith(constructorError);
+        });
       });
     });
 
     describe('connection state', () => {
       describe('isConnected', () => {
-        it.each([
+        describe.each([
           [global.WebSocket.CONNECTING, false],
           [global.WebSocket.OPEN, true],
           [global.WebSocket.CLOSING, false],
           [global.WebSocket.CLOSED, false],
-        ])('should return %s when readyState is %s', (readyState, expected) => {
-          const connection = createAndConnectSocket();
+        ])('when readyState is %s', (readyState, expected) => {
+          let connection;
 
-          mockWebSocket.readyState = readyState;
-          expect(connection.isConnected()).toBe(expected);
+          beforeEach(() => {
+            connection = createAndConnectSocket();
+
+            mockWebSocket.readyState = readyState;
+          });
+
+          it(`should return ${expected}`, () => {
+            expect(connection.isConnected()).toBe(expected);
+          });
         });
       });
 
       describe('isConnecting', () => {
-        it.each([
+        describe.each([
           [global.WebSocket.CONNECTING, true],
           [global.WebSocket.OPEN, false],
           [global.WebSocket.CLOSING, false],
           [global.WebSocket.CLOSED, false],
-        ])('should return %s when readyState is %s', (readyState, expected) => {
-          const connection = createAndConnectSocket();
+        ])('when readyState is %s', (readyState, expected) => {
+          let connection;
 
-          mockWebSocket.readyState = readyState;
-          expect(connection.isConnecting()).toBe(expected);
+          beforeEach(() => {
+            connection = createAndConnectSocket();
+
+            mockWebSocket.readyState = readyState;
+          });
+
+          it(`should return ${expected}`, () => {
+            expect(connection.isConnecting()).toBe(expected);
+          });
         });
       });
     });
 
-    describe('send', () => {
-      it('should send string message when connected', () => {
-        const connection = createAndConnectSocket();
+    describe('sending messages', () => {
+      let connection;
 
-        mockWebSocket.readyState = global.WebSocket.OPEN;
-
-        connection.send('test message');
-
-        expect(mockWebSocket.send).toHaveBeenCalledTimes(1);
-        expect(mockWebSocket.send).toHaveBeenCalledWith('test message');
+      beforeEach(() => {
+        connection = createAndConnectSocket();
       });
 
-      it('should stringify object message when connected', () => {
-        const connection = createAndConnectSocket();
+      describe('when connected', () => {
+        beforeEach(() => {
+          mockWebSocket.readyState = global.WebSocket.OPEN;
+        });
 
-        mockWebSocket.readyState = global.WebSocket.OPEN;
+        it('should send string message', () => {
+          connection.send('test message');
 
-        const message = { type: 'test', data: 'value' };
-        connection.send(message);
+          expect(mockWebSocket.send).toHaveBeenCalledTimes(1);
+          expect(mockWebSocket.send).toHaveBeenCalledWith('test message');
+        });
 
-        expect(mockWebSocket.send).toHaveBeenCalledTimes(1);
-        expect(mockWebSocket.send).toHaveBeenCalledWith(JSON.stringify(message));
+        it('should stringify object message', () => {
+          const message = { type: 'test', data: 'value' };
+          connection.send(message);
+
+          expect(mockWebSocket.send).toHaveBeenCalledTimes(1);
+          expect(mockWebSocket.send).toHaveBeenCalledWith(JSON.stringify(message));
+        });
       });
 
-      it('should not send message when not connected', () => {
-        const connection = createAndConnectSocket();
+      describe('when not connected', () => {
+        beforeEach(() => {
+          mockWebSocket.readyState = global.WebSocket.CONNECTING;
+        });
 
-        mockWebSocket.readyState = global.WebSocket.CONNECTING;
+        it('should not send message', () => {
+          connection.send('test message');
 
-        connection.send('test message');
-
-        expect(mockWebSocket.send).not.toHaveBeenCalled();
+          expect(mockWebSocket.send).not.toHaveBeenCalled();
+        });
       });
     });
 
-    describe('close', () => {
-      it('should close socket with code 1000 when in OPEN state', () => {
-        const connection = createAndConnectSocket();
+    describe('closing the socket', () => {
+      let connection;
 
-        mockWebSocket.readyState = global.WebSocket.OPEN;
-        connection.close();
-
-        expect(mockWebSocket.close).toHaveBeenCalledTimes(1);
-        expect(mockWebSocket.close).toHaveBeenCalledWith(1000);
+      beforeEach(() => {
+        connection = createAndConnectSocket();
       });
 
-      it('should close socket with code 1000 when in CONNECTING state', () => {
-        const connection = createAndConnectSocket();
+      describe('when in OPEN state', () => {
+        beforeEach(() => {
+          mockWebSocket.readyState = global.WebSocket.OPEN;
+          connection.close();
+        });
 
-        mockWebSocket.readyState = global.WebSocket.CONNECTING;
-        connection.close();
-
-        expect(mockWebSocket.close).toHaveBeenCalledTimes(1);
-        expect(mockWebSocket.close).toHaveBeenCalledWith(1000);
+        it('should close socket with code 1000', () => {
+          expect(mockWebSocket.close).toHaveBeenCalledTimes(1);
+          expect(mockWebSocket.close).toHaveBeenCalledWith(1000);
+        });
       });
 
-      it('should not close socket when in CLOSED state', () => {
-        const connection = createAndConnectSocket();
+      describe('when in CONNECTING state', () => {
+        beforeEach(() => {
+          mockWebSocket.readyState = global.WebSocket.CONNECTING;
+          connection.close();
+        });
 
-        mockWebSocket.readyState = global.WebSocket.CLOSED;
-        connection.close();
+        it('should close socket with code 1000', () => {
+          expect(mockWebSocket.close).toHaveBeenCalledTimes(1);
+          expect(mockWebSocket.close).toHaveBeenCalledWith(1000);
+        });
+      });
 
-        expect(mockWebSocket.close).not.toHaveBeenCalled();
+      describe('when in CLOSED state', () => {
+        beforeEach(() => {
+          mockWebSocket.readyState = global.WebSocket.CLOSED;
+          connection.close();
+        });
+
+        it('should not close socket', () => {
+          expect(mockWebSocket.close).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -237,17 +287,21 @@ describe('WebSocket Utils', () => {
   });
 
   describe('closeSocket', () => {
-    it('should call close method when socket has close method', () => {
+    describe('when socket has close method', () => {
       const mockSocket = {
         close: jest.fn(),
       };
 
-      closeSocket(mockSocket);
+      beforeEach(() => {
+        closeSocket(mockSocket);
+      });
 
-      expect(mockSocket.close).toHaveBeenCalledTimes(1);
+      it('should call close method', () => {
+        expect(mockSocket.close).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it.each(INVALID_INPUTS)('should not throw when socket is %s', (description, socket) => {
+    it.each(INVALID_INPUTS)('should not throw if the socket is %s', (description, socket) => {
       expect(() => closeSocket(socket)).not.toThrow();
     });
   });

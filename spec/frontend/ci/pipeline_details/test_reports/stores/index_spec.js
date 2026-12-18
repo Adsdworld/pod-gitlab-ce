@@ -145,34 +145,44 @@ describe('TestReports store', () => {
         expect(store.getSuiteTestCount).toBe(1);
       });
 
-      it('sets the error message when the API returns one', async () => {
-        mock.onGet(suiteEndpoint).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR, {
-          errors: ARTIFACTS_EXPIRED_ERROR_MESSAGE,
+      describe('when the API returns an error message', () => {
+        beforeEach(async () => {
+          mock.onGet(suiteEndpoint).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR, {
+            errors: ARTIFACTS_EXPIRED_ERROR_MESSAGE,
+          });
+
+          await store.fetchTestSuite(0);
         });
 
-        await store.fetchTestSuite(0);
-
-        expect(store.errorMessage).toBe(ARTIFACTS_EXPIRED_ERROR_MESSAGE);
-        expect(createAlert).not.toHaveBeenCalled();
+        it('sets the error message', () => {
+          expect(store.errorMessage).toBe(ARTIFACTS_EXPIRED_ERROR_MESSAGE);
+          expect(createAlert).not.toHaveBeenCalled();
+        });
       });
 
-      it('creates an alert when the API returns no error message', async () => {
-        mock.onGet(suiteEndpoint).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR);
+      describe('when the API returns no error message', () => {
+        beforeEach(async () => {
+          mock.onGet(suiteEndpoint).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
-        await store.fetchTestSuite(0);
-
-        expect(createAlert).toHaveBeenCalledWith({
-          message: 'There was an error fetching the test suite.',
+          await store.fetchTestSuite(0);
         });
-        expect(store.isLoading).toBe(false);
+
+        it('creates an alert', () => {
+          expect(createAlert).toHaveBeenCalledWith({
+            message: 'There was an error fetching the test suite.',
+          });
+          expect(store.isLoading).toBe(false);
+        });
       });
 
       describe('when we already have the suite data', () => {
-        it('does not fetch the suite', async () => {
+        beforeEach(async () => {
           store.testReports.test_suites[0].hasFullSuite = true;
 
           await store.fetchTestSuite(0);
+        });
 
+        it('does not fetch the suite', () => {
           expect(mock.history.get).toHaveLength(0);
           expect(store.isLoading).toBe(false);
         });
@@ -221,21 +231,25 @@ describe('TestReports store', () => {
       });
 
       describe('when every suite has already been fetched', () => {
-        it('does nothing', async () => {
+        beforeEach(async () => {
           store.hasFetchedAllSuites = true;
 
           await store.fetchAllSuites();
+        });
 
+        it('does not fetch any suite', () => {
           expect(mock.history.get).toHaveLength(0);
         });
       });
 
       describe('while a fetch is already in progress', () => {
-        it('does nothing', async () => {
+        beforeEach(async () => {
           store.isLoadingAllSuites = true;
 
           await store.fetchAllSuites();
+        });
 
+        it('does not fetch any suite', () => {
           expect(mock.history.get).toHaveLength(0);
         });
       });
@@ -354,10 +368,14 @@ describe('TestReports store', () => {
         );
       });
 
-      it('returns an empty array when testReports is empty', () => {
-        store.testReports = {};
+      describe('when testReports is empty', () => {
+        beforeEach(() => {
+          store.testReports = {};
+        });
 
-        expect(store.getTestSuites).toEqual([]);
+        it('returns an empty array', () => {
+          expect(store.getTestSuites).toEqual([]);
+        });
       });
     });
 
@@ -383,26 +401,33 @@ describe('TestReports store', () => {
         expect(store.getSuiteTests).toEqual(expectedCases(testReports.test_suites[0].test_cases));
       });
 
-      it('returns an empty array when testReports is empty', () => {
-        store.testReports = {};
+      describe('when testReports is empty', () => {
+        beforeEach(() => {
+          store.testReports = {};
+        });
 
-        expect(store.getSuiteTests).toEqual([]);
+        it('returns an empty array', () => {
+          expect(store.getSuiteTests).toEqual([]);
+        });
       });
 
-      it.each(['classname', 'name'])(
-        'returns an empty string when a test case %s is null',
-        (property) => {
-          const testCases = testReports.test_suites[0].test_cases;
+      describe.each(['classname', 'name'])('when a test case %s is null', (property) => {
+        let testCases;
+
+        beforeEach(() => {
+          testCases = testReports.test_suites[0].test_cases;
           store.testReports = {
             ...testReports,
             test_suites: [
               { test_cases: testCases.map((testCase) => ({ ...testCase, [property]: null })) },
             ],
           };
+        });
 
+        it('returns an empty string', () => {
           expect(store.getSuiteTests).toEqual(expectedCases(testCases, { [property]: '' }));
-        },
-      );
+        });
+      });
     });
 
     describe('getSuiteTestCount', () => {
@@ -412,16 +437,24 @@ describe('TestReports store', () => {
     });
 
     describe('getSuiteArtifactsExpired', () => {
-      it('returns true when errorMessage matches the artifacts-expired message', () => {
-        store.errorMessage = ARTIFACTS_EXPIRED_ERROR_MESSAGE;
+      describe('when errorMessage matches the artifacts-expired message', () => {
+        beforeEach(() => {
+          store.errorMessage = ARTIFACTS_EXPIRED_ERROR_MESSAGE;
+        });
 
-        expect(store.getSuiteArtifactsExpired).toBe(true);
+        it('returns true', () => {
+          expect(store.getSuiteArtifactsExpired).toBe(true);
+        });
       });
 
-      it('returns false when errorMessage does not match', () => {
-        store.errorMessage = null;
+      describe('when errorMessage does not match', () => {
+        beforeEach(() => {
+          store.errorMessage = null;
+        });
 
-        expect(store.getSuiteArtifactsExpired).toBe(false);
+        it('returns false', () => {
+          expect(store.getSuiteArtifactsExpired).toBe(false);
+        });
       });
     });
 
@@ -430,23 +463,31 @@ describe('TestReports store', () => {
         expect(store.getTotalSuiteCount).toBe(testReports.test_suites.length);
       });
 
-      it('returns 0 when testReports is empty', () => {
-        store.testReports = {};
+      describe('when testReports is empty', () => {
+        beforeEach(() => {
+          store.testReports = {};
+        });
 
-        expect(store.getTotalSuiteCount).toBe(0);
+        it('returns 0', () => {
+          expect(store.getTotalSuiteCount).toBe(0);
+        });
       });
     });
 
     describe('isSearching', () => {
-      it.each`
+      describe.each`
         searchTerm | expected
         ${''}      | ${false}
         ${'   '}   | ${false}
         ${'test'}  | ${true}
-      `('returns $expected when searchTerm is "$searchTerm"', ({ searchTerm, expected }) => {
-        store.searchTerm = searchTerm;
+      `('when searchTerm is "$searchTerm"', ({ searchTerm, expected }) => {
+        beforeEach(() => {
+          store.searchTerm = searchTerm;
+        });
 
-        expect(store.isSearching).toBe(expected);
+        it(`returns ${expected}`, () => {
+          expect(store.isSearching).toBe(expected);
+        });
       });
     });
 
@@ -455,28 +496,40 @@ describe('TestReports store', () => {
         expect(store.getAllTestCases).toEqual(allTestCases());
       });
 
-      it('returns an empty array when testReports is empty', () => {
-        store.testReports = {};
+      describe('when testReports is empty', () => {
+        beforeEach(() => {
+          store.testReports = {};
+        });
 
-        expect(store.getAllTestCases).toEqual([]);
+        it('returns an empty array', () => {
+          expect(store.getAllTestCases).toEqual([]);
+        });
       });
     });
 
     describe('getFilteredTestCases', () => {
-      it('searches across every suite when the scope is "all"', () => {
-        store.searchScope = SEARCH_SCOPE_ALL;
+      describe('when the scope is "all"', () => {
+        beforeEach(() => {
+          store.searchScope = SEARCH_SCOPE_ALL;
+        });
 
-        expect(store.getFilteredTestCases).toEqual(allTestCases());
+        it('searches across every suite', () => {
+          expect(store.getFilteredTestCases).toEqual(allTestCases());
+        });
       });
 
-      it('limits results to the selected suite when the scope is "suite"', () => {
-        store.searchScope = SEARCH_SCOPE_SUITE;
+      describe('when the scope is "suite"', () => {
+        beforeEach(() => {
+          store.searchScope = SEARCH_SCOPE_SUITE;
+        });
 
-        expect(store.getFilteredTestCases).toEqual(
-          allTestCases().filter(
-            (testCase) => testCase.suiteName === testReports.test_suites[0].name,
-          ),
-        );
+        it('limits results to the selected suite', () => {
+          expect(store.getFilteredTestCases).toEqual(
+            allTestCases().filter(
+              (testCase) => testCase.suiteName === testReports.test_suites[0].name,
+            ),
+          );
+        });
       });
 
       it('filters by the search term', () => {

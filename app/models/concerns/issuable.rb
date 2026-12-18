@@ -35,6 +35,7 @@ module Issuable
   TITLE_LENGTH_MAX = 255
   SEARCHABLE_FIELDS = %w[title description].freeze
   MAX_NUMBER_OF_ASSIGNEES_OR_REVIEWERS = 200
+  MAX_NUMBER_OF_LABELS = 100
   LABELS_HASH_BATCH_SIZE = 1_000
 
   STATE_ID_MAP = {
@@ -128,7 +129,6 @@ module Issuable
     }
     scope :with_label_ids, ->(label_ids) { joins(:label_links).where(label_links: { label_id: label_ids }) }
     scope :join_project, -> { joins(:project) }
-    scope :inc_notes_with_associations, -> { includes(notes: [:project, :author, :award_emoji]) }
     scope :references_project, -> { references(:project) }
     scope :non_archived, -> { join_project.merge(Project.self_and_ancestors_non_archived) }
 
@@ -218,12 +218,16 @@ module Issuable
       nil
     end
 
-    # Only additions past the limit are rejected, so existing over-limit items stay editable.
     def labels_limit_exceeded?(new_label_ids)
-      limit = max_number_of_labels
-      return false unless limit && new_label_ids.size > limit
+      labels_count_exceeds_limit?(new_label_ids.size)
+    end
 
-      new_label_ids.size > label_ids.size
+    # @note Only growth past the limit is rejected, so existing over-limit items stay editable.
+    def labels_count_exceeds_limit?(count, current_count: label_ids.size)
+      limit = max_number_of_labels
+      return false unless limit && count > limit
+
+      count > current_count
     end
 
     def supports_confidentiality?
@@ -273,8 +277,10 @@ module Issuable
   end
 
   class_methods do
+    # Notes are not preloaded: `notes_for_participants` queries a capped set for each issuable anyway,
+    # so they are only loaded for the issuables whose participants are resolved.
     def participant_includes
-      [:author, :award_emoji, { notes_with_possible_mentions: [:author, :award_emoji] }]
+      [:author, :award_emoji]
     end
 
     # Searches for records with a matching title.
@@ -611,10 +617,12 @@ module Issuable
   end
 
   def hook_reviewer_changes(old_associations)
+    return {} unless old_associations.key?(:reviewers_hook_attrs)
+
     changes = {}
 
     re_requested_reviewer_id = old_associations.fetch(:re_requested_reviewer_id, nil)
-    old_reviewer_attrs = old_associations.fetch(:reviewers_hook_attrs, [])
+    old_reviewer_attrs = old_associations[:reviewers_hook_attrs]
     current_reviewer_attrs = reviewers_hook_attrs(re_requested_reviewer_id: re_requested_reviewer_id)
 
     changes[:reviewers] = [old_reviewer_attrs, current_reviewer_attrs] if old_reviewer_attrs != current_reviewer_attrs
@@ -691,9 +699,8 @@ module Issuable
     # If A has_many Bs, and B has_many Cs, and you do
     # `A.includes(b: :c).each { |a| a.b.includes(:c) }`, sadly ActiveRecord
     # will do the inclusion again. So, we check if all notes in the relation
-    # already have their authors loaded (possibly because the scope
-    # `inc_notes_with_associations` was used) and skip the inclusion if that's
-    # the case.
+    # already have their authors loaded (possibly because they were preloaded)
+    # and skip the inclusion if that's the case.
     includes = []
     includes << :author unless relation.authors_loaded?
     includes << :award_emoji unless relation.award_emojis_loaded?

@@ -58,7 +58,9 @@ RSpec.describe 'Projects raw controller', feature_category: :source_code_managem
           end
         end
 
-        get raw_path, params: { ref_type: 'heads' }, as: :json
+        # Rails 8.2 sends the params of a JSON GET in the query string, so send the GET with a body
+        # the way Rails 8.1 did.
+        post raw_path, params: { ref_type: 'heads' }, headers: { 'X-Http-Method-Override' => 'GET' }, as: :json
 
         expect(captured[:params]).to eq('heads')
         expect(captured[:query]).to be_nil

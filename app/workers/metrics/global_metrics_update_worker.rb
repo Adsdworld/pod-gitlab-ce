@@ -6,12 +6,13 @@ module Metrics
 
     idempotent!
     data_consistency :sticky
-    feature_category :observability
+    feature_category :incident_management
 
     include ExclusiveLeaseGuard
     # rubocop:disable Scalability/CronWorkerContext
     # This worker does not perform work scoped to a context
     include CronjobQueue
+
     # rubocop:enable Scalability/CronWorkerContext
 
     LEASE_TIMEOUT = 2.minutes

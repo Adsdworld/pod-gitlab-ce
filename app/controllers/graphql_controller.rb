@@ -18,6 +18,8 @@ class GraphqlController < ApplicationController
     Issuables::GroupMembersFilterable::TooManyGroupMembersError => { status: :unprocessable_entity },
     Issuables::GroupMembersFilterable::TooManyAssignedIssuesError => { status: :unprocessable_entity },
 
+    Gitlab::Current::Organization::UnknownOrganizationError => { status: :not_found, track: false },
+
     # Auth errors
     Gitlab::Auth::RestrictedLanguageServerClientError => { status: :unauthorized },
     Gitlab::Auth::DpopValidationError => { status: :unauthorized },
@@ -25,11 +27,16 @@ class GraphqlController < ApplicationController
     # # Other errors
     Gitlab::Auth::TooManyIps => { status: :forbidden },
     RateLimitedService::RateLimitedError => { status: :too_many_requests, track: false },
+    ClickHouse::QueryLimiting::UserBudget::ExceededError => { status: :too_many_requests, track: false },
     Gitlab::Git::ResourceExhaustedError => { status: :service_unavailable },
     # Time-bounded blocks are retryable (503 + Retry-After); indefinite blocks are not (403).
     Gitlab::Graphql::Errors::TimeBoundedOrganizationMaintenanceModeError => { status: :service_unavailable },
     Gitlab::Graphql::Errors::IndefiniteOrganizationMaintenanceModeError => { status: :forbidden },
     ActiveRecord::QueryAborted => { status: :service_unavailable },
+    ActiveRecord::ConnectionFailed => {
+      status: :service_unavailable,
+      custom_message: 'Database connection failed. Please retry the request.'
+    },
     ActiveRecord::QueryCanceled => {
       status: :service_unavailable,
       custom_message: 'Request timed out. Please try a less complex query or a smaller set of records.'
@@ -47,6 +54,10 @@ class GraphqlController < ApplicationController
     current_user.nil? || sessionless_user? || !any_mutating_query?
   }
   skip_before_action :check_two_factor_requirement, if: -> { sessionless_user? }
+  # Rails resolves the format to HTML when a client sends no `Accept` header, or a browser-like
+  # one without `X-Requested-With`, so this JSON-only controller would otherwise build the `gon`
+  # variables for a page it never renders.
+  skip_before_action :add_gon_variables
   # GraphQL handles maintenance-mode enforcement in
   # #disallow_requests_for_organization_maintenance_mode so the error is returned
   # as a GraphQL-shaped response instead of the generic HTML/JSON error from
@@ -150,8 +161,9 @@ class GraphqlController < ApplicationController
 
   def handle_exception(exception)
     @exception_object = exception
-    http_status = ERROR_STATUS_MAP.dig(exception.class, :status)
-    custom_message = ERROR_STATUS_MAP.dig(exception.class, :custom_message)
+    error_config = error_status_config(exception)
+    http_status = error_config[:status]
+    custom_message = error_config[:custom_message]
 
     response.headers.merge!(exception.headers) if exception.respond_to?(:headers)
 
@@ -159,11 +171,19 @@ class GraphqlController < ApplicationController
     exception.try(:log_request, request, current_user)
 
     # Client errors (`track: false`) are rendered without reporting them to error tracking.
-    log_exception(exception) unless ERROR_STATUS_MAP.dig(exception.class, :track) == false
+    log_exception(exception) unless error_config[:track] == false
 
     return handle_internal_error(exception) if http_status.nil? || http_status == :internal
 
     render_error(custom_message || exception.message, status: http_status)
+  end
+
+  # Uses the closest mapped ancestor, so a subclass of a mapped error
+  # (for example ActiveRecord::ConnectionFailed) keeps its status.
+  def error_status_config(exception)
+    mapped_class = exception.class.ancestors.find { |klass| ERROR_STATUS_MAP.key?(klass) }
+
+    ERROR_STATUS_MAP.fetch(mapped_class, {})
   end
 
   def check_dpop!
@@ -171,7 +191,7 @@ class GraphqlController < ApplicationController
     return unless current_user && Feature.enabled?(:dpop_authentication, current_user)
 
     token = extract_personal_access_token
-    return unless PersonalAccessToken.find_by_token(token.to_s) # The token is not PAT, exit early
+    return unless personal_access_token_for(token.to_s) # The token is not PAT, exit early
 
     # For authenticated requests we check if the user has DPoP enabled
     ::Auth::DpopAuthenticationService.new(current_user: current_user,
@@ -296,7 +316,6 @@ class GraphqlController < ApplicationController
   # is a Prometheus label (endpoint_id) and is forwarded to Gitaly. Multiplex requests
   # have no single operation, so they keep the base caller_id.
   def set_graphql_caller_id
-    return unless Feature.enabled?(:graphql_caller_id_with_operation_name, Feature.current_request)
     return if multiplex?
 
     operation = ::Gitlab::Graphql::KnownOperations.default.from_operation_name(permitted_params[:operationName])
@@ -482,7 +501,7 @@ class GraphqlController < ApplicationController
   end
 
   def render_error(message, status: 500, raised_at: nil)
-    error = { errors: [message: message] }
+    error = { errors: [{ message: message }] }
     error[:errors].first['raisedAt'] = raised_at if raised_at
 
     render json: error, status: status

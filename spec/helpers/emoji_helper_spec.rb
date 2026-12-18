@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe EmojiHelper do
+RSpec.describe EmojiHelper, feature_category: :team_planning do
   describe '#emoji_icon' do
     let(:options) { {} }
     let(:emoji_text) { 'rocket' }

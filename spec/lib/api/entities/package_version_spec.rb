@@ -10,6 +10,14 @@ RSpec.describe API::Entities::PackageVersion, feature_category: :package_registr
 
     it { is_expected.not_to include(:pipeline) }
     it { is_expected.to include(:id, :version, :created_at, :tags) }
+
+    context 'when the user can read pipelines' do
+      let_it_be(:user) { create(:user, reporter_of: package.project) }
+
+      subject { described_class.new(package).as_json(namespace: package.project.namespace, user: user) }
+
+      it { is_expected.not_to include(:pipeline) }
+    end
   end
 
   context 'with build info', :aggregate_failures do

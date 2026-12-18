@@ -6,11 +6,6 @@ import { subscriptionsDropdownOptions } from '../../constants';
 export default {
   name: 'SubscriptionsDropdown',
   subscriptionsDropdownOptions,
-  i18n: {
-    defaultDropdownText: __('Select subscription'),
-    headerText: __('Change subscription'),
-    resetText: __('Reset'),
-  },
   components: {
     GlCollapsibleListbox,
   },
@@ -24,7 +19,7 @@ export default {
       const selected = this.$options.subscriptionsDropdownOptions.find(
         (option) => option.value === this.selectedValue,
       );
-      return selected?.text || this.$options.i18n.defaultDropdownText;
+      return selected?.text || __('Select subscription');
     },
   },
   methods: {
@@ -40,8 +35,8 @@ export default {
     <gl-collapsible-listbox
       v-model="selectedValue"
       block
-      :header-text="$options.i18n.headerText"
-      :reset-button-label="$options.i18n.resetText"
+      :header-text="__('Change subscription')"
+      :reset-button-label="__('Reset')"
       :toggle-text="dropdownText"
       :items="$options.subscriptionsDropdownOptions"
       @reset="handleReset"

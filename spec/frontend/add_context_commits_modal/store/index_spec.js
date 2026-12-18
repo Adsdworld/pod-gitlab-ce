@@ -49,7 +49,6 @@ describe('AddContextCommits store', () => {
       projectId: null,
       mergeRequestIid: null,
       contextCommitsPath: '',
-      tabIndex: 0,
       isLoadingCommits: false,
       commits: [],
       commitsLoadingError: false,
@@ -71,14 +70,6 @@ describe('AddContextCommits store', () => {
     });
   });
 
-  describe('setTabIndex', () => {
-    it('sets tabIndex to specific index', () => {
-      store.setTabIndex(1);
-
-      expect(store.tabIndex).toBe(1);
-    });
-  });
-
   describe('searchCommits', () => {
     beforeEach(() => {
       store.setBaseConfig({ contextCommitsPath, mergeRequestIid, projectId });
@@ -97,10 +88,10 @@ describe('AddContextCommits store', () => {
     it('requests the commits with the search params', async () => {
       mock.onGet(contextCommitsPath).reply(HTTP_STATUS_OK, []);
 
-      await store.searchCommits({ searchText: 'abcd', author: 'abhi' });
+      await store.searchCommits({ search: 'abcd', author: 'abhi' });
 
       expect(mock.history.get[0].params).toStrictEqual({
-        searchText: 'abcd',
+        search: 'abcd',
         author: 'abhi',
       });
     });
@@ -448,7 +439,6 @@ describe('AddContextCommits store', () => {
   describe('resetModalState', () => {
     it('resets the modal state', () => {
       store.$patch({
-        tabIndex: 1,
         commits: [commit],
         contextCommits: [commit],
         selectedCommits: [commit],
@@ -457,7 +447,6 @@ describe('AddContextCommits store', () => {
 
       store.resetModalState();
 
-      expect(store.tabIndex).toBe(0);
       expect(store.commits).toStrictEqual([]);
       expect(store.contextCommits).toStrictEqual([]);
       expect(store.selectedCommits).toStrictEqual([]);

@@ -189,35 +189,24 @@ class UsersController < ApplicationController
   end
 
   def calendar_activities
-    @calendar_date = begin
+    calendar_date = begin
       Date.parse(permitted_params[:date])
     rescue StandardError
       Date.today
     end
 
-    events = contributions_calendar.events_by_date(@calendar_date)
+    events = contributions_calendar.events_by_date(calendar_date)
 
-    # Branch on the requested format explicitly rather than via respond_to:
-    # the legacy calendar requests this path without a .json extension but
-    # axios sends an Accept header that prefers JSON, so content negotiation
-    # would otherwise hand it the Vue feed's JSON instead of the HTML partial.
-    if permitted_params[:format] == 'json'
-      # The Vue feed pages through a day's events, so honor limit/offset here
-      # (events_by_date otherwise returns every event for the date).
-      @events = feed_page_events(
-        events.paginate_by_created_at(probe_limit, calendar_activities_offset).map(&:present)
-      )
+    # The feed pages through a day's events, so honor limit/offset here
+    # (events_by_date otherwise returns every event for the date).
+    page_events = feed_page_events(
+      events.paginate_by_created_at(probe_limit, calendar_activities_offset).map(&:present)
+    )
 
-      Events::RenderService.new(current_user).execute(@events)
+    Events::RenderService.new(current_user).execute(page_events)
 
-      render json: ::Profile::EventSerializer.new(current_user: current_user, target_user: user)
-                                             .represent(@events)
-    else
-      @events = events.map(&:present)
-      Events::RenderService.new(current_user).execute(@events)
-
-      render 'calendar_activities', layout: false
-    end
+    render json: ::Profile::EventSerializer.new(current_user: current_user, target_user: user)
+                                           .represent(page_events)
   end
 
   def exists
@@ -315,7 +304,9 @@ class UsersController < ApplicationController
   def load_events(limit: nil)
     event_filter = EventFilter.new(permitted_params[:event_filter]) if permitted_params[:event_filter].present?
     finder_params = limit ? permitted_params.merge(limit: limit) : permitted_params
-    @events = UserRecentEventsFinder.new(current_user, user, event_filter, finder_params).execute
+    @events = UserRecentEventsFinder.new(
+      current_user, user, event_filter, finder_params, include_agent_contributions: true
+    ).execute
 
     Events::RenderService.new(current_user).execute(@events, atom_request: request.format.atom?)
   end

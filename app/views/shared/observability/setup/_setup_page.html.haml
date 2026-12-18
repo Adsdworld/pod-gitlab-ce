@@ -1,6 +1,6 @@
 -# Shared setup page partial for both group and project observability setup.
 -# Required locals:
--#   namespace                       - the Group or personal Namespace
+-#   setting                         - the GroupO11ySetting covering the namespace (possibly an ancestor's), or nil
 -#   access_requests_path            - path for the Enable Observability button POST
 -#   enable_scope_label              - "this group" or "this project" for the admin message
 -#   endpoint_configuration_partial  - partial path for the context-specific endpoint configuration
@@ -8,7 +8,7 @@
 -# Optional locals:
 -#   scope_note - string, renders a note above the Enable button (e.g. personal namespace copy)
 
-- setting = namespace.observability_group_o11y_setting
+- setting = local_assigns.fetch(:setting)
 - endpoint_partial = local_assigns.fetch(:endpoint_configuration_partial)
 - endpoint_locals = local_assigns.fetch(:endpoint_configuration_locals, {})
 - scope_note = local_assigns[:scope_note]

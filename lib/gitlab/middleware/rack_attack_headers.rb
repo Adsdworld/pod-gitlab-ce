@@ -24,6 +24,8 @@ module Gitlab
     # @see Gitlab::RackAttack::RequestThrottleData
     # @see https://gitlab.com/gitlab-com/gl-infra/production-engineering/-/issues/25372
     class RackAttackHeaders
+      include Gitlab::Middleware::PublicCacheCheck
+
       # Rack environment key where Rack::Attack stores throttle data
       RACK_ATTACK_THROTTLE_DATA_KEY = 'rack.attack.throttle_data'
 
@@ -42,7 +44,7 @@ module Gitlab
         status, headers, body = @app.call(env)
 
         # Add rate limit headers if Rack::Attack has throttle data
-        if should_add_headers?(env, status)
+        if should_add_headers?(env, status, headers)
           rate_limit_headers = generate_headers(env)
           headers.merge!(rate_limit_headers) if rate_limit_headers.present?
         end
@@ -56,14 +58,19 @@ module Gitlab
       #
       # Headers are NOT added if:
       # - The response is already a 429 (throttled by Rack::Attack, headers already added)
+      # - The response is marked for public caching
       # - No throttle data is available in the environment
       #
       # @param env [Hash] The Rack environment
       # @param status [Integer] The HTTP response status code
+      # @param headers [Hash] The HTTP response headers
       # @return [Boolean] true if headers should be added
-      def should_add_headers?(env, status)
+      def should_add_headers?(env, status, headers)
         # Skip if already throttled (headers already added by throttled_responder)
         return false if status == 429
+
+        # Skip if response is marked for public caching
+        return false if publicly_cacheable?(headers)
 
         # Skip if no throttle data available
         return false unless env[RACK_ATTACK_THROTTLE_DATA_KEY].present?

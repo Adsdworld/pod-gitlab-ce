@@ -24,9 +24,14 @@ describe('Add User Modal', () => {
       wrapper.find('#add-user-ids').setValue('1, 2, 3, 4');
     });
 
-    it('should emit the users entered when Add Users is clicked', () => {
-      click('confirm-add-user-ids');
-      expect(wrapper.emitted('add-users')).toContainEqual(['1, 2, 3, 4']);
+    describe('when Add Users is clicked', () => {
+      beforeEach(() => {
+        click('confirm-add-user-ids');
+      });
+
+      it('should emit the users entered', () => {
+        expect(wrapper.emitted('add-users')).toContainEqual(['1, 2, 3, 4']);
+      });
     });
 
     it('should clear the input after emitting', async () => {

@@ -3,7 +3,7 @@
 require 'spec_helper'
 require_relative './simple_check_shared'
 
-RSpec.describe Gitlab::HealthChecks::Redis do
+RSpec.describe Gitlab::HealthChecks::Redis, feature_category: :redis do
   describe "ALL_INSTANCE_CHECKS" do
     subject { described_class::ALL_INSTANCE_CHECKS }
 

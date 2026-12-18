@@ -158,30 +158,32 @@ describe('Merge requests app component', () => {
     expect(findCountExplanation().exists()).toBe(false);
   });
 
-  it('renders active count explanation when more than 1 list', async () => {
-    createComponent([
-      [
-        {
-          id: 'assigned',
-          title: 'Assigned merge requests',
-          query: 'assignedMergeRequests',
-          variables: { state: 'opened' },
-        },
-      ],
-      [
-        {
-          id: 'reviewer',
-          title: 'Assigned merge requests',
-          query: 'assignedMergeRequests',
-          variables: { state: 'opened' },
-        },
-      ],
-    ]);
+  describe('when more than 1 list', () => {
+    it('renders active count explanation', async () => {
+      createComponent([
+        [
+          {
+            id: 'assigned',
+            title: 'Assigned merge requests',
+            query: 'assignedMergeRequests',
+            variables: { state: 'opened' },
+          },
+        ],
+        [
+          {
+            id: 'reviewer',
+            title: 'Assigned merge requests',
+            query: 'assignedMergeRequests',
+            variables: { state: 'opened' },
+          },
+        ],
+      ]);
 
-    await waitForPromises();
+      await waitForPromises();
 
-    expect(findMergeRequests()).toHaveLength(2);
-    expect(findCountExplanation().exists()).toBe(true);
+      expect(findMergeRequests()).toHaveLength(2);
+      expect(findCountExplanation().exists()).toBe(true);
+    });
   });
 
   it('does not call $router.push if clicking the current tab', async () => {
@@ -192,12 +194,17 @@ describe('Merge requests app component', () => {
     expect($router.push).not.toHaveBeenCalled();
   });
 
-  it('calls $router.push when clicking different tab to current tab', async () => {
-    createComponent();
+  describe('when clicking different tab to current tab', () => {
+    it('calls $router.push', async () => {
+      createComponent();
 
-    await wrapper.findAllComponentsByTestId('merge-request-dashboard-tab').at(1).vm.$emit('click');
+      await wrapper
+        .findAllComponentsByTestId('merge-request-dashboard-tab')
+        .at(1)
+        .vm.$emit('click');
 
-    expect($router.push).toHaveBeenCalledWith({ path: 'merged' });
+      expect($router.push).toHaveBeenCalledWith({ path: 'merged' });
+    });
   });
 
   describe('search tab', () => {
@@ -232,15 +239,15 @@ describe('Merge requests app component', () => {
 
       const activeTab = wrapper.findAllComponentsByTestId('merge-request-dashboard-tab').at(0);
 
-      expect(findSearchTab().attributes('lazy')).toBe('');
+      expect(findSearchTab().props('lazy')).toBe(true);
 
       activeTab.vm.$emit('click');
       await waitForPromises();
       findSearchTab().vm.$emit('click');
       await waitForPromises();
 
-      expect(activeTab.attributes('lazy')).toBeUndefined();
-      expect(findSearchTab().attributes('lazy')).toBe('');
+      expect(activeTab.props('lazy')).toBe(false);
+      expect(findSearchTab().props('lazy')).toBe(true);
     });
 
     describe('count badge', () => {
@@ -274,64 +281,68 @@ describe('Merge requests app component', () => {
   });
 
   describe('subscription updates', () => {
-    it('emits `refetch-merge-requests` with assignedMergeRequests when current user is an assignee', async () => {
-      createComponent();
+    describe('when current user is an assignee', () => {
+      it('emits `refetch-merge-requests` with assignedMergeRequests', async () => {
+        createComponent();
 
-      await waitForPromises();
+        await waitForPromises();
 
-      subscriptionHandler.next({
-        data: {
-          userMergeRequestUpdated: {
-            id: 1,
-            assignees: {
-              nodes: [
-                {
-                  id: 'gid://gitlab/User/1',
-                },
-              ],
+        subscriptionHandler.next({
+          data: {
+            userMergeRequestUpdated: {
+              id: 1,
+              assignees: {
+                nodes: [
+                  {
+                    id: 'gid://gitlab/User/1',
+                  },
+                ],
+              },
+              author: { id: 'gid://gitlab/User/1' },
+              reviewers: { nodes: [] },
             },
-            author: { id: 'gid://gitlab/User/1' },
-            reviewers: { nodes: [] },
           },
-        },
-      });
+        });
 
-      expect(eventHub.$emit).toHaveBeenCalledWith(
-        'refetch-merge-requests',
-        'assignedMergeRequests',
-      );
-      expect(eventHub.$emit).toHaveBeenCalledWith(
-        'refetch-merge-requests',
-        'authorOrAssigneeMergeRequests',
-      );
+        expect(eventHub.$emit).toHaveBeenCalledWith(
+          'refetch-merge-requests',
+          'assignedMergeRequests',
+        );
+        expect(eventHub.$emit).toHaveBeenCalledWith(
+          'refetch-merge-requests',
+          'authorOrAssigneeMergeRequests',
+        );
+      });
     });
 
-    it('emits `refetch-merge-requests` with assignedMergeRequests when current user is a reviewer', async () => {
-      createComponent();
+    describe('when current user is a reviewer', () => {
+      it('emits `refetch-merge-requests` with assignedMergeRequests', async () => {
+        createComponent();
 
-      await waitForPromises();
+        await waitForPromises();
 
-      subscriptionHandler.next({
-        data: {
-          userMergeRequestUpdated: {
-            id: 1,
-            reviewers: {
-              nodes: [
-                {
-                  id: 'gid://gitlab/User/1',
-                },
-              ],
+        subscriptionHandler.next({
+          data: {
+            userMergeRequestUpdated: {
+              id: 1,
+              reviewers: {
+                nodes: [
+                  {
+                    id: 'gid://gitlab/User/1',
+                  },
+                ],
+              },
+              author: { id: 'gid://gitlab/User/1' },
+              assignees: { nodes: [] },
             },
-            author: { id: 'gid://gitlab/User/1' },
-            assignees: { nodes: [] },
           },
-        },
-      });
+        });
 
-      expect(eventHub.$emit).toHaveBeenCalledWith(
-        'refetch-merge-requests',
-        'reviewRequestedMergeRequests',
-      );
+        expect(eventHub.$emit).toHaveBeenCalledWith(
+          'refetch-merge-requests',
+          'reviewRequestedMergeRequests',
+        );
+      });
     });
   });
 });

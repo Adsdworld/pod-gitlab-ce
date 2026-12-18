@@ -11,13 +11,19 @@ RSpec.describe Ci::BuildReportResult, feature_category: :continuous_integration 
   end
 
   describe 'associations' do
-    it { is_expected.to belong_to(:build) }
+    it 'belongs to a build through composite keys, as the inverse of its report_results' do
+      is_expected.to belong_to(:build).class_name('Ci::Build')
+        .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:report_results)
+    end
+
     it { is_expected.to belong_to(:project) }
   end
 
   describe 'validations' do
     it { is_expected.to validate_presence_of(:project) }
     it { is_expected.to validate_presence_of(:build) }
+    it { is_expected.to validate_presence_of(:partition_id) }
 
     context 'when attributes are valid' do
       it 'returns no errors' do
@@ -81,36 +87,6 @@ RSpec.describe Ci::BuildReportResult, feature_category: :continuous_integration 
   describe '#tests_skipped' do
     it 'returns the skipped count' do
       expect(build_report_result.tests_skipped).to eq(0)
-    end
-  end
-
-  describe 'partitioning' do
-    let(:build_report_result) { FactoryBot.build(:ci_build_report_result, build: build) }
-
-    context 'with build' do
-      let(:build) { FactoryBot.build(:ci_build, partition_id: ci_testing_partition_id) }
-
-      it 'copies the partition_id from build' do
-        expect { build_report_result.valid? }.to change { build_report_result.partition_id }.to(ci_testing_partition_id)
-      end
-
-      context 'when it is already set' do
-        let(:build_report_result) { FactoryBot.build(:ci_build_report_result, partition_id: 125) }
-
-        it 'does not change the partition_id value' do
-          expect { build_report_result.valid? }.not_to change { build_report_result.partition_id }
-        end
-      end
-    end
-
-    context 'without build' do
-      subject(:build_report_result) { FactoryBot.build(:ci_build_report_result, build: nil, partition_id: 125) }
-
-      it { is_expected.to validate_presence_of(:partition_id) }
-
-      it 'does not change the partition_id value' do
-        expect { build_report_result.valid? }.not_to change { build_report_result.partition_id }
-      end
     end
   end
 end

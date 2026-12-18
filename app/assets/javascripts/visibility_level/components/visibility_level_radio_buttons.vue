@@ -38,7 +38,9 @@ export default {
     },
     // Visibility levels to disable individually, mapped to the reason they are
     // disabled, for example `{ 20: 'Restricted by your administrator.' }`.
-    // An empty reason disables the level without rendering a reason.
+    // The reason can also be a key that the parent resolves in the
+    // `#disabled-reason` slot. An empty reason disables the level without
+    // rendering a reason.
     disabledVisibilityLevels: {
       type: Object,
       required: false,

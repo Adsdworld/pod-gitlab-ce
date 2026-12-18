@@ -21,7 +21,7 @@ RSpec.describe Mutations::ContainerRegistry::Protection::TagRule::Delete, :aggre
     stub_gitlab_api_client_to_support_gitlab_api(supported: true)
   end
 
-  specify { expect(described_class).to require_graphql_authorizations(:destroy_container_registry_protection_tag_rule) }
+  specify { expect(described_class).to require_graphql_authorizations(:delete_container_registry_protection_tag_rule) }
 
   subject(:post_graphql_mutation_request) do
     post_graphql_mutation(mutation, current_user: current_user)

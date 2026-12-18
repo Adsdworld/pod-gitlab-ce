@@ -21,8 +21,10 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
   end
 
   describe 'associations' do
-    it 'belongs to build, keyed by build_id, with trace_chunks as the inverse' do
-      is_expected.to belong_to(:build).class_name('Ci::Build').with_foreign_key(:build_id).inverse_of(:trace_chunks)
+    it 'belongs to build through composite keys, with trace_chunks as the inverse' do
+      is_expected.to belong_to(:build).class_name('Ci::Build')
+        .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:trace_chunks)
     end
   end
 
@@ -558,7 +560,7 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
         it { is_expected.to eq(data.bytesize) }
       end
 
-      context 'when data exists' do
+      context 'when data does not exist' do
         it { is_expected.to eq(0) }
       end
     end
@@ -991,7 +993,7 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
     end
 
     context 'when traces are archived' do
-      let(:subject) do
+      subject do
         project.builds.each do |build|
           build.reset.success!
         end
@@ -1001,7 +1003,7 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
     end
 
     context 'when project is destroyed' do
-      let(:subject) do
+      subject do
         Projects::DestroyService.new(project, project.first_owner).execute
       end
 
@@ -1012,8 +1014,8 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
   describe 'comparable build trace chunks' do
     describe '#<=>' do
       context 'when chunks are associated with different builds' do
-        let(:first) { create(:ci_build_trace_chunk, build: build, chunk_index: 1) }
-        let(:second) { create(:ci_build_trace_chunk, chunk_index: 1) }
+        let(:first) { build_stubbed(:ci_build_trace_chunk, build: build, chunk_index: 1) }
+        let(:second) { build_stubbed(:ci_build_trace_chunk, chunk_index: 1) }
 
         it 'returns nil' do
           expect(first <=> second).to be_nil
@@ -1021,8 +1023,8 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
       end
 
       context 'when there are two chunks with different indexes' do
-        let(:first) { create(:ci_build_trace_chunk, build: build, chunk_index: 1) }
-        let(:second) { create(:ci_build_trace_chunk, build: build, chunk_index: 0) }
+        let(:first) { build_stubbed(:ci_build_trace_chunk, build: build, chunk_index: 1) }
+        let(:second) { build_stubbed(:ci_build_trace_chunk, build: build, chunk_index: 0) }
 
         it 'indicates the first one is greater than then second' do
           expect(first <=> second).to eq 1
@@ -1030,7 +1032,7 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
       end
 
       context 'when there are two chunks with the same index within the same build' do
-        let(:chunk) { create(:ci_build_trace_chunk) }
+        let(:chunk) { build_stubbed(:ci_build_trace_chunk) }
 
         it 'indicates the these are equal' do
           expect(chunk <=> chunk).to be_zero
@@ -1048,8 +1050,8 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
       end
 
       context 'when chunks have different indexes' do
-        let(:first) { create(:ci_build_trace_chunk, build: build, chunk_index: 1) }
-        let(:second) { create(:ci_build_trace_chunk, build: build, chunk_index: 0) }
+        let(:first) { build_stubbed(:ci_build_trace_chunk, build: build, chunk_index: 1) }
+        let(:second) { build_stubbed(:ci_build_trace_chunk, build: build, chunk_index: 0) }
 
         it 'indicates that the chunks are not equal' do
           expect(first).not_to eq second
@@ -1057,8 +1059,8 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
       end
 
       context 'when chunks are associated with different builds' do
-        let(:first) { create(:ci_build_trace_chunk, build: build, chunk_index: 1) }
-        let(:second) { create(:ci_build_trace_chunk, chunk_index: 1) }
+        let(:first) { build_stubbed(:ci_build_trace_chunk, build: build, chunk_index: 1) }
+        let(:second) { build_stubbed(:ci_build_trace_chunk, chunk_index: 1) }
 
         it 'indicates that the chunks are not equal' do
           expect(first).not_to eq second
@@ -1102,46 +1104,21 @@ RSpec.describe Ci::BuildTraceChunk, :clean_gitlab_redis_shared_state, :clean_git
   end
 
   describe 'partitioning' do
-    context 'with build' do
-      let(:build) { FactoryBot.build(:ci_build, partition_id: ci_testing_partition_id) }
-      let(:build_trace_chunk) { FactoryBot.build(:ci_build_trace_chunk, build: build) }
-
-      it 'sets partition_id to the current partition value' do
-        expect { build_trace_chunk.valid? }.to change { build_trace_chunk.partition_id }.to(ci_testing_partition_id)
-      end
-
-      context 'when it is already set' do
-        let(:build_trace_chunk) { FactoryBot.build(:ci_build_trace_chunk, partition_id: 125) }
-
-        it 'does not change the partition_id value' do
-          expect { build_trace_chunk.valid? }.not_to change { build_trace_chunk.partition_id }
-        end
-      end
-    end
-
-    context 'without build' do
-      let(:build_trace_chunk) { FactoryBot.build(:ci_build_trace_chunk, build: nil, partition_id: 125) }
-
-      it { is_expected.to validate_presence_of(:partition_id) }
-
-      it 'does not change the partition_id value' do
-        expect { build_trace_chunk.valid? }.not_to change { build_trace_chunk.partition_id }
-      end
-    end
+    it { is_expected.to validate_presence_of(:partition_id) }
   end
 
   describe '#set_project_id' do
     it 'sets the project_id before validation' do
-      build_trace_chunk = create(:ci_build_trace_chunk)
+      build_trace_chunk = FactoryBot.build(:ci_build_trace_chunk, build: build)
 
-      expect(build_trace_chunk.project_id).to eq(build_trace_chunk.build.project_id)
+      expect { build_trace_chunk.valid? }.to change { build_trace_chunk.project_id }.from(nil).to(build.project_id)
     end
 
     it 'does not override the project_id if set' do
-      existing_project = create(:project)
-      build_trace_chunk = create(:ci_build_trace_chunk, project_id: existing_project.id)
+      existing_project = build_stubbed(:project)
+      build_trace_chunk = FactoryBot.build(:ci_build_trace_chunk, build: build, project_id: existing_project.id)
 
-      expect(build_trace_chunk.project_id).to eq(existing_project.id)
+      expect { build_trace_chunk.valid? }.not_to change { build_trace_chunk.project_id }.from(existing_project.id)
     end
   end
 end

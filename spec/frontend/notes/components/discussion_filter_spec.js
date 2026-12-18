@@ -55,7 +55,7 @@ describe('DiscussionFilter component', () => {
     useDiscussions().discussions = discussions;
 
     wrapper = mount(DiscussionFilter, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         filters: discussionFiltersMock,
         selectedValue: DISCUSSION_FILTERS_DEFAULT_VALUE,

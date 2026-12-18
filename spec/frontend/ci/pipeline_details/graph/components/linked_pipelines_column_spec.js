@@ -1,7 +1,7 @@
 import { mount, shallowMount } from '@vue/test-utils';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
-import mockPipelineResponse from 'test_fixtures/pipelines/pipeline_details.json';
+import linkedPipelineResponse from 'test_fixtures/pipelines/pipeline_details_with_linked_pipelines.json';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import getPipelineDetails from 'shared_queries/pipelines/get_pipeline_details.query.graphql';
@@ -17,17 +17,36 @@ import LinkedPipelinesColumn from '~/ci/pipeline_details/graph/components/linked
 import * as parsingUtils from '~/ci/pipeline_details/utils/parsing_utils';
 import { LOAD_FAILURE } from '~/ci/pipeline_details/constants';
 
-import { pipelineWithUpstreamDownstream, wrappedPipelineReturn } from '../mock_data';
+import { generateResponse, wrappedPipelineReturn } from '../mock_data';
 
-const processedPipeline = pipelineWithUpstreamDownstream(mockPipelineResponse);
+const { upstream, downstream } = linkedPipelineResponse.data.project.pipeline;
+const processedPipeline = generateResponse(linkedPipelineResponse, upstream.project.fullPath);
+const crossProjectPipeline = processedPipeline.downstream.find(({ multiproject }) => multiproject);
+const sameProjectPipeline = processedPipeline.downstream.find(({ multiproject }) => !multiproject);
 
-const firstDownstreamId = processedPipeline.downstream[0].id;
-const secondDownstreamId = processedPipeline.downstream[1].id;
 const mockPermissions = {
   [processedPipeline.id]: { updatePipeline: true },
-  [firstDownstreamId]: { updatePipeline: true },
-  [secondDownstreamId]: { updatePipeline: false },
+  [crossProjectPipeline.id]: { updatePipeline: true },
+  [sameProjectPipeline.id]: { updatePipeline: false },
 };
+
+const mockPipelineDetails = ({ usesNeeds = true } = {}) =>
+  jest.fn().mockImplementation(({ projectPath, iid }) => {
+    const { id, project } = [upstream, ...downstream.nodes].find(
+      (pipeline) => pipeline.project.fullPath === projectPath && pipeline.iid === iid,
+    );
+    const templateProject = wrappedPipelineReturn.data.project;
+
+    return Promise.resolve({
+      data: {
+        project: {
+          ...templateProject,
+          id: project.id,
+          pipeline: { ...templateProject.pipeline, id, iid, usesNeeds },
+        },
+      },
+    });
+  });
 
 describe('Linked Pipelines Column', () => {
   const defaultProps = {
@@ -46,6 +65,8 @@ describe('Linked Pipelines Column', () => {
   let wrapper;
   const findLinkedColumnTitle = () => wrapper.find('[data-testid="linked-column-title"]');
   const findLinkedPipelineElements = () => wrapper.findAllComponents(LinkedPipeline);
+  const findLinkedPipeline = (id) =>
+    findLinkedPipelineElements().wrappers.find((pipeline) => pipeline.props('pipeline').id === id);
   const findPipelineGraph = () => wrapper.findComponent(PipelineGraph);
   const findExpandButton = () => wrapper.find('[data-testid="expand-pipeline-button"]');
 
@@ -63,7 +84,7 @@ describe('Linked Pipelines Column', () => {
 
   const createComponentWithApollo = ({
     mountFn = shallowMount,
-    getPipelineDetailsHandler = jest.fn().mockResolvedValue(wrappedPipelineReturn),
+    getPipelineDetailsHandler = mockPipelineDetails(),
     props = {},
   } = {}) => {
     const requestHandlers = [[getPipelineDetails, getPipelineDetailsHandler]];
@@ -123,19 +144,16 @@ describe('Linked Pipelines Column', () => {
 
     describe('when graph does not use needs', () => {
       beforeEach(() => {
-        const nonNeedsResponse = { ...wrappedPipelineReturn };
-        nonNeedsResponse.data.project.pipeline.usesNeeds = false;
-
         createComponentWithApollo({
           props: {
             viewType: LAYER_VIEW,
           },
-          getPipelineDetailsHandler: jest.fn().mockResolvedValue(nonNeedsResponse),
+          getPipelineDetailsHandler: mockPipelineDetails({ usesNeeds: false }),
           mountFn: mount,
         });
       });
 
-      it('shows the stage view, even when the main graph view type is layers', async () => {
+      it('shows the stage view even though the main graph uses the layers view', async () => {
         await clickExpandButton();
         expect(findPipelineGraph().props('viewType')).toBe(STAGE_VIEW);
       });
@@ -180,12 +198,7 @@ describe('Linked Pipelines Column', () => {
     describe('upstream', () => {
       const upstreamProps = {
         columnTitle: 'Upstream',
-        /*
-          Because the IDs need to match to work, rather
-          than make new mock data, we are representing
-          the upstream pipeline with the downstream data.
-        */
-        linkedPipelines: processedPipeline.downstream,
+        linkedPipelines: processedPipeline.upstream,
         type: UPSTREAM,
       };
 
@@ -246,12 +259,10 @@ describe('Linked Pipelines Column', () => {
       });
 
       it('passes correct permissions to each linked pipeline', () => {
-        const linkedPipelines = findLinkedPipelineElements();
-
-        expect(linkedPipelines.at(0).props('userPermissions')).toEqual({
+        expect(findLinkedPipeline(crossProjectPipeline.id).props('userPermissions')).toEqual({
           updatePipeline: true,
         });
-        expect(linkedPipelines.at(1).props('userPermissions')).toEqual({
+        expect(findLinkedPipeline(sameProjectPipeline.id).props('userPermissions')).toEqual({
           updatePipeline: false,
         });
       });
@@ -274,10 +285,8 @@ describe('Linked Pipelines Column', () => {
       });
 
       it('passes empty permissions to linked pipelines', () => {
-        const linkedPipelines = findLinkedPipelineElements();
-
-        expect(linkedPipelines.at(0).props('userPermissions')).toEqual({});
-        expect(linkedPipelines.at(1).props('userPermissions')).toEqual({});
+        expect(findLinkedPipeline(crossProjectPipeline.id).props('userPermissions')).toEqual({});
+        expect(findLinkedPipeline(sameProjectPipeline.id).props('userPermissions')).toEqual({});
       });
     });
   });
@@ -286,34 +295,35 @@ describe('Linked Pipelines Column', () => {
     let getPipelineDetailsHandler;
 
     beforeEach(() => {
-      getPipelineDetailsHandler = jest.fn().mockResolvedValue(wrappedPipelineReturn);
+      getPipelineDetailsHandler = mockPipelineDetails();
       createComponentWithApollo({ mountFn: mount, getPipelineDetailsHandler });
     });
 
-    it('queries the correct pipeline when switching between multiple pipelines', async () => {
-      const firstPipeline = processedPipeline.downstream[0];
-      const secondPipeline = processedPipeline.downstream[1];
-
-      await findLinkedPipelineElements()
-        .at(0)
-        .find('[data-testid="expand-pipeline-button"]')
-        .trigger('click');
-      await waitForPromises();
-
-      expect(getPipelineDetailsHandler).toHaveBeenCalledWith({
-        projectPath: firstPipeline.project.fullPath,
-        iid: firstPipeline.iid,
+    describe('when a pipeline is expanded', () => {
+      beforeEach(async () => {
+        await findLinkedPipeline(crossProjectPipeline.id)
+          .find('[data-testid="expand-pipeline-button"]')
+          .trigger('click');
+        await waitForPromises();
       });
 
-      await findLinkedPipelineElements()
-        .at(1)
-        .find('[data-testid="expand-pipeline-button"]')
-        .trigger('click');
-      await waitForPromises();
+      it('queries the correct pipeline after switching to another one', async () => {
+        expect(getPipelineDetailsHandler).toHaveBeenCalledWith({
+          projectPath: crossProjectPipeline.project.fullPath,
+          iid: crossProjectPipeline.iid,
+        });
+        expect(findPipelineGraph().props('pipeline').id).toBe(crossProjectPipeline.id);
 
-      expect(getPipelineDetailsHandler).toHaveBeenCalledWith({
-        projectPath: secondPipeline.project.fullPath,
-        iid: secondPipeline.iid,
+        await findLinkedPipeline(sameProjectPipeline.id)
+          .find('[data-testid="expand-pipeline-button"]')
+          .trigger('click');
+        await waitForPromises();
+
+        expect(getPipelineDetailsHandler).toHaveBeenCalledWith({
+          projectPath: sameProjectPipeline.project.fullPath,
+          iid: sameProjectPipeline.iid,
+        });
+        expect(findPipelineGraph().props('pipeline').id).toBe(sameProjectPipeline.id);
       });
     });
   });

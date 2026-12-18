@@ -21,8 +21,7 @@ module Ci
       return unless project
       return unless project.has_active_hooks?(:job_hooks) || project.has_active_integrations?(:job_hooks)
 
-      cache_enabled = Feature.enabled?(:ci_build_hook_commit_cache, Project.actor_from_id(project_id))
-      build_data = resolve_build_data(project, build_id, build_state, cache_enabled)
+      build_data = resolve_build_data(project, build_id, build_state)
       return unless build_data
 
       project.execute_hooks(build_data, :job_hooks) if project.has_active_hooks?(:job_hooks)
@@ -33,7 +32,7 @@ module Ci
 
     private
 
-    def resolve_build_data(project, build_id, build_state, cache_enabled)
+    def resolve_build_data(project, build_id, build_state)
       return if build_id.is_a?(Hash)
 
       build = Ci::Build.find_by_id(build_id)
@@ -41,7 +40,7 @@ module Ci
 
       ActiveRecord::Associations::Preloader.new(records: [build], associations: { runner: :tags }).call
 
-      data = if cache_enabled && build.project_id == project.id
+      data = if build.project_id == project.id
                git_commit = Gitlab::Ci::BuildHookCommitCache.new(project, build.sha).fetch { Commit.lazy(project, build.sha).itself }
                Gitlab::DataBuilder::Build.build(build, git_commit: git_commit)
              else
@@ -50,16 +49,23 @@ module Ci
 
       data
         .with_indifferent_access
-        .merge(pinned_attributes(build_state))
+        .merge(pinned_attributes(build, build_state))
     end
 
-    def pinned_attributes(build_state)
+    def pinned_attributes(build, build_state)
       attributes = build_state.to_h.with_indifferent_access
 
       %w[build_started_at build_finished_at].each do |field|
         next unless attributes.key?(field)
 
         attributes["#{field}_iso"] = attributes[field]&.to_time&.utc&.iso8601
+      end
+
+      if attributes.key?('build_status')
+        # The build may have changed status since enqueue, so use the pinned status's timestamp.
+        changed_at = Gitlab::DataBuilder::Build.status_changed_at(build, attributes['build_status'])
+        attributes['build_status_changed_at'] = changed_at
+        attributes['build_status_changed_at_iso'] = changed_at&.iso8601
       end
 
       attributes

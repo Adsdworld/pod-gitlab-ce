@@ -38,8 +38,8 @@ complete certificate chain from your browser:
 
 1. Go to your GitLab instance.
 1. Select the padlock icon in the address bar.
-1. Select **Connection is secure** > **Certificate is valid**.
-1. Go to the **Certification Path** tab.
+1. Select {{< external-ui text="Connection is secure" >}} > {{< external-ui text="Certificate is valid" >}}.
+1. Go to the {{< external-ui text="Certification Path" >}} tab.
 1. Export each certificate in the chain starting from the root.
 
 {{< /tab >}}
@@ -48,8 +48,8 @@ complete certificate chain from your browser:
 
 1. Go to your GitLab instance.
 1. Select the padlock icon in the address bar.
-1. Select **Connection secure** > **More information**.
-1. Select **View Certificate**.
+1. Select {{< external-ui text="Connection secure" >}} > {{< external-ui text="More information" >}}.
+1. Select {{< external-ui text="View Certificate" >}}.
 1. Download each certificate in the chain in PEM format.
 
 {{< /tab >}}
@@ -195,7 +195,7 @@ Make sure you can see your self-signed CA in your certificate store:
 
 1. Open the command prompt.
 1. Run `certmgr`.
-1. Make sure you see your certificate in **Trusted Root Certification Authorities** > **Certificates**.
+1. Make sure you see your certificate in {{< external-ui text="Trusted Root Certification Authorities" >}} > {{< external-ui text="Certificates" >}}.
 
 ### Linux
 
@@ -216,12 +216,12 @@ Make sure you can see your self-signed CA in your certificate store:
 
 Make sure you see the self-signed CA in your keychain:
 
-1. Go to **Finder** > **Applications** > **Utilities** > **Keychain Access**.
-1. In the left-hand column, select **System**.
+1. Go to {{< external-ui text="Finder" >}} > {{< external-ui text="Applications" >}} > {{< external-ui text="Utilities" >}} > {{< external-ui text="Keychain Access" >}}.
+1. In the left-hand column, select {{< external-ui text="System" >}}.
 1. Find your self-signed CA certificate in the list.
-1. Right-click the certificate and select **Get Info**.
-1. Expand the **Trust** section.
-1. Ensure the **Secure Sockets Layer (SSL)** option is set to 'Always Trust'.
+1. Right-click the certificate and select {{< external-ui text="Get Info" >}}.
+1. Expand the {{< external-ui text="Trust" >}} section.
+1. Ensure the {{< external-ui text="Secure Sockets Layer (SSL)" >}} option is set to {{< external-ui text="Always Trust" >}}.
 
 ## Related topics
 

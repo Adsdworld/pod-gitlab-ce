@@ -207,7 +207,7 @@ describe('Assignee dropdown component', () => {
 
     expect(wrapper.findByTestId('busy-badge').exists()).toBe(true);
     expect(wrapper.find('[aria-label="Cannot merge"]').exists()).toBe(true);
-    expect(wrapper.text()).toContain('No triggers for this event');
+    expect(wrapper.text()).toContain('No automations for this event');
   });
 
   it('renders the invite members trigger when members can be invited', async () => {

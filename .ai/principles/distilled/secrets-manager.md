@@ -1,6 +1,6 @@
 ---
-source_checksum: 60f82dfd0639477b
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: d5c3b2f4676cb188
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -36,13 +36,14 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 ### Side Effects on State Transitions
 
 - Refresh CI policies after every secret create, update, or delete so pipelines never gain or keep access they should not have.
+- After deleting a secret in OpenBao and refreshing its policies, delete all rotation information rows for that secret name.
 - Follow the secret create order: write the value and initial metadata, refresh policies, then mark the metadata complete. DO NOT treat an unreadable secret after a failed refresh as a bug; it is intentional.
 - Follow the secret update order for both projects and groups: write metadata with check-and-set (`metadata_cas`), write the value, refresh policies, then mark the update complete. DO NOT refresh policies before the user write succeeds.
 - Use `metadata_cas` correctly so a concurrent update is never overwritten.
 - Use IDs stored on the secrets manager row or deprovision task in cleanup code; DO NOT read the live project or group, because the parent may already be gone (the foreign key cascade deletes the row, and an `AFTER DELETE` trigger inserts the deprovision task from the row's own organization, root namespace, and entity IDs).
 - Delete the secrets manager row through `InitiateDeprovisionService` after a project transfer so the trigger inserts the deprovision task; bulk delete `active` secrets managers in batches for a group transfer instead of per-record deletion.
 - Handle secrets managers that project or group transfer skips because they are still provisioning.
-- Delete the task, then any remaining secrets manager row, in one transaction on deprovision worker success; a leftover deprovision task blocks initializing again.
+- On successful deprovision, delete the task, any remaining secrets manager row, and all rotation information for the project or group in one transaction. A leftover deprovision task blocks reinitialization.
 - Tolerate the `containing child namespaces` and `route entry not found` errors during namespace teardown so the cleanup cron does not retry forever.
 - Record an audit event (`Gitlab::Audit::Auditor.audit`) for every enrollment change and for any new auditable action; add the matching event type definition under `config/audit_events/types/`.
 
@@ -52,11 +53,14 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - State a reason for any new difference between project and group secrets managers.
 - Use the `branch` parameter for project secrets and the `protected` parameter for group secrets, each with its own validation and metadata key.
 - Keep default permissions as documented: Owner, Maintainer, and Developer for projects (Developers get `read` and `create` only), and Owner only for groups.
+- Keep CI/CD variable migration suggestions (`ciVariablesSecretsMigration`) project-only. When adding group support in a later iteration, define separate GraphQL types alongside the project types.
 - Provision Common Expression Language (CEL) roles only for both project and group secrets managers.
 
 ### Guards and Peer Consistency
 
 - Include the same guards as the closest existing peer (concerns, policy rules, active namespace checks, feature checks, entitlement checks) unless the change explains why not.
+- When replacing a code path, list each behavior change and identify which changes are intentional.
+- Check that Sidekiq jobs behave correctly when they run late, run again, or follow another event for the same project or group. Check the result when state changes before the job runs.
 - Pair every Rails policy change with the matching OpenBao ACL or CEL logic, and the reverse.
 - Add any new OpenBao path called by the privileged client to `ee/lib/secrets_management/secrets_manager_policy.hcl` and to `values.yaml` in the `openbao` chart; check that a new rule starting with `+/+/+/` does not also match a root namespace path that the `deny` rules miss.
 - DO NOT assume entitlement stays constant during a multi-step operation such as provisioning or a running pipeline.
@@ -69,6 +73,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Write enrollment only through `NamespaceEnrollmentService` and `InstanceEnrollmentService`; DO NOT update enrollment columns directly. Pass `current_user:` for the audit trail.
 - Set `disabled_at` on unenroll instead of deleting the namespace enrollment row, so stored secrets and add-on intent are kept.
 - Return an error and create no audit event when calling `enroll` on an already-enrolled namespace or `unenroll` on one already opted out; `unenroll` on a never-enrolled group creates an opted-out row, records an audit event, and succeeds.
+- On GitLab.com, handle a concurrent first write as a conflict: `enroll` returns `Namespace is already unenrolled.` if opt-out wins, and `unenroll` returns `Namespace is already enrolled.` if enrollment wins. If the record is missing or disabled after `enroll_with_add_on_intent` enrolls, return `Namespace is already unenrolled.` without setting `add_on_requested_at`.
 - Call `SecretsManagement::Entitlement::Resolver.clear_cache` on every enrollment write.
 - Call `InstanceEnrollment.expire_settings` and expire `Gitlab::CurrentSettings` after any write to the instance enrollment columns; DO NOT cache instance enrollment at the process level through `Gitlab::CurrentSettings`.
 - DO NOT expose instance enrollment through the REST application settings API; change it only through the dedicated GraphQL mutations.
@@ -80,17 +85,21 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Route every availability check through `SecretsManagement::Availability` (`for_project?`, `for_group?`, `for_instance?`); DO NOT branch on `Gitlab.com?` in callers.
 - DO NOT call `enabled_for_project?` or `enabled_for_group?` on an access path; they skip the license check and are only for use inside `for_project?` and `for_group?`.
 - Preserve the paid top-level group exception on GitLab.com (root groups get access without an enrollment row), but let an explicit opt-out (`NamespaceEnrollment.opted_out?`) override it; every other case falls back to `enrolled?`.
-- Ensure disabling availability takes effect in all three layers without extra code: Rails policies (`secrets_manager_enabled`, `group_secrets_manager_enabled`), view rendering (`SecretsManagement::EnrollmentHelper`), and the CI runner payload (`Ci::BuildRunnerPresenter` returns `{}` when unavailable).
-- Use the `secrets_manager_available_for_*?` view helpers for project or subgroup availability checks in views; use the `*_available_and_active_for_*?` helpers when the record must also be `active` (they perform no ability check).
-- DO NOT treat `paid` entitlement as available; check availability and entitlement separately (an opted-out `paid` GitLab.com namespace is denied, its CI jobs are dropped, and `secrets_stored` is not emitted).
-- Hide the enrollment toggles entirely when enrollment is not allowed (`allow_secrets_manager_namespace_enrollment?`, `allow_secrets_manager_instance_enrollment?`) instead of showing them disabled.
+- Check availability and entitlement separately. A paid namespace that opts out on GitLab.com remains unavailable. Its CI jobs are dropped, and it does not emit `secrets_stored`.
+- Ensure disabling availability takes effect in all three layers without extra code: Rails policies (`secrets_manager_enabled`, `group_secrets_manager_enabled`), view rendering (`SecretsManagement::EnrollmentHelper`), and the CI runner payload (`Ci::BuildRunnerPresenter` returns `{}` when `Availability.for_project?` or `for_group?` is false, so newly picked-up jobs get no secrets while running jobs keep theirs).
+- In views and secrets controller `before_action` callbacks, use `secrets_manager_available_for_group?` and `secrets_manager_available_for_project?`. They combine availability with the `read_secrets_manager` or `read_project_secrets_manager` ability. For projects and subgroups, use the appropriate helper instead of `namespaceSecretsManagerEnrollment`, which returns `null`.
+- Hide the enrollment toggles entirely (DO NOT render them disabled) when `allow_secrets_manager_namespace_enrollment?` or `allow_secrets_manager_instance_enrollment?` is false.
 
-### Enrollment Authorization and GraphQL
+### Enrollment Authorization
 
-- Keep the enrollment abilities (`create_`, `delete_`, `read_secrets_manager_enrollment`) separate from the abilities used to consume Secrets Manager; grant them to the group Owner (namespace) or instance administrator (instance), define them under `config/authz/permissions/secrets_manager_enrollment/`, and grant them to the Owner role in `config/authz/roles/owner.yml`.
-- Gate group enrollment abilities on `NamespaceEnrollment.enrollment_allowed?` in `EE::GroupPolicy` and instance abilities on `InstanceEnrollment.enrollment_allowed?` in `EE::GlobalPolicy`.
-- Use `authorize_granular_token` in addition to `authorize` on enrollment GraphQL mutations that accept `namespace_path` (scoped to the group), and scope instance mutations and the instance query type to the instance boundary with an assignable permission.
-- DO NOT add new GraphQL types to `config/authz/graphql/authorization_todo.txt`; it is closed to new entries.
+- Keep the abilities to change enrollment (`create_`, `delete_`, `read_secrets_manager_enrollment`) separate from the ability to use Secrets Manager, so the toggle works before a namespace is enrolled; grant them to the group Owner (namespace) or instance administrator (instance).
+- Define enrollment permissions at `config/authz/permissions/secrets_manager_enrollment/{create,delete,read}.yml` and grant them to the Owner role in `config/authz/roles/owner.yml`.
+- Grant the group enrollment abilities in `EE::GroupPolicy` only when `NamespaceEnrollment.enrollment_allowed?` is true, and the instance abilities in `EE::GlobalPolicy` only when `InstanceEnrollment.enrollment_allowed?` is true.
+- On enrollment mutations, declare `authorize_granular_token` in addition to Rails `authorize`. Use the group boundary for mutations with `namespace_path` and the instance boundary for instance mutations.
+- Declare `authorize_granular_token` on enrollment query types. For namespace enrollment, use `read_secrets_manager` at the group boundary. For instance enrollment, use the assignable permission at the instance boundary. DO NOT add new types to `config/authz/graphql/authorization_todo.txt`.
+
+### GraphQL
+
 - Resolve `namespaceSecretsManagerEnrollment` only for top-level group paths and only for enabled rows (return `null` for subgroups, projects, and opted-out groups).
 - Restrict `NamespaceSecretsManagerEnroll` and `NamespaceSecretsManagerUnenroll` to GitLab.com; guard instance mutations with `can_admin_all_resources?` through `authorize!(:global)`.
 - Apply the `RequiresActiveNamespace` concern to the enroll mutation; DO NOT apply it to unenroll, so an archived or pending-deletion group can still be unenrolled.
@@ -101,6 +110,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Enforce the entitlement matrix: `trial`, `paid`, and `offline_paid` allow everything; `blocked` with `grace` allows UI reads, CI reads, and deletes only; `blocked` with any other reason allows UI reads and deletes only; `trial_eligible` allows top-level group reads and deletes only; `ineligible` denies everything.
 - Block new write paths (create, update, permission changes, initialize, provision, user-initiated deprovision) when entitlement blocks writes, in the same places peers do: Rails policies (`EE::ProjectPolicy`, `EE::GroupPolicy`), `SecretsManagement::EntitlementGate#validate_entitlement` in initialize and provision services, the `EnforcesWriteEntitlement` concern on GraphQL mutations, and CI job pickup (`EE::Ci::RegisterJobService`, `EE::Ci::BuildRunnerPresenter`).
 - DO NOT include `EnforcesWriteEntitlement` in secret delete mutations, and DO NOT block deletes unless entitlement also blocks reads.
+- Check the mutation's policy abilities first in `EnforcesWriteEntitlement`; if they pass, allow the write. On denial, require `read_*_secrets_manager_status` before looking up entitlement. Return an entitlement reason only if the write passes an uncached policy check with permissive entitlement; otherwise return not found. Keep high manual scores on entitlement conditions so role checks run first.
 - Handle loose read-only (entitlement `blocked`: reads and deletes work, writes do not) separately from strict read-only (read-only database: nothing is written).
 - DO NOT deprovision or delete secrets when entitlement lapses or a trial ends; an `active` secrets manager stays `active` in loose read-only mode. Deleting the project or group still deprovisions through the database trigger.
 - DO NOT call entitlement checks from the deprovision worker or the maintenance and reap cleanup crons; they must run regardless of entitlement.

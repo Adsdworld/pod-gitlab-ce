@@ -168,11 +168,15 @@ describe('Workload table component', () => {
         });
       });
 
-      it('emits delete-pod event when delete button is clicked', async () => {
-        await findAllActionButtons().at(0).trigger('click');
+      describe('when delete button is clicked', () => {
+        beforeEach(async () => {
+          await findAllActionButtons().at(0).trigger('click');
+        });
 
-        expect(wrapper.emitted('delete-pod')).toHaveLength(1);
-        expect(wrapper.emitted('delete-pod')[0]).toEqual([podItemsWithActions[0]]);
+        it('emits delete-pod event', () => {
+          expect(wrapper.emitted('delete-pod')).toHaveLength(1);
+          expect(wrapper.emitted('delete-pod')[0]).toEqual([podItemsWithActions[0]]);
+        });
       });
     });
   });
@@ -227,76 +231,98 @@ describe('Workload table component', () => {
         createWrapper({ items: largeDataset, pageSize: 10 }, true);
       });
 
-      it('preserves current page when items are updated but page is still valid', async () => {
-        findPagination().vm.$emit('input', 2);
-        await nextTick();
+      describe('when page 2 is selected', () => {
+        beforeEach(async () => {
+          findPagination().vm.$emit('input', 2);
+          await nextTick();
+        });
 
-        expect(findTable().props('currentPage')).toBe(2);
+        describe('when items are updated but page is still valid', () => {
+          beforeEach(async () => {
+            const updatedItems = largeDataset.map((item) => ({ ...item, status: 'Running' }));
+            await wrapper.setProps({ items: updatedItems });
+          });
 
-        const updatedItems = largeDataset.map((item) => ({ ...item, status: 'Running' }));
-        await wrapper.setProps({ items: updatedItems });
+          it('preserves current page', () => {
+            expect(findTable().props('currentPage')).toBe(2);
+          });
+        });
 
-        expect(findTable().props('currentPage')).toBe(2);
+        describe('when items are added', () => {
+          beforeEach(async () => {
+            const expandedItems = [
+              ...largeDataset,
+              ...Array.from({ length: 10 }, (_, i) => ({
+                ...mockPodsTableItems[0],
+                name: `new-pod-${i}`,
+              })),
+            ];
+            await wrapper.setProps({ items: expandedItems });
+          });
+
+          it('preserves current page', () => {
+            expect(findTable().props('currentPage')).toBe(2);
+          });
+        });
       });
 
-      it('navigates to last page when current page becomes invalid due to fewer items', async () => {
-        findPagination().vm.$emit('input', 3);
-        await nextTick();
-        expect(findTable().props('currentPage')).toBe(3);
+      describe('when page 3 is selected', () => {
+        beforeEach(async () => {
+          findPagination().vm.$emit('input', 3);
+          await nextTick();
+        });
 
-        const reducedItems = largeDataset.slice(0, 15);
-        await wrapper.setProps({ items: reducedItems });
+        it('starts on page 3', () => {
+          expect(findTable().props('currentPage')).toBe(3);
+        });
 
-        expect(findTable().props('currentPage')).toBe(2);
-      });
+        describe('when current page becomes invalid due to fewer items', () => {
+          beforeEach(async () => {
+            const reducedItems = largeDataset.slice(0, 15);
+            await wrapper.setProps({ items: reducedItems });
+          });
 
-      it('navigates to page 1 when all items are significantly reduced', async () => {
-        findPagination().vm.$emit('input', 3);
-        await nextTick();
-        expect(findTable().props('currentPage')).toBe(3);
+          it('navigates to last page', () => {
+            expect(findTable().props('currentPage')).toBe(2);
+          });
+        });
 
-        const reducedItems = largeDataset.slice(0, 5);
-        await wrapper.setProps({ items: reducedItems });
+        describe('when all items are significantly reduced', () => {
+          beforeEach(async () => {
+            const reducedItems = largeDataset.slice(0, 5);
+            await wrapper.setProps({ items: reducedItems });
+          });
 
-        expect(findTable().props('currentPage')).toBe(1);
-      });
-
-      it('preserves current page when items are added', async () => {
-        findPagination().vm.$emit('input', 2);
-        await nextTick();
-        expect(findTable().props('currentPage')).toBe(2);
-
-        const expandedItems = [
-          ...largeDataset,
-          ...Array.from({ length: 10 }, (_, i) => ({
-            ...mockPodsTableItems[0],
-            name: `new-pod-${i}`,
-          })),
-        ];
-        await wrapper.setProps({ items: expandedItems });
-
-        expect(findTable().props('currentPage')).toBe(2);
+          it('navigates to page 1', () => {
+            expect(findTable().props('currentPage')).toBe(1);
+          });
+        });
       });
     });
 
     describe('resetPagination method', () => {
-      it('resets current page to 1 when called', async () => {
-        const largeDataset = Array.from({ length: 25 }, (_, i) => ({
-          ...mockPodsTableItems[0],
-          name: `pod-${i}`,
-        }));
+      const largeDataset = Array.from({ length: 25 }, (_, i) => ({
+        ...mockPodsTableItems[0],
+        name: `pod-${i}`,
+      }));
 
+      beforeEach(async () => {
         createWrapper({ items: largeDataset, pageSize: 10 }, true);
 
         findPagination().vm.$emit('input', 2);
         await nextTick();
-        expect(findTable().props('currentPage')).toBe(2);
+      });
 
-        // Note: This method can only be triggered from outside of the component
-        wrapper.vm.resetPagination();
-        await nextTick();
+      describe('when called', () => {
+        beforeEach(async () => {
+          // Note: This method can only be triggered from outside of the component
+          wrapper.vm.resetPagination();
+          await nextTick();
+        });
 
-        expect(findTable().props('currentPage')).toBe(1);
+        it('resets current page to 1', () => {
+          expect(findTable().props('currentPage')).toBe(1);
+        });
       });
     });
   });

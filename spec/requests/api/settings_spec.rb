@@ -27,7 +27,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
       stub_storage_settings({ 'default' => {}, 'custom' => {} })
     end
 
-    it "returns application settings" do
+    it "returns application settings", :aggregate_failures do
       get api("/application/settings", admin)
 
       expect(response).to have_gitlab_http_status(:ok)
@@ -59,6 +59,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
       expect(json_response['ed25519_key_restriction']).to eq(0)
       expect(json_response['ecdsa_sk_key_restriction']).to eq(0)
       expect(json_response['ed25519_sk_key_restriction']).to eq(0)
+      expect(json_response['mldsa44_ed25519_key_restriction']).to eq(0)
       expect(json_response['performance_bar_allowed_group_id']).to be_nil
       expect(json_response['allow_local_requests_from_hooks_and_services']).to be(false)
       expect(json_response['allow_local_requests_from_web_hooks_and_services']).to be(false)
@@ -83,12 +84,14 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
       expect(json_response['ci_job_trace_update_interval_when_being_watched']).to eq(3)
       expect(json_response['max_export_size']).to eq(0)
       expect(json_response['max_decompressed_archive_size']).to eq(25600)
+      expect(json_response['max_import_record_size']).to eq(50)
       expect(json_response['max_terraform_state_size_bytes']).to eq(0)
       expect(json_response['pipeline_limit_per_project_user_sha']).to eq(0)
       expect(json_response['pipeline_limit_per_user']).to eq(0)
       expect(json_response['ci_lint_limit_per_user']).to eq(0)
       expect(json_response['delete_inactive_projects']).to be(false)
       expect(json_response['inactive_resource_access_tokens_delete_after_days']).to eq(30)
+      expect(json_response['ml_experiment_tracking_run_retention_days']).to eq(0)
       expect(json_response['inactive_projects_delete_after_months']).to eq(2)
       expect(json_response['inactive_projects_min_size_mb']).to eq(0)
       expect(json_response['inactive_projects_send_warning_email_after_months']).to eq(1)
@@ -138,17 +141,27 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
       expect(json_response['discussions_resolve_limit']).to eq(0)
       expect(json_response['merge_requests_create_limit']).to eq(0)
       expect(json_response['environment_delete_rows_limit_per_user']).to eq(20_000)
+      expect(json_response['merge_requests_merge_ref_limit']).to eq(0)
+      expect(json_response['merge_request_branches_autocomplete_request_limit']).to eq(300)
+      expect(json_response['merge_request_branches_autocomplete_unauthenticated_request_limit']).to eq(10)
+      expect(json_response['merge_request_closes_issues_request_limit']).to eq(2_500)
       expect(json_response['release_evidence_collections_limit_per_user']).to eq(10)
       expect(json_response['feature_flag_user_list_write_bytes_limit_per_user']).to eq(16.megabytes)
       expect(json_response['release_writes_limit_per_project']).to eq(300)
       expect(json_response['release_writes_limit_per_user']).to eq(600)
       expect(json_response['merge_requests_rebase_limit']).to eq(30)
       expect(json_response['draft_notes_create_limit']).to eq(0)
-      expect(json_response['pages_domain_create_limit']).to eq(20)
+      expect(json_response['notes_update_limit']).to eq(300)
+      expect(json_response['pages_domain_create_limit']).to eq(50)
       expect(json_response['pages_domain_verify_limit']).to eq(5)
+      expect(json_response['merge_requests_read_diffs_limit']).to eq(300)
+      expect(json_response['project_value_stream_analytics_limit']).to eq(0)
+      expect(json_response['value_stream_stage_metrics_limit']).to eq(0)
       expect(json_response['concurrent_github_import_jobs_limit']).to eq(1000)
       expect(json_response['concurrent_bitbucket_import_jobs_limit']).to eq(100)
       expect(json_response['concurrent_bitbucket_server_import_jobs_limit']).to eq(100)
+      expect(json_response['bitbucket_server_import_limit']).to eq(6)
+      expect(json_response['gitea_import_limit']).to eq(6)
       expect(json_response['concurrent_pull_request_import_jobs_limit']).to eq(200)
       expect(json_response['require_personal_access_token_expiry']).to be(true)
       expect(json_response['organization_cluster_agent_authorization_enabled']).to be(false)
@@ -414,7 +427,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         end
       end
 
-      it "updates application settings", fips_mode: false do
+      it "updates application settings", :aggregate_failures, fips_mode: false do
         put api("/application/settings", admin),
           params: {
             default_ci_config_path: 'debian/salsa-ci.yml',
@@ -443,6 +456,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
             ed25519_key_restriction: 256,
             ecdsa_sk_key_restriction: 256,
             ed25519_sk_key_restriction: 256,
+            mldsa44_ed25519_key_restriction: 512,
             enforce_terms: true,
             terms: 'Hello world!',
             performance_bar_allowed_group_path: group.full_path,
@@ -459,10 +473,14 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
             allow_local_requests_from_system_hooks: false,
             push_event_hooks_limit: 2,
             push_event_activities_limit: 2,
+            max_refs_per_push: 25,
             snippet_size_limit: 5,
             issues_create_limit: 300,
             raw_blob_request_limit: 300,
             raw_blob_request_limit_unauthenticated: 400,
+            repository_read_request_limit: 300,
+            repository_read_request_limit_unauthenticated: 400,
+            repository_read_request_limit_unauthenticated_per_namespace: 600,
             spam_check_endpoint_enabled: true,
             spam_check_endpoint_url: 'grpc://example.com/spam_check',
             spam_check_api_key: 'SPAM_CHECK_API_KEY',
@@ -490,6 +508,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
             jira_connect_public_key_storage_enabled: true,
             jira_connect_proxy_url: 'http://example.com',
             jira_connect_domain_allowlist: ['test.atlassian.net'],
+            jira_forge_app_id: 'ari:cloud:ecosystem::app/77334c21-3dd0-474f-a53f-28b4eeee5a71,ari:cloud:ecosystem::app/a015781f-8dd1-4316-9ee2-0050824dcf4a',
             bulk_import_enabled: false,
             bulk_import_max_download_file_size: 1,
             bulk_import_concurrent_pipeline_batch_limit: 2,
@@ -503,13 +522,18 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
             project_repositories_blame_limit: 90,
             project_repositories_blame_unauthenticated_limit: 30,
             project_repositories_blobs_batch_limit: 10,
+            project_repositories_compare_limit: 80,
+            delete_merged_branches_limit: 70,
+            project_repositories_compare_unauthenticated_limit: 20,
             issuable_csv_import_limit: 30,
             work_item_move_limit: 40,
             work_item_hierarchy_add_children_limit: 30,
             label_delete_limit: 30,
             project_repository_commits_api_limit: 150,
+            merge_requests_update_limit: 30,
             pages_deployments_api_limit: 30,
             work_item_update_limit: 700,
+            track_namespace_visits_limit: 90,
             protected_branch_write_limit: 1000,
             cross_reference_checks_limit: 30,
             milestone_destroy_limit: 30,
@@ -525,6 +549,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
             git_push_per_project_limit: 500,
             namespace_aggregation_schedule_lease_duration_in_seconds: 400,
             max_import_remote_file_size: 2,
+            max_import_record_size: 100,
             security_txt_content: nil,
             downstream_pipeline_trigger_limit_per_project_user_sha: 300,
             pipeline_cancel_limit_per_user_project: 90,
@@ -542,17 +567,27 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
             discussions_resolve_limit: 60,
             merge_requests_create_limit: 60,
             environment_delete_rows_limit_per_user: 10_000,
+            merge_requests_merge_ref_limit: 50,
+            merge_request_branches_autocomplete_request_limit: 40,
+            merge_request_branches_autocomplete_unauthenticated_request_limit: 5,
+            merge_request_closes_issues_request_limit: 40,
             release_evidence_collections_limit_per_user: 5,
             feature_flag_user_list_write_bytes_limit_per_user: 1.megabyte,
             release_writes_limit_per_project: 30,
             release_writes_limit_per_user: 60,
             merge_requests_rebase_limit: 50,
             draft_notes_create_limit: 90,
+            notes_update_limit: 45,
             pages_domain_create_limit: 30,
             pages_domain_verify_limit: 10,
+            merge_requests_read_diffs_limit: 120,
+            project_value_stream_analytics_limit: 30,
+            value_stream_stage_metrics_limit: 300,
             concurrent_github_import_jobs_limit: 2,
             concurrent_bitbucket_import_jobs_limit: 2,
             concurrent_bitbucket_server_import_jobs_limit: 2,
+            bitbucket_server_import_limit: 3,
+            gitea_import_limit: 4,
             concurrent_pull_request_import_jobs_limit: 2,
             require_personal_access_token_expiry: false,
             vscode_extension_marketplace: {
@@ -595,6 +630,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         expect(json_response['ed25519_key_restriction']).to eq(256)
         expect(json_response['ecdsa_sk_key_restriction']).to eq(256)
         expect(json_response['ed25519_sk_key_restriction']).to eq(256)
+        expect(json_response['mldsa44_ed25519_key_restriction']).to eq(512)
         expect(json_response['enforce_terms']).to be(true)
         expect(json_response['terms']).to eq('Hello world!')
         expect(json_response['performance_bar_allowed_group_id']).to eq(group.id)
@@ -611,10 +647,14 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         expect(json_response['allow_local_requests_from_system_hooks']).to be(false)
         expect(json_response['push_event_hooks_limit']).to eq(2)
         expect(json_response['push_event_activities_limit']).to eq(2)
+        expect(json_response['max_refs_per_push']).to eq(25)
         expect(json_response['snippet_size_limit']).to eq(5)
         expect(json_response['issues_create_limit']).to eq(300)
         expect(json_response['raw_blob_request_limit']).to eq(300)
         expect(json_response['raw_blob_request_limit_unauthenticated']).to eq(400)
+        expect(json_response['repository_read_request_limit']).to eq(300)
+        expect(json_response['repository_read_request_limit_unauthenticated']).to eq(400)
+        expect(json_response['repository_read_request_limit_unauthenticated_per_namespace']).to eq(600)
         expect(json_response['spam_check_endpoint_enabled']).to be_truthy
         expect(json_response['spam_check_endpoint_url']).to eq('grpc://example.com/spam_check')
         expect(json_response['spam_check_api_key']).to eq('SPAM_CHECK_API_KEY')
@@ -642,6 +682,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         expect(json_response['jira_connect_public_key_storage_enabled']).to be(true)
         expect(json_response['jira_connect_proxy_url']).to eq('http://example.com')
         expect(json_response['jira_connect_domain_allowlist']).to contain_exactly('test.atlassian.net')
+        expect(json_response['jira_forge_app_id']).to eq('ari:cloud:ecosystem::app/77334c21-3dd0-474f-a53f-28b4eeee5a71,ari:cloud:ecosystem::app/a015781f-8dd1-4316-9ee2-0050824dcf4a')
         expect(json_response['bulk_import_enabled']).to be(false)
         expect(json_response['allow_runner_registration_token']).to be(true)
         expect(json_response['user_defaults_to_private_profile']).to be(true)
@@ -653,13 +694,18 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         expect(json_response['project_repositories_blame_limit']).to be(90)
         expect(json_response['project_repositories_blame_unauthenticated_limit']).to be(30)
         expect(json_response['project_repositories_blobs_batch_limit']).to be(10)
+        expect(json_response['project_repositories_compare_limit']).to be(80)
+        expect(json_response['delete_merged_branches_limit']).to be(70)
+        expect(json_response['project_repositories_compare_unauthenticated_limit']).to be(20)
         expect(json_response['issuable_csv_import_limit']).to be(30)
         expect(json_response['work_item_move_limit']).to be(40)
         expect(json_response['work_item_hierarchy_add_children_limit']).to be(30)
         expect(json_response['label_delete_limit']).to be(30)
         expect(json_response['project_repository_commits_api_limit']).to be(150)
+        expect(json_response['merge_requests_update_limit']).to be(30)
         expect(json_response['pages_deployments_api_limit']).to be(30)
         expect(json_response['work_item_update_limit']).to be(700)
+        expect(json_response['track_namespace_visits_limit']).to be(90)
         expect(json_response['protected_branch_write_limit']).to be(1000)
         expect(json_response['cross_reference_checks_limit']).to be(30)
         expect(json_response['milestone_destroy_limit']).to be(30)
@@ -675,6 +721,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         expect(json_response['git_push_per_project_limit']).to be(500)
         expect(json_response['namespace_aggregation_schedule_lease_duration_in_seconds']).to be(400)
         expect(json_response['max_import_remote_file_size']).to be(2)
+        expect(json_response['max_import_record_size']).to be(100)
         expect(json_response['bulk_import_max_download_file_size']).to be(1)
         expect(json_response['security_txt_content']).to be_nil
         expect(json_response['bulk_import_concurrent_pipeline_batch_limit']).to be(2)
@@ -694,17 +741,27 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         expect(json_response['discussions_resolve_limit']).to be(60)
         expect(json_response['merge_requests_create_limit']).to be(60)
         expect(json_response['environment_delete_rows_limit_per_user']).to be(10_000)
+        expect(json_response['merge_requests_merge_ref_limit']).to be(50)
+        expect(json_response['merge_request_branches_autocomplete_request_limit']).to be(40)
+        expect(json_response['merge_request_branches_autocomplete_unauthenticated_request_limit']).to be(5)
+        expect(json_response['merge_request_closes_issues_request_limit']).to be(40)
         expect(json_response['release_evidence_collections_limit_per_user']).to be(5)
         expect(json_response['feature_flag_user_list_write_bytes_limit_per_user']).to be(1.megabyte)
         expect(json_response['release_writes_limit_per_project']).to be(30)
         expect(json_response['release_writes_limit_per_user']).to be(60)
         expect(json_response['merge_requests_rebase_limit']).to be(50)
         expect(json_response['draft_notes_create_limit']).to be(90)
+        expect(json_response['notes_update_limit']).to be(45)
         expect(json_response['pages_domain_create_limit']).to be(30)
         expect(json_response['pages_domain_verify_limit']).to be(10)
+        expect(json_response['merge_requests_read_diffs_limit']).to be(120)
+        expect(json_response['project_value_stream_analytics_limit']).to be(30)
+        expect(json_response['value_stream_stage_metrics_limit']).to be(300)
         expect(json_response['concurrent_github_import_jobs_limit']).to be(2)
         expect(json_response['concurrent_bitbucket_import_jobs_limit']).to be(2)
         expect(json_response['concurrent_bitbucket_server_import_jobs_limit']).to be(2)
+        expect(json_response['bitbucket_server_import_limit']).to be(3)
+        expect(json_response['gitea_import_limit']).to be(4)
         expect(json_response['concurrent_pull_request_import_jobs_limit']).to be(2)
         expect(json_response['require_personal_access_token_expiry']).to be(false)
         expect(json_response['vscode_extension_marketplace']).to eq({ "enabled" => false, "preset" => 'open_vsx' })
@@ -803,13 +860,33 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
     context 'when updating dependency_management_settings' do
       it "updates the nested setting and exposes it as a hash" do
         put api("/application/settings", admin),
-          params: { dependency_management_settings: { security_update_scheduler_max_concurrency: 50 } }
+          params: {
+            dependency_management_settings: {
+              security_update_scheduler_max_concurrency: 50,
+              security_update_scheduler_project_period_in_seconds: 600
+            }
+          }
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['dependency_management_settings']).to eq(
-          "security_update_scheduler_max_concurrency" => 50
+          "security_update_scheduler_max_concurrency" => 50,
+          "security_update_scheduler_project_period_in_seconds" => 600
         )
         expect(ApplicationSetting.first.security_update_scheduler_max_concurrency).to eq(50)
+        expect(ApplicationSetting.first.security_update_scheduler_project_period_in_seconds).to eq(600)
+      end
+
+      it 'keeps the concurrency cap when only the period is updated' do
+        put api("/application/settings", admin),
+          params: { dependency_management_settings: { security_update_scheduler_max_concurrency: 50 } }
+        put api("/application/settings", admin),
+          params: { dependency_management_settings: { security_update_scheduler_project_period_in_seconds: 600 } }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['dependency_management_settings']).to eq(
+          "security_update_scheduler_max_concurrency" => 50,
+          "security_update_scheduler_project_period_in_seconds" => 600
+        )
       end
     end
 
@@ -921,6 +998,12 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         expect(response).to have_gitlab_http_status(:bad_request)
       end
 
+      it 'does not allow MLDSA44_ED25519 keys' do
+        put api("/application/settings", admin), params: { mldsa44_ed25519_key_restriction: 512 }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
       it 'does not allow short RSA key values' do
         put api("/application/settings", admin), params: { rsa_key_restriction: 2048 }
 
@@ -933,6 +1016,7 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
           ecdsa_sk_key_restriction
           ed25519_key_restriction
           ed25519_sk_key_restriction
+          mldsa44_ed25519_key_restriction
           rsa_key_restriction]
 
         types.each do |type|
@@ -1629,6 +1713,23 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
       end
     end
 
+    context 'with ci_max_job_candidates_per_pipeline' do
+      it 'updates the setting' do
+        put api("/application/settings", admin), params: { ci_max_job_candidates_per_pipeline: 3000 }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['ci_max_job_candidates_per_pipeline']).to eq(3000)
+      end
+
+      it 'rejects a value above 10000' do
+        put api("/application/settings", admin), params: { ci_max_job_candidates_per_pipeline: 10_001 }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response['message']['ci_max_job_candidates_per_pipeline'])
+          .to include(a_string_matching('must be less than or equal to 10000'))
+      end
+    end
+
     context 'with runner manager cap settings' do
       it 'updates the settings' do
         put api("/application/settings", admin), params: {
@@ -1666,6 +1767,34 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
         put api("/application/settings", admin), params: { release_evidence_max_size_bytes: -1 }
 
         expect(response).to have_gitlab_http_status(:bad_request)
+      end
+    end
+
+    context 'with ml_experiment_tracking_run_retention_days' do
+      it 'updates the period and sets the start time, ignoring a given start time', :freeze_time do
+        put api("/application/settings", admin), params: {
+          ml_experiment_tracking_run_retention_days: 730,
+          ml_experiment_tracking_run_retention_enabled_at: '2020-01-01T00:00:00Z'
+        }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response).to include('ml_experiment_tracking_run_retention_days' => 730)
+        expect(json_response).not_to have_key('ml_experiment_tracking_run_retention_enabled_at')
+        expect(ApplicationSetting.current.ml_experiment_tracking_run_retention_enabled_at).to eq(Time.current)
+      end
+
+      it 'rejects a negative value' do
+        put api("/application/settings", admin), params: { ml_experiment_tracking_run_retention_days: -1 }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
+      it 'rejects a value above 36500 days', :aggregate_failures do
+        [36_501, 10_000_000_000].each do |days|
+          put api("/application/settings", admin), params: { ml_experiment_tracking_run_retention_days: days }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+        end
       end
     end
 
@@ -1940,6 +2069,26 @@ RSpec.describe API::Settings, 'Settings', :do_not_mock_admin_mode_setting, featu
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['runner_manager_creation_limit']).to eq(300)
           expect(ApplicationSetting.current.runner_manager_creation_limit).to eq(300)
+        end
+      end
+
+      context 'with project export limit per root namespace' do
+        it 'returns the default and updates the setting' do
+          get api("/application/settings", admin)
+
+          expect(json_response['project_export_limit_per_root_namespace']).to eq(0)
+
+          put(api("/application/settings", admin), params: { project_export_limit_per_root_namespace: 30 })
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['project_export_limit_per_root_namespace']).to eq(30)
+          expect(ApplicationSetting.current.project_export_limit_per_root_namespace).to eq(30)
+        end
+
+        it 'rejects a negative value' do
+          put(api("/application/settings", admin), params: { project_export_limit_per_root_namespace: -1 })
+
+          expect(response).to have_gitlab_http_status(:bad_request)
         end
       end
     end

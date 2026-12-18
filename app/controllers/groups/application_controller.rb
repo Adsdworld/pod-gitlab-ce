@@ -43,16 +43,32 @@ class Groups::ApplicationController < ApplicationController
     render_404 unless can?(current_user, :create_deploy_token, group)
   end
 
-  def authorize_destroy_deploy_token!
-    render_404 unless can?(current_user, :destroy_deploy_token, group)
+  def authorize_delete_deploy_token!
+    render_404 unless can?(current_user, :delete_deploy_token, group)
   end
 
   def authorize_admin_group_member!
     render_403 unless can?(current_user, :admin_group_member, group)
   end
 
+  def authorize_create_group_member!
+    render_403 unless can?(current_user, :create_group_member, group)
+  end
+
+  def authorize_update_group_member!
+    render_403 unless can?(current_user, :update_group_member, group)
+  end
+
+  def authorize_delete_group_member!
+    render_403 unless can?(current_user, :delete_group_member, group)
+  end
+
+  def authorize_admin_member_access_request!
+    render_403 unless can?(current_user, :admin_member_access_request, group)
+  end
+
   def authorize_billings_page!
-    render_404 unless can?(current_user, :read_billing, group)
+    render_404 unless can?(current_user, :read_gitlab_subscription, group)
   end
 
   def authorize_read_group_member!
@@ -105,8 +121,6 @@ class Groups::ApplicationController < ApplicationController
 
   def set_group_markdown_flags
     push_namespace_setting(:math_rendering_limits_enabled, @group)
-    push_force_frontend_feature_flag(:allow_iframes_in_markdown,
-      Banzai::FeatureFlags.allow_iframes_in_markdown_enabled?(@group))
     push_force_frontend_feature_flag(:markdown_placeholders,
       Banzai::FeatureFlags.markdown_placeholders_enabled?(@group))
   end

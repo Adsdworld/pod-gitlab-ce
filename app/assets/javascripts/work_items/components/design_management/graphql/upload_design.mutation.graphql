@@ -1,3 +1,4 @@
+# @feature_category: design_management
 #import "./fragments/design.fragment.graphql"
 #import "./fragments/version.fragment.graphql"
 

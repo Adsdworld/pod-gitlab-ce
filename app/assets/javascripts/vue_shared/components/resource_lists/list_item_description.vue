@@ -1,17 +1,11 @@
 <script>
 import { GlTruncateText, GlSprintf, GlIcon } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import { SHORT_DATE_FORMAT } from '~/vue_shared/constants';
 import { formatDate, newDate } from '~/lib/utils/datetime_utility';
 
 export default {
   name: 'ListItemDescription',
-  i18n: {
-    showMore: __('Show more'),
-    showLess: __('Show less'),
-    scheduledDeletion: s__('ResourceListItem|Scheduled for deletion on %{date}'),
-  },
   truncateTextToggleButtonProps: { class: '!gl-text-sm' },
   components: {
     GlTruncateText,
@@ -51,7 +45,7 @@ export default {
 <template>
   <div v-if="isPendingDeletion" class="md gl-mt-2 gl-text-sm gl-text-subtle">
     <gl-icon name="calendar" />
-    <gl-sprintf :message="$options.i18n.scheduledDeletion">
+    <gl-sprintf :message="s__('ResourceListItem|Scheduled for deletion on %{date}')">
       <template #date>
         {{ formattedDate }}
       </template>
@@ -61,8 +55,8 @@ export default {
     v-else-if="showDescription"
     :lines="2"
     :mobile-lines="2"
-    :show-more-text="$options.i18n.showMore"
-    :show-less-text="$options.i18n.showLess"
+    :show-more-text="__('Show more')"
+    :show-less-text="__('Show less')"
     :toggle-button-props="$options.truncateTextToggleButtonProps"
     class="gl-mt-2 gl-max-w-88"
   >

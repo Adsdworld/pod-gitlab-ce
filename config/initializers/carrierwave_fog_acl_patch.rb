@@ -19,6 +19,9 @@ require "carrierwave/storage/fog"
 #
 # - https://github.com/carrierwaveuploader/carrierwave/pull/2397
 #   Custom expire_at support in authenticated_url.
+#
+# DEFAULT_AWS_MULTIPART_CHUNK_SIZE and aws_multipart_chunk_size_attrs are
+# GitLab-specific, not an upstream backport. Keep them when removing this file.
 
 CarrierWave::Uploader::Base.add_config :fog_acl
 
@@ -44,6 +47,9 @@ module CarrierWaveFogAclPatch
 end
 
 module CarrierWaveFogFileAclPatch
+  # Part size for AWS S3 uploads; fog-aws otherwise uses 5 GiB parts held in memory.
+  DEFAULT_AWS_MULTIPART_CHUNK_SIZE = 100.megabytes
+
   def fog_public_attrs
     @uploader.fog_acl.nil? ? { public: @uploader.fog_public } : {}
   end
@@ -59,7 +65,7 @@ module CarrierWaveFogFileAclPatch
           body: fog_file || new_file.read,
           content_type: @content_type,
           key: path
-        }.merge(fog_public_attrs).merge(@uploader.fog_attributes)
+        }.merge(aws_multipart_chunk_size_attrs).merge(fog_public_attrs).merge(@uploader.fog_attributes)
       )
       fog_file.close if fog_file && !fog_file.closed?
     end
@@ -121,6 +127,13 @@ module CarrierWaveFogFileAclPatch
   end
 
   private
+
+  def aws_multipart_chunk_size_attrs
+    return {} unless fog_provider == 'AWS'
+    return {} unless @uploader.fog_credentials[:max_put_chunk_size].nil?
+
+    { multipart_chunk_size: DEFAULT_AWS_MULTIPART_CHUNK_SIZE }
+  end
 
   def directory
     @directory ||= connection.directories.new(

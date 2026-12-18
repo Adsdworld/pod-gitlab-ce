@@ -21,6 +21,9 @@ module Ci
       # it until we know how many workloads go over.
       WARN_VARIABLES_BYTESIZE = 1.megabyte
 
+      # The name of the one job a workload pipeline runs.
+      JOB_NAME = 'workload'
+
       def initialize(
         project:, current_user:, source:, workload_definition:, ref: nil,
         ci_variables_included: [], duo_workflow_definition: nil)
@@ -49,7 +52,7 @@ module Ci
           content: ci_job_yaml,
           duo_workflow_definition: @duo_workflow_definition,
           suspend_options: suspend_options
-        )
+        ) { |pipeline| seed_workload(pipeline) }
 
         pipeline = response.payload
 
@@ -57,15 +60,7 @@ module Ci
           return ServiceResponse.error(message: "Error in creating workload: #{pipeline.full_error_messages}")
         end
 
-        workload = ::Ci::Workloads::Workload.create!(
-          project_id: @project.id,
-          pipeline: pipeline,
-          branch_name: @ref
-        )
-
-        create_included_ci_variables(workload)
-
-        ServiceResponse.success(payload: workload)
+        ServiceResponse.success(payload: pipeline.workload)
       end
 
       private
@@ -113,13 +108,20 @@ module Ci
         )
       end
 
-      # By default a Workload will not get any of the CI variables configured at the project/group/instance level.
-      # Setting ci_included_variables option ensures these named variables will later be made available from the CI
-      # variables configured at the project/group/instance level.
-      def create_included_ci_variables(workload)
-        @ci_variables_included.each do |var|
-          workload.variable_inclusions.create!(variable_name: var, project: workload.project)
+      # A workload gets only the project, group and instance CI variables named in ci_variables_included. Built unsaved
+      # so the pipeline's own save writes them, before a runner can pick up the job and fix its variables.
+      def seed_workload(pipeline)
+        workload = pipeline.build_workload(project: @project, branch_name: @ref)
+        workload.variable_inclusions.build(
+          @ci_variables_included.compact_blank.map { |name| { variable_name: name, project: @project } }
+        )
+
+        # The pipeline's save does not validate the workload, and would commit without it.
+        unless workload.valid?
+          pipeline.errors.add(:base, "Invalid workload: #{workload.errors.full_messages.to_sentence}")
         end
+
+        workload
       end
 
       def suspend_options
@@ -133,7 +135,7 @@ module Ci
       end
 
       def ci_job_yaml
-        { workload: @workload_definition.to_job_hash }.deep_stringify_keys.to_yaml
+        { JOB_NAME => @workload_definition.to_job_hash }.deep_stringify_keys.to_yaml
       end
 
       def default_branch

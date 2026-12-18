@@ -11,3 +11,6 @@ Use this API to interact with the [Composer package manager client](../../../../
 These endpoints do not adhere to the standard API authentication methods.
 See the [Composer package registry documentation](../../../../doc/user/packages/composer_repository/_index.md)
 for details on which headers and token types are supported. Undocumented authentication methods might be removed in the future.
+
+The V1 package metadata endpoint takes the package name and SHA in one path segment, in the format
+`<package_name>$<sha>`. You might need to URL-encode the `$` symbol as `%24`.

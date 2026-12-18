@@ -4,6 +4,14 @@ database: main
 replication_targets:
   - name: clickhouse_main
     target: siphon_issue_links
+    consistency_checks:
+      - identifier: issue_links
+        columns:
+          - id
+          - link_type
+          - namespace_id
+          - source_id
+          - target_id
     dedup_by:
       - id
     reconcile:

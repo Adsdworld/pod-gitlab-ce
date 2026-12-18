@@ -48,8 +48,14 @@ describe('Branch rule protection row', () => {
   it('renders avatar-link components', () => {
     expect(findAvatarLinks()).toHaveLength(MAX_VISIBLE_AVATARS);
 
-    expect(findAvatarLinks().at(1).attributes('href')).toBe(protectionRowPropsMock.users[1].webUrl);
+    expect(findAvatarLinks().at(1).attributes('href')).toBe('/usr2');
     expect(findAvatarLinks().at(1).attributes('title')).toBe(protectionRowPropsMock.users[1].name);
+  });
+
+  it('links group avatars to the group path', () => {
+    createComponent({ propsData: { users: [] } });
+
+    expect(findAvatarLinks().at(0).attributes('href')).toBe('/groups/test_group_1');
   });
 
   it('renders avatar components', () => {

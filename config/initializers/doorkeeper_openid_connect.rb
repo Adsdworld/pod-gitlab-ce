@@ -20,9 +20,7 @@ Doorkeeper::OpenidConnect.configure do
     User.active.find_by(id: access_token.resource_owner_id)
   end
 
-  auth_time_from_resource_owner do |user|
-    user.current_sign_in_at
-  end
+  auth_time_from_resource_owner(&:current_sign_in_at)
 
   reauthenticate_resource_owner do |user, return_to|
     store_location_for user, return_to
@@ -30,7 +28,7 @@ Doorkeeper::OpenidConnect.configure do
     redirect_to new_user_session_url
   end
 
-  subject do |user|
+  subject do |user, _application|
     user.id
   end
 
@@ -48,9 +46,9 @@ Doorkeeper::OpenidConnect.configure do
         Digest::SHA256.hexdigest "#{user.id}-#{Rails.application.credentials.secret_key_base}"
       end
 
-      o.claim(:name, response: [:id_token, :user_info]) { |user| user.name }
-      o.claim(:nickname, response: [:id_token, :user_info]) { |user| user.username }
-      o.claim(:preferred_username, response: [:id_token, :user_info]) { |user| user.username }
+      o.claim(:name, response: [:id_token, :user_info]) { |user, _scopes, _token| user.name }
+      o.claim(:nickname, response: [:id_token, :user_info]) { |user, _scopes, _token| user.username }
+      o.claim(:preferred_username, response: [:id_token, :user_info]) { |user, _scopes, _token| user.username }
       o.claim(:given_name, response: [:id_token, :user_info]) { |user| user.first_name.presence }
       o.claim(:family_name, response: [:id_token, :user_info]) { |user| user.last_name.presence }
 
@@ -63,14 +61,11 @@ Doorkeeper::OpenidConnect.configure do
         scopes.exists?(:email) ? user.email : user.public_email
       end
       o.claim(:email_verified, response: [:id_token, :user_info]) do |user, scopes|
+        # Return nil so doorkeeper-openid_connect omits email_verified when there is no email to disclose.
         if scopes.exists?(:email)
           user.primary_email_verified?
         elsif user.public_email?
           user.verified_email?(user.public_email)
-        else
-          # If there is no public email set, tell doorkicker-openid-connect to
-          # exclude the email_verified claim by returning nil.
-          nil
         end
       end
 
@@ -84,7 +79,7 @@ Doorkeeper::OpenidConnect.configure do
           .allow_cross_joins_across_databases(url: "https://gitlab.com/gitlab-org/gitlab/-/issues/420046")
           .map(&:full_path)
       end
-      o.claim(:groups_direct, response: [:id_token]) do |user|
+      o.claim(:groups_direct, response: [:id_token]) do |user, _scopes, _token|
         user.direct_groups_full_paths
       end
       o.claim('https://gitlab.org/claims/groups/owner') do |user|

@@ -54,7 +54,7 @@ class DeployToken < ApplicationRecord
     length: { maximum: 255 },
     allow_nil: true,
     format: {
-      with: /\A[a-zA-Z0-9\.\+_-]+\z/,
+      with: /\A[a-zA-Z0-9.+_-]+\z/,
       message: "can contain only letters, digits, '_', '-', '+', and '.'"
     }
   validates :name, length: { maximum: 255 }, if: :name_changed?

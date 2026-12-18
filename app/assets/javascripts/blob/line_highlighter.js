@@ -215,6 +215,17 @@ LineHighlighter.prototype.setHash = function (firstLineNumber, lastLineNumber) {
 //
 // This method is stubbed in tests.
 LineHighlighter.prototype.__setLocationHash__ = function (value) {
+  const { router } = this.options;
+  // Vue Router 4 keeps its own data in history.state, and a foreign state breaks
+  // Back navigation, so let the router own the entry. Clicking the same line again
+  // is a duplicate navigation, which Vue Router 3 rejects.
+  if (router) {
+    const { path, query } = router.currentRoute;
+    return router.push({ path, query, hash: value }).catch((error) => {
+      if (error.name !== 'NavigationDuplicated') throw error;
+    });
+  }
+
   return window.history.pushState(
     {
       url: value,

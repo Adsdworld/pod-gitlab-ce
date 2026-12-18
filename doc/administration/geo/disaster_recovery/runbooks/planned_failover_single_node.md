@@ -88,20 +88,22 @@ follow these steps to avoid unnecessary data loss:
       all HTTP, HTTPS, and SSH traffic to/from the primary site, except for your IP and
       the secondary site's IP.
 
-      For instance, you can run the following commands on the primary site:
+      For example, run the following commands on the primary site.
+      Each command inserts its rule at the given position in the `INPUT` chain.
+      The rules then apply before any existing firewall rules on the site, such as `ufw` rules:
 
       ```shell
-      sudo iptables -A INPUT -p tcp -s <secondary_site_ip> --destination-port 22 -j ACCEPT
-      sudo iptables -A INPUT -p tcp -s <your_ip> --destination-port 22 -j ACCEPT
-      sudo iptables -A INPUT --destination-port 22 -j REJECT
+      sudo iptables -I INPUT 1 -p tcp -s <secondary_site_ip> --dport 22 -j ACCEPT
+      sudo iptables -I INPUT 2 -p tcp -s <your_ip> --dport 22 -j ACCEPT
+      sudo iptables -I INPUT 3 -p tcp --dport 22 -j REJECT
 
-      sudo iptables -A INPUT -p tcp -s <secondary_site_ip> --destination-port 80 -j ACCEPT
-      sudo iptables -A INPUT -p tcp -s <your_ip> --destination-port 80 -j ACCEPT
-      sudo iptables -A INPUT --tcp-dport 80 -j REJECT
+      sudo iptables -I INPUT 4 -p tcp -s <secondary_site_ip> --dport 80 -j ACCEPT
+      sudo iptables -I INPUT 5 -p tcp -s <your_ip> --dport 80 -j ACCEPT
+      sudo iptables -I INPUT 6 -p tcp --dport 80 -j REJECT
 
-      sudo iptables -A INPUT -p tcp -s <secondary_site_ip> --destination-port 443 -j ACCEPT
-      sudo iptables -A INPUT -p tcp -s <your_ip> --destination-port 443 -j ACCEPT
-      sudo iptables -A INPUT --tcp-dport 443 -j REJECT
+      sudo iptables -I INPUT 7 -p tcp -s <secondary_site_ip> --dport 443 -j ACCEPT
+      sudo iptables -I INPUT 8 -p tcp -s <your_ip> --dport 443 -j ACCEPT
+      sudo iptables -I INPUT 9 -p tcp --dport 443 -j REJECT
       ```
 
       From this point, users are unable to view their data or make changes on the
@@ -185,16 +187,6 @@ follow these steps to avoid unnecessary data loss:
      sudo systemctl disable gitlab-runsvdir
      ```
 
-     > [!note]
-     >
-     > - In CentOS 6 or older, it is challenging to prevent GitLab from being
-     >   started if the machine reboots isn't available (see [issue 3058](https://gitlab.com/gitlab-org/omnibus-gitlab/-/issues/3058)).
-     >   It may be safest to uninstall the GitLab package completely with `sudo yum remove gitlab-ee`.
-     > - If you are using an older version of Ubuntu like 14.04 LTS
-     >   or any other distribution based on the Upstart init system, you can prevent GitLab
-     >   from starting if the machine reboots as `root` with
-     >   `initctl stop gitlab-runsvdir && echo 'manual' > /etc/init/gitlab-runsvdir.override && initctl reload-configuration`.
-
    - If you do not have SSH access to the primary site, take the machine offline and
      prevent it from rebooting. Because there are many ways you may prefer to accomplish
      this, we avoid a single recommendation. You may need to:
@@ -238,6 +230,33 @@ To promote the secondary site:
    previously for the secondary site.
 
    If successful, the secondary site is now promoted to the primary site.
+
+1. On the promoted site, remove the tracking database configuration:
+
+   1. In `/etc/gitlab/gitlab.rb`, comment out or remove `roles(['geo_secondary_role'])`
+      and any `geo_secondary[]` settings.
+   1. Reconfigure GitLab:
+
+      ```shell
+      sudo gitlab-ctl reconfigure
+      ```
+
+   1. If the reconfigure output says that PostgreSQL has settings that require a restart,
+      restart PostgreSQL:
+
+      ```shell
+      sudo gitlab-ctl restart postgresql
+      ```
+
+   1. Check the Geo configuration:
+
+      ```shell
+      sudo gitlab-rake gitlab:geo:check
+      ```
+
+      The output should include `GitLab Geo tracking database is not configured after promotion ... yes`.
+
+   For more information, see [removing the former secondary's tracking database](../_index.md#step-3-removing-the-former-secondarys-tracking-database).
 
 ### Next steps
 

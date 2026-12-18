@@ -7,8 +7,10 @@ module Mutations
 
       include Mutations::Packages::DeleteProtection
 
+      authorize_granular_token permissions: :delete_package, boundary_type: :project, per_target: true
+
       MAX_PACKAGES = 100
-      TOO_MANY_IDS_ERROR = "Cannot delete more than #{MAX_PACKAGES} packages"
+      TOO_MANY_IDS_ERROR = "Cannot delete more than #{MAX_PACKAGES} packages".freeze
 
       argument :ids,
         [::Types::GlobalIDType[::Packages::Package]],
@@ -20,7 +22,8 @@ module Mutations
 
         model_ids = ids.map(&:model_id)
 
-        packages = packages_from(model_ids)
+        packages = packages_from(model_ids).preload_project
+        authorize_granular_token_targets!(packages.map(&:project).uniq)
 
         packages_to_destroy, protection_errors = filter_protected_packages(packages)
 
@@ -53,7 +56,7 @@ module Mutations
         protection_errors = []
 
         # Check protection for each package
-        packages.preload_project.find_each do |package|
+        packages.each do |package|
           if protected_for_delete?(package)
             protection_errors << deletion_protected_error_message(package.name)
           else

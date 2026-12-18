@@ -3,6 +3,7 @@
 require 'forwardable'
 
 require_relative '../lib/gitlab_edition'
+require_relative '../tooling/lib/tooling/domains'
 
 module RuboCop
   module CodeReuseHelpers
@@ -34,7 +35,7 @@ module RuboCop
     # Returns the file path with any domains/<name>/ segment removed, so a domain
     # file is treated like its counterpart in the top-level app/, lib/ or ee/ trees.
     def host_path_for_node(node)
-      file_path_for_node(node).sub(%r{\A(#{Regexp.escape(rails_root)}/)domains/[^/]+/}, '\1')
+      file_path_for_node(node).sub(%r{\A(#{Regexp.escape(rails_root)}/)#{Tooling::Domains::ROOT}}, '\1')
     end
 
     # Returns the name of a constant node.

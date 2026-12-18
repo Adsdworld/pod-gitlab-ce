@@ -414,6 +414,24 @@ RSpec.shared_examples 'an ansi2json converter' do
       let(:pass1) { subject.convert(pass1_stream) }
       let(:pass2) { subject.convert(pass2_stream, pass1.state) }
 
+      context 'when a timestamped output line precedes an incremental update' do
+        let(:first_line) do
+          "2024-05-14T11:19:19.899359Z 00O 2026-11-16T18:54:43.000001Z hello world\n"
+        end
+
+        let(:pre_text) { "#{first_line}2024-05-14T11:19:20.000000Z 00O Next" }
+        let(:text) { ' message' }
+
+        it 'resumes at the next Runner line', :aggregate_failures do
+          expect(pass2.offset).to eq(first_line.bytesize)
+          expect(pass2.lines).to eq([
+            { offset: first_line.bytesize, timestamp: '2024-05-14T11:19:20.000000Z',
+              content: [{ text: 'Next message' }] }
+          ])
+          expect(pass2.append).to be(true)
+        end
+      end
+
       context 'with split word' do
         let(:pre_text) { "\e[1mHello " }
         let(:text) { 'World' }
@@ -648,6 +666,40 @@ RSpec.shared_examples 'an ansi2json converter' do
         ])
       end
 
+      it 'keeps a timestamp printed at the start of job output' do
+        output = '2026-11-16T18:54:43.000001Z hello world, this is line 1'
+        first_line = "2024-05-14T11:19:19.899359Z 00O #{output}\n"
+
+        expect(convert_json("#{first_line}2024-05-14T11:19:20.000000Z 00O next line")).to eq([
+          { offset: 0, timestamp: '2024-05-14T11:19:19.899359Z', content: [{ text: output }] },
+          { offset: first_line.bytesize, timestamp: '2024-05-14T11:19:20.000000Z', content: [{ text: 'next line' }] }
+        ])
+      end
+
+      it 'keeps job output that resembles a Runner timestamp header' do
+        output = '2026-11-16T18:54:43.000001Z 00O nested output'
+
+        expect(convert_json("2024-05-14T11:19:19.899359Z 00O #{output}")).to eq([
+          { offset: 0, timestamp: '2024-05-14T11:19:19.899359Z', content: [{ text: output }] }
+        ])
+      end
+
+      it 'keeps a timestamp printed after a carriage return' do
+        output = '2026-11-16T18:54:43.000001Z progress complete'
+
+        expect(convert_json("2024-05-14T11:19:19.899359Z 00O Starting\r#{output}")).to eq([
+          { offset: 0, timestamp: '2024-05-14T11:19:19.899359Z', content: [{ text: output }] }
+        ])
+      end
+
+      it 'keeps multibyte output after a carriage return' do
+        output = '2026-11-16T18:54:43.000001Z OK ✓ done'
+
+        expect(convert_json("2024-05-14T11:19:19.899359Z 00O Starting\r#{output}")).to eq([
+          { offset: 0, timestamp: '2024-05-14T11:19:19.899359Z', content: [{ text: output }] }
+        ])
+      end
+
       context 'new lines' do
         it 'captures timestamp and adds new line when encountering \n' do
           expect(convert_json("2024-05-14T11:19:19.899359Z 00O Hello\n2024-05-14T11:19:20.000000Z 00O world")).to eq(
@@ -812,6 +864,129 @@ RSpec.shared_examples 'an ansi2json converter' do
               }
             ])
         end
+      end
+    end
+
+    context 'with OSC 8 hyperlinks' do
+      it 'renders an OSC 8 hyperlink' do
+        expect(convert_json("\e]8;;https://example.com\e\\link\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'link', url: 'https://example.com' }] }])
+      end
+
+      it 'renders an OSC 8 hyperlink with parameters' do
+        expect(convert_json("\e]8;id=123;https://example.com\e\\link\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'link', url: 'https://example.com' }] }])
+      end
+
+      it 'renders an OSC 8 hyperlink terminated with BEL' do
+        expect(convert_json("\e]8;;https://example.com\alink\e]8;;\a")).to eq(
+          [{ offset: 0, content: [{ text: 'link', url: 'https://example.com' }] }])
+      end
+
+      it 'renders a styled OSC 8 hyperlink' do
+        expect(convert_json("\e[33m\e]8;;https://example.com\e\\link\e]8;;\e\\\e[0m")).to eq(
+          [{ offset: 0, content: [{ text: 'link', style: 'term-fg-yellow', url: 'https://example.com' }] }])
+      end
+
+      it 'renders multiple OSC 8 hyperlinks in a line' do
+        expect(convert_json("\e]8;;https://a.example\e\\a\e]8;;\e\\ and \e]8;;https://b.example\e\\b\e]8;;\e\\")).to eq(
+          [{
+            offset: 0,
+            content: [
+              { text: 'a', url: 'https://a.example' },
+              { text: ' and ' },
+              { text: 'b', url: 'https://b.example' }
+            ]
+          }])
+      end
+
+      it 'renders an OSC 8 hyperlink with parameters and a semicolon in the URL' do
+        expect(convert_json("\e]8;id=a:foo=b;https://example.com/a;b\e\\link\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'link', url: 'https://example.com/a;b' }] }])
+      end
+
+      it 'discards other OSC sequences' do
+        expect(convert_json("\e]0;my title\e\\hello\e]0;another title\a")).to eq(
+          [{ offset: 0, content: [{ text: 'hello' }] }])
+      end
+
+      it 'rejects javascript: URLs' do
+        expect(convert_json("\e]8;;javascript:alert(1)\e\\click\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'click' }] }])
+      end
+
+      it 'rejects data: URLs' do
+        expect(convert_json("\e]8;;data:text/html,evil\e\\click\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'click' }] }])
+      end
+
+      it 'rejects relative URLs' do
+        expect(convert_json("\e]8;;/relative/path\e\\click\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'click' }] }])
+      end
+
+      it 'rejects malformed URLs' do
+        expect(convert_json("\e]8;;https://\e\\click\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'click' }] }])
+      end
+
+      it 'does not apply hyperlinks to subsequent lines' do
+        expect(convert_json("\e]8;;https://example.com\e\\text\nnext line")).to eq(
+          [
+            { offset: 0, content: [{ text: 'text', url: 'https://example.com' }] },
+            { offset: 31, content: [{ text: 'next line' }] }
+          ])
+      end
+
+      it 'renders an unterminated OSC sequence as literal text' do
+        expect(convert_json("\e]8;;https://example.com\nnext line")).to eq(
+          [
+            { offset: 0, content: [{ text: "\e]8;;https://example.com" }] },
+            { offset: 25, content: [{ text: 'next line' }] }
+          ])
+      end
+
+      it 'discards a bare OSC 8 sequence without parameters' do
+        expect(convert_json("\e]8\a")).to eq([])
+        expect(convert_json("\e]8\e\\x")).to eq(
+          [{ offset: 0, content: [{ text: 'x' }] }])
+      end
+
+      it 'discards an OSC 8 sequence with a single semicolon' do
+        expect(convert_json("\e]8;https://example.com\a")).to eq([])
+      end
+
+      it 'renders a bare ESC]8 at end of line as literal text' do
+        expect(convert_json("\e]8")).to eq(
+          [{ offset: 0, content: [{ text: "\e]8" }] }])
+      end
+
+      it 'rejects URLs with control characters' do
+        expect(convert_json("\e]8;;https://exa mple.com\e\\click\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'click' }] }])
+      end
+
+      it 'rejects URLs longer than 2048 bytes' do
+        url = "https://example.com/#{'a' * 2048}"
+        expect(convert_json("\e]8;;#{url}\e\\click\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'click' }] }])
+      end
+
+      it 'rejects URLs under 2048 bytes that are mostly escaped characters' do
+        url = "https://example.com/#{'&' * 1000}"
+        expect(convert_json("\e]8;;#{url}\e\\click\e]8;;\e\\")).to eq(
+          [{ offset: 0, content: [{ text: 'click' }] }])
+      end
+
+      it 'replaces the current hyperlink when the next open has an unsafe URL' do
+        expect(convert_json("\e]8;;https://a.example\e\\first\e]8;;file:///etc\e\\second\e]8;;\e\\")).to eq(
+          [
+            { offset: 0, content: [{ text: 'first', url: 'https://a.example' }, { text: 'second' }] }
+          ])
+      end
+
+      it 'discards an OSC 8 close without an open' do
+        expect(convert_json("\e]8;;\e\\")).to eq([])
       end
     end
 

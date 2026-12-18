@@ -27,7 +27,7 @@ RSpec.describe "User adds a comment on a commit", :js, feature_category: :source
 
     it "adds a comment" do
       page.within(".js-main-target-form") do
-        expect(page).not_to have_link("Cancel")
+        expect(page).to have_no_link("Cancel")
 
         emoji = ":+1:"
 
@@ -36,8 +36,8 @@ RSpec.describe "User adds a comment on a commit", :js, feature_category: :source
         # Check on `Preview` tab
         click_button("Preview")
 
-        expect(find(".js-md-preview, .js-vue-md-preview")).to have_content(comment_text).and have_css("gl-emoji")
-        expect(page).not_to have_css(".js-note-text")
+        expect(find(".js-md-preview, .js-vue-md-preview")).to have_text(comment_text).and have_css("gl-emoji")
+        expect(page).to have_no_css(".js-note-text")
 
         # Check on the `Write` tab
         click_button("Continue editing")
@@ -53,7 +53,7 @@ RSpec.describe "User adds a comment on a commit", :js, feature_category: :source
       wait_for_requests
 
       within_testid('noteable-note-container') do
-        expect(page).to have_content(comment_text).and have_css("gl-emoji")
+        expect(page).to have_text(comment_text).and have_css("gl-emoji")
       end
 
       page.within(".js-main-target-form") do
@@ -73,7 +73,7 @@ RSpec.describe "User adds a comment on a commit", :js, feature_category: :source
           # The `Cancel` button closes the current form. The page should not have any open forms after that.
           find_button('Cancel').click
 
-          expect(scope).not_to have_field("note[note]")
+          expect(scope).to have_no_field("note[note]")
 
           # Try to open the same form twice. There should be only one form opened.
           click_inline_diff_line(*first_comment_position)
@@ -101,8 +101,8 @@ RSpec.describe "User adds a comment on a commit", :js, feature_category: :source
           end
 
           expect(scope).to have_css(".js-md-preview, .js-vue-md-preview", visible: :visible, count: 2)
-                    .and have_content(comment_text)
-                    .and have_content(another_comment_text)
+                    .and have_text(comment_text)
+                    .and have_text(another_comment_text)
                     .and have_xpath("//gl-emoji[@data-name='smile']")
 
           # Test UI elements, then submit.
@@ -113,7 +113,7 @@ RSpec.describe "User adds a comment on a commit", :js, feature_category: :source
             click_button("Comment")
           end
 
-          expect(scope).not_to have_field("note[note]")
+          expect(scope).to have_no_field("note[note]")
         end
 
         # A comment should be added and visible.
@@ -167,7 +167,7 @@ RSpec.describe "User adds a comment on a commit", :js, feature_category: :source
       end
 
       within(first_diff_file) do
-        expect(page).to have_content(old_comment)
+        expect(page).to have_text(old_comment)
       end
 
       # Right side.

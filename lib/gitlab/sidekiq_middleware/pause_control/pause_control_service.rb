@@ -86,7 +86,8 @@ module Gitlab
         end
 
         def deserialize(json)
-          Gitlab::Json.parse(json)
+          # Oj loads 17-digit decimals as BigDecimal by default, which Rails re-serializes as a String.
+          Gitlab::Json.parse(json, bigdecimal_load: :float)
         end
 
         def send_to_processing_queue(job)

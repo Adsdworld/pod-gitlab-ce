@@ -22,21 +22,13 @@ const extractDirective = (source, directiveName) => {
 };
 
 /**
- * Returns graphql operation metadata we can parse from the given module
+ * Returns graphql operation metadata we can parse from a module's source
  *
  * Since webpack gives us the source **after** the graphql-tag/loader runs,
  * we can look for specific lines we're guaranteed to have from the
  * graphql-tag/loader.
  */
-const getOperationMetadata = (module) => {
-  const originalSource = module.originalSource();
-
-  if (!originalSource) {
-    return { metadata: {}, definitionsCount: null };
-  }
-
-  const sourceString = originalSource.source().toString();
-
+const evaluateOperationMetadata = (sourceString) => {
   const { exports: moduleExports } = evaluateModuleFromSource(sourceString, {
     // what: stub require(...) when evaluating the graphql module
     // why: require(...) is used to fetch fragments. We only need operation metadata, so it's fine to stub these out.
@@ -66,6 +58,26 @@ const getOperationMetadata = (module) => {
   };
 };
 
+const getOperationMetadata = (module, cache) => {
+  const originalSource = module.originalSource();
+
+  if (!originalSource) {
+    return { metadata: {}, definitionsCount: null };
+  }
+
+  const sourceString = originalSource.source().toString();
+
+  // Evaluating every GraphQL module on each dev server rebuild takes about 0.4 s.
+  const cached = cache.get(module.resource);
+  if (cached?.sourceString === sourceString) {
+    return cached.result;
+  }
+
+  const result = evaluateOperationMetadata(sourceString);
+  cache.set(module.resource, { sourceString, result });
+  return result;
+};
+
 const createFileContents = (knownOperations) => {
   const sourceData = Object.fromEntries(
     [...knownOperations.entries()].sort(([a], [b]) => a.localeCompare(b)),
@@ -93,12 +105,12 @@ const createWebpackRawSource = (source) => {
   };
 };
 
-const collectOperations = ({ module, knownOperations, compilation }) => {
+const collectOperations = ({ module, knownOperations, compilation, cache }) => {
   if (!isGraphqlFile(module)) {
     return;
   }
 
-  const { metadata, definitionsCount } = getOperationMetadata(module);
+  const { metadata, definitionsCount } = getOperationMetadata(module, cache);
 
   if (definitionsCount === 0) {
     compilation.errors.push(
@@ -112,12 +124,12 @@ const collectOperations = ({ module, knownOperations, compilation }) => {
   });
 };
 
-const onCompilerEmit = ({ compilation, filename }) => {
+const onCompilerEmit = ({ compilation, filename, cache }) => {
   const knownOperations = new Map();
 
   // why: Rspack does not run succeedModule for modules restored from its persistent cache.
   compilation.modules.forEach((module) => {
-    collectOperations({ module, knownOperations, compilation });
+    collectOperations({ module, knownOperations, compilation, cache });
   });
 
   const contents = createFileContents(knownOperations);
@@ -144,10 +156,13 @@ class GraphqlKnownOperationsPlugin {
   }
 
   apply(compiler) {
+    const cache = new Map();
+
     compiler.hooks.emit.tap(PLUGIN_NAME, (compilation) => {
       onCompilerEmit({
         compilation,
         filename: this._filename,
+        cache,
       });
     });
   }

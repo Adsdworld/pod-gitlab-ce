@@ -59,6 +59,7 @@ RSpec.describe Profiles::PreferencesController, feature_category: :user_profile 
           keyboard_shortcuts_enabled: 'true',
           emoji_autocomplete_enabled: 'false',
           emoji_skin_tone: 'medium',
+          markdown_shift_enter_line_break: 'true',
           render_whitespace_in_code: 'true',
           extensions_marketplace_enabled: '1'
         }.with_indifferent_access

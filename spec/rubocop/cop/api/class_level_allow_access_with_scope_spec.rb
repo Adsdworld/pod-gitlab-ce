@@ -4,7 +4,7 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/api/class_level_allow_access_with_scope'
 
 RSpec.describe RuboCop::Cop::API::ClassLevelAllowAccessWithScope, feature_category: :shared do
-  let(:msg) { described_class::MSG }
+  let(:msg) { '`allow_access_with_scope` should only be called on class-level and not within a namespace.' }
 
   context "when there is no `allow_access_with_scope`" do
     it "does not add an offense" do

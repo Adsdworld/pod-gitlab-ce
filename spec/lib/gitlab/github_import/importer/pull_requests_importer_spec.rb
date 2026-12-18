@@ -170,6 +170,49 @@ RSpec.describe Gitlab::GithubImport::Importer::PullRequestsImporter, feature_cat
         expect(project.last_repository_updated_at).to be_like_time(Time.zone.now)
       end
     end
+
+    context 'when the project has a linked credential' do
+      let(:user) { project.creator }
+      let!(:credential) do
+        create(:import_user_credential, user: user, access_token: 'ghu_linked', refresh_token: nil, expires_at: nil)
+      end
+
+      before do
+        project.import_data.update!(credentials: { user: 'ghu_copy' }, data: { user_credential_id: credential.id })
+      end
+
+      it 'fetches with the linked credential token' do
+        importer = described_class.new(project, client)
+
+        expect(project.repository)
+          .to receive(:fetch_remote)
+          .with('https://ghu_linked@github.com/foo/bar.git', forced: true, refmap: Gitlab::GithubImport.refmap)
+
+        importer.update_repository
+      end
+    end
+
+    context 'when the token is refreshed between two fetches' do
+      before do
+        project.import_data.update!(credentials: { user: 'ghu_old' })
+        allow_next_instance_of(Gitlab::GithubImport::Logger) do |logger|
+          allow(logger).to receive(:info)
+        end
+      end
+
+      it 'fetches the second time with the refreshed token' do
+        importer = described_class.new(project, client)
+
+        expect(project.repository).to receive(:fetch_remote)
+          .with('https://ghu_old@github.com/foo/bar.git', forced: true, refmap: Gitlab::GithubImport.refmap).ordered
+        expect(project.repository).to receive(:fetch_remote)
+          .with('https://ghu_new@github.com/foo/bar.git', forced: true, refmap: Gitlab::GithubImport.refmap).ordered
+
+        importer.update_repository
+        project.import_data.update!(credentials: { user: 'ghu_new' })
+        importer.update_repository
+      end
+    end
   end
 
   describe '#update_repository?' do

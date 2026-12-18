@@ -59,6 +59,7 @@ ALWAYS load Database principles regardless of which files you are editing.
 
 **Frontend:**
 - **Vue.js components, state management, patterns**: Read .ai/principles/distilled/frontend-vue.md *(load for any frontend work)*
+- **Frontend GraphQL with Apollo and Vue Apollo (queries, cache, pagination, subscriptions, mocking Apollo in Jest)**: Read .ai/principles/distilled/frontend-graphql.md *(also load: .ai/principles/distilled/frontend-vue.md)*
 - **CSS/SCSS, Tailwind, dark mode**: Read .ai/principles/distilled/frontend-style.md *(also load: .ai/principles/distilled/frontend-vue.md)*
 - **HAML templates, ViewComponents, Pajamas**: Read .ai/principles/distilled/frontend-haml.md *(also load: .ai/principles/distilled/frontend-vue.md)*
 - **Frontend accessibility patterns and requirements**: Read .ai/principles/distilled/frontend-a11y.md *(also load: .ai/principles/distilled/frontend-vue.md)*

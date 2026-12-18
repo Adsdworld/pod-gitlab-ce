@@ -80,11 +80,7 @@ RSpec.describe API::ProjectAvatar, feature_category: :groups_and_projects do
 
       context 'when the project user is authenticated' do
         context 'and have access to the project' do
-          let(:owner) { create(:user) }
-
-          before do
-            project.add_owner(owner)
-          end
+          let(:owner) { create(:user, owner_of: project) }
 
           it 'retrieves the avatar successfully' do
             get api(avatar_path(project), owner)

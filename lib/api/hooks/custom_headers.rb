@@ -39,6 +39,7 @@ module API
 
         desc 'Delete a custom header' do
           detail 'Deletes a custom header from a specified webhook. This feature was introduced in GitLab 17.1.'
+          success code: 204
           tags ['hooks']
         end
         given configuration[:tier] do

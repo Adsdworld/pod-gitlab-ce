@@ -5,7 +5,7 @@ module API
     before { authenticate! }
 
     ERROR_TRACKING_CLIENT_KEYS_TAGS = %w[error_tracking].freeze
-    feature_category :observability
+    feature_category :incident_management
     urgency :low
 
     params do
@@ -19,6 +19,11 @@ module API
           detail 'Lists all integrated error tracking client keys for a specified project.'
           success Entities::ErrorTracking::ClientKey
           is_array true
+          failure [
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ERROR_TRACKING_CLIENT_KEYS_TAGS
         end
         route_setting :authorization, permissions: :read_error_tracking_client_key, boundary_type: :project
@@ -34,6 +39,11 @@ module API
           detail 'Creates a client key for integrated error tracking in a specified project. The public key ' \
             'attribute is generated automatically.'
           success Entities::ErrorTracking::ClientKey
+          failure [
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ERROR_TRACKING_CLIENT_KEYS_TAGS
         end
         route_setting :authorization, permissions: :create_error_tracking_client_key, boundary_type: :project

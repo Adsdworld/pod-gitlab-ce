@@ -6,11 +6,11 @@ module Gitlab
       module Test
         class Junit
           JunitParserError = Class.new(Gitlab::Ci::Parsers::ParserError)
-          ATTACHMENT_TAG_REGEX = /\[\[ATTACHMENT\|(?<path>[^\[\]\|]+?)\]\]/
+          ATTACHMENT_TAG_REGEX = /\[\[ATTACHMENT\|(?<path>[^\[\]|]+?)\]\]/
 
           def parse!(xml_data, test_report, job:)
             test_suite = test_report.get_suite(job.test_suite_name)
-            root = XmlConverter.new(xml_data).to_h
+            root = XmlConverter.new(xml_data) { |doc| prefer_failure_element_output(doc) }.to_h
             total_parsed = 0
             total_test_case_time = 0.0
             max_test_cases = job.max_test_cases_per_report
@@ -33,6 +33,11 @@ module Gitlab
           end
 
           private
+
+          def prefer_failure_element_output(doc)
+            # Node.js reports repeat the failure message as an attribute that hides the element.
+            doc.xpath('//testcase[@failure][failure[text()[normalize-space()]]]/@failure').each(&:remove)
+          end
 
           # A job can carry several JUnit report files, each parsed into the same TestSuite.
           # The XML-declared time is more authoritative than the sum of the case times, so it

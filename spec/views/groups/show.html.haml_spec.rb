@@ -19,13 +19,26 @@ RSpec.describe 'groups/show', feature_category: :groups_and_projects do
       expect(rendered).not_to have_css('.group-home-panel')
     end
 
+    it 'renders the group information sidebar when the trial checklist is not shown' do
+      assign(:group, group)
+      allow(view).to receive(:show_trial_first_steps_checklist?).with(group).and_return(false)
+
+      render
+
+      expect(rendered).to have_css('[data-testid="detail-layout-sidebar"][aria-label="Group information"]')
+      expect(rendered).to have_css('[data-testid="group-page-sidebar"]', text: 'Our core products')
+      expect(rendered).not_to have_css('#js-trial-first-steps-checklist')
+    end
+
     it 'renders the home panel for a subgroup' do
       assign(:group, subgroup)
+      expect(view).not_to receive(:show_trial_first_steps_checklist?)
 
       render
 
       expect(rendered).to have_css('.group-home-panel .home-panel-description', text: 'Subgroup products')
       expect(rendered).not_to have_css('[data-testid="group-page-sidebar"]')
+      expect(rendered).not_to have_css('#js-trial-first-steps-checklist')
     end
 
     context 'when group_overview_sidebar feature flag is disabled' do
@@ -35,11 +48,13 @@ RSpec.describe 'groups/show', feature_category: :groups_and_projects do
 
       it 'renders the home panel for a top-level group' do
         assign(:group, group)
+        expect(view).not_to receive(:show_trial_first_steps_checklist?)
 
         render
 
         expect(rendered).to have_css('.group-home-panel .home-panel-description', text: 'Our core products')
         expect(rendered).not_to have_css('[data-testid="group-page-sidebar"]')
+        expect(rendered).not_to have_css('#js-trial-first-steps-checklist')
       end
     end
   end

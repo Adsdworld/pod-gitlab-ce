@@ -389,12 +389,35 @@ RSpec.describe 'Getting designs related to an issue', feature_category: :design_
 
       it 'returns the notes for the design' do
         expect(design_response.dig('notes', 'edges')).to eq(
-          ['node' => { 'id' => note.to_global_id.to_s }]
+          [{ 'node' => { 'id' => note.to_global_id.to_s } }]
         )
       end
 
       it 'returns a note_count for the design' do
         expect(design_response['notesCount']).to eq(1)
+      end
+    end
+
+    describe 'granular token authorization' do
+      let(:design_query) { 'designs { nodes { id } } versions { nodes { id } }' }
+      let(:pat) do
+        create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+          permissions: [:read_project, :read_work_item])
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_issue, :read_design] do
+        let(:user) { current_user }
+        let(:boundary_object) { project }
+        let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+      end
+
+      it 'returns the design collection with its designs and versions', :aggregate_failures do
+        post_graphql(query, token: { personal_access_token: pat })
+
+        expect(graphql_errors).to be_nil
+        expect(design_collection.dig('designs', 'nodes')).to contain_exactly('id' => design.to_global_id.to_s)
+        expect(design_collection.dig('versions', 'nodes'))
+          .to contain_exactly('id' => design.versions.first.to_global_id.to_s)
       end
     end
   end

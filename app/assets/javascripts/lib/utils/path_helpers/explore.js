@@ -260,31 +260,6 @@ export const exploreCatalogIndexPath = /*#__PURE__*/ (...args) => {
 /**
  * Generates the Rails route:
  *
- * - href: `/explore/catalog/cells(.:format)`
- * - Path helper: `explore_catalog_cells_path`
- * - URL helper: `explore_catalog_cells_url`
- * - controller#action: `explore/catalog#cells`
- *
- * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
- * @returns {string} route path
- */
-export const exploreCatalogCellsPath = /*#__PURE__*/ (...args) => {
-  const _organizationExploreCatalogCellsPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"explore"],[2,[7,"/"],[2,[6,"catalog"],[2,[7,"/"],[2,[6,"cells"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-  const _exploreCatalogCellsPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"explore"],[2,[7,"/"],[2,[6,"catalog"],[2,[7,"/"],[2,[6,"cells"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _organizationExploreCatalogCellsPath(organizationPath, ...routeArgs);
-  }
-
-  return _exploreCatalogCellsPath(...routeArgs);
-};
-
-/**
- * Generates the Rails route:
- *
  * - href: `/explore/catalog/*full_path(.:format)`
  * - Path helper: `explore_catalog_path`
  * - URL helper: `explore_catalog_url`

@@ -25,7 +25,7 @@ Reviewers can use any of these tools to review a merge request:
 - The GitLab interface.
 - Visual Studio Code, with the
   [GitLab for VS Code extension](../../../../editor_extensions/visual_studio_code/_index.md).
-- A terminal window, with the [GitLab CLI](../../../../editor_extensions/gitlab_cli/_index.md).
+- A terminal window, with the [GitLab CLI](https://docs.gitlab.com/cli/).
 
 Approvals are one of several merge checks that ensure your merge request merges only when it's truly
 ready. Depending on your project configuration, reviewers can also block a merge request
@@ -153,6 +153,7 @@ them a notification email.
 
 - **Assign reviewers** drawer [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/185795) in GitLab 17.11 [with a feature flag](../../../../administration/feature_flags/_index.md) named `improved_review_experience`. Disabled by default.
 - **Assign reviewers** drawer [enabled by default](https://gitlab.com/gitlab-org/gitlab/-/issues/535461) in GitLab 18.1.
+- **Assign reviewers** drawer [generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/535461) in GitLab 18.2. Feature flag `improved_review_experience` removed.
 
 {{< /history >}}
 
@@ -238,6 +239,10 @@ To read through and edit your review comments when you submit your review:
 1. Optional. Write a summary of your review. GitLab Premium and Ultimate users can select
    **Add summary** ({{< icon name="tanuki-ai" >}}) to create a summary for you. Include any
    quick actions you want performed.
+1. Select {{< ui text="Submit review" >}}.
+
+To submit your review later, select {{< ui text="Continue review" >}}.
+Your comments stay pending, and GitLab applies your selected outcome only when you submit your review.
 
 ### Discard your pending review
 

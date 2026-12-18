@@ -74,6 +74,34 @@ RSpec.describe Gitlab::Ci::Reports::Security::Scan, feature_category: :vulnerabi
       end
     end
 
+    describe 'reviewed_files' do
+      subject(:reviewed_files) { described_class.new(params).reviewed_files }
+
+      context 'when it is an array of strings' do
+        let(:params) { { 'reviewed_files' => ['a.rb', 'b/c.rb'] } }
+
+        it { is_expected.to match_array(['a.rb', 'b/c.rb']) }
+      end
+
+      context 'when it is absent' do
+        let(:params) { {} }
+
+        it { is_expected.to be_nil }
+      end
+
+      context 'when it is malformed' do
+        let(:params) { { 'reviewed_files' => ['a.rb', 1] } }
+
+        it { is_expected.to eq([]) }
+      end
+
+      context 'when it is not an array' do
+        let(:params) { { 'reviewed_files' => 'a.rb' } }
+
+        it { is_expected.to eq([]) }
+      end
+    end
+
     describe '#to_hash' do
       subject { described_class.new(params.with_indifferent_access).to_hash }
 

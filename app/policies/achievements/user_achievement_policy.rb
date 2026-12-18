@@ -12,7 +12,7 @@ module Achievements
 
     rule { user_is_recipient }.policy do
       enable :update_user_achievement
-      enable :update_owned_user_achievement
+      enable :reorder_achievement
       enable :update_user_achievement_show_on_profile
     end
 

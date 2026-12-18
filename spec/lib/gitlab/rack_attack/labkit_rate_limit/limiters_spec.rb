@@ -169,7 +169,7 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::Limiters, feature_category: 
         @built_rule_names ||= begin
           captured = {}
           allow(Labkit::RateLimit::Limiter).to receive(:new).and_wrap_original do |original, **kwargs|
-            captured[kwargs[:name]] = kwargs[:rules].map(&:name)
+            captured[kwargs[:name]] = (kwargs[:guard_rules] + kwargs[:rules]).map(&:name)
             original.call(**kwargs)
           end
 
@@ -197,7 +197,7 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::Limiters, feature_category: 
       it 'places the skip rule with the synthetic skips, ahead of every throttle rule, on every limiter' do
         limiter_rules = {}
         allow(Labkit::RateLimit::Limiter).to receive(:new).and_wrap_original do |original, **kwargs|
-          limiter_rules[kwargs[:name]] = kwargs[:rules].map(&:name)
+          limiter_rules[kwargs[:name]] = (kwargs[:guard_rules] + kwargs[:rules]).map(&:name)
           original.call(**kwargs)
         end
 
@@ -255,6 +255,40 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::Limiters, feature_category: 
         expect(Labkit::RateLimit::Rule).not_to have_received(:new)
           .with(hash_including(name: 'unauthenticated_web_dry_run_bypass'))
       end
+    end
+  end
+
+  describe 'the cost budget limiter' do
+    def rule_names(limiter_name)
+      captured = {}
+      allow(Labkit::RateLimit::Limiter).to receive(:new).and_wrap_original do |original, **kwargs|
+        captured[kwargs[:name]] = (kwargs[:guard_rules] + kwargs[:rules]).map(&:name)
+        original.call(**kwargs)
+      end
+
+      described_class.all
+
+      captured.fetch(limiter_name)
+    end
+
+    it 'is built after the registry limiters, as the only cost-mode one', :aggregate_failures do
+      expect(described_class.all.keys.last).to eq(described_class::COST_BUDGET)
+      expect(described_class.all.keys.select { |name| described_class.cost_mode?(name) })
+        .to eq([described_class::COST_BUDGET])
+    end
+
+    it 'charges the request duration' do
+      expect(described_class.cost_measurement(described_class::COST_BUDGET)).to eq(:duration_s)
+    end
+
+    # The cost rules are GitLab.com-only (Gitlab::RateLimit::CostRules) and SaaS
+    # features are left unstubbed, so here the limiter carries only its synthetic
+    # skips, under FOSS and EE alike. The EE spec covers the rules.
+    it 'carries the bypass and skip-path rules, not the runner-jobs skip', :aggregate_failures do
+      names = rule_names(described_class::COST_BUDGET) - [described_class::ALLOWLIST_RULE_NAME]
+
+      expect(names).to eq([described_class::BYPASS_RULE_NAME, *registry.skip_matches.keys.map(&:to_s)])
+      expect(names).not_to include(described_class::RUNNER_RULE_NAME)
     end
   end
 

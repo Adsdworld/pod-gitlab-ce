@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Agent platform sessions
 ---
@@ -17,6 +17,8 @@ title: Agent platform sessions
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/592423) in GitLab 19.4.
 - `daily` and fixed-day `granularity` values for `created` [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/528) in GitLab 19.5.
 - `!=` and `not in` operators on the `flowType` and `user` filters [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/537) in GitLab 19.5.
+- `organization` scope [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/585) in GitLab 19.7.
+- `workforceUnit` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/592) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `workforce_unit_filter`. Disabled by default.
 
 {{< /history >}}
 
@@ -33,9 +35,9 @@ session usage across your project or group.
 |-----------|-------------|
 | `project` | Query GitLab Duo Agent Platform sessions in a specific project. |
 | `group`   | Query GitLab Duo Agent Platform sessions across all projects in a group, including subgroups. |
+| `organization` | Query GitLab Duo Agent Platform sessions across an [organization](_index.md#organization). |
 
-To aggregate GitLab Duo Agent Platform sessions across multiple groups or projects, use a list with the `in` operator.
-For more information, see [multiple groups and projects](_index.md#multiple-groups-and-projects).
+To aggregate GitLab Duo Agent Platform sessions across [multiple groups and projects](_index.md#multiple-groups-and-projects), use a list with the `in` operator.
 
 ## Query filters
 
@@ -46,6 +48,7 @@ Use these fields in the `query` parameter to filter your results.
 | [Created](#created)     | `created` (`opened`, `openedAt`, `createdAt`)   | `=`, `>`, `<`, `>=`, `<=` |
 | [Flow type](#flow-type) | `flowType`                                      | `=`, `!=`, `in`, `not in` |
 | [User](#user)           | `user`                                          | `=`, `!=`, `in`, `not in` |
+| [Workforce unit](#workforce-unit) | `workforceUnit`                                 | `=`, `in`                 |
 
 ### Created
 
@@ -58,7 +61,7 @@ Use range operators to define a time window.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months), or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, the time range is considered from 00:00 to 23:59 in the user's time zone.
 
@@ -83,6 +86,37 @@ Use range operators to define a time window.
 
 > [!note]
 > Support for username filtering is being tracked in [issue 599750](https://gitlab.com/gitlab-org/gitlab/-/work_items/599750).
+
+### Workforce unit
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+> [!flag]
+> The availability of the `workforceUnit` filter is controlled by a feature flag.
+> For more information, see the history.
+> This filter is available for testing, but not ready for production use.
+
+**Description**: Filter results to the members of workforce units and their descendant units.
+
+**Allowed value types**:
+
+- `String` (a workforce unit global ID, for example `"gid://gitlab/Workforce::Unit/1"`)
+- `List` (use the `in` operator for multiple workforce unit global IDs)
+
+**Additional details**:
+
+- Workforce units are imported by the [Workday integration](../../../api/group_integrations.md#workday).
+  To find the global ID of a unit, use the GraphQL [`workforceHierarchies`](../../../api/graphql/reference/queries.md#workforcehierarchies) query.
+- Scope the query to a group, an organization, or a list of groups and projects with `in`.
+  A query scoped to a single project with `project =` returns an error.
+- A query can use `workforceUnit` only once.
+- The selected units and their descendant units can include at most 1,000 users.
+  A larger selection returns an error.
 
 ## Dimensions
 
@@ -177,5 +211,19 @@ For more information, see [analytics mode sorting](../_index.md#sorting).
   mode: analytics
   query: type = AgentPlatformSession and group = "gitlab-org" and created > -30d
   metrics: totalCount as "Total", completionRate as "Completion rate", durationQuantile(0.5) as "Median duration"
+  ```
+  ````
+
+- Sessions by flow type across an organization:
+
+  ````yaml
+  ```glql
+  title: "Agent Platform sessions by flow across an organization (last 30 days)"
+  display: table
+  mode: analytics
+  query: type = AgentPlatformSession and organization = "gid://gitlab/Organizations::Organization/1" and created > -30d
+  dimensions: flowType as "Flow"
+  metrics: totalCount as "Total", finishedCount as "Finished", completionRate as "Completion rate"
+  sort: totalCount desc
   ```
   ````

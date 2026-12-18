@@ -6,6 +6,7 @@ import axios from '~/lib/utils/axios_utils';
 import { createAlert } from '~/alert';
 import { s__ } from '~/locale';
 import { initNewDiscussionToggle } from '~/rapid_diffs/app/init_new_discussions_toggle';
+import { initLineRangeSelection } from '~/rapid_diffs/app/init_line_range_selection';
 import { useDiffsView } from '~/rapid_diffs/stores/diffs_view';
 import { INLINE_DIFF_VIEW_TYPE } from '~/diffs/constants';
 import { initTimeline } from '~/rapid_diffs/app/init_timeline';
@@ -21,7 +22,7 @@ class CommitRapidDiffsApp extends RapidDiffsFacade {
     super.init();
     this.#initViewModeResize();
     initHotkeys({ mergeRequestShortcuts: false });
-    initFileFinder();
+    initFileFinder({ goToFile: (fileHash) => this.goToFile(fileHash) });
     await this.#initDiscussions();
   }
 
@@ -54,6 +55,7 @@ class CommitRapidDiffsApp extends RapidDiffsFacade {
       } = await axios.get(this.appData.discussionsEndpoint);
       store.setInitialDiscussions(discussions);
       initNewDiscussionToggle(this.root);
+      initLineRangeSelection(this.root);
       initTimeline(this.appData);
       // eslint-disable-next-line no-new
       new TaskList({

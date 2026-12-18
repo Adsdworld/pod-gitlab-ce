@@ -41,6 +41,7 @@ class DraftNote < ApplicationRecord
   validates :position, :original_position, :change_position,
     'notes/position_serialized_size': { max_bytesize: 100.kilobytes }
   validate :valid_commit_id
+  validate :ensure_note_type_can_be_internal, if: :internal?
 
   enum :note_type, {
     Note: 0,
@@ -140,7 +141,6 @@ class DraftNote < ApplicationRecord
     params = slice(*attrs)
     params[:in_reply_to_discussion_id] = discussion_id if discussion_id.present?
     params[:review_id] = review.id if review.present?
-    params.except("internal") if on_diff?
 
     params
   end
@@ -175,6 +175,12 @@ class DraftNote < ApplicationRecord
     return if project&.commit(commit_id)
 
     errors.add(:commit_id, 'is not a valid commit')
+  end
+
+  def ensure_note_type_can_be_internal
+    return if Note.internal_supported_for_type?(type)
+
+    errors.add(:internal, _('can not be set for this type of note'))
   end
 
   def set_project

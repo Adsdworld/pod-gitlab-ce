@@ -5,7 +5,8 @@ module Gitlab
     module Reports
       module Security
         class Scan
-          attr_accessor :type, :status, :start_time, :end_time, :partial_scan_mode, :git_strategy
+          attr_accessor :type, :status, :start_time, :end_time, :partial_scan_mode, :git_strategy,
+            :reviewed_files
 
           def initialize(params = {})
             @type = params['type']
@@ -14,6 +15,7 @@ module Gitlab
             @end_time = params['end_time']
             @partial_scan_mode = params.dig('partial_scan', 'mode')
             @git_strategy = git_strategy_from(params.dig('observability', 'events'))
+            @reviewed_files = reviewed_files_from(params)
           end
 
           def to_hash
@@ -26,6 +28,14 @@ module Gitlab
           end
 
           private
+
+          # @note Absent means unrestricted (nil); present but malformed fails safe by resolving nothing ([]).
+          def reviewed_files_from(params)
+            return unless params.key?('reviewed_files')
+
+            files = params['reviewed_files']
+            files.is_a?(Array) && files.all?(String) ? files : []
+          end
 
           # The secrets analyzer reports which commits it scanned only in its observability events
           def git_strategy_from(events)

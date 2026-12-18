@@ -95,12 +95,17 @@ describe('AccountAndLimits', () => {
       expect(warning.classList.contains('gl-hidden')).toBe(true);
     });
 
-    it('shows the warning when unchecked and hides it again when re-checked', () => {
-      updateCheckbox(false);
-      expect(warning.classList.contains('gl-hidden')).toBe(false);
+    describe('when the checkbox is unchecked', () => {
+      beforeEach(() => {
+        updateCheckbox(false);
+      });
 
-      updateCheckbox(true);
-      expect(warning.classList.contains('gl-hidden')).toBe(true);
+      it('shows the warning and hides it again after the checkbox is checked', () => {
+        expect(warning.classList.contains('gl-hidden')).toBe(false);
+
+        updateCheckbox(true);
+        expect(warning.classList.contains('gl-hidden')).toBe(true);
+      });
     });
   });
 });

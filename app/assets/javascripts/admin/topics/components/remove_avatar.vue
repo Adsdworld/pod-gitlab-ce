@@ -25,11 +25,6 @@ export default {
       this.$refs.deleteForm.submit();
     },
   },
-  i18n: {
-    remove: __('Remove avatar'),
-    title: __('Remove topic avatar'),
-    body: __('Topic avatar for %{name} will be removed. This cannot be undone.'),
-  },
   modal: {
     actionPrimary: {
       text: __('Remove'),
@@ -50,16 +45,16 @@ export default {
 <template>
   <div>
     <gl-button v-gl-modal="modalId" variant="danger" category="secondary" class="gl-mt-2">{{
-      $options.i18n.remove
+      __('Remove avatar')
     }}</gl-button>
     <gl-modal
-      :title="$options.i18n.title"
+      :title="__('Remove topic avatar')"
       :action-primary="$options.modal.actionPrimary"
       :action-secondary="$options.modal.actionSecondary"
       :modal-id="modalId"
       size="sm"
       @primary="deleteApplication"
-      ><gl-sprintf :message="$options.i18n.body"
+      ><gl-sprintf :message="__('Topic avatar for %{name} will be removed. This cannot be undone.')"
         ><template #name>{{ name }}</template></gl-sprintf
       >
       <form ref="deleteForm" method="post" :action="path">

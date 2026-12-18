@@ -4,8 +4,6 @@ module Sidebars
   module Groups
     module Menus
       class MergeRequestsMenu < ::Sidebars::Menu
-        include Gitlab::Utils::StrongMemoize
-
         override :link
         def link
           merge_requests_group_path(context.group)

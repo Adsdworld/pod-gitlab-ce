@@ -1,4 +1,5 @@
 .user-profile-sidebar
+  = render_if_exists 'users/rebased_2026_promo'
   .profile-header.gl-overflow-y-auto{ class: '@md:gl-pt-5' }
     .user-info.gl-flex.gl-flex-col.gl-gap-5.gl-wrap-anywhere{ class: '@md:gl-gap-6' }
       - if @user.confirmed?
@@ -20,7 +21,7 @@
                     = s_("UserProfile|Pronounced as:")
                     = @user.pronunciation
               - if public_profile
-                - user_local_time = local_time(@user.timezone)
+                - user_local_time = local_time(@user.timezone, current_user)
                 - if work_information(@user).present?
                   .gl-flex.gl-gap-2.gl-mb-2
                     = sprite_icon('work', css_class: 'gl-fill-icon-subtle gl-mt-1 !gl-shrink-0')
@@ -82,4 +83,4 @@
                   = link_to @user.orcid, orcid_url(@user), class: 'gl-text-default', title: "Orcid", target: '_blank', rel: 'noopener noreferrer nofollow'
 
         - if Ability.allowed?(current_user, :read_user_profile, @user)
-          #js-user-achievements{ data: { root_url: root_url, user_id: @user.id } }
+          #js-user-achievements{ data: { user_id: @user.id } }

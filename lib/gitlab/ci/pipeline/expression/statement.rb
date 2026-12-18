@@ -46,10 +46,13 @@ module Gitlab
           def collect_input_names(node)
             return [] unless node
 
-            if node.is_a?(Lexeme::Input)
+            case node
+            when Lexeme::Input
               [node.value]
-            elsif node.is_a?(Lexeme::LogicalOperator)
+            when Lexeme::LogicalOperator
               collect_input_names(node.left) + collect_input_names(node.right)
+            when Lexeme::UnaryOperator
+              collect_input_names(node.operand)
             else
               []
             end

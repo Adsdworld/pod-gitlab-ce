@@ -4,15 +4,13 @@
 module Ci
   module JobToken
     class ExportAuthorizationsService
-      include Gitlab::Allowable
-
       def initialize(current_user:, accessed_project:)
         @current_user = current_user
         @accessed_project = accessed_project
       end
 
       def execute
-        unless can?(current_user, :admin_project, accessed_project)
+        unless Ability.allowed?(current_user, :admin_project, accessed_project)
           return ServiceResponse.error(message: _('Access denied'), reason: :forbidden)
         end
 

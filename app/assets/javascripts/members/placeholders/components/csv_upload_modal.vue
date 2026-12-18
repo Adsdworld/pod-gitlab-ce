@@ -43,7 +43,10 @@ export default {
   },
   computed: {
     dropzoneDescription() {
-      return this.fileName ?? this.$options.i18n.dropzoneDescriptionText;
+      return (
+        this.fileName ??
+        s__('UserMapping|Drop your file here or %{linkStart}click to upload%{linkEnd}.')
+      );
     },
   },
   methods: {
@@ -111,14 +114,8 @@ export default {
     anchor: 'request-reassignment-by-using-a-csv-file',
   }),
   i18n: {
-    description: s__(
-      'UserMapping|Use a CSV file to reassign contributions from placeholder users to existing group members. For more information, see %{linkStart}reassign contributions and memberships%{linkEnd}.',
-    ),
     errorMessage: s__(
       'UserMapping|Could not upload the file. Check that the file follows the CSV template and try again.',
-    ),
-    dropzoneDescriptionText: s__(
-      'UserMapping|Drop your file here or %{linkStart}click to upload%{linkEnd}.',
     ),
   },
   primaryAction: {
@@ -139,7 +136,13 @@ export default {
     @primary.prevent="reassignContributions"
     @cancel="close"
   >
-    <gl-sprintf :message="$options.i18n.description">
+    <gl-sprintf
+      :message="
+        s__(
+          'UserMapping|Use a CSV file to reassign contributions from placeholder users to existing group members. For more information, see %{linkStart}reassign contributions and memberships%{linkEnd}.',
+        )
+      "
+    >
       <template #link="{ content }">
         <gl-link :href="$options.docsLink" target="_blank">{{ content }}</gl-link>
       </template>

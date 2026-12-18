@@ -35,6 +35,13 @@ RSpec.describe Achievements::DestroyUserAchievementService, feature_category: :u
         expect(response).to be_success
         expect(Achievements::UserAchievement.find_by(id: user_achievement.id)).to be_nil
       end
+
+      it 'returns an error without delete_user_achievement' do
+        stub_ability(owner, user_achievement, delete_user_achievement: false)
+
+        expect(response).to be_error
+        expect(Achievements::UserAchievement.find_by(id: user_achievement.id)).to be_present
+      end
     end
   end
 end

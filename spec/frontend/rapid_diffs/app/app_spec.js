@@ -1,3 +1,4 @@
+import MockAdapter from 'axios-mock-adapter';
 import { createTestingPinia } from '@pinia/testing';
 import { setHTMLFixture } from 'helpers/fixtures';
 import setWindowLocation from 'helpers/set_window_location_helper';
@@ -9,6 +10,9 @@ import { useDiffsList } from '~/rapid_diffs/stores/diffs_list';
 import { pinia } from '~/pinia/instance';
 import { initHiddenFilesWarning } from '~/rapid_diffs/app/init_hidden_files_warning';
 import { initFileBrowser } from '~/rapid_diffs/app/file_browser';
+import axios from '~/lib/utils/axios_utils';
+import { HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_OK } from '~/lib/utils/http_status';
+import { createAlert } from '~/alert';
 import { StreamingError } from '~/rapid_diffs/web_components/streaming_error';
 import { useDiffsView } from '~/rapid_diffs/stores/diffs_view';
 import { DIFF_FILE_MOUNTED } from '~/rapid_diffs/dom_events';
@@ -20,17 +24,18 @@ jest.mock('~/lib/graphql');
 jest.mock('~/rapid_diffs/app/view_settings');
 jest.mock('~/rapid_diffs/app/init_hidden_files_warning');
 jest.mock('~/rapid_diffs/app/file_browser');
+jest.mock('~/alert');
 jest.mock('~/rapid_diffs/app/quirks/content_visibility_fix');
 
 describe('Rapid Diffs App Facade', () => {
   const { trigger } = useMockIntersectionObserver();
 
   let app;
+  let mockAxios;
 
   const appData = {
     diffsStreamUrl: '/stream',
     reloadStreamUrl: '/reload',
-    diffsStatsEndpoint: '/stats',
     diffFilesEndpoint: '/diff-files-metadata',
     shouldSortMetadataFiles: true,
     lazy: false,
@@ -69,8 +74,16 @@ describe('Rapid Diffs App Facade', () => {
 
   beforeEach(() => {
     createTestingPinia();
-    useDiffsView().loadDiffsStats.mockResolvedValue();
-    initFileBrowser.mockResolvedValue();
+    mockAxios = new MockAdapter(axios);
+    mockAxios
+      .onGet(appData.diffFilesEndpoint)
+      .reply(HTTP_STATUS_OK, { diff_files: [], diffs_stats: {} });
+    // Waits on the diff files like the real file browser does.
+    initFileBrowser.mockImplementation(({ diffFiles }) => diffFiles.then(() => {}));
+  });
+
+  afterEach(() => {
+    mockAxios.restore();
   });
 
   it('does not throw error when there are no diffs to compare', () => {
@@ -85,8 +98,6 @@ describe('Rapid Diffs App Facade', () => {
   it('initializes the app', () => {
     createApp();
     app.init();
-    expect(useDiffsView().diffsStatsEndpoint).toBe('/stats');
-    expect(useDiffsView().loadDiffsStats).toHaveBeenCalled();
     expect(initViewSettings).toHaveBeenCalledWith({
       pinia,
       appData: app.appData,
@@ -104,12 +115,135 @@ describe('Rapid Diffs App Facade', () => {
       toggleTarget: document.querySelector('[data-file-browser-toggle]'),
       browserTarget: document.querySelector('[data-file-browser]'),
       appData: app.appData,
+      diffFiles: expect.anything(),
     });
     expect(useDiffsList().streamRemainingDiffs).toHaveBeenCalledWith(
       '/stream',
       document.querySelector('[data-stream-remaining-diffs]'),
       undefined,
     );
+  });
+
+  describe('diffs metadata', () => {
+    const diffFiles = [{ file_hash: 'abc' }];
+    const stats = {
+      diffs_stats: { added_lines: 1, removed_lines: 2, diffs_count: 1, real_size: '1' },
+      has_encoded_file_paths: false,
+    };
+
+    const expectRestOfAppToInit = () => {
+      expect(initViewSettings).toHaveBeenCalled();
+      expect(initHiddenFilesWarning).toHaveBeenCalled();
+      expect(useDiffsList().streamRemainingDiffs).toHaveBeenCalled();
+    };
+
+    it('requests the metadata once', async () => {
+      createApp();
+      app.init();
+      await waitForPromises();
+
+      expect(mockAxios.history.get.map(({ url }) => url)).toEqual(['/diff-files-metadata']);
+    });
+
+    it('passes the stats to the diffs view store', async () => {
+      mockAxios
+        .onGet(appData.diffFilesEndpoint)
+        .reply(HTTP_STATUS_OK, { diff_files: diffFiles, ...stats });
+      createApp();
+      app.init();
+      await waitForPromises();
+
+      expect(useDiffsView().setDiffsStats).toHaveBeenCalledWith(stats);
+    });
+
+    it('passes the diff files to the file browser', async () => {
+      mockAxios
+        .onGet(appData.diffFilesEndpoint)
+        .reply(HTTP_STATUS_OK, { diff_files: diffFiles, ...stats });
+      createApp();
+      app.init();
+
+      await expect(initFileBrowser.mock.calls[0][0].diffFiles).resolves.toEqual(diffFiles);
+    });
+
+    describe('when the request fails', () => {
+      beforeEach(async () => {
+        mockAxios.onGet(appData.diffFilesEndpoint).reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
+        createApp();
+        app.init();
+        await waitForPromises();
+      });
+
+      it('shows the header and file browser alerts', () => {
+        expect(createAlert).toHaveBeenCalledTimes(2);
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to load additional diffs information. Try reloading the page.',
+          }),
+        );
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to load file browser. Try reloading the page.',
+          }),
+        );
+        expect(useDiffsView().setDiffsStats).not.toHaveBeenCalled();
+      });
+
+      it('still initializes the rest of the app', () => {
+        expectRestOfAppToInit();
+      });
+    });
+
+    describe('when the header fails to initialize', () => {
+      beforeEach(async () => {
+        useDiffsView().setDiffsStats.mockImplementation(() => {
+          throw new Error('bad stats');
+        });
+        createApp();
+        app.init();
+        await waitForPromises();
+      });
+
+      it('shows only the header alert', () => {
+        expect(createAlert).toHaveBeenCalledTimes(1);
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to load additional diffs information. Try reloading the page.',
+          }),
+        );
+      });
+
+      it('still gives the file browser its files', async () => {
+        await expect(initFileBrowser.mock.calls[0][0].diffFiles).resolves.toEqual([]);
+      });
+
+      it('still initializes the rest of the app', () => {
+        expectRestOfAppToInit();
+      });
+    });
+
+    describe('when the file browser fails to initialize', () => {
+      beforeEach(async () => {
+        initFileBrowser.mockRejectedValue(new Error('broken tree'));
+        createApp();
+        app.init();
+        await waitForPromises();
+      });
+
+      it('shows only the file browser alert and still sets the stats', () => {
+        expect(createAlert).toHaveBeenCalledTimes(1);
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to load file browser. Try reloading the page.',
+          }),
+        );
+        expect(useDiffsView().setDiffsStats).toHaveBeenCalled();
+      });
+
+      it('still initializes the rest of the app', () => {
+        expectRestOfAppToInit();
+      });
+    });
   });
 
   it('streams preloaded remaining diffs', () => {
@@ -131,10 +265,33 @@ describe('Rapid Diffs App Facade', () => {
     expect(useDiffsList().streamInitialDiffs).toHaveBeenCalledWith('/reload');
   });
 
-  it('sets the current file in the store', () => {
-    createApp();
-    app.setCurrentFile('abc123');
-    expect(useDiffsView().setCurrentFile).toHaveBeenCalledWith('abc123');
+  describe('goToFile', () => {
+    it('loads the file in single file mode', () => {
+      createApp();
+      useDiffsView().singleFileMode = true;
+
+      app.goToFile('abc123');
+
+      expect(useDiffsView().goToFileByHash).toHaveBeenCalledWith('abc123');
+    });
+
+    it('selects the rendered file in multiple files mode', () => {
+      const selectFile = jest.fn();
+      jest.spyOn(DiffFile, 'findByFileHash').mockReturnValue({ selectFile });
+      createApp();
+
+      app.goToFile('abc123');
+
+      expect(DiffFile.findByFileHash).toHaveBeenCalledWith('abc123');
+      expect(selectFile).toHaveBeenCalled();
+    });
+
+    it('does nothing when the file is not rendered', () => {
+      jest.spyOn(DiffFile, 'findByFileHash').mockReturnValue(null);
+      createApp();
+
+      expect(() => app.goToFile('missing')).not.toThrow();
+    });
   });
 
   describe('single file mode', () => {
@@ -147,10 +304,13 @@ describe('Rapid Diffs App Facade', () => {
     };
 
     describe('when the server named the rendered file', () => {
-      it('selects that file and does not load the current file', async () => {
+      it('makes that file current and does not load a file', async () => {
         await initSingleFile({ lazy: false, initialFile });
 
-        expect(useDiffsView().resolveInitialFileIndex).toHaveBeenCalledWith({ file: initialFile });
+        expect(useDiffsView().setRenderedFile).toHaveBeenCalledWith({
+          oldPath: 'old.txt',
+          newPath: 'new.txt',
+        });
         expect(useDiffsView().loadCurrentFile).not.toHaveBeenCalled();
       });
     });
@@ -160,12 +320,19 @@ describe('Rapid Diffs App Facade', () => {
       ${'lazy app'}     | ${true}
       ${'non-lazy app'} | ${false}
     `('when the server rendered no file ($scenario)', ({ lazy }) => {
-      it('loads the current file without resolving an index', async () => {
+      it('loads the first file', async () => {
         await initSingleFile({ lazy, initialFile: null });
 
         expect(useDiffsView().loadCurrentFile).toHaveBeenCalledTimes(1);
-        expect(useDiffsView().resolveInitialFileIndex).not.toHaveBeenCalled();
+        expect(useDiffsView().currentFile).toBe(null);
       });
+    });
+
+    it('does not open a file when the file browser fails', async () => {
+      initFileBrowser.mockRejectedValue(new Error('broken tree'));
+      await initSingleFile({ lazy: false, initialFile: null });
+
+      expect(useDiffsView().loadCurrentFile).not.toHaveBeenCalled();
     });
 
     it('does not stream diffs', async () => {

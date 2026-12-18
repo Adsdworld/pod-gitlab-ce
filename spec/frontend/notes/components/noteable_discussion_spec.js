@@ -60,7 +60,7 @@ describe('noteable_discussion component', () => {
 
   const createComponent = ({ discussion = discussionMock } = {}) => {
     wrapper = mountExtended(NoteableDiscussion, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: { discussion },
     });
   };
@@ -185,7 +185,7 @@ describe('noteable_discussion component', () => {
         }
         window.gon.current_user_id = userDataMock.id;
         wrapper = mount(NoteableDiscussion, {
-          pinia,
+          global: { plugins: [pinia] },
           propsData: { discussion: discussionMock },
         });
         expect(wrapper.find('.note-edit-form').exists()).toBe(hasDraft);
@@ -458,7 +458,7 @@ describe('noteable_discussion component', () => {
         window.gon.current_user_id = userDataMock.id;
 
         wrapper = mount(NoteableDiscussion, {
-          pinia,
+          global: { plugins: [pinia] },
           propsData: { discussion: discussionMock },
         });
       });
@@ -475,7 +475,7 @@ describe('noteable_discussion component', () => {
         useNotes().noteableData = loggedOutnoteableData;
 
         wrapper = mount(NoteableDiscussion, {
-          pinia,
+          global: { plugins: [pinia] },
           propsData: { discussion: discussionMock },
         });
       });
@@ -504,6 +504,7 @@ describe('noteable_discussion component', () => {
 
     beforeEach(() => {
       ({ pinia, diffsStore } = createPinia({ stubActions: false }));
+      diffsStore.projectPath = 'group/project';
 
       const file = getDiffFileMock();
       diffsStore.diffFiles = [file];
@@ -527,6 +528,17 @@ describe('noteable_discussion component', () => {
       };
 
       createComponent({ discussion });
+    });
+
+    it('passes a blob path for the diff file to the reply form', async () => {
+      wrapper.vm.showReplyForm();
+      await nextTick();
+
+      const { content_sha: sha, new_path: newPath } = discussion.diff_file;
+
+      expect(wrapper.findComponent(NoteForm).props('diffFile').view_path).toBe(
+        `/group/project/-/blob/${sha}/${newPath}`,
+      );
     });
 
     it('includes the original line range when replying to a multiline comment', async () => {

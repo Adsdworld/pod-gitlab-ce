@@ -8,10 +8,10 @@ module ClickHouse
       MAX_RETRY_ATTEMPTS = 3
       BASE_RETRY_SLEEP_SECONDS = 5
 
-      def self.migrations_paths(database_name)
+      def self.migrations_paths(database_name, include_post_deployment: !skip_post_deployment_migrations?)
         paths = [File.join("db/click_house/migrate", database_name.to_s)]
 
-        unless ::Gitlab::Utils.to_boolean(ENV['SKIP_POST_DEPLOYMENT_MIGRATIONS'])
+        if include_post_deployment
           paths << File.join("db/click_house/post_migrate",
             database_name.to_s)
         end
@@ -74,6 +74,11 @@ module ClickHouse
       def load_migrated
         @migrated_versions = Set.new(@schema_migration.all_versions.map(&:to_i))
       end
+
+      def self.skip_post_deployment_migrations?
+        ::Gitlab::Utils.to_boolean(ENV['SKIP_POST_DEPLOYMENT_MIGRATIONS'])
+      end
+      private_class_method :skip_post_deployment_migrations?
 
       private
 

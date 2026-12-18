@@ -4,7 +4,7 @@ key_path: counts.pod_logs_usages_total
 description: Count the total number of log views
 product_group: platform_insights
 product_categories:
-- observability
+- incident_management
 value_type: number
 status: removed
 milestone_removed: '14.0'

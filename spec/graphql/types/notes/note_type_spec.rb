@@ -32,6 +32,7 @@ RSpec.describe GitlabSchema.types['Note'], feature_category: :team_planning do
       id
       noteable_type
       noteable_id
+      review_id
       position
       project
       resolvable

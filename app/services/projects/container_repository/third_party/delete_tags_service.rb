@@ -51,8 +51,11 @@ module Projects
           # make sure the digests are the same (it should always be)
           digests = deleted_tags.values.uniq
 
-          # rubocop: disable CodeReuse/ActiveRecord
-          Gitlab::ErrorTracking.track_and_raise_for_dev_exception(ArgumentError.new('multiple tag digests')) if digests.many?
+          # rubocop: disable CodeReuse/ActiveRecord -- many? is called on an Array, not a relation
+          if digests.many?
+            Gitlab::ErrorTracking.track_and_raise_for_dev_exception(ArgumentError.new('multiple tag digests'))
+          end
+          # rubocop: enable CodeReuse/ActiveRecord
 
           deleted_tags
         end

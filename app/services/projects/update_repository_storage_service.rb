@@ -26,17 +26,11 @@ module Projects
     end
 
     def mirror_repositories
-      if project.repository_exists?
-        mirror_repository(type: Gitlab::GlRepository::PROJECT)
-      end
+      mirror_repository(type: Gitlab::GlRepository::PROJECT) if project.repository_exists?
 
-      if project.wiki.repository_exists?
-        mirror_repository(type: Gitlab::GlRepository::WIKI)
-      end
+      mirror_repository(type: Gitlab::GlRepository::WIKI) if project.wiki.repository_exists?
 
-      if project.design_repository.exists?
-        mirror_repository(type: ::Gitlab::GlRepository::DESIGN)
-      end
+      mirror_repository(type: ::Gitlab::GlRepository::DESIGN) if ::DesignManagement.repository_for(project).exists?
     end
 
     def mirror_object_pool(destination_storage_name)
@@ -47,6 +41,10 @@ module Projects
 
       # If pool repository already exists, then we will link the moved project repository to it
       return if pool_repository_exists_for?(shard_name: destination_storage_name, pool_repository: pool_repository)
+
+      # A pool row can exist without its on-disk pool (failed CreateWorker, orphaned pool).
+      # Nothing to replicate; swap_pool_repository! drops the membership instead.
+      return unless pool_repository.object_pool.exists?
 
       target_pool_repository = create_pool_repository_for!(
         shard_name: destination_storage_name,
@@ -75,10 +73,10 @@ module Projects
         ).remove
       end
 
-      if project.design_repository.exists?
+      if ::DesignManagement.repository_for(project).exists?
         Gitlab::Git::Repository.new(
           source_storage_name,
-          "#{project.design_repository.disk_path}.git",
+          "#{::DesignManagement.repository_for(project).disk_path}.git",
           nil,
           nil
         ).remove

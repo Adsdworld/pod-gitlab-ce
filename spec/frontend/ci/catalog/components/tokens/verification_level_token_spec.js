@@ -77,12 +77,35 @@ describe('VerificationLevelToken', () => {
     });
   });
 
-  describe('active level display', () => {
-    it('displays the active level text when a value is selected', () => {
+  describe('with excluded levels', () => {
+    beforeEach(() => {
       window.gon = { dot_com: true };
-      createComponent({ value: { data: 'GITLAB_MAINTAINED', operator: '=' } });
+      createComponent({
+        config: { type: 'verificationLevel', excludedLevels: ['GITLAB_MAINTAINED'] },
+      });
+    });
 
-      expect(wrapper.text()).toContain('GitLab-maintained');
+    it('does not render the excluded options', () => {
+      const values = findSuggestions().wrappers.map((suggestion) => suggestion.props('value'));
+      const expected = VERIFICATION_LEVEL_SAAS_OPTIONS.filter(
+        ({ value }) => value !== 'GITLAB_MAINTAINED',
+      ).map(({ text }) => text);
+
+      expect(values).toEqual(expected);
+      expect(values).not.toContain('GitLab-maintained');
+    });
+  });
+
+  describe('active level display', () => {
+    describe('when a value is selected', () => {
+      beforeEach(() => {
+        window.gon = { dot_com: true };
+        createComponent({ value: { data: 'GITLAB_MAINTAINED', operator: '=' } });
+      });
+
+      it('displays the active level text', () => {
+        expect(wrapper.text()).toContain('GitLab-maintained');
+      });
     });
   });
 });

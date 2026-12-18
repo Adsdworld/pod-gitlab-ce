@@ -21,9 +21,9 @@ module Mutations
         null: false,
         description: "Updated design."
 
-      def resolve(id:, description:)
+      def resolve(id:, **args)
         design = authorized_find!(id: id)
-        design.update(description: description)
+        design.update(description: args[:description]) if args.key?(:description)
 
         {
           design: design.reset,

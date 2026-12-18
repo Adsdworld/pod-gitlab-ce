@@ -16,11 +16,7 @@ export default {
     AbuseCategory,
   },
   i18n: {
-    updatedAt: __('Updated %{timeAgo}'),
-    createdAt: __('Created %{timeAgo}'),
     deletedUser: s__('AbuseReports|Deleted user'),
-    row: s__('AbuseReports|%{reportedUser} reported for %{category} by %{reporter}'),
-    rowWithCount: s__('AbuseReports|%{reportedUser} reported for %{category} by %{count} users'),
   },
   props: {
     report: {
@@ -33,8 +29,8 @@ export default {
       const { sort } = queryToObject(window.location.search);
       const { createdAt, updatedAt } = this.report;
       const { template, timeAgo } = Object.values(SORT_UPDATED_AT.sortDirection).includes(sort)
-        ? { template: this.$options.i18n.updatedAt, timeAgo: updatedAt }
-        : { template: this.$options.i18n.createdAt, timeAgo: createdAt };
+        ? { template: __('Updated %{timeAgo}'), timeAgo: updatedAt }
+        : { template: __('Created %{timeAgo}'), timeAgo: createdAt };
 
       return sprintf(template, { timeAgo: getTimeago().format(timeAgo) });
     },
@@ -44,7 +40,10 @@ export default {
       const reportedUserName = reportedUser?.name || this.$options.i18n.deletedUser;
       const reporterName = reporter?.name || this.$options.i18n.deletedUser;
 
-      const i18nRowCount = count > 1 ? this.$options.i18n.rowWithCount : this.$options.i18n.row;
+      const i18nRowCount =
+        count > 1
+          ? s__('AbuseReports|%{reportedUser} reported for %{category} by %{count} users')
+          : s__('AbuseReports|%{reportedUser} reported for %{category} by %{reporter}');
 
       return sprintf(i18nRowCount, {
         reportedUser: reportedUserName,

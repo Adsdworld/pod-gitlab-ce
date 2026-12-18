@@ -11,6 +11,14 @@ class JiraConnect::ApplicationController < ApplicationController
 
   attr_reader :current_jira_installation
 
+  # Actions the Forge app calls with a Forge Invocation Token. Every other
+  # action accepts a Connect JWT only.
+  class_attribute :forge_invocation_token_actions, instance_accessor: false, default: []
+
+  def self.accept_forge_invocation_token(*actions)
+    self.forge_invocation_token_actions = actions.map(&:to_s)
+  end
+
   private
 
   def verify_atlassian_jwt!
@@ -36,33 +44,41 @@ class JiraConnect::ApplicationController < ApplicationController
   end
 
   def installation_from_jwt
-    strong_memoize(:installation_from_jwt) do
-      next unless jwt
-      next unless jwt.iss_claim
+    return unless jwt
+    return unless jwt.iss_claim
 
-      JiraConnectInstallation.find_by_client_key_and_organization_id(jwt.iss_claim, Current.organization.id)
-    end
+    JiraConnectInstallation.find_by_client_key_and_organization_id(jwt.iss_claim, Current.organization.id)
   end
+  strong_memoize_attr :installation_from_jwt
+
+  # @note Jira sends Connect JWTs with the JWT scheme, Forge sends the FIT as a bearer.
+  def forge_invocation_token
+    return unless self.class.forge_invocation_token_actions.include?(action_name)
+    return unless Feature.enabled?(:jira_connect_accept_forge_invocation_tokens, Feature.current_request)
+
+    scheme, token = request.headers['Authorization'].to_s.split(' ', 2)
+
+    Atlassian::Forge::InvocationToken.verified(token, require_audience: true) if scheme == 'Bearer'
+  end
+  strong_memoize_attr :forge_invocation_token
 
   def jira_user
-    strong_memoize(:jira_user) do
-      next unless installation_from_jwt
-      # JWT exists here since installation_from_jwt succeeded with jwt.iss_claim
-      next unless jwt.sub_claim
+    return unless installation_from_jwt
+    # JWT exists here since installation_from_jwt succeeded with jwt.iss_claim
+    return unless jwt.sub_claim
 
-      # This only works for Jira Cloud installations.
-      installation_from_jwt.client.user_info(jwt.sub_claim)
-    end
+    # This only works for Jira Cloud installations.
+    installation_from_jwt.client.user_info(jwt.sub_claim)
   end
+  strong_memoize_attr :jira_user
 
   def jwt
-    strong_memoize(:jwt) do
-      token = auth_token
-      next unless valid_token_size?(token)
+    token = auth_token
+    return unless valid_token_size?(token)
 
-      Atlassian::JiraConnect::Jwt::Symmetric.new(token)
-    end
+    Atlassian::JiraConnect::Jwt::Symmetric.new(token)
   end
+  strong_memoize_attr :jwt
 
   def valid_token_size?(token)
     Atlassian::JiraConnect::JwtValidator.valid_token_size?(token)

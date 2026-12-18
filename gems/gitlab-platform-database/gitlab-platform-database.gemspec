@@ -14,15 +14,16 @@ Gem::Specification.new do |spec|
     "Gitlab::Database:: names and lib/gitlab/database/ paths."
   spec.homepage = "https://gitlab.com/gitlab-org/gitlab/-/tree/master/gems/gitlab-platform-database"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.2"
+  spec.required_ruby_version = ">= 3.3"
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.files = Dir["lib/**/*.rb"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency "activerecord", ">= 7.2"
+  spec.add_dependency "pg", "~> 1.6.1"
 
-  spec.add_development_dependency "gitlab-styles", "~> 14.1"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "rspec", "~> 3.13"
   spec.add_development_dependency "rspec-parameterized", "~> 1.0"
 end

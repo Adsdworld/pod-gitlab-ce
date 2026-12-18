@@ -9,7 +9,6 @@ export default {
   },
   props: {},
   i18n: {
-    hiddenTodoTitle: s__('Todos|Select this item to sign in with SAML and view it.'),
     hiddenTodoBadgeText: s__('Todos|Hidden'),
   },
 };
@@ -26,7 +25,7 @@ export default {
       {{ $options.i18n.hiddenTodoBadgeText }}
     </gl-badge>
     <div class="gl-overflow-hidden gl-text-ellipsis" data-testid="todo-title">
-      {{ $options.i18n.hiddenTodoTitle }}
+      {{ s__('Todos|Select this item to sign in with SAML and view it.') }}
     </div>
   </div>
 </template>

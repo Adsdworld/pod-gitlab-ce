@@ -6,6 +6,17 @@ module WorkItems
       include Spammable
       include Gitlab::SQL::Pattern
 
+      # Natural sort key: digit runs are prefixed with their length (leading zeros
+      # removed) so "Sprint 9" sorts before "Sprint 10". Other runs are lowercased.
+      NATURAL_SORT_NAME_SQL = <<~SQL.squish.freeze
+        (SELECT string_agg(
+          CASE WHEN chunk[1] ~ '^[0-9]'
+            THEN lpad(length(ltrim(chunk[1], '0'))::text, 3, '0') || ltrim(chunk[1], '0')
+            ELSE lower(chunk[1])
+          END, '' ORDER BY position)
+        FROM regexp_matches(saved_views.name, '[0-9]+|[^0-9]+', 'g') WITH ORDINALITY AS chunks(chunk, position))
+      SQL
+
       belongs_to :namespace
       belongs_to :author, foreign_key: :created_by_id, optional: true, inverse_of: :created_saved_views,
         class_name: 'User'
@@ -43,22 +54,24 @@ module WorkItems
           return order_relative_position(user) if user && scoped_to_subscribed
 
         when :name_asc
-          return reorder(
-            Gitlab::Pagination::Keyset::Order.build(
-              [column_order_name_asc, column_order_id_desc]
-            )
-          )
+          order = Gitlab::Pagination::Keyset::Order.build([column_order_name_asc, column_order_id_desc])
+
+          return order.apply_cursor_conditions(reorder(order))
         end
 
         order(id: :desc)
       end
 
       def self.column_order_name_asc
+        natural_name = Arel.sql(NATURAL_SORT_NAME_SQL)
+
         Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
-          attribute_name: 'name',
-          column_expression: arel_table[:name],
-          order_expression: arel_table[:name].lower.asc,
-          order_direction: :asc
+          attribute_name: 'natural_name',
+          column_expression: natural_name,
+          order_expression: natural_name.asc,
+          order_direction: :asc,
+          sql_type: 'text',
+          add_to_projections: true
         )
       end
 

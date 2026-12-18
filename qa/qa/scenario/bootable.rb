@@ -24,7 +24,9 @@ module QA
                 parser.on(opt.arg, opt.desc) do |flags|
                   value = flags.split(',').each_with_object({}) do |pair, hash|
                     flag_name, flag_value = pair.split('=')
-                    raise '--set-feature-flags requires flag name and flag state for each flag, e.g., flag1=enabled,flag2=disabled' unless flag_name && flag_value
+                    unless flag_name && flag_value
+                      raise '--set-feature-flags requires flag name and flag state for each flag, e.g., flag1=enabled,flag2=disabled'
+                    end
 
                     hash[flag_name] = flag_value
                   end

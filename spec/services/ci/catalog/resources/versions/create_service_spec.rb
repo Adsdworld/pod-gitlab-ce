@@ -418,18 +418,6 @@ RSpec.describe Ci::Catalog::Resources::Versions::CreateService, feature_category
       )
     end
 
-    context 'when the feature flag is disabled' do
-      before do
-        stub_feature_flags(ci_collect_bundles_on_publish: false)
-      end
-
-      it 'publishes without collecting' do
-        expect(Ci::Catalog::BundledResources::CollectAndStoreService).not_to receive(:new)
-
-        expect(execute).to be_success
-      end
-    end
-
     context 'when the catalog resource is not GitLab maintained' do
       before do
         catalog_resource.update!(verification_level: :unverified)

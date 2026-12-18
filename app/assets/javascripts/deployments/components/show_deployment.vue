@@ -100,7 +100,7 @@ export default {
       DEPLOYMENT_QUERY_POLLING_INTERVAL,
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.pollingVisibilityCleanup?.();
   },
   i18n: {

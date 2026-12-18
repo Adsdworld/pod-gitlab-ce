@@ -35,8 +35,6 @@ class CreateBigintIndexesForDeploymentMergeRequests < Gitlab::Database::Migratio
     return if skip_bigint_migration?(TABLE_NAME, COLUMNS)
     return unless can_execute_on?(TABLE_NAME)
 
-    # rubocop:disable Migration/PreventIndexCreation -- bigint migration, already created
-    # asynchronously on GitLab.com by 20251110180845
     INDEXES.each do |index|
       add_concurrent_index(
         TABLE_NAME,
@@ -45,7 +43,6 @@ class CreateBigintIndexesForDeploymentMergeRequests < Gitlab::Database::Migratio
         **index.fetch(:options, {})
       )
     end
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

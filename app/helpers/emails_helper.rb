@@ -183,8 +183,8 @@ module EmailsHelper
   def create_list_id_string(project, list_id_max_length = 255)
     project_path_as_domain = project.full_path.downcase
       .split('/').reverse.join('/')
-      .gsub(%r{[^a-z0-9\/]}, '-')
-      .gsub(%r{\/+}, '.')
+      .gsub(%r{[^a-z0-9/]}, '-')
+      .gsub(%r{/+}, '.')
       .gsub(/(\A\.+|\.+\z)/, '')
 
     max_domain_length = list_id_max_length - Gitlab.config.gitlab.host.length - project.id.to_s.length - 2

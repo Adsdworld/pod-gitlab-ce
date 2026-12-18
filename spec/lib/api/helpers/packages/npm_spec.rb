@@ -41,4 +41,22 @@ RSpec.describe ::API::Helpers::Packages::Npm, feature_category: :package_registr
       expect(object.npm_metadata_time_enabled?(project)).to be(false)
     end
   end
+
+  describe '#npm_metadata_dist_integrity_enabled?' do
+    let_it_be(:subgroup) { create(:group, parent: group) }
+    let_it_be(:subgroup_project) { create(:project, namespace: subgroup) }
+
+    it 'checks the flag on the root ancestor' do
+      stub_feature_flags(npm_metadata_dist_integrity: group)
+
+      expect(object.npm_metadata_dist_integrity_enabled?(subgroup_project)).to be(true)
+      expect(object.npm_metadata_dist_integrity_enabled?(subgroup)).to be(true)
+    end
+
+    it 'is false when the flag is off for the root ancestor' do
+      stub_feature_flags(npm_metadata_dist_integrity: false)
+
+      expect(object.npm_metadata_dist_integrity_enabled?(project)).to be(false)
+    end
+  end
 end

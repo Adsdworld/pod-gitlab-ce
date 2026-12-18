@@ -13,11 +13,10 @@ RSpec.shared_examples 'trigger validators' do |validator, expected_result|
   let(:database) { Gitlab::Schema::Validation::Sources::Database.new(connection) }
   let(:connection_class) { class_double(Class, name: 'ActiveRecord::ConnectionAdapters::PostgreSQLAdapter') }
 
-  # rubocop:disable RSpec/VerifiedDoubleReference
+  # rubocop:disable-next RSpec/VerifiedDoubleReference
   let(:connection) do
     instance_double('connection', class: connection_class, current_schema: 'public')
   end
-  # rubocop:enable RSpec/VerifiedDoubleReference
 
   before do
     allow(connection).to receive(:transaction).and_yield

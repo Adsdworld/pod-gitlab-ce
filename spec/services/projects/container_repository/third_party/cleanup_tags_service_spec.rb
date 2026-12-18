@@ -41,7 +41,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::CleanupTagsService, :c
   end
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:result) { service.execute }
 
     it_behaves_like 'when regex matching everything is specified',
       delete_expectations: [%w[A Ba Bb C D E]],
@@ -166,7 +166,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::CleanupTagsService, :c
         expect_delete(%w[Bb Ba C], container_expiration_policy: true)
         expect_caching
 
-        subject
+        result
       end
 
       context 'when setting set to false' do
@@ -178,7 +178,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::CleanupTagsService, :c
           expect_delete(%w[Bb Ba C], container_expiration_policy: true)
           expect_no_caching
 
-          subject
+          result
         end
       end
     end
@@ -195,8 +195,6 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::CleanupTagsService, :c
         |status:, original_size:, before_truncate_size:, after_truncate_size:, before_delete_size:|
         it 'returns the response' do
           expect_no_caching
-
-          result = subject
 
           service_response = expected_service_response(
             status: status,
@@ -280,7 +278,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::CleanupTagsService, :c
         expect_mget(tags_and_created_ats.keys)
         expect_set(cacheable_tags)
 
-        expect(subject).to include(cached_tags_count: 0)
+        expect(result).to include(cached_tags_count: 0)
       end
 
       context 'with cached values' do
@@ -305,7 +303,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::CleanupTagsService, :c
           expect(ContainerRegistry::Blob)
             .to receive(:new).with(repository, { "digest" => "sha256:configD" }).and_call_original
 
-          expect(subject).to include(cached_tags_count: 1)
+          expect(result).to include(cached_tags_count: 1)
         end
       end
 
@@ -317,10 +315,10 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::CleanupTagsService, :c
       end
 
       def expect_set(tags)
-        selected_tags = tags.map do |tag_name, created_at|
+        selected_tags = tags.filter_map do |tag_name, created_at|
           ex = 1.day.seconds - (Time.zone.now - created_at).seconds
           [tag_name, created_at, ex.to_i] if ex.positive?
-        end.compact
+        end
 
         return if selected_tags.count.zero?
 

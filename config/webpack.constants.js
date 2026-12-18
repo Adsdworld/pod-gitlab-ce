@@ -2,20 +2,23 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT_PATH = path.resolve(__dirname, '..');
-const WEBPACK_OUTPUT_PATH = path.join(ROOT_PATH, 'public/assets/webpack');
-const WEBPACK_PUBLIC_PATH = '/assets/webpack/';
 const SOURCEGRAPH_VERSION = require('@sourcegraph/code-host-integration/package.json').version;
-
-const SOURCEGRAPH_PATH = path.join('sourcegraph', SOURCEGRAPH_VERSION, '/');
-const SOURCEGRAPH_OUTPUT_PATH = path.join(WEBPACK_OUTPUT_PATH, SOURCEGRAPH_PATH);
-const SOURCEGRAPH_PUBLIC_PATH = path.join(WEBPACK_PUBLIC_PATH, SOURCEGRAPH_PATH);
 
 const GITLAB_WEB_IDE_VERSION = require('@gitlab/web-ide/package.json').version;
 // The MFE's chunk names carry no content hash, so the version in the path is what keeps a
 // cached chunk from one release being served to another.
 const MFE_DUO_CHAT_VERSION = require('@gitlab-mfe/duo-chat/package.json').version;
 
+const {
+  WEBPACK_PUBLIC_PATH,
+  WEBPACK_OUTPUT_PATH,
+  DEV_SERVER_WRITES_TO_DISK,
+} = require('./helpers/output_path');
 const { pdfJsCopyFilesPatterns } = require('./pdfjs.constants');
+
+const SOURCEGRAPH_PATH = path.join('sourcegraph', SOURCEGRAPH_VERSION, '/');
+const SOURCEGRAPH_OUTPUT_PATH = path.join(WEBPACK_OUTPUT_PATH, SOURCEGRAPH_PATH);
+const SOURCEGRAPH_PUBLIC_PATH = path.join(WEBPACK_PUBLIC_PATH, SOURCEGRAPH_PATH);
 
 const GITLAB_WEB_IDE_PATH = path.join(
   `gitlab-web-ide-vscode-workbench-${GITLAB_WEB_IDE_VERSION}`,
@@ -131,4 +134,5 @@ module.exports = {
   DEV_SERVER_PORT,
   DEV_SERVER_ALLOWED_HOSTS,
   DEV_SERVER_LIVERELOAD,
+  DEV_SERVER_WRITES_TO_DISK,
 };

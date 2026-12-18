@@ -59,7 +59,7 @@ describe('AlertDetails', () => {
         mountComponent({ alert: null });
       });
 
-      it('shows an empty state when no alert is provided', () => {
+      it('shows an empty state', () => {
         expect(wrapper.text()).toContain('No alert data to display.');
       });
     });
@@ -69,7 +69,7 @@ describe('AlertDetails', () => {
         mountComponent({ loading: true });
       });
 
-      it('displays a loading state when loading', () => {
+      it('displays a loading state', () => {
         expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
       });
     });

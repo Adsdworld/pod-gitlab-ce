@@ -107,6 +107,17 @@ RSpec.describe Terraform::RemoteStateHandler, feature_category: :infrastructure_
             .to raise_error(described_class::UnauthorizedError)
         end
       end
+
+      context 'when create_terraform_state is denied' do
+        before do
+          stub_ability(user, project, create_terraform_state: false)
+        end
+
+        it 'raises an exception' do
+          expect { handler.handle_with_lock }
+            .to raise_error(described_class::UnauthorizedError)
+        end
+      end
     end
 
     describe '#lock!' do
@@ -119,6 +130,16 @@ RSpec.describe Terraform::RemoteStateHandler, feature_category: :infrastructure_
           name: 'new-state',
           lock_id: lock_id
         )
+      end
+
+      context 'when lock_terraform_state is denied' do
+        before do
+          stub_ability(user, project, lock_terraform_state: false)
+        end
+
+        it 'raises an exception' do
+          expect { handler.lock! }.to raise_error(described_class::UnauthorizedError)
+        end
       end
 
       it 'allows to lock state if it does not exist yet' do
@@ -166,6 +187,16 @@ RSpec.describe Terraform::RemoteStateHandler, feature_category: :infrastructure_
         )
       end
 
+      context 'when unlock_terraform_state is denied' do
+        before do
+          stub_ability(user, project, unlock_terraform_state: false)
+        end
+
+        it 'raises an exception' do
+          expect { handler.unlock! }.to raise_error(described_class::UnauthorizedError)
+        end
+      end
+
       it 'unlocks the state' do
         state = handler.unlock!
 
@@ -173,7 +204,7 @@ RSpec.describe Terraform::RemoteStateHandler, feature_category: :infrastructure_
       end
 
       context 'with no lock ID (force-unlock)' do
-        let(:lock_id) {}
+        let(:lock_id) { nil }
 
         it 'unlocks the state' do
           state = handler.unlock!

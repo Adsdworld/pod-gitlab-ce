@@ -198,13 +198,11 @@ RSpec.describe ObjectStorage::DirectUpload, feature_category: :shared do
 
       it_behaves_like 'a valid upload'
 
-      if use_workhorse_client
-        it 'enables the Workhorse client' do
-          expect(subject[:UseWorkhorseClient]).to be true
-          expect(subject[:RemoteTempObjectID]).to eq(object_name)
-          expect(subject[:ObjectStorage][:Provider]).to eq('Google')
-          expect(subject[:ObjectStorage][:GoCloudConfig]).to eq({ URL: gocloud_url })
-        end
+      it 'enables the Workhorse client', if: use_workhorse_client do
+        expect(subject[:UseWorkhorseClient]).to be true
+        expect(subject[:RemoteTempObjectID]).to eq(object_name)
+        expect(subject[:ObjectStorage][:Provider]).to eq('Google')
+        expect(subject[:ObjectStorage][:GoCloudConfig]).to eq({ URL: gocloud_url })
       end
     end
 
@@ -213,13 +211,11 @@ RSpec.describe ObjectStorage::DirectUpload, feature_category: :shared do
 
       it_behaves_like 'a valid upload'
 
-      if use_workhorse_client
-        it 'enables the Workhorse client with universe_domain' do
-          expect(subject[:UseWorkhorseClient]).to be true
-          expect(subject[:RemoteTempObjectID]).to eq(object_name)
-          expect(subject[:ObjectStorage][:Provider]).to eq('Google')
-          expect(subject[:ObjectStorage][:GoCloudConfig]).to eq({ URL: gocloud_url })
-        end
+      it 'enables the Workhorse client with universe_domain', if: use_workhorse_client do
+        expect(subject[:UseWorkhorseClient]).to be true
+        expect(subject[:RemoteTempObjectID]).to eq(object_name)
+        expect(subject[:ObjectStorage][:Provider]).to eq('Google')
+        expect(subject[:ObjectStorage][:GoCloudConfig]).to eq({ URL: gocloud_url })
       end
     end
 
@@ -277,9 +273,7 @@ RSpec.describe ObjectStorage::DirectUpload, feature_category: :shared do
 
       it 'uses only strings in query parameters' do
         expect(direct_upload.send(:connection)).to receive(:signed_url).at_least(:once) do |params|
-          if params[:query]
-            expect(params[:query].keys.all?(String)).to be_truthy
-          end
+          expect(params[:query].keys.all?(String)).to be_truthy if params[:query]
         end
 
         subject

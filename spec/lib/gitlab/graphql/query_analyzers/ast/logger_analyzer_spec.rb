@@ -39,6 +39,7 @@ RSpec.describe Gitlab::Graphql::QueryAnalyzers::AST::LoggerAnalyzer, feature_cat
       expect(result[:used_fields]).to eq ['Note.id', 'CreateNotePayload.note', 'Mutation.createNote']
       expect(result[:used_deprecated_fields]).to eq []
       expect(result[:used_deprecated_arguments]).to eq []
+      expect(result).to include(described_class::ROOT_FIELD_FEATURE_CATEGORIES_FIELD => nil)
 
       request = result.except(:duration_s).merge({
         operation_name: 'createNote',
@@ -46,6 +47,20 @@ RSpec.describe Gitlab::Graphql::QueryAnalyzers::AST::LoggerAnalyzer, feature_cat
       })
 
       expect(RequestStore.store[:graphql_logs]).to match([request])
+    end
+
+    context 'when a root field declares a feature category' do
+      before do
+        allow(Mutations::Notes::Create::Note).to receive(:feature_category).and_return('team_planning')
+      end
+
+      it 'logs the category in the results and the request log', :aggregate_failures do
+        results = GraphQL::Analysis::AST.analyze_query(query, [described_class], multiplex_analyzers: [])
+
+        expect(results.first[described_class::ROOT_FIELD_FEATURE_CATEGORIES_FIELD]).to eq('team_planning')
+        expect(RequestStore.store[:graphql_logs].first)
+          .to include(described_class::ROOT_FIELD_FEATURE_CATEGORIES_FIELD => 'team_planning')
+      end
     end
 
     context 'when the complexity score is fractional' do

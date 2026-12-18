@@ -65,6 +65,16 @@ RSpec.describe DeployTokens::TokensFinder do
           expect { subject }.to raise_error(Gitlab::Access::AccessDeniedError)
         end
       end
+
+      context 'when the user cannot read_deploy_token on the instance' do
+        before do
+          stub_ability(admin, :global, read_deploy_token: false)
+        end
+
+        it 'raises Gitlab::Access::AccessDeniedError' do
+          expect { subject }.to raise_error(Gitlab::Access::AccessDeniedError)
+        end
+      end
     end
 
     context 'when scope is a Project' do

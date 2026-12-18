@@ -107,9 +107,11 @@ RSpec.describe 'Destroying multiple package files', feature_category: :package_r
           [package, package2].flat_map(&:package_files).map { |pf| pf.to_global_id.to_s }
         end
 
-        before do
+        before_all do
           project.add_maintainer(user)
+        end
 
+        before do
           allow(Packages::Helm::CreateMetadataCacheWorker).to receive(:bulk_perform_async_with_contexts)
         end
 
@@ -131,11 +133,14 @@ RSpec.describe 'Destroying multiple package files', feature_category: :package_r
       context 'with more than 5 files' do
         let(:ids) { package.package_files.map { |pf| pf.to_global_id.to_s } }
 
+        before_all do
+          project.add_maintainer(user)
+        end
+
         before do
           # for testing purposes reduce MAX_ARRAY_SIZE and MAXIMUM_FILES
           stub_const("Types::BaseArgument::MAX_ARRAY_SIZE", 5)
           stub_const("Mutations::Packages::DestroyFiles::MAXIMUM_FILES", 3)
-          project.add_maintainer(user)
           create_list(:package_file, 4, package: package)
         end
 
@@ -159,7 +164,7 @@ RSpec.describe 'Destroying multiple package files', feature_category: :package_r
 
         let(:ids) { super().push(package2.package_files.first.to_global_id.to_s) }
 
-        before do
+        before_all do
           project.add_maintainer(user)
         end
 
@@ -196,7 +201,7 @@ RSpec.describe 'Destroying multiple package files', feature_category: :package_r
     context 'with invalid params' do
       let(:params) { { id: 'foo' } }
 
-      before do
+      before_all do
         project.add_maintainer(user)
       end
 
@@ -212,8 +217,11 @@ RSpec.describe 'Destroying multiple package files', feature_category: :package_r
 
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
 
-      before do
+      before_all do
         project.add_maintainer(user)
+      end
+
+      before do
         allow(Gitlab::QueryLimiting).to receive(:enabled?).and_return(false)
       end
     end

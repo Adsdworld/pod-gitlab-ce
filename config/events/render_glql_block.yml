@@ -9,7 +9,7 @@ identifiers:
 additional_properties:
   label:
     description: SHA256 of the GLQL block content
-product_group: platform_insights
+product_group: optimize
 product_categories:
 - glql
 milestone: '17.5'

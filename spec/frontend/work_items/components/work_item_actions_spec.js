@@ -111,7 +111,6 @@ describe('WorkItemActions component', () => {
   const findNewRelatedItemButton = () => wrapper.findComponentByTestId('new-related-work-item');
   const findChangeTypeButton = () => wrapper.findComponentByTestId('change-type-action');
   const findTruncationToggle = () => wrapper.findComponentByTestId('truncation-toggle-action');
-  const findSidebarToggle = () => wrapper.findComponentByTestId('sidebar-toggle-action');
   const findReportAbuseModal = () => wrapper.findComponent(WorkItemAbuseModal);
   const findCreateWorkItemModal = () => wrapper.findComponent(CreateWorkItemModal);
   const findWorkItemChangeTypeModal = () => wrapper.findComponent(WorkItemChangeTypeModal);
@@ -124,10 +123,6 @@ describe('WorkItemActions component', () => {
 
   const findDropdownItemsActual = () =>
     findDropdownItems().wrappers.map((x) => {
-      if (x.element.tagName === 'GL-DROPDOWN-DIVIDER-STUB') {
-        return { divider: true };
-      }
-
       if (x.element.tagName === 'GL-DISCLOSURE-DROPDOWN-GROUP-STUB') {
         return { group: true };
       }
@@ -203,7 +198,6 @@ describe('WorkItemActions component', () => {
     updateInProgress = false,
     isDetailPanel = false,
     notificationsQueryHandler = notificationOnQueryHandler,
-    widgets = [],
     features = null,
   } = {}) => {
     wrapper = shallowMountExtended(WorkItemActions, {
@@ -252,11 +246,9 @@ describe('WorkItemActions component', () => {
         parentId,
         projectId,
         namespaceFullName,
-        showSidebar: true,
         truncationEnabled: true,
         updateInProgress,
         isDetailPanel,
-        widgets,
         features,
       },
       mocks: {
@@ -309,11 +301,11 @@ describe('WorkItemActions component', () => {
 
     expect(findDropdownItemsActual()).toEqual([
       {
-        testId: 'notifications-toggle-form',
-        text: 'Notifications',
+        group: true,
       },
       {
-        divider: true,
+        testId: 'notifications-toggle-form',
+        text: 'Notifications',
       },
       {
         testId: 'state-toggle-action',
@@ -369,10 +361,6 @@ describe('WorkItemActions component', () => {
       {
         testId: 'truncation-toggle-action',
         text: 'Truncate descriptions',
-      },
-      {
-        testId: 'sidebar-toggle-action',
-        text: 'Hide sidebar',
       },
     ]);
   });
@@ -436,7 +424,6 @@ describe('WorkItemActions component', () => {
             discussionLocked: true,
           },
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -572,7 +559,6 @@ describe('WorkItemActions component', () => {
             id: 'gid://gitlab/WorkItem/1',
             subscribed,
           },
-          useWorkItemFeatures: true,
         });
         expect(toast).toHaveBeenCalledWith(toastMessage);
       },
@@ -658,9 +644,7 @@ describe('WorkItemActions component', () => {
       });
 
       it('promotes key result to objective', () => {
-        expect(convertHandler).toHaveBeenCalledWith(
-          expect.objectContaining({ useWorkItemFeatures: true }),
-        );
+        expect(convertHandler).toHaveBeenCalled();
         expect($toast.show).toHaveBeenCalledWith('Promoted to objective.');
       });
     });
@@ -826,10 +810,9 @@ describe('WorkItemActions component', () => {
       expect(findReportAbuseButton().exists()).toBe(false);
       expect(findSubmitAsSpamItem().exists()).toBe(false);
       expect(findDeleteButton().exists()).toBe(false);
-      // Only the "View options" group is left
-      expect(findDropdownGroups()).toHaveLength(1);
+      expect(findDropdownGroups()).toHaveLength(2);
       expect(
-        findDropdownGroups().at(0).find('[data-testid="truncation-toggle-action"]').exists(),
+        findDropdownGroups().at(1).find('[data-testid="truncation-toggle-action"]').exists(),
       ).toBe(true);
     });
 
@@ -843,8 +826,8 @@ describe('WorkItemActions component', () => {
       ({ workItemAuthorId, canReportSpam, canDelete, testId }) => {
         createComponent({ workItemAuthorId, canReportSpam, canDelete });
 
-        expect(findDropdownGroups()).toHaveLength(2);
-        expect(findDropdownGroups().at(0).find(`[data-testid="${testId}"]`).exists()).toBe(true);
+        expect(findDropdownGroups()).toHaveLength(3);
+        expect(findDropdownGroups().at(1).find(`[data-testid="${testId}"]`).exists()).toBe(true);
       },
     );
   });
@@ -893,18 +876,17 @@ describe('WorkItemActions component', () => {
       expect(findWorkItemChangeTypeModal().exists()).toBe(true);
     });
 
-    it('passes `widgets` and `features` to the change type modal', async () => {
-      const widgets = [{ type: 'MILESTONE' }];
+    it('passes `features` to the change type modal', async () => {
       const features = { milestone: { milestone: { id: 'gid://gitlab/Milestone/1' } } };
 
-      createComponent({ workItemType: WORK_ITEM_TYPE_NAME_TASK, widgets, features });
+      createComponent({ workItemType: WORK_ITEM_TYPE_NAME_TASK, features });
 
       await waitForPromises();
 
       findChangeTypeButton().vm.$emit('action');
       await nextTick();
 
-      expect(findWorkItemChangeTypeModal().props()).toMatchObject({ widgets, features });
+      expect(findWorkItemChangeTypeModal().props()).toMatchObject({ features });
     });
 
     it('hides the action when work item type has no supported conversion types', async () => {
@@ -1072,15 +1054,6 @@ describe('WorkItemActions component', () => {
       findTruncationToggle().vm.$emit('action');
 
       expect(wrapper.emitted('toggle-truncation-enabled')).toEqual([[]]);
-    });
-
-    it('toggles sidebar visibility', () => {
-      createComponent({ workItemType: WORK_ITEM_TYPE_NAME_TASK });
-
-      expect(findSidebarToggle().exists()).toBe(true);
-
-      findSidebarToggle().vm.$emit('action');
-      expect(wrapper.emitted('toggle-sidebar')).toEqual([[]]);
     });
   });
 });

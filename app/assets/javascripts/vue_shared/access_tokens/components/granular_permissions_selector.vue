@@ -59,7 +59,7 @@ export default {
       },
       error(error) {
         createAlert({
-          message: this.$options.i18n.fetchError,
+          message: s__('AccessTokens|Error loading permissions. Please refresh page.'),
           captureError: true,
           error,
         });
@@ -205,10 +205,6 @@ export default {
       this.emitInput(updated);
     },
   },
-  i18n: {
-    selectorTitle: s__('AccessTokens|Resource and permission selector'),
-    fetchError: s__('AccessTokens|Error loading permissions. Please refresh page.'),
-  },
 };
 </script>
 
@@ -218,7 +214,7 @@ export default {
       <div
         class="gl-flex gl-items-center gl-justify-between gl-rounded-t-base gl-border-b-1 gl-border-b-section gl-bg-subtle gl-px-5 gl-py-3 gl-font-bold gl-border-b-solid"
       >
-        {{ $options.i18n.selectorTitle }}
+        {{ s__('AccessTokens|Resource and permission selector') }}
         <slot name="header-actions"></slot>
       </div>
 

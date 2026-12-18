@@ -1,5 +1,4 @@
 import path from 'node:path';
-import autoprefixer from 'autoprefixer';
 import { Logger } from 'sass';
 import tailwindcss from 'tailwindcss/lib/plugin.js';
 import {
@@ -8,7 +7,7 @@ import {
 } from '../../scripts/frontend/lib/compile_css.mjs';
 import tailwindConfig from '../tailwind.config.js';
 import { IS_EE, IS_JH, ROOT_PATH } from '../webpack.constants.js';
-import { STYLESHEET_QUERY, STYLESHEET_QUERY_RE } from './loader_rules.js';
+import { LIGHTNINGCSS_OPTIONS, STYLESHEET_QUERY, STYLESHEET_QUERY_RE } from './loader_rules.js';
 
 const ENTRY_PREFIX = 'styles/';
 
@@ -38,11 +37,16 @@ function buildStylesheetEntries() {
 }
 
 function buildStylesheetRules({ sourceMap }) {
+  const lightningcssLoader = {
+    loader: 'builtin:lightningcss-loader',
+    options: { ...LIGHTNINGCSS_OPTIONS },
+  };
   const postcssLoader = {
     loader: 'postcss-loader',
     options: {
       sourceMap,
-      postcssOptions: { plugins: [tailwindcss(tailwindConfig), autoprefixer()] },
+      // No Autoprefixer: lightningcssLoader adds and removes prefixes for the same targets.
+      postcssOptions: { plugins: [tailwindcss(tailwindConfig)] },
     },
   };
 
@@ -51,13 +55,14 @@ function buildStylesheetRules({ sourceMap }) {
       test: /\.css$/,
       resourceQuery: STYLESHEET_QUERY_RE,
       type: 'css',
-      use: [postcssLoader],
+      use: [lightningcssLoader, postcssLoader],
     },
     {
       test: /\.scss$/,
       resourceQuery: STYLESHEET_QUERY_RE,
       type: 'css',
       use: [
+        lightningcssLoader,
         postcssLoader,
         {
           loader: 'sass-loader',

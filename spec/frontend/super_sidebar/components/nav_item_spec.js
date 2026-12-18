@@ -270,13 +270,17 @@ describe('NavItem component', () => {
     });
   });
 
-  it('applies correct aria-label', () => {
-    const titleString = 'Hello, world!';
-    createWrapper({
-      item: { title: titleString },
-    });
+  it('does not set aria-label when the title is visible', () => {
+    createWrapper({ item: { title: 'Hello, world!' } });
 
-    expect(findLink().attributes('aria-label')).toEqual(titleString);
+    expect(findLink().attributes('aria-label')).toBeUndefined();
+  });
+
+  it('sets aria-label to the title in icon-only mode', () => {
+    const titleString = 'Hello, world!';
+    createWrapper({ item: { title: titleString }, provide: { isIconOnly: true } });
+
+    expect(findLink().attributes('aria-label')).toBe(titleString);
   });
 
   it('applies custom link classes', () => {
@@ -355,6 +359,7 @@ describe('NavItem component', () => {
         entityId: 123,
         shape: 'circle',
         src: '/avatar.png',
+        alt: '',
       });
     });
   });

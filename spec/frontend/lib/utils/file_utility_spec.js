@@ -10,17 +10,19 @@ describe('File utilities', () => {
       });
     });
 
-    // Without an error listener the promise stays pending forever, so a caller
-    // awaiting an unreadable file would hang rather than fail.
-    it('rejects when the file cannot be read', async () => {
+    describe('when the file cannot be read', () => {
       const error = new Error('unreadable');
 
-      jest.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function mockRead() {
-        Object.defineProperty(this, 'error', { value: error, configurable: true });
-        this.dispatchEvent(new Event('error'));
+      beforeEach(() => {
+        jest.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function mockRead() {
+          Object.defineProperty(this, 'error', { value: error, configurable: true });
+          this.dispatchEvent(new Event('error'));
+        });
       });
 
-      await expect(readFileAsDataURL(new File([''], 'foo.png'))).rejects.toBe(error);
+      it('rejects instead of staying pending', async () => {
+        await expect(readFileAsDataURL(new File([''], 'foo.png'))).rejects.toBe(error);
+      });
     });
   });
 });

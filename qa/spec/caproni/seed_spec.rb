@@ -10,12 +10,25 @@ RSpec.describe Seed do
     _, err, status = Open3.capture3(RbConfig.ruby, script)
 
     expect(status.exitstatus).to eq(1)
-    expect(err).to start_with("Usage: #{script} admin_token|oidc_application|gitlab_duo")
+    expect(err).to start_with("Usage: #{script} admin_token|consumer_admin_token|oidc_application|gitlab_duo")
   end
 
   describe '.program' do
-    let(:first) { Module.new { def self.program_from_env = "first\n" } }
-    let(:second) { Module.new { def self.program_from_env = "second\n" } }
+    let(:first) do
+      Module.new do
+        def self.program_from_env
+          "first\n"
+        end
+      end
+    end
+
+    let(:second) do
+      Module.new do
+        def self.program_from_env
+          "second\n"
+        end
+      end
+    end
 
     it 'runs the programs of every seeder in order, in one runner program' do
       expect(described_class.program([first, second])).to eq("first\nsecond\n")
@@ -30,6 +43,26 @@ RSpec.describe Seed do
       expect(program).to include("User.exists?(username: 'root')")
       expect(program).to include("+ #{described_class::WAIT_TIMEOUT}")
       expect { RubyVM::InstructionSequence.compile(program) }.not_to raise_error
+    end
+  end
+
+  describe '.run' do
+    let(:primary) { Module.new }
+    let(:consumer) do
+      Module.new do
+        def self.release
+          'gitlab-consumer'
+        end
+      end
+    end
+
+    it 'seeds each Helm release from its own toolbox, in argument order' do
+      allow(described_class).to receive(:run_in)
+
+      described_class.run([consumer, primary])
+
+      expect(described_class).to have_received(:run_in).with('gitlab-consumer', [consumer]).ordered
+      expect(described_class).to have_received(:run_in).with('gitlab', [primary]).ordered
     end
   end
 
@@ -61,6 +94,19 @@ RSpec.describe Seed do
 
       expect(described_class.toolbox_pod('config', 'gitlab', described_class.monotonic_now + 60))
         .to eq('gitlab-toolbox-new')
+    end
+
+    # The OIDC consumer is a second release in the same namespace, with its own toolbox
+    it 'looks for the toolbox of the given release only' do
+      allow(described_class).to receive(:caproni).with('config', 'gitlab', 'get', any_args)
+        .and_return(['gitlab-consumer-toolbox-abc', '', ok])
+      allow(described_class).to receive(:caproni).with('config', 'gitlab', 'wait', any_args)
+        .and_return(['', '', ok])
+
+      described_class.toolbox_pod('config', 'gitlab', described_class.monotonic_now + 60, release: 'gitlab-consumer')
+
+      expect(described_class).to have_received(:caproni)
+        .with('config', 'gitlab', 'get', 'pods', '--selector=app=toolbox,release=gitlab-consumer', any_args)
     end
 
     it 'reports the wait error when the pod never becomes ready' do

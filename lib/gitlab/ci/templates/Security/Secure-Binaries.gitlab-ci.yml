@@ -31,7 +31,7 @@ variables:
   # - eslint
   # - license-finder
   SECURE_BINARIES_ANALYZERS: >-
-    gitlab-advanced-sast, gitlab-advanced-sast-cpp, gitlab-advanced-sast-ext, spotbugs, secrets, sobelow, pmd-apex, kics, kubesec, semgrep, gemnasium, gemnasium-maven, gemnasium-python, dependency-scanning, dast, dast-runner-validation, api-security
+    gitlab-advanced-sast, gitlab-advanced-sast-cpp, gitlab-advanced-sast-ext, spotbugs, secrets, gitlab-secret-scanning, sobelow, pmd-apex, kics, kubesec, semgrep, gemnasium, gemnasium-maven, gemnasium-python, dependency-scanning, dast, dast-runner-validation, api-security
 
   SECURE_BINARIES_DOWNLOAD_IMAGES: "true"
   SECURE_BINARIES_PUSH_IMAGES: "true"
@@ -152,6 +152,13 @@ secrets:
     SECURE_BINARIES_ANALYZER_VERSION: "7"
   rules:
     - if: '$SECURE_BINARIES_DOWNLOAD_IMAGES == "true" && $SECURE_BINARIES_ANALYZERS =~ /\bsecrets\b/'
+
+gitlab-secret-scanning:
+  extends: .download_images
+  variables:
+    SECURE_BINARIES_ANALYZER_VERSION: "1"
+  rules:
+    - if: '$SECURE_BINARIES_DOWNLOAD_IMAGES == "true" && $SECURE_BINARIES_ANALYZERS =~ /\bgitlab-secret-scanning\b/'
 
 semgrep:
   extends: .download_images

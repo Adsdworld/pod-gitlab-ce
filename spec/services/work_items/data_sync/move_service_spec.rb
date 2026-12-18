@@ -22,6 +22,31 @@ RSpec.describe WorkItems::DataSync::MoveService, :clean_gitlab_redis_rate_limiti
     )
   end
 
+  describe '#verification_error' do
+    subject(:verification_error) { service.verification_error }
+
+    context 'when a verification fails' do
+      let_it_be(:current_user) { target_project_member }
+
+      it 'returns the error response without moving the work item' do
+        expect(verification_error).to be_error
+        expect(verification_error.errors).to contain_exactly('Unable to move. You have insufficient permissions.')
+        expect(original_work_item.reload).to have_attributes(state: 'opened', moved_to_id: nil)
+        expect(target_project.work_items).to be_empty
+      end
+    end
+
+    context 'when every verification passes' do
+      let_it_be(:current_user) { projects_member }
+
+      it 'returns nil without moving the work item' do
+        expect(verification_error).to be_nil
+        expect(original_work_item.reload).to have_attributes(state: 'opened', moved_to_id: nil)
+        expect(target_project.work_items).to be_empty
+      end
+    end
+  end
+
   context 'when user does not have permissions' do
     context 'when user cannot read original work item' do
       let_it_be(:current_user) { target_project_member }
@@ -139,6 +164,15 @@ RSpec.describe WorkItems::DataSync::MoveService, :clean_gitlab_redis_rate_limiti
 
           expect(response).to be_success
           expect(new_work_item.work_item_type_id).to eq(incident_type.id)
+        end
+
+        it 'keeps the requested type when verification_error runs before execute', :aggregate_failures do
+          expect(service.verification_error).to be_nil
+
+          response = service.execute
+
+          expect(response).to be_success
+          expect(response[:work_item].work_item_type_id).to eq(incident_type.id)
         end
 
         context 'when the converted type can have the existing children' do
@@ -420,9 +454,12 @@ RSpec.describe WorkItems::DataSync::MoveService, :clean_gitlab_redis_rate_limiti
             allow(ServiceDesk).to receive(:enabled?).and_return(true)
           end
 
-          it 'preserves the external author' do
-            new_work_item = service.execute[:work_item]
+          it 'moves the ticket and preserves the external author', :aggregate_failures do
+            result = service.execute
+            new_work_item = result[:work_item]
 
+            expect(result).to be_success
+            expect(new_work_item.work_item_type).to be_ticket
             expect(new_work_item.service_desk_reply_to).to eq('user@example.com')
             expect(new_work_item.external_author).to eq('user@example.com')
             expect(new_work_item.author).to eq(support_bot)

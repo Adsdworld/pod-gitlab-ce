@@ -11,7 +11,6 @@ module Integrations
     include Gitlab::Utils::StrongMemoize
     include HasAvatar
 
-    PROJECTS_PER_PAGE = 50
     JIRA_CLOUD_HOST = '.atlassian.net'
 
     ATLASSIAN_REFERRER_GITLAB_COM = {
@@ -86,7 +85,7 @@ module Integrations
       help: -> { s_('JiraService|Base URL of the Jira instance') },
       description: -> {
         s_('JiraIntegration|The URL to the Jira project which is being linked to this GitLab project ' \
-            '(for example, `https://jira.example.com`).')
+          '(for example, `https://jira.example.com`).')
       },
       placeholder: 'https://jira.example.com',
       exposes_secrets: true
@@ -98,7 +97,7 @@ module Integrations
       exposes_secrets: true,
       description: -> do
         s_('JiraIntegration|The base URL to the Jira instance API. Web URL value is used if not set (for example, ' \
-        '`https://jira-api.example.com`).')
+          '`https://jira-api.example.com`).')
       end
 
     field :jira_auth_type,
@@ -114,8 +113,8 @@ module Integrations
       },
       description: -> do
         s_('JiraIntegration|The authentication method to use with Jira. ' \
-           'Use `0` for basic authentication, `1` for Jira personal access token, ' \
-           'and `2` for Jira Cloud service accounts. Defaults to `0`.')
+          'Use `0` for basic authentication, `1` for Jira personal access token, ' \
+          'and `2` for Jira Cloud service accounts. Defaults to `0`.')
       end
 
     field :username,
@@ -125,7 +124,7 @@ module Integrations
       help: -> { s_('JiraService|Email for Jira Cloud or username for Jira Data Center and Jira Server') },
       description: -> {
         s_('JiraIntegration|The email or username to use with Jira. Use an email for Jira Cloud, and a username ' \
-        'for Jira Data Center and Jira Server. Required when using basic authentication (`jira_auth_type` is `0`).')
+          'for Jira Data Center and Jira Server. Required when using basic authentication (`jira_auth_type` is `0`).')
       }
 
     field :password,
@@ -137,9 +136,9 @@ module Integrations
       help: -> { s_('JiraService|API token for Jira Cloud or password for Jira Data Center and Jira Server') },
       description: -> {
         s_('JiraIntegration|The Jira API token, password, or personal access token to use with Jira. When using ' \
-        'Basic Authentication (`jira_auth_type` is `0`), use an API token for Jira Cloud, and a password for ' \
-        'Jira Data Center or Jira Server. For a Jira personal access token ' \
-        '(`jira_auth_type` is `1`), use the personal access token.')
+          'Basic Authentication (`jira_auth_type` is `0`), use an API token for Jira Cloud, and a password for ' \
+          'Jira Data Center or Jira Server. For a Jira personal access token ' \
+          '(`jira_auth_type` is `1`), use the personal access token.')
       },
       is_secret: true
 
@@ -151,7 +150,7 @@ module Integrations
       help: -> do
         format(ERB::Util.html_escape(
           s_("JiraService|Use regular expression to match Jira issue keys. The regular expression must follow the " \
-             "%{link_start}RE2 syntax%{link_end}. If empty, the default behavior is used.")),
+            "%{link_start}RE2 syntax%{link_end}. If empty, the default behavior is used.")),
           link_start: format('<a href="%{url}" target="_blank" rel="noopener noreferrer">'.html_safe,
             url: RE2_SYNTAX_DOC_URL),
           link_end: '</a>'.html_safe
@@ -169,9 +168,9 @@ module Integrations
       api_only: true,
       description: -> {
         s_('JiraIntegration|The ID of one or more transitions for ' \
-        '[custom issue transitions](../integration/jira/issues.md#custom-issue-transitions).' \
-        'Ignored when `jira_issue_transition_automatic` is enabled. Defaults to a blank string,' \
-        'which disables custom transitions.')
+          '[custom issue transitions](../integration/jira/issues.md#custom-issue-transitions).' \
+          'Ignored when `jira_issue_transition_automatic` is enabled. Defaults to a blank string,' \
+          'which disables custom transitions.')
       }
 
     field :issues_enabled,
@@ -185,8 +184,8 @@ module Integrations
       api_only: true,
       description: -> {
         s_('JiraIntegration|Keys of Jira projects to display. When `issues_enabled` is `true`, ' \
-        'this setting filters which Jira projects are shown in GitLab. ' \
-        'It does not restrict the API token\'s access.')
+          'this setting filters which Jira projects are shown in GitLab. ' \
+          'It does not restrict the API token\'s access.')
       }
 
     # TODO: we can probably just delegate as part of
@@ -255,7 +254,7 @@ module Integrations
         url: Gitlab::Routing.url_helpers.help_page_path('integration/jira/_index.md'))
       format(
         s_("JiraService|You must configure Jira before enabling this integration. " \
-           "%{jira_doc_link_start}Learn more.%{link_end}"),
+          "%{jira_doc_link_start}Learn more.%{link_end}"),
         jira_doc_link_start: jira_doc_link_start,
         link_end: '</a>'.html_safe)
     end
@@ -275,7 +274,7 @@ module Integrations
           type: SECTION_TYPE_JIRA_TRIGGER,
           title: _('Trigger'),
           description: s_('JiraService|When a Jira issue is mentioned in a commit or merge request, a remote link ' \
-                          'and comment (if enabled) will be created.')
+            'and comment (if enabled) will be created.')
         },
         {
           type: SECTION_TYPE_CONFIGURATION,
@@ -297,7 +296,7 @@ module Integrations
           type: SECTION_TYPE_JIRA_ISSUE_CREATION,
           title: s_('JiraService|Jira issues for vulnerabilities (optional)'),
           description: s_('JiraService|Create Jira issues from GitLab to track any action taken ' \
-                          'to resolve or mitigate vulnerabilities.'),
+            'to resolve or mitigate vulnerabilities.'),
           plan: 'ultimate'
         })
       end
@@ -491,10 +490,10 @@ module Integrations
 
     def jira_issue_match_regex
       # `Gitlab::UntrustedRegexp` is RE2-backed and RE2 does not support
-      # lookbehind, so we override the default `expression_escape` to keep an
+      # lookbehind, so we override the default `boundary` to keep an
       # RE2-compatible source. The outer `\b` below already handles the
       # boundary before the prefix.
-      jira_regex = jira_issue_regex.presence || Gitlab::Regex.jira_issue_key_regex(expression_escape: '').source
+      jira_regex = jira_issue_regex.presence || Gitlab::Regex.jira_issue_key_regex(boundary: :no_boundary).source
 
       Gitlab::UntrustedRegexp.new("\\b#{jira_issue_prefix}(?P<issue>#{jira_regex})")
     end
@@ -631,7 +630,7 @@ module Integrations
 
       format(
         s_('JiraService|%{user_link} mentioned this issue in %{entity_link} of ' \
-           '%{project_link}%{branch}:{quote}%{entity_message}{quote}'),
+          '%{project_link}%{branch}:{quote}%{entity_message}{quote}'),
         user_link: user_link,
         entity_link: entity_link,
         project_link: project_link,
@@ -855,7 +854,7 @@ module Integrations
 
     def jira_issues_section_description
       description = s_('JiraService|View issues from multiple Jira projects in this GitLab project. ' \
-                       'Access a read-only list of your Jira issues.')
+        'Access a read-only list of your Jira issues.')
 
       if project&.issues_enabled?
         description += '<br><br>'.html_safe
@@ -867,7 +866,7 @@ module Integrations
         tag_pair_gitlab_issues = tag_pair(gitlab_issues_link, :link_start, :link_end)
         description += safe_format(
           s_('JiraService|If you access Jira issues in GitLab, you might want to ' \
-             '%{link_start}disable GitLab issues%{link_end}.'),
+            '%{link_start}disable GitLab issues%{link_end}.'),
           tag_pair_gitlab_issues
         )
       end

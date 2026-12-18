@@ -13,8 +13,10 @@ RSpec.describe 'be_sorted' do
       .and be_sorted(:foo)
       .and be_sorted(:bar)
 
+    empty_hash = {}
+
     expect([].to_set).to be_sorted
-    expect({}).to be_sorted
+    expect(empty_hash).to be_sorted
   end
 
   it 'matches in both directions' do

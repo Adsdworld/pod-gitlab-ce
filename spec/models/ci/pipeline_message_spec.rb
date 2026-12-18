@@ -3,8 +3,15 @@
 require 'spec_helper'
 
 RSpec.describe Ci::PipelineMessage, feature_category: :continuous_integration do
+  it 'belongs to a pipeline through composite keys, as the inverse of its messages' do
+    is_expected.to belong_to(:pipeline).class_name('Ci::Pipeline')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:messages)
+  end
+
   describe 'validations' do
     it { is_expected.to validate_presence_of(:project_id) }
+    it { is_expected.to validate_presence_of(:pipeline) }
 
     describe 'for content' do
       subject { described_class.new(pipeline: pipeline, content: content, project_id: pipeline.project_id) }
@@ -52,21 +59,6 @@ RSpec.describe Ci::PipelineMessage, feature_category: :continuous_integration do
           expect(subject).to be_warning
         end
       end
-    end
-  end
-
-  describe 'partitioning' do
-    include Ci::PartitioningHelpers
-
-    let(:pipeline) { create(:ci_pipeline) }
-    let(:pipeline_message) { create(:ci_pipeline_message, pipeline: pipeline) }
-
-    before do
-      stub_current_partition_id(ci_testing_partition_id)
-    end
-
-    it 'assigns the same partition id as the one that pipeline has' do
-      expect(pipeline_message.partition_id).to eq(ci_testing_partition_id)
     end
   end
 end

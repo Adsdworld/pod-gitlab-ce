@@ -12,7 +12,8 @@ require 'spec_helper'
 # builds too, not just the pipeline's own builds.
 RSpec.describe Ci::Pipeline, feature_category: :code_quality do
   let_it_be(:project) { create(:project, :private) }
-  let_it_be(:pipeline) { create(:ci_pipeline, :success, project: project) }
+  # Refind: #accessible_codequality_reports is memoized per viewer on the object.
+  let_it_be_with_refind(:pipeline) { create(:ci_pipeline, :success, project: project) }
   let_it_be(:reporter) { create(:user, reporter_of: project) }
   let_it_be(:maintainer) { create(:user, maintainer_of: project) }
 

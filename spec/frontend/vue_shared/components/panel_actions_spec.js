@@ -25,13 +25,30 @@ describe('PanelActions', () => {
       expect(findMaximizeLink().exists()).toBe(false);
     });
 
-    it('emits close when the close button is clicked', async () => {
-      await findCloseButton().trigger('click');
-      expect(wrapper.emitted('close')).toHaveLength(1);
+    describe('when the close button is clicked', () => {
+      beforeEach(async () => {
+        await findCloseButton().trigger('click');
+      });
+
+      it('emits close', () => {
+        expect(wrapper.emitted('close')).toHaveLength(1);
+      });
     });
 
     it('always renders the portal target element', () => {
       expect(findPortalTarget().exists()).toBe(true);
+    });
+
+    it('renders the trailing portal target between the portal target and the panel controls', () => {
+      const targets = wrapper.element.querySelectorAll(
+        '.js-panel-actions-portal-target, .js-panel-actions-trailing-portal-target, .panel-header-controls',
+      );
+
+      expect([...targets].map((target) => target.className)).toEqual([
+        expect.stringContaining('js-panel-actions-portal-target'),
+        expect.stringContaining('js-panel-actions-trailing-portal-target'),
+        'panel-header-controls',
+      ]);
     });
   });
 
@@ -60,15 +77,21 @@ describe('PanelActions', () => {
       expect(findMaximizeLink().attributes('href')).toBe('#some-link');
     });
 
-    it('emits maximize with the click event when the maximize button is clicked', async () => {
-      const link = await findMaximizeLink();
-      await link.trigger('click');
+    describe('when the maximize button is clicked', () => {
+      let link;
 
-      expect(wrapper.emitted('maximize')).toHaveLength(1);
+      beforeEach(async () => {
+        link = await findMaximizeLink();
+        await link.trigger('click');
+      });
 
-      const payload = wrapper.emitted('maximize')[0][0];
-      expect(payload).toBeInstanceOf(MouseEvent);
-      expect(payload.target).toBe(link.element);
+      it('emits maximize with the click event', () => {
+        expect(wrapper.emitted('maximize')).toHaveLength(1);
+
+        const payload = wrapper.emitted('maximize')[0][0];
+        expect(payload).toBeInstanceOf(MouseEvent);
+        expect(payload.target).toBe(link.element);
+      });
     });
   });
 });

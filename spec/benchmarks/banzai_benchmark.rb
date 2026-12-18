@@ -201,3 +201,4 @@ RSpec.describe 'GitLab Markdown Benchmark', :aggregate_failures, feature_categor
     feature.user
   end
 end
+# rubocop: enable RSpec/TopLevelDescribePath

@@ -239,22 +239,27 @@ describe('Clusters store', () => {
           });
       });
 
-      it('should stop polling and report to Sentry when data is invalid', async () => {
+      describe('when data is invalid', () => {
         const badApiResponse = { clusters: {} };
-        mock.onGet().reply(HTTP_STATUS_OK, badApiResponse, pollHeaders);
 
-        store.fetchClusters();
-        await waitForPromises();
+        beforeEach(async () => {
+          mock.onGet().reply(HTTP_STATUS_OK, badApiResponse, pollHeaders);
 
-        expect(store.clusters).toEqual(badApiResponse.clusters);
-        expect(store.loadingClusters).toBe(false);
-        expect(store.loadingNodes).toBe(false);
-        expect(store.reportSentryError).toHaveBeenCalledWith({
-          error: new Error('clusters.every is not a function'),
-          tag: 'fetchClustersSuccessCallback',
+          store.fetchClusters();
+          await waitForPromises();
         });
-        expect(pollRequest).toHaveBeenCalledTimes(1);
-        expect(pollStop).toHaveBeenCalledTimes(1);
+
+        it('should stop polling and report to Sentry', () => {
+          expect(store.clusters).toEqual(badApiResponse.clusters);
+          expect(store.loadingClusters).toBe(false);
+          expect(store.loadingNodes).toBe(false);
+          expect(store.reportSentryError).toHaveBeenCalledWith({
+            error: new Error('clusters.every is not a function'),
+            tag: 'fetchClustersSuccessCallback',
+          });
+          expect(pollRequest).toHaveBeenCalledTimes(1);
+          expect(pollStop).toHaveBeenCalledTimes(1);
+        });
       });
     });
   });

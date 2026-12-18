@@ -23,11 +23,4 @@ class Repositories::BaseService < BaseService
   rescue Gitlab::Git::CommandError => e
     Gitlab::GitLogger.warn(class: self.class.name, container_id: container.id, disk_path: disk_path, message: e.to_s)
   end
-
-  def move_error(path)
-    error = %(Repository "#{path}" could not be moved)
-
-    log_error(error)
-    error(error)
-  end
 end

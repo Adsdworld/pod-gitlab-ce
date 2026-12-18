@@ -271,6 +271,23 @@ When rendered, the example looks similar to:
 
 ![GitLab logo](img/markdown_logo_v17_11.png)
 
+## Embedded content
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/275644) in GitLab 19.7.
+
+{{< /history >}}
+
+To embed content, add the `<iframe>` embed code from the provider on a `#+html` line:
+
+```org
+#+html: <iframe width="560" height="315" src="https://www.youtube.com/embed/12yWKw1AdKY"></iframe>
+```
+
+The content must come from an allowed embed provider.
+For more information, see [embedded content](markdown.md#embedded-content).
+
 ## Horizontal rules
 
 Five or more consecutive hyphens (`-`) create a horizontal rule:
@@ -363,8 +380,12 @@ but not any simpler ---Albert Einstein
 
 When rendered, the example looks similar to:
 
+<!-- vale gitlab_base.NonStandardHyphens = NO -->
+
 > > Everything should be made as simple as possible,
 > > but not any simpler —Albert Einstein
+
+<!-- vale gitlab_base.NonStandardHyphens = YES -->
 
 `#+BEGIN_EXAMPLE` and `#+END_EXAMPLE` create a preformatted text block:
 
@@ -452,6 +473,8 @@ You can generate diagrams from text in a source code block, the same way as in
 ```org
 #+BEGIN_SRC mermaid
 graph TD;
+    accTitle: Basic Mermaid diagram example
+    accDescr: Node A connects to nodes B and C, which both connect to node D.
     A-->B;
     A-->C;
     B-->D;
@@ -463,6 +486,8 @@ When rendered, the example looks similar to:
 
 ```mermaid
 graph TD;
+    accTitle: Basic Mermaid diagram example
+    accDescr: Node A connects to nodes B and C, which both connect to node D.
     A-->B;
     A-->C;
     B-->D;

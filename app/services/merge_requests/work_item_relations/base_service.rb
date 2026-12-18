@@ -3,8 +3,6 @@
 module MergeRequests
   module WorkItemRelations
     class BaseService
-      include Gitlab::Allowable
-
       # Maximum number of work item relations a single request may create or remove.
       MAX_RELATIONS = 100
 
@@ -18,7 +16,7 @@ module MergeRequests
       attr_reader :merge_request, :current_user
 
       def authorized?
-        can?(current_user, required_permission, merge_request)
+        Ability.allowed?(current_user, required_permission, merge_request)
       end
 
       # The granular permission a subclass requires on the merge request

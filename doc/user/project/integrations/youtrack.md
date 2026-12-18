@@ -21,16 +21,16 @@ You can configure YouTrack as an
 
 To turn on the YouTrack integration in a project:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Settings** > **Integrations**.
-1. Select **YouTrack**.
-1. Under **Enable integration**, select the **Active** checkbox.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
+1. Select **JetBrains YouTrack**.
+1. Under {{< ui text="Enable integration" >}}, select the {{< ui text="Active" >}} checkbox.
 1. Fill in the required fields:
-   - **Project URL**: The URL to the project in YouTrack.
-   - **Issue URL**: The URL to view an issue in the YouTrack project.
+   - {{< ui text="Project URL" >}}: The URL to the project in YouTrack.
+   - {{< ui text="IssueTracker|Issue URL" >}}: The URL to view an issue in the YouTrack project.
      The URL must contain `:id`. GitLab replaces `:id` with the issue number.
-1. Optional. Select **Test settings**.
-1. Select **Save changes**.
+1. Optional. Select {{< ui text="Test settings" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 After you configure and turn on YouTrack, a link appears on the GitLab
 project pages. This link takes you to the appropriate YouTrack project.

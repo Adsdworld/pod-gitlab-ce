@@ -39,14 +39,16 @@ export default {
     GlModalDirective,
   },
   mixins: [GlToastMixin, glFeatureFlagsMixin()],
+  inject: {
+    canLockTerraformState: { default: false },
+    canUnlockTerraformState: { default: false },
+    canDeleteTerraformState: { default: false },
+    canRestoreTerraformState: { default: false },
+  },
   props: {
     state: {
       required: true,
       type: Object,
-    },
-    terraformAdmin: {
-      required: true,
-      type: Boolean,
     },
   },
   data() {
@@ -99,7 +101,9 @@ export default {
       return this.delayedDeletionEnabled && Boolean(this.state.deletedAt);
     },
     showActionsMenu() {
-      return this.terraformAdmin || !this.isPendingDeletion;
+      return this.isPendingDeletion
+        ? this.canRestoreTerraformState || this.canDeleteTerraformState
+        : true;
     },
     primaryModalProps() {
       return {
@@ -294,13 +298,18 @@ export default {
       </template>
 
       <template v-if="isPendingDeletion">
-        <gl-dropdown-item data-testid="terraform-state-restore" @click="restore">
+        <gl-dropdown-item
+          v-if="canRestoreTerraformState"
+          data-testid="terraform-state-restore"
+          @click="restore"
+        >
           {{ s__('Terraform|Restore') }}
         </gl-dropdown-item>
 
-        <gl-dropdown-divider />
+        <gl-dropdown-divider v-if="canRestoreTerraformState && canDeleteTerraformState" />
 
         <gl-dropdown-item
+          v-if="canDeleteTerraformState"
           data-testid="terraform-state-delete-permanently"
           @click="showRemoveModal = true"
         >
@@ -326,19 +335,23 @@ export default {
           {{ s__('Terraform|Download JSON') }}
         </gl-dropdown-item>
 
-        <template v-if="terraformAdmin">
-          <gl-dropdown-item
-            v-if="state.lockedAt"
-            data-testid="terraform-state-unlock"
-            @click="unlock"
-          >
-            {{ s__('Terraform|Unlock') }}
-          </gl-dropdown-item>
+        <gl-dropdown-item
+          v-if="state.lockedAt && canUnlockTerraformState"
+          data-testid="terraform-state-unlock"
+          @click="unlock"
+        >
+          {{ s__('Terraform|Unlock') }}
+        </gl-dropdown-item>
 
-          <gl-dropdown-item v-else data-testid="terraform-state-lock" @click="lock">
-            {{ s__('Terraform|Lock') }}
-          </gl-dropdown-item>
+        <gl-dropdown-item
+          v-if="!state.lockedAt && canLockTerraformState"
+          data-testid="terraform-state-lock"
+          @click="lock"
+        >
+          {{ s__('Terraform|Lock') }}
+        </gl-dropdown-item>
 
+        <template v-if="canDeleteTerraformState">
           <gl-dropdown-divider />
 
           <gl-dropdown-item data-testid="terraform-state-remove" @click="showRemoveModal = true">

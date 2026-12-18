@@ -39,21 +39,17 @@ module Gitlab
           end
         end
 
+        # Not shared with config_fallback even when configs match: instrumentation is
+        # read from the connection's config, so a shared pool would report under the
+        # fallback's store name.
         def pool
-          @pool ||= if config_fallback &&
-              config_fallback.params.except(:instrumentation_class) == params.except(:instrumentation_class)
-                      config_fallback.pool
-                    else
-                      ConnectionPool.new(size: pool_size, name: store_name.underscore) { redis }
-                    end
+          @pool ||= ConnectionPool.new(size: pool_size, name: store_name.underscore) { redis }
         end
 
         def pool_size
           # heuristic constant 5 should be a config setting somewhere -- related to CPU count?
           size = 5
-          if Gitlab::Runtime.multi_threaded?
-            size += Gitlab::Runtime.max_threads
-          end
+          size += Gitlab::Runtime.max_threads if Gitlab::Runtime.multi_threaded?
 
           size
         end
@@ -174,6 +170,14 @@ module Gitlab
 
       def sentinel_password
         raw_config_hash[:sentinel_password]
+      end
+
+      def username
+        raw_config_hash[:username]
+      end
+
+      def credentials_provider
+        raw_config_hash[:credentials_provider]
       end
 
       def secret_file

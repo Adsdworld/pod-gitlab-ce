@@ -1,6 +1,5 @@
 <script>
 import { GlButton, GlIcon, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 
 import {
   WORK_ITEM_NOTES_FILTER_ALL_NOTES,
@@ -11,11 +10,6 @@ export default {
   name: 'WorkItemHistoryOnlyFilterNote',
   WORK_ITEM_NOTES_FILTER_ALL_NOTES,
   WORK_ITEM_NOTES_FILTER_ONLY_COMMENTS,
-  i18n: {
-    information: s__(
-      "WorkItem|You're only seeing %{boldStart}other activity%{boldEnd} in the feed. To add a comment, switch to one of the following options.",
-    ),
-  },
   components: {
     GlButton,
     GlIcon,
@@ -38,7 +32,13 @@ export default {
       <gl-icon name="comment" />
     </div>
     <div class="timeline-content gl-pl-8">
-      <gl-sprintf :message="$options.i18n.information">
+      <gl-sprintf
+        :message="
+          s__(
+            'WorkItem|You\'re only seeing %{boldStart}other activity%{boldEnd} in the feed. To add a comment, switch to one of the following options.',
+          )
+        "
+      >
         <template #bold="{ content }">
           <b>{{ content }}</b>
         </template>

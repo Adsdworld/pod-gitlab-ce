@@ -24,6 +24,15 @@ RSpec.describe Groups::Settings::CiCdController, feature_category: :continuous_i
         expect(response).to have_gitlab_http_status(:ok)
         expect(response).to render_template(:show)
       end
+
+      it 'assigns the variable limit enforced for the group' do
+        stub_feature_flags(ci_variable_count_limit_override: false)
+        group.actual_limits.update!(group_ci_variables: 10, ci_group_variables_count: 5)
+
+        get :show, params: { group_id: group }
+
+        expect(assigns(:variable_limit)).to eq(5)
+      end
     end
 
     context 'when user is not owner' do

@@ -60,22 +60,30 @@ describe('~/deployments/components/show_deployment.vue', () => {
   const findAlert = () => wrapper.findComponent(GlAlert);
 
   describe('errors', () => {
-    it('shows an error message when the deployment query fails', async () => {
-      deploymentQueryResponse.mockRejectedValue(new Error());
-      await createComponent();
+    describe('when the deployment query fails', () => {
+      beforeEach(() => {
+        deploymentQueryResponse.mockRejectedValue(new Error());
+        return createComponent();
+      });
 
-      expect(findAlert().text()).toBe(
-        'There was an issue fetching the deployment, please try again later.',
-      );
+      it('shows an error message', () => {
+        expect(findAlert().text()).toBe(
+          'There was an issue fetching the deployment, please try again later.',
+        );
+      });
     });
 
-    it('shows an error message when the environment query fails', async () => {
-      environmentQueryResponse.mockRejectedValue(new Error());
-      await createComponent();
+    describe('when the environment query fails', () => {
+      beforeEach(() => {
+        environmentQueryResponse.mockRejectedValue(new Error());
+        return createComponent();
+      });
 
-      expect(findAlert().text()).toBe(
-        'There was an issue fetching the deployment, please try again later.',
-      );
+      it('shows an error message', () => {
+        expect(findAlert().text()).toBe(
+          'There was an issue fetching the deployment, please try again later.',
+        );
+      });
     });
 
     it('captures exceptions for sentry', async () => {
@@ -135,7 +143,7 @@ describe('~/deployments/components/show_deployment.vue', () => {
       return createComponent();
     });
 
-    it('should set up a toggle visibility hook on mount', () => {
+    it('sets up a toggle visibility hook on mount', () => {
       expect(setupQueryPollingByVisibility).toHaveBeenCalled();
     });
   });

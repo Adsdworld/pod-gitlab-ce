@@ -126,15 +126,19 @@ describe('InviteModalBase', () => {
         expect(findRoleSelector().props('value').text).toBe('Reporter');
       });
 
-      it('resets the dropdown to the default option when modal is canceled', async () => {
-        findRoleSelector().vm.$emit('input', dropdownItems.flatten[2]);
-        await nextTick();
-        // Sanity check to verify that the selected role is not the default.
-        expect(findRoleSelector().props('value').text).toBe('Developer');
+      describe('when a non-default role is selected', () => {
+        beforeEach(async () => {
+          findRoleSelector().vm.$emit('input', dropdownItems.flatten[2]);
+          await nextTick();
+        });
 
-        await findCancelButton().trigger('click');
+        it('resets the dropdown to the default option on cancel', async () => {
+          expect(findRoleSelector().props('value').text).toBe('Developer');
 
-        expect(findRoleSelector().props('value').text).toEqual('Reporter');
+          await findCancelButton().trigger('click');
+
+          expect(findRoleSelector().props('value').text).toEqual('Reporter');
+        });
       });
     });
 
@@ -174,11 +178,15 @@ describe('InviteModalBase', () => {
         expect(findCollapse().props('visible')).toBe(false);
       });
 
-      it('expands when the toggle is clicked', async () => {
-        findTemporaryAccessToggle().vm.$emit('click');
-        await nextTick();
+      describe('when the toggle is clicked', () => {
+        beforeEach(async () => {
+          findTemporaryAccessToggle().vm.$emit('click');
+          await nextTick();
+        });
 
-        expect(findCollapse().props('visible')).toBe(true);
+        it('expands', () => {
+          expect(findCollapse().props('visible')).toBe(true);
+        });
       });
 
       it('renders the datepicker inside the collapsible section', () => {
@@ -292,14 +300,71 @@ describe('InviteModalBase', () => {
     });
   });
 
-  it('emits the shown event when the modal is shown', () => {
-    createComponent();
-    // Verify that the shown event isn't emitted when the component is first created.
-    expect(wrapper.emitted('shown')).toBeUndefined();
+  describe('when the modal is shown', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    findModal().vm.$emit('shown');
+    it('emits the shown event', () => {
+      expect(wrapper.emitted('shown')).toBeUndefined();
 
-    expect(wrapper.emitted('shown')).toHaveLength(1);
+      findModal().vm.$emit('shown');
+
+      expect(wrapper.emitted('shown')).toHaveLength(1);
+    });
+  });
+
+  describe('intro-text-suffix slot', () => {
+    const suffixId = `${propsData.modalId}_intro_text_suffix`;
+    const selectSlot =
+      '<input :id="params.inputId" :aria-describedby="params.describedById || null" data-testid="test-select-input" />';
+    const findSelectInput = () => wrapper.findByTestId('test-select-input');
+    const describedByIds = () =>
+      (findSelectInput().attributes('aria-describedby') || '').split(' ').filter(Boolean);
+
+    describe('when the slot is passed', () => {
+      const createComponentWithSuffix = (props = {}) => {
+        createComponent({
+          props,
+          mountFn: mountExtended,
+          slots: {
+            'intro-text-suffix': '<span :id="params.id" data-testid="test-suffix">hint</span>',
+            select: selectSlot,
+          },
+        });
+      };
+
+      it('gives the suffix an id', () => {
+        createComponentWithSuffix();
+
+        expect(wrapper.findByTestId('test-suffix').attributes('id')).toBe(suffixId);
+      });
+
+      it('describes the search input with the suffix', () => {
+        createComponentWithSuffix();
+
+        expect(describedByIds()).toEqual([suffixId]);
+      });
+
+      it('keeps the suffix next to the invalid feedback', async () => {
+        createComponentWithSuffix({ invalidFeedbackMessage: 'invalid message!' });
+        await nextTick();
+
+        const [feedbackId] = describedByIds().filter((id) => id !== suffixId);
+
+        expect(describedByIds()).toContain(suffixId);
+        expect(describedByIds()).toHaveLength(2);
+        expect(wrapper.find(`[id="${feedbackId}"]`).text()).toBe('invalid message!');
+      });
+    });
+
+    describe('when the slot is not passed', () => {
+      it('does not describe the search input', () => {
+        createComponent({ mountFn: mountExtended, slots: { select: selectSlot } });
+
+        expect(findSelectInput().attributes('aria-describedby')).toBeUndefined();
+      });
+    });
   });
 
   describe('membership-selector slot', () => {

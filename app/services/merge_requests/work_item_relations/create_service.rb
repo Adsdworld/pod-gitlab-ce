@@ -82,7 +82,7 @@ module MergeRequests
       def authorized_for_link_type?(work_item)
         return true unless link_type.to_s == 'closes'
 
-        can?(current_user, :update_work_item, work_item)
+        Ability.allowed?(current_user, :update_work_item, work_item)
       end
 
       def closes_forbidden_message(work_item)

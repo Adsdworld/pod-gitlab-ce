@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::APIGuard::ResponseCoercerMiddleware, feature_category: :shared do
+RSpec.describe API::APIGuard::ResponseCoercerMiddleware, feature_category: :api do
   using RSpec::Parameterized::TableSyntax
 
   it 'is loaded' do

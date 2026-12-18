@@ -19,13 +19,9 @@ module DraftNotes
 
     def execute
       if in_reply_to_discussion_id.present?
-        unless discussion
-          return base_error(_('Thread to reply to cannot be found'))
-        end
+        return base_error(_('Thread to reply to cannot be found')) unless discussion
 
-        if discussion.first_note.system?
-          return base_error(_('Replies to system notes are not allowed'))
-        end
+        return base_error(_('Replies to system notes are not allowed')) if discussion.first_note.system?
 
         params[:discussion_id] = discussion.reply_id
       end
@@ -40,13 +36,9 @@ module DraftNotes
 
       return draft_note unless draft_note.save
 
-      if in_reply_to_discussion_id.blank? && draft_note.diff_file&.unfolded?
-        merge_request.diffs.clear_cache
-      end
+      merge_request.diffs.clear_cache if in_reply_to_discussion_id.blank? && draft_note.diff_file&.unfolded?
 
-      if draft_note.persisted?
-        merge_request_activity_counter.track_create_review_note_action(user: current_user)
-      end
+      merge_request_activity_counter.track_create_review_note_action(user: current_user) if draft_note.persisted?
 
       draft_note.keep_around_commits if draft_note.on_diff?
 

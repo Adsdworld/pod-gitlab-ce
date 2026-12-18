@@ -85,7 +85,7 @@ module Gitlab
       end
 
       def go_get_request?(request)
-        request["go-get"].to_i == 1 && request.env["PATH_INFO"].present?
+        request.GET["go-get"].to_i == 1 && request.env["PATH_INFO"].present?
       end
 
       def get_repo_url(project_full_path)

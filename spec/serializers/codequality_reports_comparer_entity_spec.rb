@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe CodequalityReportsComparerEntity do
+RSpec.describe CodequalityReportsComparerEntity, feature_category: :code_quality do
   let(:entity) { described_class.new(comparer) }
   let(:comparer) { Gitlab::Ci::Reports::CodequalityReportsComparer.new(base_report, head_report) }
   let(:base_report) { Gitlab::Ci::Reports::CodequalityReports.new }

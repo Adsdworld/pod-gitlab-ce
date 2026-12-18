@@ -24,7 +24,6 @@ describe('the graph view selector component', () => {
     hoverTipDismissed: false,
     isToggleLoading: false,
     isSwitcherLoading: false,
-    showLinksActive: false,
   };
 
   const createComponent = ({ data = {}, mountFn = shallowMount, props = {} } = {}) => {
@@ -83,6 +82,46 @@ describe('the graph view selector component', () => {
     it('shows the Job dependencies (links) toggle', () => {
       expect(findDependenciesToggle().exists()).toBe(true);
     });
+
+    it('shows the Job dependencies (links) toggle as off', () => {
+      expect(findDependenciesToggle().props('value')).toBe(false);
+    });
+  });
+
+  describe('when links are already shown on mount', () => {
+    beforeEach(() => {
+      createComponent({
+        mountFn: mount,
+        props: {
+          showLinks: true,
+          type: LAYER_VIEW,
+        },
+      });
+    });
+
+    it('shows the Job dependencies (links) toggle as on', () => {
+      expect(findDependenciesToggle().props('value')).toBe(true);
+    });
+  });
+
+  describe('when the parent restores the saved values after mount', () => {
+    beforeEach(() => {
+      createComponent({ mountFn: mount });
+    });
+
+    it('selects the Job dependencies view and shows the toggle', async () => {
+      await wrapper.setProps({ type: LAYER_VIEW });
+
+      expect(findLayerViewButton().classes('selected')).toBe(true);
+      expect(findStageViewButton().classes('selected')).toBe(false);
+      expect(findDependenciesToggle().exists()).toBe(true);
+    });
+
+    it('shows the Job dependencies (links) toggle as on', async () => {
+      await wrapper.setProps({ type: LAYER_VIEW, showLinks: true });
+
+      expect(findDependenciesToggle().props('value')).toBe(true);
+    });
   });
 
   describe('events', () => {
@@ -95,38 +134,42 @@ describe('the graph view selector component', () => {
       });
     });
 
-    it('shows loading state and emits update-view-type when view type toggled', async () => {
-      expect(wrapper.emitted('update-view-type')).toBeUndefined();
-      expect(findSwitcherLoader().exists()).toBe(false);
+    describe('when view type toggled', () => {
+      it('shows loading state and emits update-view-type', async () => {
+        expect(wrapper.emitted('update-view-type')).toBeUndefined();
+        expect(findSwitcherLoader().exists()).toBe(false);
 
-      await findStageViewButton().trigger('click');
-      /*
+        await findStageViewButton().trigger('click');
+        /*
         Loading happens before the event is emitted or timers are run.
         Then we run the timer because the event is emitted in setInterval
         which is what gives the loader a chace to show up.
       */
-      expect(findSwitcherLoader().exists()).toBe(true);
-      jest.runOnlyPendingTimers();
+        expect(findSwitcherLoader().exists()).toBe(true);
+        jest.runOnlyPendingTimers();
 
-      expect(wrapper.emitted('update-view-type')).toHaveLength(1);
-      expect(wrapper.emitted('update-view-type')).toEqual([[STAGE_VIEW]]);
+        expect(wrapper.emitted('update-view-type')).toHaveLength(1);
+        expect(wrapper.emitted('update-view-type')).toEqual([[STAGE_VIEW]]);
+      });
     });
 
-    it('shows loading state and emits update-show-links-state when show links toggle is clicked', async () => {
-      expect(wrapper.emitted('update-show-links-state')).toBeUndefined();
-      expect(findToggleLoader().exists()).toBe(false);
+    describe('when show links toggle is clicked', () => {
+      it('shows loading state and emits update-show-links-state', async () => {
+        expect(wrapper.emitted('update-show-links-state')).toBeUndefined();
+        expect(findToggleLoader().exists()).toBe(false);
 
-      await findDependenciesToggle().vm.$emit('change', true);
-      /*
+        await findDependenciesToggle().vm.$emit('change', true);
+        /*
         Loading happens before the event is emitted or timers are run.
         Then we run the timer because the event is emitted in setInterval
         which is what gives the loader a chace to show up.
       */
-      expect(findToggleLoader().exists()).toBe(true);
-      jest.runOnlyPendingTimers();
+        expect(findToggleLoader().exists()).toBe(true);
+        jest.runOnlyPendingTimers();
 
-      expect(wrapper.emitted('update-show-links-state')).toHaveLength(1);
-      expect(wrapper.emitted('update-show-links-state')).toEqual([[true]]);
+        expect(wrapper.emitted('update-show-links-state')).toHaveLength(1);
+        expect(wrapper.emitted('update-show-links-state')).toEqual([[true]]);
+      });
     });
 
     it('does not emit an event if the click occurs on the currently selected view button', async () => {
@@ -155,25 +198,33 @@ describe('the graph view selector component', () => {
 
       it('is displayed', () => {
         expect(findHoverTip().exists()).toBe(true);
-        expect(findHoverTip().text()).toBe(wrapper.vm.$options.i18n.hoverTipText);
+        expect(findHoverTip().text()).toBe(
+          'Tip: Hover over a job to see the jobs it depends on to run.',
+        );
       });
 
-      it('emits dismiss-hover-tip event when the tip is dismissed', async () => {
-        expect(wrapper.emitted('dismiss-hover-tip')).toBeUndefined();
-        await findHoverTip().find('button').trigger('click');
-        expect(wrapper.emitted('dismiss-hover-tip')).toHaveLength(1);
+      describe('when the tip is dismissed', () => {
+        it('emits dismiss-hover-tip event', async () => {
+          expect(wrapper.emitted('dismiss-hover-tip')).toBeUndefined();
+          await findHoverTip().find('button').trigger('click');
+          expect(wrapper.emitted('dismiss-hover-tip')).toHaveLength(1);
+        });
       });
 
       it('is displayed at first then hidden on swith to STAGE_VIEW then displayed on switch to LAYER_VIEW', async () => {
         expect(findHoverTip().exists()).toBe(true);
-        expect(findHoverTip().text()).toBe(wrapper.vm.$options.i18n.hoverTipText);
+        expect(findHoverTip().text()).toBe(
+          'Tip: Hover over a job to see the jobs it depends on to run.',
+        );
 
         await findStageViewButton().trigger('click');
         expect(findHoverTip().exists()).toBe(false);
 
         await findLayerViewButton().trigger('click');
         expect(findHoverTip().exists()).toBe(true);
-        expect(findHoverTip().text()).toBe(wrapper.vm.$options.i18n.hoverTipText);
+        expect(findHoverTip().text()).toBe(
+          'Tip: Hover over a job to see the jobs it depends on to run.',
+        );
       });
     });
 

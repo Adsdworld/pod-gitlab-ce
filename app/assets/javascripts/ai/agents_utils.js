@@ -1,6 +1,5 @@
 import { s__ } from '~/locale';
 import { convertObjectPropsToCamelCase } from '~/lib/utils/common_utils';
-import { FLOW_TRIGGER_EVENTS } from '~/vue_shared/constants';
 
 const extractDisabled = (user) => {
   return Boolean(user?.duoStatus?.disabled ?? user?.disabled);
@@ -45,7 +44,7 @@ export const userDisabledReason = (user, eventType) => {
   }
 
   if (!hasFlowTriggers) {
-    return s__('Agents|No triggers for this event');
+    return s__('Agents|No automations for this event');
   }
 
   return null;
@@ -54,24 +53,6 @@ export const userDisabledReason = (user, eventType) => {
 export const userIsDisabled = (user, eventType) => {
   return Boolean(userDisabledReason(user, eventType));
 };
-
-/* eslint-disable @gitlab/no-hardcoded-urls -- quick action command strings, not URLs */
-const FLOW_TRIGGER_EVENT_BY_COMMAND = new Map([
-  ['/assign', FLOW_TRIGGER_EVENTS.ASSIGN],
-  ['/reassign', FLOW_TRIGGER_EVENTS.ASSIGN],
-  ['/assign_reviewer', FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER],
-  ['/reviewer', FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER],
-  ['/request_review', FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER],
-  ['/reassign_reviewer', FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER],
-]);
-const REMOVAL_COMMANDS = ['/unassign', '/unassign_reviewer', '/remove_reviewer'];
-/* eslint-enable @gitlab/no-hardcoded-urls */
-
-// Returns undefined for commands that don't map to a flow trigger event.
-export const flowTriggerEventForCommand = (command) => FLOW_TRIGGER_EVENT_BY_COMMAND.get(command);
-
-// Removal commands must list everyone currently assigned, whatever their agent status.
-export const isRemovalCommand = (command) => REMOVAL_COMMANDS.includes(command);
 
 export const userDisabledAttributes = (user, eventType) => {
   const reason = userDisabledReason(user, eventType);
@@ -93,4 +74,32 @@ export const parseAgentPresence = (presence) => {
 
   const parsed = convertObjectPropsToCamelCase(presence, { deep: true });
   return parsed.agentName && parsed.sessionId ? parsed : null;
+};
+
+const AGENT_SESSION_ACTIONS = ['started', 'completed', 'failed', 'stopped'];
+
+export const isAgentSessionAction = (action) => AGENT_SESSION_ACTIONS.includes(action);
+
+export const noteAgentSession = (glFeatures, { presence, action, failureReason }) => {
+  if (!glFeatures?.agentPresenceConsolidation) return null;
+
+  const agentPresence = parseAgentPresence(presence);
+  if (!agentPresence) return null;
+
+  const normalizedAction = action?.toLowerCase();
+  const sessionAction = isAgentSessionAction(normalizedAction) ? normalizedAction : '';
+
+  return {
+    sessionAction,
+    actorLineProps: {
+      agentName: agentPresence.agentName,
+      agentCatalogPath: agentPresence.agentCatalogWebPath,
+      sessionId: agentPresence.sessionId,
+      user: agentPresence.user,
+      triggerSource: agentPresence.triggerSource,
+      canViewSession: Boolean(agentPresence.userPermissions?.readDuoWorkflow),
+      sessionAction,
+      sessionFailureReason: failureReason,
+    },
+  };
 };

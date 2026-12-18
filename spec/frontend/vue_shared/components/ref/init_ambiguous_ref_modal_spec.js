@@ -14,34 +14,61 @@ const init = ({ isAmbiguous, htmlFixture = generateFixture(isAmbiguous) }) => {
 };
 
 describe('initAmbiguousRefModal', () => {
-  it('inits a new AmbiguousRefModal Vue component', () => {
-    init({ isAmbiguous: true });
+  describe('when the root element is present and the ref is ambiguous', () => {
+    beforeEach(() => {
+      init({ isAmbiguous: true });
+    });
 
-    expect(Boolean(modal)).toBe(true);
+    it('inits the AmbiguousRefModal Vue component', () => {
+      expect(Boolean(modal)).toBe(true);
+    });
   });
 
-  it.each(['<div></div>', '', null])(
-    'does not render a new AmbiguousRefModal Vue component when root element is %s',
+  describe.each(['<div></div>', '', null])(
+    'when the root element is missing (%s)',
     (htmlFixture) => {
-      init({ isAmbiguous: true, htmlFixture });
+      beforeEach(() => {
+        init({ isAmbiguous: true, htmlFixture });
+      });
 
-      expect(Boolean(modal)).toBe(false);
+      it('does not init the AmbiguousRefModal Vue component', () => {
+        expect(Boolean(modal)).toBe(false);
+      });
     },
   );
 
-  it('does not render a new AmbiguousRefModal Vue component "ambiguous" data attribute is "false"', () => {
-    init({ isAmbiguous: false });
+  describe('when the "ambiguous" data attribute is "false"', () => {
+    beforeEach(() => {
+      init({ isAmbiguous: false });
+    });
 
-    expect(Boolean(modal)).toBe(false);
+    it('does not init the AmbiguousRefModal Vue component', () => {
+      expect(Boolean(modal)).toBe(false);
+    });
   });
 
-  it.each(['tags', 'heads'])(
-    'does not render a new AmbiguousRefModal Vue component when "ref_type" param is set to %s',
-    (refType) => {
+  describe.each(['tags', 'heads'])('when the "ref_type" query param is %s', (refType) => {
+    beforeEach(() => {
       setWindowLocation(`?ref_type=${refType}`);
       init({ isAmbiguous: true });
+    });
 
+    it('does not init the AmbiguousRefModal Vue component', () => {
       expect(Boolean(modal)).toBe(false);
+    });
+  });
+
+  describe.each(['?', '?ref_type=', '?ref_type=other'])(
+    'when the query string is "%s"',
+    (search) => {
+      beforeEach(() => {
+        setWindowLocation(search);
+        init({ isAmbiguous: true });
+      });
+
+      it('inits the AmbiguousRefModal Vue component', () => {
+        expect(Boolean(modal)).toBe(true);
+      });
     },
   );
 });

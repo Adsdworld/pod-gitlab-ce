@@ -152,6 +152,68 @@ RSpec.describe Ci::Catalog::Resources::Version, feature_category: :pipeline_comp
           expect(unlimited.first(3)).to include(rc)
         end
       end
+
+      context 'when preload_components is false' do
+        subject(:versions) { described_class.versions_for_catalog_resources([resource], preload_components: false) }
+
+        it 'does not load components' do
+          expect(versions.map { |version| version.association(:components).loaded? }).to all(be(false))
+        end
+      end
+    end
+
+    describe '.version_counts_by_catalog_resource' do
+      it 'counts the versions of each catalog resource' do
+        expect(described_class.version_counts_by_catalog_resource([resource, resource2]))
+          .to eq(resource.id => 3, resource2.id => 1)
+      end
+    end
+
+    describe '.versions_window_for_catalog_resource' do
+      it 'returns the requested window ordered by semantic version' do
+        window = described_class.versions_window_for_catalog_resource(resource, offset: 1, limit: 2)
+
+        expect(window).to eq(described_class.versions_for_catalog_resources([resource]).to_a[1, 2])
+      end
+
+      it 'assigns the resource project without loading it' do
+        window = described_class.versions_window_for_catalog_resource(resource, offset: 0, limit: 3)
+
+        expect(window.map(&:project)).to all(be(resource.project))
+      end
+
+      it 'does not load releases when preload_release is false' do
+        window = described_class.versions_window_for_catalog_resource(
+          resource, offset: 0, limit: 3, preload_release: false
+        )
+
+        expect(window.map { |version| version.association(:release).loaded? }).to all(be(false))
+      end
+    end
+
+    context 'with tags that share a semver' do
+      let_it_be(:shared_resource, freeze: false) { create(:ci_catalog_resource) }
+      let_it_be(:prefixed, freeze: false) do
+        create(:ci_catalog_resource_version, catalog_resource: shared_resource, semver: 'v1.0.0')
+      end
+
+      let_it_be(:plain, freeze: false) do
+        create(:ci_catalog_resource_version, catalog_resource: shared_resource, semver: '1.0.0')
+      end
+
+      it 'orders them by id descending on every path', :aggregate_failures do
+        expect(described_class.versions_for_catalog_resources([shared_resource]).to_a).to eq([plain, prefixed])
+        expect(described_class.versions_for_catalog_resources([shared_resource], limit: 2).to_a)
+          .to eq([plain, prefixed])
+      end
+
+      it 'returns each of them once across windows' do
+        windows = [0, 1].map do |offset|
+          described_class.versions_window_for_catalog_resource(shared_resource, offset: offset, limit: 1)
+        end
+
+        expect(windows.flatten).to eq([plain, prefixed])
+      end
     end
   end
 

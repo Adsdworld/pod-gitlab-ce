@@ -38,14 +38,28 @@ export default {
     },
   },
   computed: {
+    httpProtocol() {
+      return this.httpUrl ? getHTTPProtocol(this.httpUrl)?.toUpperCase() : '';
+    },
     httpLabel() {
-      const protocol = this.httpUrl ? getHTTPProtocol(this.httpUrl)?.toUpperCase() : '';
-      return sprintf(__('Clone with %{protocol}'), { protocol });
+      return sprintf(__('Clone with %{protocol}'), { protocol: this.httpProtocol });
     },
     sections() {
       const sections = [
-        { label: __('Clone with SSH'), link: this.sshUrl, testId: 'copy-ssh-url' },
-        { label: this.httpLabel, link: this.httpUrl, testId: 'copy-http-url' },
+        {
+          label: __('Clone with SSH'),
+          link: this.sshUrl,
+          testId: 'copy-ssh-url',
+          copyButtonLabel: __('Copy SSH clone URL'),
+        },
+        {
+          label: this.httpLabel,
+          link: this.httpUrl,
+          testId: 'copy-http-url',
+          copyButtonLabel: sprintf(__('Copy %{protocol} clone URL'), {
+            protocol: this.httpProtocol,
+          }),
+        },
       ];
 
       if (this.kerberosUrl) {
@@ -53,6 +67,7 @@ export default {
           label: __('Clone with KRB5'),
           link: this.kerberosUrl,
           testId: 'copy-kerberos-url',
+          copyButtonLabel: __('Copy KRB5 clone URL'),
         });
       }
 
@@ -84,10 +99,11 @@ export default {
     :toggle-text="$options.labels.defaultLabel"
   >
     <code-dropdown-clone-item
-      v-for="{ label, link, testId } in sections"
+      v-for="{ label, link, testId, copyButtonLabel } in sections"
       :key="label"
       :label="label"
       :link="link"
+      :copy-button-label="copyButtonLabel"
       :test-id="`${testId}-button`"
       :data-testid="testId"
     />

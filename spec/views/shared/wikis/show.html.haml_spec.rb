@@ -45,6 +45,51 @@ RSpec.describe 'shared/wikis/show.html.haml', feature_category: :wiki do
       end
     end
 
+    describe 'author data' do
+      let(:wiki_app) { Nokogiri::HTML.fragment(rendered).at_css('#js-vue-wiki-app') }
+
+      context 'when the author has a GitLab account' do
+        let(:author) { build_stubbed(:user) }
+
+        before do
+          allow(wiki_page.last_version).to receive_messages(author: author, author_email: author.email)
+        end
+
+        it 'sets the author avatar URL and user ID', :aggregate_failures do
+          render
+
+          expect(wiki_app['data-author-avatar-url']).to eq(view.avatar_icon_for_user(author, 16))
+          expect(wiki_app['data-author-id']).to eq(author.id.to_s)
+        end
+      end
+
+      context 'when the author has no GitLab account' do
+        let(:author_email) { 'no-account@example.com' }
+
+        before do
+          allow(wiki_page.last_version).to receive_messages(author: nil, author_email: author_email)
+        end
+
+        it 'sets the avatar URL for the email and no user ID', :aggregate_failures do
+          render
+
+          expect(wiki_app['data-author-avatar-url']).to eq(view.avatar_icon_for_email(author_email, 16))
+          expect(wiki_app['data-author-id']).to be_nil
+        end
+      end
+
+      context 'when the page has no version' do
+        let(:wiki_page) { build(:wiki_page, container: project) }
+
+        it 'sets no author avatar URL or user ID', :aggregate_failures do
+          render
+
+          expect(wiki_app['data-author-avatar-url']).to eq('')
+          expect(wiki_app['data-author-id']).to be_nil
+        end
+      end
+    end
+
     context 'when the front matter title is a mapping' do
       let(:wiki_page) do
         build(:wiki_page, container: project,

@@ -14,7 +14,9 @@ module WorkItems
       end
 
       def self.can_invite_members?(user, resource_parent)
-        Ability.allowed?(user, :"admin_#{resource_parent.to_ability_name}_member", resource_parent)
+        permission = resource_parent.is_a?(Project) ? :create_project_member : :create_group_member
+
+        Ability.allowed?(user, permission, resource_parent)
       end
     end
   end

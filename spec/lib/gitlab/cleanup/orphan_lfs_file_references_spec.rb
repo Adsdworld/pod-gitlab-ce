@@ -174,9 +174,9 @@ RSpec.describe Gitlab::Cleanup::OrphanLfsFileReferences, feature_category: :sour
 
     context 'LFS object is in design repository' do
       before do
-        expect(project.design_repository).to receive(:exists?).and_return(true)
+        expect(DesignManagement.repository_for(project)).to receive(:exists?).and_return(true)
 
-        stub_lfs_pointers(project.design_repository, lfs_object.oid)
+        stub_lfs_pointers(DesignManagement.repository_for(project), lfs_object.oid)
       end
 
       it 'is not removed', :aggregate_failures do

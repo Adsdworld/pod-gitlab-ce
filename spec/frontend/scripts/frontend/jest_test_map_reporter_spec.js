@@ -35,11 +35,17 @@ describe('JestTestMapReporter', () => {
       expect(reporter.sourceToTestMap).toEqual({});
     });
 
-    it('sets coverageEnabled to false when collectCoverage is false', () => {
-      const config = { collectCoverage: false };
-      const testReporter = new JestTestMapReporter(config);
+    describe('when collectCoverage is false', () => {
+      let testReporter;
 
-      expect(testReporter.coverageEnabled).toBe(false);
+      beforeEach(() => {
+        const config = { collectCoverage: false };
+        testReporter = new JestTestMapReporter(config);
+      });
+
+      it('sets coverageEnabled to false', () => {
+        expect(testReporter.coverageEnabled).toBe(false);
+      });
     });
 
     it('accepts and stores reporter options', () => {
@@ -57,31 +63,39 @@ describe('JestTestMapReporter', () => {
       jest.spyOn(process, 'cwd').mockReturnValue(mockCwd);
     });
 
-    it('does nothing when coverage is disabled', () => {
-      reporter.coverageEnabled = false;
-      const test = {};
-      const testResult = {
-        testFilePath: '/project/root/spec/frontend/user_spec.js',
-        coverage: { 'app/user.js': {} },
-      };
+    describe('when coverage is disabled', () => {
+      beforeEach(() => {
+        reporter.coverageEnabled = false;
+        const test = {};
+        const testResult = {
+          testFilePath: '/project/root/spec/frontend/user_spec.js',
+          coverage: { 'app/user.js': {} },
+        };
 
-      reporter.onTestResult(test, testResult);
+        reporter.onTestResult(test, testResult);
+      });
 
-      expect(reporter.testToSourceMap).toEqual({});
-      expect(reporter.sourceToTestMap).toEqual({});
+      it('does not record any mapping', () => {
+        expect(reporter.testToSourceMap).toEqual({});
+        expect(reporter.sourceToTestMap).toEqual({});
+      });
     });
 
-    it('does nothing when testResult has no coverage', () => {
-      const test = {};
-      const testResult = {
-        testFilePath: '/project/root/spec/frontend/user_spec.js',
-        coverage: null,
-      };
+    describe('when testResult has no coverage', () => {
+      beforeEach(() => {
+        const test = {};
+        const testResult = {
+          testFilePath: '/project/root/spec/frontend/user_spec.js',
+          coverage: null,
+        };
 
-      reporter.onTestResult(test, testResult);
+        reporter.onTestResult(test, testResult);
+      });
 
-      expect(reporter.testToSourceMap).toEqual({});
-      expect(reporter.sourceToTestMap).toEqual({});
+      it('does not record any mapping', () => {
+        expect(reporter.testToSourceMap).toEqual({});
+        expect(reporter.sourceToTestMap).toEqual({});
+      });
     });
 
     it('maps test file to source files from coverage data', () => {
@@ -233,21 +247,25 @@ describe('JestTestMapReporter', () => {
       ]);
     });
 
-    it('does not duplicate test files when same test is processed multiple times', () => {
-      const test = {};
-      const testResult = {
-        testFilePath: '/project/root/spec/frontend/user_spec.js',
-        coverage: {
-          '/project/root/app/assets/javascripts/user.js': {},
-        },
-      };
+    describe('when the same test is processed multiple times', () => {
+      beforeEach(() => {
+        const test = {};
+        const testResult = {
+          testFilePath: '/project/root/spec/frontend/user_spec.js',
+          coverage: {
+            '/project/root/app/assets/javascripts/user.js': {},
+          },
+        };
 
-      reporter.onTestResult(test, testResult);
-      reporter.onTestResult(test, testResult);
+        reporter.onTestResult(test, testResult);
+        reporter.onTestResult(test, testResult);
+      });
 
-      expect(reporter.sourceToTestMap['app/assets/javascripts/user.js']).toEqual([
-        'spec/frontend/user_spec.js',
-      ]);
+      it('does not duplicate test files', () => {
+        expect(reporter.sourceToTestMap['app/assets/javascripts/user.js']).toEqual([
+          'spec/frontend/user_spec.js',
+        ]);
+      });
     });
   });
 
@@ -261,13 +279,17 @@ describe('JestTestMapReporter', () => {
       fs.writeFileSync.mockImplementation();
     });
 
-    it('does nothing when coverage is disabled', () => {
-      reporter.coverageEnabled = false;
+    describe('when coverage is disabled', () => {
+      beforeEach(() => {
+        reporter.coverageEnabled = false;
 
-      reporter.onRunComplete();
+        reporter.onRunComplete();
+      });
 
-      expect(fs.writeFileSync).not.toHaveBeenCalled();
-      expect(console.log).not.toHaveBeenCalled();
+      it('does not write the map or log', () => {
+        expect(fs.writeFileSync).not.toHaveBeenCalled();
+        expect(console.log).not.toHaveBeenCalled();
+      });
     });
 
     it('creates output directory if it does not exist', () => {
@@ -335,16 +357,21 @@ describe('JestTestMapReporter', () => {
       expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Source files covered: 2'));
     });
 
-    it('uses custom output directory when provided in options', () => {
-      reporter.options = { outputDir: 'custom-output' };
+    describe('when the outputDir option is set', () => {
       const customPath = path.join('custom-output', 'jest-source-to-test.json');
-      reporter.sourceToTestMap = {
-        'app/assets/javascripts/user.js': ['spec/frontend/user_spec.js'],
-      };
 
-      reporter.onRunComplete();
+      beforeEach(() => {
+        reporter.options = { outputDir: 'custom-output' };
+        reporter.sourceToTestMap = {
+          'app/assets/javascripts/user.js': ['spec/frontend/user_spec.js'],
+        };
 
-      expect(fs.writeFileSync).toHaveBeenCalledWith(customPath, expect.any(String), 'utf8');
+        reporter.onRunComplete();
+      });
+
+      it('writes the map to the custom output directory', () => {
+        expect(fs.writeFileSync).toHaveBeenCalledWith(customPath, expect.any(String), 'utf8');
+      });
     });
 
     it('handles file write errors gracefully', () => {
@@ -379,13 +406,17 @@ describe('JestTestMapReporter', () => {
   });
 
   describe('getOutputDir', () => {
-    it('returns custom output directory when provided', () => {
-      reporter.options = { outputDir: 'custom-dir' };
+    describe('when the outputDir option is set', () => {
+      beforeEach(() => {
+        reporter.options = { outputDir: 'custom-dir' };
+      });
 
-      expect(reporter.getOutputDir()).toBe('custom-dir');
+      it('returns the custom output directory', () => {
+        expect(reporter.getOutputDir()).toBe('custom-dir');
+      });
     });
 
-    it('returns default output directory when not provided', () => {
+    it('returns the default output directory without an outputDir option', () => {
       expect(reporter.getOutputDir()).toBe('jest-test-mapping');
     });
   });

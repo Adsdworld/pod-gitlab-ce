@@ -31,7 +31,7 @@ describe('CollapsedFilesWarning', () => {
     const mounter = full ? mount : shallowMount;
     wrapper = mounter(CollapsedFilesWarning, {
       propsData: { ...propsData, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

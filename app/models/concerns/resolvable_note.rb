@@ -56,7 +56,7 @@ module ResolvableNote
   def resolved?
     return false unless resolvable?
 
-    self.resolved_at.present?
+    resolved_at.present?
   end
 
   def to_be_resolved?

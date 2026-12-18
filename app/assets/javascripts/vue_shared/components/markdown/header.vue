@@ -295,7 +295,7 @@ export default {
 
     this.updateSuggestPopoverVisibility();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener(MARKDOWN_EVENT_SHOW, this.showMarkdownPreview);
     document.removeEventListener(MARKDOWN_EVENT_HIDE, this.hideMarkdownPreview);
     $(document).off('markdown-editor:find-and-replace:show', this.findAndReplace_show);

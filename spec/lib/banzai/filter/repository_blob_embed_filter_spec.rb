@@ -58,6 +58,25 @@ RSpec.describe Banzai::Filter::RepositoryBlobEmbedFilter, :request_store, featur
     expect(embed.at_css('.blob-embed-title').text).to eq(path)
   end
 
+  context 'with a SHA256 repository' do
+    let_it_be(:project) do
+      create(:project, :custom_repo, :public, object_format: Repository::FORMAT_SHA256,
+        files: { 'files/ruby/popen.rb' => (1..10).map { |i| "line #{i}" }.join("\n") })
+    end
+
+    let(:sha) { project.repository.commit('master').sha }
+
+    it 'embeds a standalone full-SHA256 permalink', :aggregate_failures do
+      expect(sha.length).to eq(64)
+
+      result = filter_html(standalone_paragraph(blob_url))
+
+      embed = result.at_css('.blob-embed')
+      expect(embed).to be_present
+      expect(embed.at_css('.blob-embed-title').text).to eq(path)
+    end
+  end
+
   describe 'the pipeline result' do
     let(:pipeline_result) { {} }
 
@@ -244,6 +263,12 @@ RSpec.describe Banzai::Filter::RepositoryBlobEmbedFilter, :request_store, featur
 
     expect(result.at_css('.blob-embed')).to be_nil
     expect(result.at_css('a').text).to eq('see this bit')
+  end
+
+  it 'does not embed a blob link with a hex ref that is not a full SHA' do
+    result = filter_html(standalone_paragraph(blob_url(blob_sha: 'a' * 50)))
+
+    expect(result.at_css('.blob-embed')).to be_nil
   end
 
   it 'does not embed a branch-ref blob link', :aggregate_failures do

@@ -27,13 +27,9 @@ module Gitlab
 
           def to_s
             @path.tap do |path|
-              unless nonzero?
-                raise ArgumentError, 'Path contains zero byte character!'
-              end
+              raise ArgumentError, 'Path contains zero byte character!' unless nonzero?
 
-              unless utf8?
-                raise ArgumentError, 'Path contains non-UTF-8 byte sequence!'
-              end
+              raise ArgumentError, 'Path contains non-UTF-8 byte sequence!' unless utf8?
             end
           end
 

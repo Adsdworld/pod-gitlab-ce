@@ -126,7 +126,7 @@ export default {
     },
     // Labelled from the metric, so a query alias renames it.
     tooltipContent(metric, value) {
-      return { [labelWithParameter(metric)]: { value, color: '' } };
+      return new Map([[labelWithParameter(metric), { value, color: '' }]]);
     },
     formatTooltipValue(metric) {
       const format = formatterFor(baseFieldKeyOf(metric));

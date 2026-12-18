@@ -7,6 +7,10 @@ module CI
     FRONTEND_FILES_FILTER = /\.(#{FRONTEND_EXTENSIONS})$/
     ESLINT_TODO_FILES = %r{\.eslint_todo/[a-z-]+\.mjs$}
     ESLINT_TODO_REMOVED_FILE_PATHS = %r{- +'([a-z/_-]+\.(#{FRONTEND_EXTENSIONS}))'}
+    ESLINT_COMMAND = %w[yarn run lint:eslint --no-warn-ignored --no-error-on-unmatched-pattern --format gitlab].freeze
+    PRETTIER_COMMAND = %w[yarn run prettier --check --no-error-on-unmatched-pattern].freeze
+    # Keep in sync with the `lint:prettier` glob in package.json.
+    PRETTIER_FILES_FILTER = /\.(graphql|js|vue)$/
 
     def initialize(env: ENV, args: ARGV)
       @env = env
@@ -38,21 +42,22 @@ module CI
       puts 'Running ESLint for changed files...'
 
       files = filter_and_get_changed_files_in_mr(filter_pattern: FRONTEND_FILES_FILTER)
-      files += get_files_removed_from_todo_files(files)
+      run_command_on_files(ESLINT_COMMAND, files + get_files_removed_from_todo_files(files))
+    end
 
+    def run_prettier_for_changed_files
+      puts 'Running Prettier for changed files...'
+
+      run_command_on_files(PRETTIER_COMMAND, filter_and_get_changed_files_in_mr(filter_pattern: PRETTIER_FILES_FILTER))
+    end
+
+    def run_command_on_files(command, files)
       if files.empty?
         puts 'No files were changed. Skipping...'
         return 0
       end
 
-      command = [
-        "yarn", "run", "lint:eslint",
-        "--no-warn-ignored",
-        "--no-error-on-unmatched-pattern",
-        "--format", "gitlab",
-        *files
-      ]
-      system(*command)
+      system(*command, *files)
 
       last_command_status.exitstatus
     end
@@ -69,6 +74,8 @@ module CI
       case command
       when "eslint"
         run_eslint_for_changed_files
+      when "prettier"
+        run_prettier_for_changed_files
       else
         warn "Unknown command: #{command}"
         1

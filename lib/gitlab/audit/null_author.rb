@@ -21,6 +21,7 @@ module Gitlab
       # @param [String] name
       # rubocop: disable Layout/LineLength
       # @return [Gitlab::Audit::UnauthenticatedAuthor, Gitlab::Audit::DeletedAuthor, Gitlab::Audit::CiRunnerTokenAuthor, Gitlab::Audit::DeployTokenAuthor]
+      # rubocop: enable Layout/LineLength
       def self.for(id, audit_event)
         name = audit_event[:author_name] || audit_event.details[:author_name]
 

@@ -1,10 +1,17 @@
 # frozen_string_literal: true
 
 require 'fast_spec_helper'
-require_dependency 'active_model'
+require 'active_model'
 
 RSpec.describe ::Gitlab::Ci::Config::Entry::Product::Matrix, feature_category: :pipeline_composition do
   subject(:matrix) { described_class.new(config) }
+
+  let(:alias_flag_enabled) { true }
+
+  before do
+    allow(Gitlab::Ci::Config::FeatureFlags).to receive(:enabled?)
+      .with(:ci_parallel_matrix_value_alias).and_return(alias_flag_enabled)
+  end
 
   describe 'validations' do
     before do
@@ -122,6 +129,134 @@ RSpec.describe ::Gitlab::Ci::Config::Entry::Product::Matrix, feature_category: :
         end
       end
     end
+
+    context 'with value aliases that generate duplicate job names' do
+      let(:config) do
+        [
+          {
+            'OS' => 'ubuntu',
+            'IMAGE' => [
+              { value: 'registry.example.com/builder-u20:0.0.3', alias: 'u20' },
+              { value: 'registry.example.com/builder-u20:0.0.4', alias: 'u20' }
+            ]
+          }
+        ]
+      end
+
+      describe '#valid?' do
+        it { is_expected.not_to be_valid }
+      end
+
+      describe '#errors' do
+        it 'returns error about duplicate job names' do
+          expect(matrix.errors)
+            .to include('matrix config generates duplicate job names: [ubuntu, u20]')
+        end
+      end
+    end
+
+    context 'with duplicate values but no value aliases' do
+      let(:config) { [{ OS: ['a'] }, { ARCH: ['a'] }] }
+
+      it { is_expected.to be_valid }
+    end
+
+    context 'with an alias equal to a plain value' do
+      let(:config) { [{ IMAGE: [{ value: 'registry.example.com/a:1', alias: 'img' }, 'img'] }] }
+
+      it { is_expected.not_to be_valid }
+
+      it 'returns error about duplicate job names' do
+        expect(matrix.errors).to include('matrix config generates duplicate job names: [img]')
+      end
+    end
+
+    context 'with duplicate job names across entries' do
+      let(:config) do
+        [
+          { OS: ['linux'], IMAGE: [{ value: 'registry.example.com/a:1', alias: 'img' }] },
+          { OS: ['linux'], IMAGE: [{ value: 'registry.example.com/b:1', alias: 'img' }] }
+        ]
+      end
+
+      it { is_expected.not_to be_valid }
+
+      it 'returns error about duplicate job names' do
+        expect(matrix.errors).to include('matrix config generates duplicate job names: [linux, img]')
+      end
+    end
+
+    context 'with an invalid value alias entry' do
+      let(:config) do
+        [
+          {
+            IMAGE: [
+              { value: 'registry.example.com/a:1', name: 'a' },
+              { value: 'registry.example.com/b:1', name: 'b' }
+            ]
+          }
+        ]
+      end
+
+      it { is_expected.not_to be_valid }
+
+      it 'does not return an error about duplicate job names' do
+        expect(matrix.errors).not_to include(a_string_matching(/duplicate job names/))
+      end
+    end
+
+    context 'when the ci_parallel_matrix_value_alias feature flag is disabled' do
+      let(:alias_flag_enabled) { false }
+      let(:config) do
+        [
+          {
+            IMAGE: [
+              { value: 'registry.example.com/a:1', alias: 'img' },
+              { value: 'registry.example.com/b:1', alias: 'img' }
+            ]
+          }
+        ]
+      end
+
+      it { is_expected.not_to be_valid }
+
+      it 'only returns the unsupported aliases error' do
+        expect(matrix.errors).to include(a_string_matching(/matrix value aliases are not supported/))
+        expect(matrix.errors).not_to include(a_string_matching(/duplicate job names/))
+      end
+    end
+
+    context 'with an empty variables hash' do
+      let(:config) { [{}] }
+
+      describe '#valid?' do
+        it { is_expected.not_to be_valid }
+      end
+
+      describe '#errors' do
+        it 'only returns the variables error and no duplicate job names error' do
+          expect(matrix.errors).to contain_exactly(a_string_matching(/requires at least 1 items/))
+        end
+      end
+    end
+
+    context 'with value aliases that generate unique job names' do
+      let(:config) do
+        [
+          {
+            'OS' => %w[ubuntu alpine],
+            'IMAGE' => [
+              { value: 'registry.example.com/builder-u20:0.0.3', alias: 'u20' },
+              'registry.example.com/builder-u22:0.0.1'
+            ]
+          }
+        ]
+      end
+
+      describe '#valid?' do
+        it { is_expected.to be_valid }
+      end
+    end
   end
 
   describe '.compose!' do
@@ -214,6 +349,22 @@ RSpec.describe ::Gitlab::Ci::Config::Entry::Product::Matrix, feature_category: :
       end
 
       it { is_expected.to eq(56) }
+    end
+
+    context 'with a value alias' do
+      let(:config) do
+        [
+          {
+            'OS' => %w[ubuntu alpine],
+            'IMAGE' => [
+              { value: 'registry.example.com/builder-u20:0.0.3', alias: 'u20' },
+              'registry.example.com/builder-u22:0.0.1'
+            ]
+          }
+        ]
+      end
+
+      it { is_expected.to eq(4) }
     end
   end
 end

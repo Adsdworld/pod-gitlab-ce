@@ -5,46 +5,54 @@ require 'spec_helper'
 RSpec.describe Observability::O11yProvisioningClient, feature_category: :observability do
   using RSpec::Parameterized::TableSyntax
 
-  let(:user) { create(:user) }
-  let(:group) { create(:group) }
-  let(:client) { described_class.new }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:group) { create(:group) }
+  let_it_be(:user_namespace) { create(:user_namespace) }
 
+  let(:client) { described_class.new }
   let(:provisioner_url) { 'https://provisioner.example.com/api/v1/provision_requests' }
   let(:api_key) { 'provisioner-api-key' }
+  let(:namespace) { group }
+  let(:credentials) { nil }
+
+  subject(:provision_namespace) { client.provision_namespace(namespace, user, credentials: credentials) }
 
   before do
     stub_application_setting(o11y_provisioner_url: provisioner_url, o11y_provisioner_api_key: api_key)
-    stub_request(:post, provisioner_url)
-      .to_return(status: 200, body: '{"status": "success"}')
+    stub_request(:post, provisioner_url).to_return(status: 201)
+  end
+
+  def failure(reason, transient:, http_status: nil)
+    {
+      success: false,
+      error: 'API call failed for observability group setting',
+      reason: reason,
+      transient: transient,
+      http_status: http_status
+    }.compact
   end
 
   describe '#provision_namespace' do
-    subject(:provision_namespace) { client.provision_namespace(group, user) }
-
-    context 'when API call is successful' do
-      it 'returns success with settings params' do
-        result = provision_namespace
-
-        expect(result[:success]).to be true
-        expect(result[:settings_params]).to include(
-          o11y_service_name: group.id.to_s,
-          o11y_service_user_email: "#{group.id}@gitlab-o11y.com",
-          o11y_service_password: be_present
-        )
+    context 'when the provisioner accepts the request' do
+      where(:namespace, :is_user) do
+        ref(:group)          | false
+        ref(:user_namespace) | true
       end
 
-      it 'makes an API request to the provisioner service' do
-        provision_namespace
+      with_them do
+        it 'sends the request and returns settings params built from it' do
+          result = provision_namespace
 
-        expect(WebMock).to have_requested(:post, provisioner_url)
-          .with(
+          expect(WebMock).to have_requested(:post, provisioner_url).with(
             body: hash_including(
               'o11y_provision_request' => hash_including(
-                'group_id' => group.id,
+                'group_id' => namespace.id,
                 'email' => user.email,
                 'user_name' => user.name,
-                'group_path' => group.full_path,
-                'is_user' => false
+                'group_path' => namespace.full_path,
+                'is_user' => is_user,
+                'password' => result[:settings_params][:o11y_service_password],
+                'encryption_key' => result[:settings_params][:o11y_service_post_message_encryption_key]
               )
             ),
             headers: {
@@ -53,38 +61,44 @@ RSpec.describe Observability::O11yProvisioningClient, feature_category: :observa
               'X-API-Key' => api_key
             }
           )
+          expect(result).to match(
+            success: true,
+            settings_params: {
+              o11y_service_name: namespace.id.to_s,
+              o11y_service_user_email: "#{namespace.id}@gitlab-o11y.com",
+              o11y_service_password: match(/\A[a-f0-9]{32}\z/),
+              o11y_service_post_message_encryption_key: match(/\A[a-f0-9]{64}\z/)
+            }
+          )
+        end
       end
     end
 
-    context 'when the namespace is a user (personal) namespace' do
-      let_it_be(:namespace) { create(:user_namespace) }
+    context 'when credentials are given' do
+      let(:credentials) { { password: SecureRandom.hex(16), encryption_key: SecureRandom.hex(32) } }
 
-      subject(:provision_namespace) { client.provision_namespace(namespace, user) }
-
-      it 'returns success with settings params' do
+      it 'sends them and returns success with them' do
         result = provision_namespace
 
-        expect(result[:success]).to be true
+        expect(WebMock).to have_requested(:post, provisioner_url).with(
+          body: hash_including(
+            'o11y_provision_request' => hash_including(
+              'password' => credentials[:password],
+              'encryption_key' => credentials[:encryption_key]
+            )
+          )
+        )
+        expect(result[:success]).to be(true)
         expect(result[:settings_params]).to include(
-          o11y_service_name: namespace.id.to_s,
-          o11y_service_user_email: "#{namespace.id}@gitlab-o11y.com",
-          o11y_service_password: be_present
+          o11y_service_password: credentials.fetch(:password),
+          o11y_service_post_message_encryption_key: credentials.fetch(:encryption_key)
         )
       end
 
-      it 'sends is_user as true' do
-        provision_namespace
+      it 'returns failure on 409 Conflict' do
+        stub_request(:post, provisioner_url).to_return(status: 409)
 
-        expect(WebMock).to have_requested(:post, provisioner_url)
-          .with(
-            body: hash_including(
-              'o11y_provision_request' => hash_including(
-                'group_id' => namespace.id,
-                'group_path' => namespace.full_path,
-                'is_user' => true
-              )
-            )
-          )
+        expect(provision_namespace).to eq(failure(:http_error, transient: false, http_status: 409))
       end
     end
 
@@ -102,106 +116,64 @@ RSpec.describe Observability::O11yProvisioningClient, feature_category: :observa
         end
 
         it 'returns failure without calling the provisioner' do
-          result = provision_namespace
-
-          expect(result).to eq(success: false, error: 'Observability provisioner is not configured')
+          expect(provision_namespace).to eq(
+            success: false,
+            error: 'Observability provisioner is not configured',
+            reason: :not_configured,
+            transient: false
+          )
           expect(WebMock).not_to have_requested(:post, /.*/)
         end
       end
     end
 
-    context 'when API call fails' do
-      before do
-        stub_request(:post, provisioner_url)
-          .to_return(status: 500, body: '{"error": "Internal server error"}')
+    context 'when the provisioner returns an error status' do
+      where(:response_status, :transient) do
+        401 | false
+        409 | false
+        422 | false
+        429 | true
+        500 | true
+        503 | true
       end
 
-      it 'returns failure with error message' do
-        result = provision_namespace
+      with_them do
+        before do
+          stub_request(:post, provisioner_url).to_return(status: response_status)
+        end
 
-        expect(result[:success]).to be false
-        expect(result[:error]).to eq('API call failed for observability group setting')
-      end
-    end
-
-    context 'when API call raises an exception' do
-      before do
-        allow(Gitlab::HTTP).to receive(:post).and_raise(SocketError.new('Network error'))
-      end
-
-      it 'returns failure with error message' do
-        result = provision_namespace
-
-        expect(result[:success]).to be false
-        expect(result[:error]).to eq('API call failed for observability group setting')
-      end
-    end
-  end
-
-  describe 'security' do
-    let(:sensitive_fields) do
-      {
-        'o11y_service_password' => /[a-f0-9]{32}/,
-        'o11y_service_post_message_encryption_key' => /[a-f0-9]{64}/,
-        'encryption_key' => /[a-f0-9]{32}/,
-        'password' => /[a-f0-9]{32}/
-      }
-    end
-
-    context 'when API call raises an exception' do
-      before do
-        allow(Gitlab::HTTP).to receive(:post).and_raise(SocketError.new('Network error'))
-      end
-
-      it 'does not include sensitive field names or patterns in error messages' do
-        result = client.provision_namespace(group, user)
-
-        sensitive_fields.each do |field_name, pattern|
-          expect(result[:error]).not_to include(field_name)
-          expect(result[:error]).not_to match(pattern)
+        it 'returns failure with the HTTP status' do
+          expect(provision_namespace).to eq(failure(:http_error, transient: transient, http_status: response_status))
         end
       end
-
-      it 'logs API responses without filtering sensitive data' do
-        expect(Gitlab::AppLogger).to receive(:error).with(
-          hash_including(
-            message: be_a(String),
-            group_id: group.id
-          )
-        )
-
-        client.provision_namespace(group, user)
-      end
     end
 
-    context 'when API call raises Gitlab::HTTP_V2::BlockedUrlError with sensitive data' do
-      let(:sensitive_url) { 'https://user:secretpassword@blocked-domain.com/api' }
-      let(:blocked_url_error) { Gitlab::HTTP_V2::BlockedUrlError.new("URL is blocked: #{sensitive_url}") }
-
-      before do
-        allow(Gitlab::HTTP).to receive(:post).and_raise(blocked_url_error)
+    context 'when the request raises' do
+      where(:error, :transient, :logged_error) do
+        SocketError.new('Network error') | true  | 'Network error'
+        Net::ReadTimeout.new             | true  | 'Net::ReadTimeout'
+        ref(:blocked_url_error)          | false | 'URL is blocked: https://*****:*****@blocked.example.com/api'
       end
 
-      it 'sanitizes sensitive data in the error message when logging' do
-        expect(Gitlab::AppLogger).to receive(:error).with(
-          hash_including(
+      let(:blocked_url_error) do
+        Gitlab::HTTP_V2::BlockedUrlError.new("URL is blocked: https://user:#{'x' * 8}@blocked.example.com/api")
+      end
+
+      with_them do
+        before do
+          allow(Gitlab::HTTP).to receive(:post).and_raise(error)
+        end
+
+        it 'logs the sanitized error and returns failure' do
+          expect(Gitlab::AppLogger).to receive(:error).with({
             message: 'API request error for observability setting',
             group_id: group.id,
-            error: 'URL is blocked: https://*****:*****@blocked-domain.com/api',
-            error_class: 'Gitlab::HTTP_V2::BlockedUrlError'
-          )
-        )
+            error: logged_error,
+            error_class: error.class.name
+          })
 
-        client.provision_namespace(group, user)
-      end
-
-      it 'does not include sensitive data in the returned error message' do
-        result = client.provision_namespace(group, user)
-
-        expect(result[:success]).to be false
-        expect(result[:error]).to eq('API call failed for observability group setting')
-        expect(result[:error]).not_to include('secretpassword')
-        expect(result[:error]).not_to include('user:')
+          expect(provision_namespace).to eq(failure(:request_error, transient: transient))
+        end
       end
     end
   end

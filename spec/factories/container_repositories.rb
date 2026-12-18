@@ -43,7 +43,10 @@ FactoryBot.define do
 
       tags = evaluator.tags
       # convert Array into Hash
-      tags = tags.product(['sha256:4c8e63ca4cb663ce6c688cb06f1c372b088dac5b6d7ad7d49cd620d85cf72a15']).to_h unless tags.is_a?(Hash)
+      unless tags.is_a?(Hash)
+        tags = tags.product(['sha256:4c8e63ca4cb663ce6c688cb06f1c372b088dac5b6d7ad7d49cd620d85cf72a15']).to_h
+      end
+
       stub_method(repository.client, :repository_tags) do |*args|
         {
           'name' => repository.path,

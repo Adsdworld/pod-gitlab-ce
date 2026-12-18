@@ -7,6 +7,6 @@ module ValidAttribute
   #
   # +attribute+ The symbolised name of the attribute i.e :name
   def valid_attribute?(attribute)
-    self.errors.empty? || self.errors.messages[attribute].nil?
+    errors.empty? || errors.messages[attribute].nil?
   end
 end

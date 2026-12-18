@@ -1,10 +1,7 @@
 # frozen_string_literal: true
 
 module QA
-  RSpec.describe 'Plan', :smoke, feature_category: :team_planning, quarantine: {
-    issue: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/1507',
-    type: :flaky
-  } do
+  RSpec.describe 'Plan', :smoke, feature_category: :team_planning do
     describe 'Project milestone' do
       include QA::Support::Dates
 
@@ -35,9 +32,11 @@ module QA
         Page::Milestone::Show.perform do |milestone|
           expect(milestone).to have_element('data-testid': 'milestone-title-content', text: title)
           expect(milestone).to have_element('data-testid': 'milestone-description-content', text: description)
-          expect(milestone).to have_start_date(start_date)
-          expect(milestone).to have_due_date(due_date)
         end
+
+        # The sidebar with the dates is hidden on narrow windows, so check the dates through the API.
+        api_milestone = project_milestone.project.milestones.find { |milestone| milestone[:title] == title }
+        expect(api_milestone).to include(start_date: start_date.tr('/', '-'), due_date: due_date.tr('/', '-'))
       end
     end
   end

@@ -46,7 +46,7 @@ RSpec.describe 'Projects > Snippets > User views snippets', feature_category: :s
       visit_project_snippets
 
       expect(page).to have_link(project_snippet.title, href: project_snippet_path(project, project_snippet))
-      expect(page).not_to have_content(snippet.title)
+      expect(page).to have_no_text(snippet.title)
     end
   end
 
@@ -61,7 +61,7 @@ RSpec.describe 'Projects > Snippets > User views snippets', feature_category: :s
         visit_project_snippets
 
         page.within(find('.gl-empty-state')) do
-          expect(page).not_to have_link('New snippet')
+          expect(page).to have_no_link('New snippet')
         end
       end
     end
@@ -73,7 +73,7 @@ RSpec.describe 'Projects > Snippets > User views snippets', feature_category: :s
         visit_project_snippets
 
         page.within(find('.top-area')) do
-          expect(page).not_to have_link('New snippet')
+          expect(page).to have_no_link('New snippet')
         end
       end
     end

@@ -57,7 +57,7 @@ export default {
       fetchUserCounts();
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     destroyUserCountsManager();
   },
   methods: {

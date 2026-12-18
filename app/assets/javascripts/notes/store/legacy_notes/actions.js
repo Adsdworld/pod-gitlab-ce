@@ -120,7 +120,7 @@ export function fetchDiscussions({ path, filter, persistFilter }) {
       : null;
 
   if (this.noteableType === constants.MERGE_REQUEST_NOTEABLE_TYPE) {
-    config = { params: { notes_filter: 0, persist_filter: false } };
+    config = { params: { notes_filter: 0, persist_filter: false, sort: this.discussionSortOrder } };
   }
 
   if (
@@ -199,7 +199,7 @@ export function fetchDiscussionsBatch({ path, config, cursor, perPage }) {
   }
 
   return axios.get(path, { params }).then(({ data, headers }) => {
-    this[types.ADD_OR_UPDATE_DISCUSSIONS](data);
+    this[types.ADD_OR_UPDATE_DISCUSSIONS](data, { prepend: params.sort === constants.DESC });
 
     if (headers && headers['x-next-page-cursor']) {
       const nextConfig = { ...config };
@@ -225,10 +225,11 @@ export function fetchDiscussionsBatch({ path, config, cursor, perPage }) {
   });
 }
 
-async function* fetchDiscussionPages(path, filter, persistFilter) {
+async function* fetchDiscussionPages({ path, filter, persistFilter, sort }) {
   const params = {
     notes_filter: filter ?? 0,
     persist_filter: persistFilter ?? false,
+    sort,
   };
   let cursor;
   let perPage = 50;
@@ -260,7 +261,7 @@ export async function* fetchNotesBatches() {
 
   try {
     const { path, filter, persistFilter } = this.getFetchDiscussionsConfig;
-    yield* fetchDiscussionPages(path, filter, persistFilter);
+    yield* fetchDiscussionPages({ path, filter, persistFilter, sort: this.discussionSortOrder });
 
     this[types.SET_DONE_FETCHING_BATCH_DISCUSSIONS](true);
     this[types.SET_FETCHING_DISCUSSIONS](false);
@@ -278,8 +279,8 @@ export async function* fetchNotesBatches() {
   }
 }
 
-export function addOrUpdateDiscussions(discussionsData) {
-  this[types.ADD_OR_UPDATE_DISCUSSIONS](discussionsData);
+export function addOrUpdateDiscussions(discussionsData, options) {
+  this[types.ADD_OR_UPDATE_DISCUSSIONS](discussionsData, options);
 }
 
 export function updateDiscussion(discussion) {

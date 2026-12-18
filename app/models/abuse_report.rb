@@ -47,7 +47,7 @@ class AbuseReport < ApplicationRecord
     addressable_url: {
       dns_rebind_protection: true,
       blocked_message: 'is an invalid URL. You can try reporting the abuse again, ' \
-                       'or contact a GitLab administrator for help.'
+        'or contact a GitLab administrator for help.'
     }
 
   validates :links_to_spam,

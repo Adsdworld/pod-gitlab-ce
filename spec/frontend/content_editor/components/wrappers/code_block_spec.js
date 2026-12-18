@@ -124,18 +124,26 @@ describe('content/components/wrappers/code_block', () => {
       expect(wrapper.findComponent({ ref: 'diagramContainer' }).exists()).toBe(false);
     });
 
+    it.each`
+      showPreview | hasClass
+      ${true}     | ${true}
+      ${false}    | ${false}
+    `(
+      'sets the content-editor-diagram class: $hasClass when showPreview: $showPreview',
+      ({ showPreview, hasClass }) => {
+        createWrapper({ language: 'plantuml', isDiagram: true, showPreview });
+
+        expect(
+          wrapper.findComponent(NodeViewWrapper).classes().includes('content-editor-diagram'),
+        ).toBe(hasClass);
+      },
+    );
+
     it('does not update preview when diagram is not active', async () => {
       createWrapper({ language: 'plantuml', isDiagram: true, showPreview: true });
 
       await emitEditorEvent({ event: 'transaction', tiptapEditor });
-      // TODO: Vue 3 requires more ticks than Vue 2 to flush changes to the
-      // DOM. There's a nextTick in emitEditorEvent, so there are 4 total
-      // needed for Vue 3, and 2 total for Vue 2.
-      //
-      // See https://gitlab.com/gitlab-org/gitlab/-/issues/525422.
-      await nextTick();
-      await nextTick();
-      await nextTick();
+      await waitForPromises();
 
       expect(wrapper.find('img').element.src).toBe('url/to/some/diagram');
       expect(wrapper.findByTestId('sandbox-preview').attributes('contenteditable')).toBe(
@@ -149,6 +157,7 @@ describe('content/components/wrappers/code_block', () => {
       contentEditor.renderDiagram.mockResolvedValue(alternateUrl);
 
       await emitEditorEvent({ event: 'transaction', tiptapEditor });
+      await waitForPromises();
 
       expect(wrapper.find('img').element.src).toBe('url/to/some/diagram');
     });
@@ -157,14 +166,7 @@ describe('content/components/wrappers/code_block', () => {
       createWrapper({ language: 'plantuml', isDiagram: true, showPreview: true });
 
       await emitEditorEvent({ event: 'transaction', tiptapEditor });
-      // TODO: Vue 3 requires more ticks than Vue 2 to flush changes to the
-      // DOM. There's a nextTick in emitEditorEvent, so there are 4 total
-      // needed for Vue 3, and 2 total for Vue 2.
-      //
-      // See https://gitlab.com/gitlab-org/gitlab/-/issues/525422.
-      await nextTick();
-      await nextTick();
-      await nextTick();
+      await waitForPromises();
 
       expect(wrapper.find('img').element.src).toBe('url/to/some/diagram');
       expect(wrapper.findComponent(SandboxedMermaid).exists()).toBe(false);

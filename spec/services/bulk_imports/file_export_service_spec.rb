@@ -11,7 +11,8 @@ RSpec.describe BulkImports::FileExportService, feature_category: :importers do
       'lfs_objects' => BulkImports::LfsObjectsExportService,
       'repository' => BulkImports::RepositoryBundleExportService,
       'design' => BulkImports::RepositoryBundleExportService,
-      'snippet_repositories' => Import::Offline::Exports::SnippetRepositoriesExportService
+      'snippet_repositories' => Import::Offline::Exports::SnippetRepositoriesExportService,
+      'wiki' => BulkImports::RepositoryBundleExportService
     }
   end
 
@@ -105,7 +106,7 @@ RSpec.describe BulkImports::FileExportService, feature_category: :importers do
 
     context 'when relation is a repository' do
       it 'returns 1' do
-        %w[repository design].each do |relation|
+        %w[repository design wiki].each do |relation|
           export.relation = relation
           service = described_class.new(export, nil, nil)
 

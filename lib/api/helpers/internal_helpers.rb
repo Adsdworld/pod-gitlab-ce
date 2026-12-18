@@ -113,18 +113,13 @@ module API
 
         return unless project && actor
 
-        Gitlab::EventStore.publish(
-          ::Users::ActivityEvent.new(data: {
-            user_id: actor.id,
-            namespace_id: project.root_ancestor.id
-          })
-        )
+        Gitlab::EventStore.publish(::Users::ActivityEvent.build(user: actor, resource_parent: project))
       end
 
       def redis_ping
-        result = Gitlab::Redis::SharedState.with { |redis| redis.ping }
-
-        result == 'PONG'
+        Gitlab::Redis::SharedState.with do |redis|
+          redis.ping == 'PONG'
+        end
       rescue StandardError => e
         Gitlab::AppLogger.warn("GitLab: An unexpected error occurred in pinging to Redis: #{e}")
         false
@@ -223,7 +218,7 @@ module API
 
         {
           repository: repository.gitaly_repository.to_h,
-          address: Gitlab::GitalyClient.address(repository.shard),
+          address: Gitlab::GitalyClient.address(repository.shard, container: repository.container),
           token: Gitlab::GitalyClient.token(repository.shard),
           features: Feature::Gitaly.server_feature_flags(
             user: ::Feature::Gitaly.user_actor(actor.user),

@@ -310,23 +310,33 @@ describe('GroupRunnersApp', () => {
       });
     });
 
-    it('When runner is paused or unpaused, some data is refetched', () => {
+    it('fetches count data on load', () => {
       expect(mockGroupRunnersCountHandler).toHaveBeenCalledTimes(COUNT_QUERIES);
-
-      findRunnerActionsCell().vm.$emit('toggled-paused');
-
-      expect(mockGroupRunnersCountHandler).toHaveBeenCalledTimes(
-        COUNT_QUERIES + FILTERED_COUNT_QUERIES,
-      );
-
-      expect(showToast).toHaveBeenCalledTimes(0);
     });
 
-    it('When runner is deleted, data is refetched and a toast message is shown', () => {
-      findRunnerActionsCell().vm.$emit('deleted', { message: 'Runner deleted' });
+    describe('when runner is paused or unpaused', () => {
+      beforeEach(() => {
+        findRunnerActionsCell().vm.$emit('toggled-paused');
+      });
 
-      expect(showToast).toHaveBeenCalledTimes(1);
-      expect(showToast).toHaveBeenCalledWith('Runner deleted');
+      it('refetches some data', () => {
+        expect(mockGroupRunnersCountHandler).toHaveBeenCalledTimes(
+          COUNT_QUERIES + FILTERED_COUNT_QUERIES,
+        );
+
+        expect(showToast).toHaveBeenCalledTimes(0);
+      });
+    });
+
+    describe('when runner is deleted', () => {
+      beforeEach(() => {
+        findRunnerActionsCell().vm.$emit('deleted', { message: 'Runner deleted' });
+      });
+
+      it('shows a toast message', () => {
+        expect(showToast).toHaveBeenCalledTimes(1);
+        expect(showToast).toHaveBeenCalledWith('Runner deleted');
+      });
     });
   });
 
@@ -497,12 +507,16 @@ describe('GroupRunnersApp', () => {
       expect(updateHistory).not.toHaveBeenCalled();
     });
 
-    it('does not add a browser history entry when the url spells out a default value', async () => {
-      setWindowLocation(`?runner_type[]=${INSTANCE_TYPE}&membership[]=${MEMBERSHIP_DESCENDANTS}`);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      await waitForPromises();
+    describe('when the url spells out a default value', () => {
+      beforeEach(async () => {
+        setWindowLocation(`?runner_type[]=${INSTANCE_TYPE}&membership[]=${MEMBERSHIP_DESCENDANTS}`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await waitForPromises();
+      });
 
-      expect(updateHistory).not.toHaveBeenCalled();
+      it('does not add a browser history entry', () => {
+        expect(updateHistory).not.toHaveBeenCalled();
+      });
     });
 
     it('adds a browser history entry for the next change by the user', async () => {
@@ -517,20 +531,27 @@ describe('GroupRunnersApp', () => {
     });
   });
 
-  it('removes the popstate listener when destroyed', async () => {
-    const addEventListenerSpy = jest.spyOn(window, 'addEventListener');
-    const removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
+  describe('when destroyed', () => {
+    let removeEventListenerSpy;
+    let onPopState;
 
-    await createComponent();
+    beforeEach(async () => {
+      const addEventListenerSpy = jest.spyOn(window, 'addEventListener');
+      removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
 
-    const [, onPopState] = addEventListenerSpy.mock.calls.find(([type]) => type === 'popstate');
+      await createComponent();
 
-    wrapper.destroy();
+      [, onPopState] = addEventListenerSpy.mock.calls.find(([type]) => type === 'popstate');
 
-    expect(removeEventListenerSpy).toHaveBeenCalledWith('popstate', onPopState);
+      wrapper.destroy();
+    });
+
+    it('removes the popstate listener', () => {
+      expect(removeEventListenerSpy).toHaveBeenCalledWith('popstate', onPopState);
+    });
   });
 
-  it('when runners have not loaded, shows a loading state', () => {
+  it('shows a loading state before the runners have loaded', () => {
     createComponent();
     expect(findRunnerList().props('loading')).toBe(true);
     expect(findRunnerPagination().attributes('disabled')).toBeDefined();

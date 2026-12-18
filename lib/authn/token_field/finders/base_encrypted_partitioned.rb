@@ -21,7 +21,7 @@ module Authn
           Gitlab::AppLogger.info(
             Labkit::Fields::CLASS_NAME => self.class.name,
             Labkit::Fields::LOG_MESSAGE => "Partition pruning missed, falling back to all partitions query",
-            has_prefix: ::Authn::AgnosticTokenIdentifier::TOKEN_TYPES.find { |t| t.prefix?(token) }.try(:to_s),
+            has_prefix: ::Authn::AgnosticTokenIdentifier.token_type(token).try(:to_s),
             partition_key: partition_key,
             fallback_record_id: fallback_record&.id,
             fallback_record_partition_id: fallback_record.try(:partition_id),

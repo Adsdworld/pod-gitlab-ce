@@ -17,6 +17,7 @@ import {
   GlTooltipDirective,
 } from '@gitlab/ui';
 import { debounce, isNumber, isUndefined } from 'lodash-es';
+import { getFirstComponentChild } from '~/lib/utils/vue3compat/get_first_component_child';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
 import EmptyResult from '~/vue_shared/components/empty_result.vue';
 import { createAlert } from '~/alert';
@@ -324,7 +325,7 @@ export default {
     this.statusPoller.startPolling();
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     this.statusPoller.stopPolling();
   },
 
@@ -490,7 +491,7 @@ export default {
       // Acquire reference to BTable to manipulate selection
       // issue: https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/issues/2831
       // refs are not reactive, so do not use computed here
-      return this.$refs.table?.$children[0];
+      return getFirstComponentChild(this.$refs.table);
     },
 
     preventSelectingAlreadyImportedGroups(updatedSelection) {

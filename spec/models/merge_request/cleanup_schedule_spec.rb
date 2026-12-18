@@ -133,6 +133,40 @@ RSpec.describe MergeRequest::CleanupSchedule, feature_category: :code_review_wor
         end
       end
     end
+
+    describe '#retry_failed' do
+      let(:cleanup_schedule) do
+        create(:merge_request_cleanup_schedule, :failed, failed_count: 11, scheduled_at: 10.days.ago)
+      end
+
+      it 'sets the status to unstarted' do
+        cleanup_schedule.retry_failed
+
+        expect(cleanup_schedule.reload).to be_unstarted
+      end
+
+      it 'sets scheduled_at to now' do
+        freeze_time do
+          cleanup_schedule.retry_failed
+
+          expect(cleanup_schedule.reload.scheduled_at).to eq(Time.current)
+        end
+      end
+
+      it 'does not change failed_count' do
+        expect { cleanup_schedule.retry_failed }.not_to change { cleanup_schedule.failed_count }
+      end
+
+      context 'when previous status is not failed' do
+        let(:cleanup_schedule) { build_stubbed(:merge_request_cleanup_schedule, :running) }
+
+        it 'does not change status or scheduled_at' do
+          expect { cleanup_schedule.retry_failed }
+            .to not_change { cleanup_schedule.status }
+            .and not_change { cleanup_schedule.scheduled_at }
+        end
+      end
+    end
   end
 
   describe '.scheduled_and_unstarted' do
@@ -191,6 +225,57 @@ RSpec.describe MergeRequest::CleanupSchedule, feature_category: :code_review_wor
         described_class.stuck_retry!
 
         expect(described_class.stuck.count).to eq 1
+      end
+    end
+  end
+
+  describe '.retryable_failed' do
+    let_it_be(:old) { described_class::FAILED_RETRY_INTERVAL.ago - 1.minute }
+
+    let_it_be(:retryable) { create(:merge_request_cleanup_schedule, :failed, failed_count: 11, updated_at: old) }
+    let_it_be(:below_threshold) do
+      create(:merge_request_cleanup_schedule, :failed, failed_count: described_class::ABANDON_THRESHOLD - 1,
+        updated_at: old)
+    end
+
+    before_all do
+      create(:merge_request_cleanup_schedule, :failed, updated_at: 6.days.ago)
+      create(:merge_request_cleanup_schedule, :failed, failed_count: described_class::ABANDON_THRESHOLD,
+        updated_at: old)
+      create(:merge_request_cleanup_schedule, :failed, failed_count: described_class::ABANDON_THRESHOLD + 1,
+        updated_at: old)
+      create(:merge_request_cleanup_schedule, updated_at: old)
+      create(:merge_request_cleanup_schedule, :running, updated_at: old)
+      create(:merge_request_cleanup_schedule, :completed, updated_at: old)
+    end
+
+    it 'returns failed records under the abandon threshold that were not updated within the retry interval' do
+      expect(described_class.retryable_failed).to match_array([retryable, below_threshold])
+    end
+  end
+
+  describe '.failed_retry!' do
+    let_it_be(:old) { described_class::FAILED_RETRY_INTERVAL.ago - 1.minute }
+
+    it 'sets retryable failed records to unstarted and returns one result per retried record' do
+      cleanup_schedule = create(:merge_request_cleanup_schedule, :failed, failed_count: 11, updated_at: old)
+      recent = create(:merge_request_cleanup_schedule, :failed, updated_at: 1.day.ago)
+
+      expect(described_class.failed_retry!.size).to eq(1)
+      expect(cleanup_schedule.reload).to be_unstarted
+      expect(recent.reload).to be_failed
+    end
+
+    context 'when there are more failed schedules than the retry limit' do
+      before do
+        stub_const("#{described_class}::FAILED_RETRY_LIMIT", 2)
+        create_list(:merge_request_cleanup_schedule, described_class::FAILED_RETRY_LIMIT + 1, :failed,
+          updated_at: old)
+      end
+
+      it 'only retries up to FAILED_RETRY_LIMIT schedules at once' do
+        expect(described_class.failed_retry!.size).to eq(described_class::FAILED_RETRY_LIMIT)
+        expect(described_class.retryable_failed.count).to eq(1)
       end
     end
   end

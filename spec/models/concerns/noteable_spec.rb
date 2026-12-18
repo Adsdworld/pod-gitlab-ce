@@ -94,7 +94,7 @@ RSpec.describe Noteable, feature_category: :code_review_workflow do
     let_it_be(:internal_commenter) { create(:user) }
     let_it_be(:other_noteable_commenter) { create(:user) }
 
-    let(:current_user) {}
+    let(:current_user) { nil }
     let(:commenters) { noteable.commenters(user: current_user) }
 
     let!(:comments) { create_list(:note, 2, author: commenter, noteable: noteable, project: noteable.project) }

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ActiveRecord::QueryRecorder do
+RSpec.describe ActiveRecord::QueryRecorder, feature_category: :tooling do
   before do
     stub_const('TestQueries', Class.new(ActiveRecord::Base))
 
@@ -74,7 +74,7 @@ RSpec.describe ActiveRecord::QueryRecorder do
     end
 
     expect(control.count).to eq(2)
-    expect(control.data.values.flat_map { _1[:durations] }).to match([be > 0, be > 0])
+    expect(control.data.values.flat_map { |entry| entry[:durations] }).to match([be > 0, be > 0])
   end
 
   describe 'detecting the right number of calls and their origin' do

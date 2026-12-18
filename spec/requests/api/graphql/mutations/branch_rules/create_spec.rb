@@ -47,6 +47,39 @@ RSpec.describe 'BranchRuleCreate', feature_category: :source_code_management do
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
     end
 
+    context 'when a granular token creates the branch rule' do
+      let(:mutation) { graphql_mutation(:branch_rule_create, params, 'branchRule { name } errors') }
+      let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+
+      context 'when the token can also read branch rules' do
+        let(:pat) do
+          create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+            permissions: %w[create_branch_rule read_branch_rule])
+        end
+
+        it 'returns the branch rule', :aggregate_failures do
+          request
+
+          expect(graphql_errors).to be_nil
+          expect(mutation_response['branchRule']).to eq('name' => branch_name)
+        end
+      end
+
+      context 'when the token cannot read branch rules' do
+        let(:pat) do
+          create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+            permissions: %w[create_branch_rule])
+        end
+
+        it 'creates the branch rule without returning it', :aggregate_failures do
+          expect { request }.to change { ProtectedBranch.count }.by(1)
+
+          expect(graphql_errors).to be_nil
+          expect(mutation_response['branchRule']).to be_nil
+        end
+      end
+    end
+
     it 'creates the protected branch' do
       expect { post_mutation }.to change { ProtectedBranch.count }.by(1)
     end

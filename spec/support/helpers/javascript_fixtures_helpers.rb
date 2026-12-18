@@ -5,7 +5,7 @@ require 'fileutils'
 require 'graphlyte'
 require 'active_support/testing/time_helpers'
 
-require_relative '../../../lib/gitlab/popen'
+require 'gitlab/popen'
 
 module JavaScriptFixturesHelpers
   extend ActiveSupport::Concern
@@ -28,7 +28,9 @@ module JavaScriptFixturesHelpers
       example.run
       travel_back
 
-      raise NoMethodError.new('You need to set `response` for the fixture generator! This will automatically happen with `type: :controller` or `type: :request`.', 'response') unless respond_to?(:response)
+      unless respond_to?(:response)
+        raise NoMethodError.new('You need to set `response` for the fixture generator! This will automatically happen with `type: :controller` or `type: :request`.', 'response')
+      end
 
       store_frontend_fixture(response, example.description)
     end

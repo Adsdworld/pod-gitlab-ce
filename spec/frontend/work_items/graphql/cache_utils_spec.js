@@ -62,10 +62,10 @@ describe('work items graphql cache utils', () => {
 
   let cache;
 
-  const treeVariables = { id, useWorkItemFeatures: true };
+  const treeVariables = { id };
 
-  // The child fixtures are shaped for `widgets`, so each child carries `features` instead.
-  const asFeaturesChild = ({ widgets, ...child }) => ({
+  // The tree query selects the full `features` shape on each child.
+  const asFeaturesChild = (child) => ({
     ...child,
     features: mockWorkItemFeaturesData(),
   });
@@ -251,16 +251,13 @@ describe('work items graphql cache utils', () => {
     const newWorkItemVariables = {
       fullPath: 'gitlab-org-epic-id',
       iid: 'new-work-item-iid',
-      useWorkItemFeatures: true,
     };
 
     const seedCache = () => setNewWorkItemCache({ ...mockNewWorkItemCache, cache });
 
-    // The create form writes its draft from the `features` shape.
     const featuresDraftData = cloneDeep(mockCreateWorkItemDraftData);
     const { workItem: draftWorkItem } = featuresDraftData.namespace;
-    draftWorkItem.features = { description: findDescriptionWidget(draftWorkItem) };
-    delete draftWorkItem.widgets;
+    draftWorkItem.features = { description: draftWorkItem.features.description };
 
     const readWorkItem = () =>
       cache.readQuery({ query: workItemByIidQuery, variables: newWorkItemVariables })?.namespace
@@ -292,7 +289,7 @@ describe('work items graphql cache utils', () => {
 
       it('restores the drafted description', () => {
         expect(findDescriptionWidget(readWorkItem()).description).toBe(
-          findDescriptionWidget(mockCreateWorkItemDraftData.namespace.workItem).description,
+          draftWorkItem.features.description.description,
         );
       });
 
@@ -467,7 +464,6 @@ describe('work items graphql cache utils', () => {
       const variables = {
         fullPath: 'gitlab-org-epic-id',
         iid: 'new-work-item-iid',
-        useWorkItemFeatures: true,
       };
 
       beforeEach(async () => {
@@ -476,7 +472,6 @@ describe('work items graphql cache utils', () => {
           widgetDefinitions: mockNewWorkItemCache.widgetDefinitions.filter(
             ({ type }) => ![WIDGET_TYPE_STATUS, WIDGET_TYPE_ITERATION].includes(type),
           ),
-          useWorkItemFeatures: true,
           cache,
         });
         await waitForPromises();
@@ -574,9 +569,10 @@ describe('work items graphql cache utils', () => {
   describe('updateCacheAfterCreatingNote', () => {
     const findDiscussions = ({ namespace }) =>
       findNotesWidget(namespace.workItem).discussions.nodes;
+    const notesData = () => mockWorkItemNotesByIidResponse.data;
 
     it('adds a new discussion to the notes widget', () => {
-      const currentNotes = mockWorkItemNotesByIidResponse.data;
+      const currentNotes = notesData();
       const newNote = createWorkItemNoteResponse().data.createNote.note;
 
       expect(findDiscussions(currentNotes)).toHaveLength(3);
@@ -588,7 +584,7 @@ describe('work items graphql cache utils', () => {
     });
 
     it('adds a new discussion at the top when prepend is true', () => {
-      const currentNotes = mockWorkItemNotesByIidResponse.data;
+      const currentNotes = notesData();
       const newNote = createWorkItemNoteResponse().data.createNote.note;
 
       expect(findDiscussions(currentNotes)).toHaveLength(3);
@@ -600,7 +596,7 @@ describe('work items graphql cache utils', () => {
     });
 
     it('does not modify notes widget when newNote is undefined', () => {
-      const currentNotes = mockWorkItemNotesByIidResponse.data;
+      const currentNotes = notesData();
       const newNote = undefined;
 
       expect(findDiscussions(currentNotes)).toHaveLength(3);
@@ -611,7 +607,7 @@ describe('work items graphql cache utils', () => {
     });
 
     it('does not add duplicate discussions', () => {
-      const currentNotes = cloneDeep(mockWorkItemNotesByIidResponse.data);
+      const currentNotes = cloneDeep(notesData());
       const newNote = createWorkItemNoteResponse().data.createNote.note;
       findDiscussions(currentNotes).push(newNote.discussion);
 
@@ -625,8 +621,7 @@ describe('work items graphql cache utils', () => {
 
   describe('updateCountsForParent', () => {
     const workItemType = 'Task';
-    // The features fixture ships an empty `rolledUpCountsByType`, so seed the same counts
-    // the widgets side of the factory already carries.
+    // The features fixture ships an empty `rolledUpCountsByType`, so seed the counts here.
     const parentData = workItemResponseFactory({
       features: {
         hierarchy: {
@@ -636,7 +631,7 @@ describe('work items graphql cache utils', () => {
       },
     });
     const parentId = parentData.data.workItem.id;
-    const variables = { id: parentId, useWorkItemFeatures: true };
+    const variables = { id: parentId };
 
     const countsFor = (workItem) =>
       findHierarchyWidget(workItem).rolledUpCountsByType.find(
@@ -701,7 +696,7 @@ describe('work items graphql cache utils', () => {
   describe('updateParent', () => {
     const fullPath = 'gitlab-org';
     const iid = '1';
-    const variables = { fullPath, iid, useWorkItemFeatures: true };
+    const variables = { fullPath, iid };
 
     let removedChild;
 

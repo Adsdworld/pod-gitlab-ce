@@ -13,6 +13,29 @@ RSpec.describe UserSettings::IdentitiesController, feature_category: :system_acc
     sign_in(user)
   end
 
+  shared_context 'with a pending IAM login challenge for the identity link' do
+    let(:valid_challenge) { 'a' * 64 }
+    let(:iam_redirect_url) { "https://iam.example.com/oauth2/authorize?login_verifier=#{'b' * 64}" }
+    let(:accept_result) { ServiceResponse.success(payload: { redirect_to: iam_redirect_url }) }
+    let(:accept_service) do
+      instance_double(Authn::IamService::AcceptLoginChallengeService, execute: accept_result)
+    end
+
+    before do
+      stub_feature_flags(iam_svc_login: true)
+      allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+      allow(Authn::IamService::AcceptLoginChallengeService).to receive(:new).and_return(accept_service)
+      stub_session(
+        session_data: {
+          identity_link_state: state,
+          identity_link_provider: 'jwt',
+          identity_link_extern_uid: 'jwt-uid',
+          login_challenge: valid_challenge
+        }
+      )
+    end
+  end
+
   describe 'GET /-/user_settings/identities/new', :clean_gitlab_redis_sessions do
     subject(:request) { get new_user_settings_identities_path(state: state) }
 
@@ -42,6 +65,50 @@ RSpec.describe UserSettings::IdentitiesController, feature_category: :system_acc
           request
 
           expect(response).to redirect_to profile_two_factor_auth_path
+        end
+
+        context 'with a pending IAM login challenge' do
+          include_context 'with a pending IAM login challenge for the identity link'
+
+          it 'accepts the challenge and redirects to IAM' do
+            request
+
+            expect(response).to redirect_to(iam_redirect_url)
+          end
+        end
+      end
+
+      it 'cancels to the Password and authentication page' do
+        request
+
+        expect(response.body).to include(%(href="#{profile_two_factor_auth_path}"))
+      end
+
+      context 'when the user cancels after a sign-in that left the link page as the return path' do
+        include_context 'with a pending IAM login challenge for the identity link'
+
+        let(:held_sign_in) { Time.zone.parse('2026-01-02 04:00:00.123456 UTC') }
+
+        before do
+          # The email code page posts JSON, and Devise keeps user_return_to for JSON requests.
+          stub_session(
+            session_data: {
+              identity_link_state: state,
+              identity_link_provider: 'jwt',
+              identity_link_extern_uid: 'jwt-uid',
+              login_challenge: valid_challenge,
+              login_challenge_signed_in_at: held_sign_in.iso8601(6),
+              user_return_to: new_user_settings_identities_path(state: state)
+            }
+          )
+        end
+
+        it 'accepts the challenge instead of holding it again' do
+          get new_user_session_path(login_challenge: valid_challenge)
+
+          expect(response).to redirect_to(iam_redirect_url)
+          expect(Authn::IamService::AcceptLoginChallengeService).to have_received(:new)
+            .with(challenge: valid_challenge, user: user, client_id: nil, signed_in_at: held_sign_in)
         end
       end
     end
@@ -132,6 +199,67 @@ RSpec.describe UserSettings::IdentitiesController, feature_category: :system_acc
 
         expect(response).to redirect_to profile_two_factor_auth_path
         expect(flash[:notice]).to eq(_('Authentication method updated'))
+      end
+
+      context 'with a pending IAM login challenge' do
+        include_context 'with a pending IAM login challenge for the identity link'
+
+        it 'links the identity, then accepts the challenge and redirects to IAM' do
+          expect { request }.to change { user.identities.count }.by(1)
+
+          expect(response).to redirect_to(iam_redirect_url)
+        end
+
+        context 'with a sign-in time held in the session' do
+          let(:held_sign_in) { Time.zone.parse('2026-01-02 04:00:00.123456 UTC') }
+          let(:held_value) { held_sign_in.iso8601(6) }
+
+          before do
+            stub_session(
+              session_data: {
+                identity_link_state: state,
+                identity_link_provider: 'jwt',
+                identity_link_extern_uid: 'jwt-uid',
+                login_challenge: valid_challenge,
+                login_challenge_signed_in_at: held_value
+              }
+            )
+          end
+
+          it 'accepts with the held sign-in time and clears it' do
+            request
+
+            expect(Authn::IamService::AcceptLoginChallengeService).to have_received(:new)
+              .with(challenge: valid_challenge, user: user, client_id: nil, signed_in_at: held_sign_in)
+            expect(session[:login_challenge_signed_in_at]).to be_nil
+          end
+
+          context 'when the held sign-in time is not a valid time' do
+            let(:held_value) { 'not-a-time' }
+
+            it 'accepts without it' do
+              request
+
+              expect(response).to redirect_to(iam_redirect_url)
+              expect(Authn::IamService::AcceptLoginChallengeService).to have_received(:new)
+                .with(challenge: valid_challenge, user: user, client_id: nil, signed_in_at: nil)
+            end
+          end
+        end
+
+        context 'when IAM asks for a new sign-in' do
+          let(:accept_result) { ServiceResponse.success(payload: { reauthenticate: true }) }
+
+          it 'links the identity, then signs the user out and returns to sign-in with the challenge' do
+            expect { request }.to change { user.identities.count }.by(1)
+
+            expect(response).to redirect_to(new_user_session_path(login_challenge: valid_challenge))
+
+            get profile_two_factor_auth_path
+
+            expect(response).to redirect_to(new_user_session_path)
+          end
+        end
       end
     end
 

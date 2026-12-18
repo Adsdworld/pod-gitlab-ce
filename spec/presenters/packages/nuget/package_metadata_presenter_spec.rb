@@ -12,7 +12,9 @@ RSpec.describe Packages::Nuget::PackageMetadataPresenter, feature_category: :pac
   let(:presenter) { described_class.new(package) }
 
   describe '#json_url' do
-    let_it_be(:expected_suffix) { "/api/v4/projects/#{package.project_id}/packages/nuget/metadata/#{package.name}/#{package.version}.json" }
+    let_it_be(:expected_suffix) do
+      "/api/v4/projects/#{package.project_id}/packages/nuget/metadata/#{package.name}/#{package.version}.json"
+    end
 
     subject { presenter.json_url }
 
@@ -20,20 +22,27 @@ RSpec.describe Packages::Nuget::PackageMetadataPresenter, feature_category: :pac
   end
 
   describe '#archive_url' do
-    let(:expected_suffix) { "/api/v4/projects/#{package.project_id}/packages/nuget/download/#{package.name}/#{package.version}/#{package.package_files.with_format('nupkg').last.file_name}" }
+    let(:expected_suffix) do
+      "/api/v4/projects/#{package.project_id}/packages/nuget/download/#{package.name}/#{package.version}/" \
+        "#{package.package_files.with_format('nupkg').last.file_name}"
+    end
 
     subject { presenter.archive_url }
 
     it { is_expected.to end_with(expected_suffix) }
 
     context 'with package files pending destruction' do
-      let_it_be(:package_file_pending_destruction) { create(:package_file, :pending_destruction, package: package, file_name: 'pending_destruction.nupkg') }
+      let_it_be(:package_file_pending_destruction) do
+        create(:package_file, :pending_destruction, package: package, file_name: 'pending_destruction.nupkg')
+      end
 
       it { is_expected.not_to include('pending_destruction.nupkg') }
     end
 
     context 'when package has no installable files' do
-      let(:expected_suffix) { "/api/v4/projects/#{package.project_id}/packages/nuget/download/#{package.name}/#{package.version}" }
+      let(:expected_suffix) do
+        "/api/v4/projects/#{package.project_id}/packages/nuget/download/#{package.name}/#{package.version}"
+      end
 
       before do
         package.package_files.delete_all
@@ -44,18 +53,19 @@ RSpec.describe Packages::Nuget::PackageMetadataPresenter, feature_category: :pac
   end
 
   describe '#catalog_entry' do
-    subject { presenter.catalog_entry }
+    subject(:catalog_entry) { presenter.catalog_entry }
 
     before_all do
       create_dependencies_for(package)
     end
 
     it 'returns an entry structure' do
-      entry = subject
+      entry = catalog_entry
 
       expect(entry).to be_a Hash
       %i[json_url archive_url].each { |field| expect(entry[field]).not_to be_blank }
-      expect(entry[:dependency_groups]).to eq expected_dependency_groups(package.project_id, package.name, package.version)
+      expect(entry[:dependency_groups])
+        .to eq expected_dependency_groups(package.project_id, package.name, package.version)
       expect(entry[:package_name]).to eq package.name
       expect(entry[:package_version]).to eq package.version
       expect(entry[:tags].split(::Packages::Tag::NUGET_TAGS_SEPARATOR)).to contain_exactly('tag1', 'tag2')

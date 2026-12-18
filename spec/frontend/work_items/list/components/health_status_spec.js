@@ -1,6 +1,5 @@
 import { shallowMount } from '@vue/test-utils';
 import HealthStatus from '~/work_items/list/components/health_status.vue';
-import { WIDGET_TYPE_HEALTH_STATUS } from '~/work_items/constants';
 
 const IssueHealthStatus = { template: '<div></div>', props: ['healthStatus'] };
 
@@ -12,12 +11,7 @@ describe('HealthStatus', () => {
   };
 
   const issueWithWidgetHealthStatus = {
-    widgets: [
-      {
-        type: WIDGET_TYPE_HEALTH_STATUS,
-        healthStatus: 'onTrack',
-      },
-    ],
+    features: { healthStatus: { healthStatus: 'onTrack' } },
   };
 
   const issueWithoutHealthStatus = {};

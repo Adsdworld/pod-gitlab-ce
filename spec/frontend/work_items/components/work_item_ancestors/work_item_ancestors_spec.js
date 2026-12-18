@@ -16,52 +16,12 @@ import { formatAncestors } from '~/work_items/utils';
 
 import { workItemTask } from '../../mock_data';
 import {
-  workItemAncestorsQueryResponse as workItemAncestorsWidgetsQueryResponse,
-  workItemEmptyAncestorsQueryResponse as workItemEmptyAncestorsWidgetsQueryResponse,
-  workItemThreeAncestorsQueryResponse as workItemThreeAncestorsWidgetsQueryResponse,
-  workItemInaccessibleAncestorsQueryResponse as workItemInaccessibleAncestorsWidgetsQueryResponse,
-  workItemMultipleInaccessibleAncestorsQueryResponse as workItemMultipleInaccessibleAncestorsWidgetsQueryResponse,
+  workItemAncestorsQueryResponse,
+  workItemEmptyAncestorsQueryResponse,
+  workItemThreeAncestorsQueryResponse,
+  workItemInaccessibleAncestorsQueryResponse,
+  workItemMultipleInaccessibleAncestorsQueryResponse,
 } from './mock_data';
-
-const toFeatures = ({ widgets = [], ...workItem }) => {
-  const hierarchy = widgets.find(({ type }) => type === 'HIERARCHY');
-
-  return {
-    ...workItem,
-    features: {
-      __typename: 'WorkItemFeatures',
-      hierarchy: hierarchy?.ancestors
-        ? {
-            ...hierarchy,
-            ancestors: {
-              ...hierarchy.ancestors,
-              nodes: hierarchy.ancestors.nodes.map((node) =>
-                node.widgets ? toFeatures(node) : node,
-              ),
-            },
-          }
-        : hierarchy,
-    },
-  };
-};
-
-const toFeaturesResponse = (response) => ({
-  data: { workItem: toFeatures(response.data.workItem) },
-});
-
-const workItemAncestorsQueryResponse = toFeaturesResponse(workItemAncestorsWidgetsQueryResponse);
-const workItemEmptyAncestorsQueryResponse = toFeaturesResponse(
-  workItemEmptyAncestorsWidgetsQueryResponse,
-);
-const workItemThreeAncestorsQueryResponse = toFeaturesResponse(
-  workItemThreeAncestorsWidgetsQueryResponse,
-);
-const workItemInaccessibleAncestorsQueryResponse = toFeaturesResponse(
-  workItemInaccessibleAncestorsWidgetsQueryResponse,
-);
-const workItemMultipleInaccessibleAncestorsQueryResponse = toFeaturesResponse(
-  workItemMultipleInaccessibleAncestorsWidgetsQueryResponse,
-);
 
 Vue.use(VueApollo);
 jest.mock('~/alert');
@@ -141,14 +101,12 @@ describe('WorkItemAncestors', () => {
   it('calls the work item updated subscription', () => {
     expect(workItemAncestorsUpdatedSubscriptionHandler).toHaveBeenCalledWith({
       id: workItemTask.id,
-      useWorkItemFeatures: true,
     });
   });
 
-  it('passes useWorkItemFeatures to the query', () => {
+  it('passes the work item id to the query', () => {
     expect(workItemAncestorsQueryHandler).toHaveBeenCalledWith({
       id: workItemTask.id,
-      useWorkItemFeatures: true,
     });
   });
 

@@ -1,6 +1,5 @@
 <script>
 import { GlBadge, GlLink } from '@gitlab/ui';
-import { __ } from '~/locale';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import HelpPopover from '~/vue_shared/components/help_popover.vue';
 import StatusIcon from '~/vue_merge_request_widget/components/widget/status_icon.vue';
@@ -78,16 +77,13 @@ export default {
     generateText,
   },
   SECTION_ITEM_LEVEL,
-  i18n: {
-    learnMore: __('Learn more'),
-  },
 };
 </script>
 
 <template>
   <section class="media-section" data-testid="report">
     <div class="gl-flex gl-px-5 gl-py-4">
-      <status-icon :level="1" :is-loading="isLoading" :icon-name="statusIconName" name="Report" />
+      <status-icon :level="1" :is-loading="isLoading" :icon-name="statusIconName" />
       <div v-if="isLoading" class="media-body gl-flex !gl-flex-row gl-self-center">
         <div class="gl-grow" data-testid="loading-text">{{ loadingText }}</div>
       </div>
@@ -120,7 +116,7 @@ export default {
                   :href="helpPopover.content.learnMorePath"
                   target="_blank"
                   class="gl-text-sm"
-                  >{{ $options.i18n.learnMore }}</gl-link
+                  >{{ __('Learn more') }}</gl-link
                 >
               </template>
             </help-popover>
@@ -157,7 +153,6 @@ export default {
               v-if="item.icon"
               :level="$options.SECTION_ITEM_LEVEL"
               :icon-name="item.icon.name"
-              name="ReportItem"
             />
             <div class="gl-flex gl-grow gl-items-baseline">
               <div>

@@ -19,10 +19,16 @@ module RuboCop
 
         @silenced_offenses_for_files = {}
         @config = RuboCop::ConfigStore.new.for_pwd
+        @strict_files = strict_files
       end
 
       def file_finished(file, offenses)
-        silenced_offenses, active_offenses = offenses.partition { silenced?(_1) }
+        silenced_offenses, active_offenses =
+          if @strict_files.include?(File.expand_path(file))
+            [[], offenses]
+          else
+            offenses.partition { |offense| silenced?(offense) }
+          end
 
         @silenced_offenses_for_files[file] = silenced_offenses if silenced_offenses.any?
 
@@ -76,6 +82,14 @@ module RuboCop
       end
 
       private
+
+      # Files listed in RUBOCOP_STRICT_FILES, such as the files a merge request changes, fail on grace period offenses.
+      def strict_files
+        path = ENV['RUBOCOP_STRICT_FILES']
+        return Set.new if path.to_s.empty? || !File.exist?(path)
+
+        File.read(path).split.to_set { |file| File.expand_path(file) }
+      end
 
       def silenced?(offense)
         cop_config = @config.for_cop(offense.cop_name)

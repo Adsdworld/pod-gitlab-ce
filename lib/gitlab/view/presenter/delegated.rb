@@ -24,9 +24,7 @@ module Gitlab
           @subject = subject
 
           attributes.each do |key, value|
-            if subject.respond_to?(key)
-              raise CannotOverrideMethodError, "#{subject} already respond to #{key}!"
-            end
+            raise CannotOverrideMethodError, "#{subject} already respond to #{key}!" if subject.respond_to?(key)
 
             define_singleton_method(key) { value }
           end

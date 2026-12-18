@@ -22,6 +22,8 @@ module BulkImports
             raw_entry = entry.dup
             next if already_processed?(raw_entry, index)
 
+            entry = detect_deferred_extraction_error(entry)
+
             delete_partial_imported_records(entry)
 
             increment_fetched_objects_counter(entry)
@@ -99,6 +101,16 @@ module BulkImports
         end
       end
 
+      def detect_deferred_extraction_error(entry)
+        return entry unless extractor.respond_to?(:raise_deferred_extraction_error_for_entry)
+
+        run_pipeline_step(:extractor, extractor.class.name) do
+          extractor.raise_deferred_extraction_error_for_entry(entry)
+
+          entry
+        end
+      end
+
       def cache_key
         batch_number = context.extra[:batch_number] || 0
 
@@ -119,8 +131,10 @@ module BulkImports
       def delete_existing_records(*); end
 
       def delete_partial_imported_records(entry)
+        return unless entry
+
         # Using memoization to execute delete_existing_records method only once
-        @clean_up_upon_retry ||= begin
+        strong_memoize(:clean_up_upon_retry) do
           delete_existing_records(entry)
 
           true

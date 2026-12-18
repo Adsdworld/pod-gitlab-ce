@@ -56,9 +56,6 @@ export default {
   },
   i18n: {
     yAxisTitle: __('Total users'),
-    xAxisTitle: __('Month'),
-    loadUserChartError: __('Could not load the user chart. Please refresh the page to try again.'),
-    noDataMessage: __('There is no data available.'),
   },
   computed: {
     isLoading() {
@@ -76,7 +73,7 @@ export default {
     options() {
       return {
         xAxis: {
-          name: this.$options.i18n.xAxisTitle,
+          name: __('Month'),
           type: 'category',
           axisLabel: {
             formatter: formatDateAsMonth,
@@ -116,11 +113,11 @@ export default {
   <div>
     <h3>{{ $options.i18n.yAxisTitle }}</h3>
     <gl-alert v-if="loadingError" variant="danger" :dismissible="false" class="gl-mt-3">
-      {{ $options.i18n.loadUserChartError }}
+      {{ __('Could not load the user chart. Please refresh the page to try again.') }}
     </gl-alert>
     <chart-skeleton-loader v-else-if="isLoading" />
     <gl-alert v-else-if="!chartUserData.length" variant="info" :dismissible="false" class="gl-mt-3">
-      {{ $options.i18n.noDataMessage }}
+      {{ __('There is no data available.') }}
     </gl-alert>
     <gl-area-chart
       v-else

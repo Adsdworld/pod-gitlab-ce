@@ -105,12 +105,12 @@ module Milestoneish
   end
 
   def expires_at
-    if due_date
-      if due_date.past?
-        "expired on #{due_date.to_fs(:medium)}"
-      else
-        "expires on #{due_date.to_fs(:medium)}"
-      end
+    return unless due_date
+
+    if due_date.past?
+      "expired on #{due_date.to_fs(:medium)}"
+    else
+      "expires on #{due_date.to_fs(:medium)}"
     end
   end
 

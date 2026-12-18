@@ -36,9 +36,6 @@ export default {
       isLoading: false,
     };
   },
-  i18n: {
-    toggleTooltip: s__('GlobalSearch|Toggle if results have source branch included or excluded'),
-  },
   computed: {
     ...mapState(['groupInitialJson', 'projectInitialJson', 'query']),
     showDropdownPlaceholderText() {
@@ -133,7 +130,10 @@ export default {
       class="gl-inline-flex gl-w-full gl-grow gl-justify-between gl-pt-4"
       @input="changeCheckboxInput"
     >
-      <span v-gl-tooltip="$options.i18n.toggleTooltip" data-testid="branch">
+      <span
+        v-gl-tooltip="s__('GlobalSearch|Toggle if results have source branch included or excluded')"
+        data-testid="branch"
+      >
         {{ s__('GlobalSearch|Branch not included') }}
       </span>
     </gl-form-checkbox>

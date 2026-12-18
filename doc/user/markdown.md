@@ -184,7 +184,7 @@ The anchors are generated from the content of the heading according to the follo
 1. All text is converted to lowercase.
 1. All characters except letters, numbers, hyphens, and underscores are removed.
 1. All spaces are converted to hyphens.
-1. If a heading with the same anchor has already been generated,
+1. If a heading or description list term with the same anchor has already been generated,
    a unique incrementing number is appended, starting at 1.
 
 Example:
@@ -309,6 +309,8 @@ When rendered, the example looks similar to:
 > Combined emphasis with **asterisks and _underscores_**.
 >
 > Strikethrough with double tildes. ~~Scratch this.~~
+
+A single tilde (`~Scratch this.~`) also creates strikethrough.
 
 ### Mid-word emphasis
 
@@ -613,12 +615,19 @@ CommonMark ignores the blank line and renders this as one list with paragraph sp
 {{< history >}}
 
 - Description lists [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/26314) in GitLab 17.7.
+- Term anchors [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606644) in GitLab 19.7.
 
 {{< /history >}}
 
 A description list is a list of terms with corresponding descriptions.
 Each term can have multiple descriptions.
 In HTML this is represented with `<dl>`, `<dt>`, and `<dd>` tags.
+
+GitLab adds an anchor to each term, so you can link to it.
+Term anchors follow the same rules as heading anchors and share their numbering.
+For example, if a term and a later heading are both `Setup`, the term anchor is `#setup`
+and the heading anchor is `#setup-1`.
+Unlike headings, terms don't show a link on hover.
 
 To create a description list, place the term on one line, with the description on the next line beginning with a colon.
 
@@ -684,6 +693,10 @@ to stay in sync with the image.
 ![Task list as rendered by GitLab](img/completed_tasks_v15_3.png)
 
 You can also add task lists to [table cells](#task-lists-in-tables).
+
+To mark a task complete, use `x` or `X` in the brackets.
+To mark a task inapplicable, use `~`.
+Put a space after the closing bracket, or the item renders as plain text.
 
 ## Links
 
@@ -769,9 +782,11 @@ When rendered, the example looks similar to:
 
 > - <https://example.com>
 > - <ftp://ftp.us.debian.org/debian/>
-> - <a href="smb://foo/bar/baz/">smb://foo/bar/baz</a>
-> - <a href="irc://irc.freenode.net">irc://irc.freenode.net</a>
+> - <a href="smb://foo/bar/baz">smb://foo/bar/baz</a>
+> - <a href="irc://irc.freenode.net/">irc://irc.freenode.net/</a>
 > - <http://localhost:3000>
+
+Punctuation at the end of a URL, like a period or comma, is not part of the link.
 
 ## GitLab-specific references
 
@@ -922,15 +937,18 @@ When creating tables:
 
 - The first line contains the headers, separated by pipe characters (`|`).
 - The second line separates the headers from the cells.
-  - The cells can contain only empty spaces, hyphens, and (optionally) colons for horizontal alignment.
+  - The cells can contain only hyphens, with an optional colon at the start, the end, or both,
+    for horizontal alignment.
+    Spaces are allowed before and after the hyphens, but not between them.
   - Each cell must contain at least one hyphen, but adding more hyphens to a cell does not change the cell's rendering.
-  - Any content other than hyphens, whitespace, or colons is not allowed
+  - The number of cells must match the header row.
+    Otherwise, the table renders as plain text.
 - The third, and any following lines, contain the cell values.
   - You cannot have cells separated over many lines in the Markdown, they must be kept to single lines, but they can be very long. You can also include HTML `<br>` tags to force newlines if needed.
   - The cell sizes do not have to match each other. They are flexible, but must be separated by pipes (`|`).
   - You can have blank cells.
 - Column widths are calculated dynamically based on the content of the cells.
-- To use the pipe character (`|`) in the text and not as table delimiter, you must [escape](#escape-characters) it with a backslash (`\|`).
+- To use the pipe character (`|`) in the text and not as table delimiter, you must [escape](#escape-characters) it with a backslash (`\|`), including inside code spans.
 
 Example:
 
@@ -991,6 +1009,69 @@ When rendered, the example looks similar to:
 > | Item1 | This text is on one line |
 > | Item2 | This item has:<br>- Multiple items<br>- That we want listed separately |
 
+### Grid tables
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/279401) in GitLab 19.7.
+
+{{< /history >}}
+
+Use a grid table when a table needs cells that span rows or columns, or cells that contain
+block content like lists, code blocks, or more than one paragraph.
+Grid tables use the [Pandoc grid table syntax](https://pandoc.org/MANUAL.html#extension-grid_tables).
+
+When creating grid tables:
+
+- Draw the borders of each row with `+` at the corners and `-` between them.
+- Separate cells in a row with `|`.
+- Keep every border and separator at the same column on each line.
+  Otherwise, the table renders as plain text.
+- To make the first row a header, use `=` instead of `-` in the border below it.
+- To make the last row a footer, use `=` instead of `-` in the border above it and in the
+  bottom border.
+- To make a cell span columns, leave out the `|` between the cells it covers.
+- To make a cell span rows, leave out the `-` between the rows it covers.
+- To align a column, add colons to the border below the header, or to the top border
+  if the table has no header.
+  Use the same positions as in the second line of a [Markdown table](#alignment).
+- Each column renders as wide as it is in the source, measured in characters.
+  Text that doesn't fit in a column wraps onto more lines.
+
+For example:
+
+```markdown
++------------------+------------------+------------------+
+| Task             | Owner            | Status           |
++:=================+:================:+=================:+
+| - [x] Backend    | Sidney Jones     | Spans two rows   |
+| - [ ] Frontend   |                  |                  |
++------------------+------------------+                  |
+| Documentation, which has two        |                  |
+| paragraphs.                         |                  |
+|                                     |                  |
+| This cell also spans two columns.   |                  |
++==================+==================+==================+
+| Total            | 2 owners         | In progress      |
++==================+==================+==================+
+```
+
+In this example:
+
+- The columns are left, center, and right aligned.
+- The first cell contains a task list.
+- The cell in the last column spans the two body rows.
+- The cell in the second body row spans the first two columns and contains two paragraphs.
+- The last row is a footer.
+
+The [rich text editor](rich_text_editor.md) rewrites grid tables when you save a description
+or comment, even if you didn't change the table:
+
+- Tables with cells that span rows or columns, or cells with block content, become HTML tables.
+- Other tables become Markdown tables if they have a header row, and HTML tables otherwise.
+
+Column widths aren't kept, and the footer row becomes a regular row.
+
 ### Task lists in tables
 
 {{< history >}}
@@ -1015,7 +1096,7 @@ When rendered, the example looks similar to:
 ![Rendered task list in a Markdown table.](img/task_list_in_table_v18_9.png)
 
 To add multiple task items in a single cell, or task items with additional text,
-use an HTML table with Markdown in the cells:
+use a [grid table](#grid-tables), or an HTML table with Markdown in the cells:
 
 ```html
 <table>
@@ -1343,9 +1424,12 @@ This example only works when [rendered in GitLab](https://gitlab.com/gitlab-org/
 
 You can control the width and height of an image or video by following the image with
 an attribute list.
-The value must an integer with a unit of either `px` (default) or `%`.
+Set each value in pixels, such as `100` or `100px`, or as a percentage, such as `75%`.
+The attribute list can span multiple lines.
+If the attribute list has a syntax error, such as `foo` in `{width=100 foo}`,
+GitLab shows the whole list as text.
 
-For example
+For example:
 
 ```markdown
 ![GitLab logo](img/markdown_logo_v17_11.png "Title Text"){width=100 height=100px}
@@ -1358,13 +1442,22 @@ This example only works when [rendered in GitLab](https://gitlab.com/gitlab-org/
 > ![GitLab logo](img/markdown_logo_v17_11.png "Title Text"){width=100 height=100px}
 
 You can also use the `img` HTML tag instead of Markdown and set its `height` and
-`width` parameters.
+`width` attributes.
 
-When you paste a higher resolution PNG image into a Markdown text box [in GitLab 17.1 and later](https://gitlab.com/gitlab-org/gitlab/-/issues/419913),
-dimensions are always appended. The dimensions are automatically adjusted to
-accommodate for retina (and other higher-resolution) displays. For instance,
-a 144ppi image is resized to 50% of its dimensions, whereas a 96ppi image is
-resized to 75% of its dimensions.
+When you paste, drag, or attach an image or video in a Markdown text box, GitLab appends its dimensions [in GitLab 18.6 and later](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/210676).
+If the browser cannot read the dimensions from the file, GitLab does not append them.
+
+GitLab adjusts the appended dimensions in these cases:
+
+- A PNG image with a pixel density higher than 72ppi is resized to
+  accommodate for retina (and other higher-resolution) displays.
+  For instance, a 144ppi image is resized to 50% of its dimensions,
+  whereas a 96ppi image is resized to 75% of its dimensions.
+  This resizing applies [in GitLab 17.1 and later](https://gitlab.com/gitlab-org/gitlab/-/issues/419913).
+- Any other file with a name that ends in `@2x`, like `screenshot@2x.png`,
+  is resized to 50% of its dimensions.
+- Dimensions greater than 900 pixels wide or 600 pixels high are reduced to fit.
+  The aspect ratio does not change.
 
 When selected, images open in an overlay scaled to either 100% or the largest size that fits in the window.
 
@@ -1396,13 +1489,13 @@ This example only works when [rendered in GitLab](https://gitlab.com/gitlab-org/
 > ![GitLab logo](img/markdown_logo_v17_11.png "Title Text"){.float-right width=100}
 > This text wraps around the left side of the image.
 
-You can also use the `img` HTML tag with a `glfm-float-left`, `glfm-float-right`, or `glfm-float-none` class:
+You can also use the `img` HTML tag with a `float-left`, `float-right`, or `float-none` class:
 
 ```html
-<img src="img/markdown_logo_v17_11.png" alt="GitLab logo" class="glfm-float-right" width="100">
+<img src="img/markdown_logo_v17_11.png" alt="GitLab logo" class="float-right" width="100">
 ```
 
-If the `class` attribute contains any other class, GitLab removes the attribute, and the image doesn't float.
+GitLab removes any other classes from the image.
 
 You can't float videos or audio.
 
@@ -1446,25 +1539,14 @@ download the file, for example from its URL.
 
 ### Embedded content
 
-{{< details >}}
-
-- Offering: GitLab.com, GitLab Self-Managed
-- Status: Experiment
-
-{{< /details >}}
-
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/204952) as an [experiment](../policy/development_stages_support.md#experiment) in GitLab 18.5 [with a feature flag](../administration/feature_flags/_index.md) named `allow_iframes_in_markdown`. Disabled by default.
 - Embed providers [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/599713) in GitLab 19.5. Embed providers replace the allowlist of domains.
 - Option to load external content on request [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254949) in GitLab 19.5.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/596742) in GitLab 19.7. Feature flag `allow_iframes_in_markdown` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-> This feature is available for testing, but not ready for production use.
 
 Image tags that link to content from an allowed embed provider render as embedded content.
 The content loads in a browser sandbox, below a banner that shows the host the content loads from.
@@ -1480,17 +1562,19 @@ a standard image.
 Where embedded content cannot load, like in email notifications, it displays as a link to the
 content on the provider's site.
 
-GitLab defines the available embed providers.
+GitLab defines a set of embed providers.
+On GitLab Self-Managed, administrators can also add their own.
 Administrators [choose which embed providers to allow](../administration/settings/embedded-content.md).
 
-The following embed providers are available:
+GitLab defines the following embed providers:
 
 | Provider | ID        | Loads automatically | Accepted URLs |
 |----------|-----------|---------------------|---------------|
 | YouTube  | `youtube` | Yes                 | `https://www.youtube.com/watch?v=<id>`, `https://youtu.be/<id>`, or `https://www.youtube.com/embed/<id>` |
 | Figma    | `figma`   | No                  | `https://www.figma.com/<type>/<id>` or `https://embed.figma.com/<type>/<id>`, where `<type>` is `proto`, `design`, `board`, `file`, or `slides` |
+| Miro     | `miro`    | No                  | `https://miro.com/app/board/<id>` or `https://miro.com/app/live-embed/<id>` |
 
-On GitLab.com, all of these embed providers are allowed.
+On GitLab.com, the YouTube and Figma embed providers are allowed.
 To add embedded content in the rich text editor, see
 [embed external content](rich_text_editor.md#embed-external-content).
 
@@ -2748,3 +2832,7 @@ HTML comments inside code blocks are treated as literal text and are displayed:
 <div>Content</div>
 ```
 ````
+
+## Related topics
+
+- [Comrak Markdown extension specifications](https://comrak.ee/docs.html)

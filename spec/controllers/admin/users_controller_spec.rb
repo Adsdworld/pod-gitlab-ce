@@ -756,7 +756,10 @@ RSpec.describe Admin::UsersController, feature_category: :user_management do
   end
 
   describe 'POST update' do
-    let_it_be(:organization) { create(:organization, organization_users: create_list(:organization_owner, 3)) }
+    let_it_be(:organization) do
+      create(:organization) { |organization| create_list(:organization_owner, 3, organization: organization) }
+    end
+
     let_it_be(:organization_user) { organization.organization_users.first }
     let_it_be(:current_user) { organization_user.user }
 
@@ -788,7 +791,7 @@ RSpec.describe Admin::UsersController, feature_category: :user_management do
           user: { organization_users_attributes: [{ organization_id: organization.id }] }
         }
 
-        expect(organization.user?(new_user)).to be(true)
+        expect(::Organizations::OrganizationUser.member?(organization, new_user)).to be(true)
       end
     end
 
@@ -1059,10 +1062,12 @@ RSpec.describe Admin::UsersController, feature_category: :user_management do
 
       it 'clears token session keys' do
         session[:github_access_token] = SecureRandom.hex(8)
+        session[:github_user_credential_id] = non_existing_record_id
 
         post :impersonate, params: { id: user.username }
 
         expect(session[:github_access_token]).to be_nil
+        expect(session[:github_user_credential_id]).to be_nil
       end
 
       context "when the user's password is expired" do

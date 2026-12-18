@@ -14,6 +14,34 @@ module Atlassian
       # Fixed `iss` for every FIT; signature + audience are the real controls.
       ISSUER = 'forge/invocation-token'
 
+      # The verified FIT for a bearer token, or nil for any other bearer.
+      # With require_audience, a FIT is refused while no Forge app id is
+      # configured: without the audience check any Forge app could issue one.
+      def self.verified(token, require_audience: false)
+        return if token.blank? || !invocation_token?(token)
+
+        audiences = expected_audiences
+        return if require_audience && audiences.empty?
+
+        fit = new(token, audience: audiences)
+        fit if fit.valid?
+      end
+
+      def self.invocation_token?(token)
+        _, header = JWT.decode(token, nil, false)
+        header['alg'] == ALGORITHM && header['kid'].present?
+      rescue JWT::DecodeError
+        false
+      end
+
+      # @note The application setting wins over gitlab.yml, so a self-managed
+      #   instance can point at its own Forge app. Several ids, separated by commas or
+      #   new lines, serve one instance from several Forge apps, such as commercial and Gov Cloud.
+      def self.expected_audiences
+        AppIds.parse(Gitlab::CurrentSettings.jira_forge_app_id).presence ||
+          AppIds.parse(Gitlab.config.jira_connect.forge_app_id)
+      end
+
       # A blank audience skips the `aud` check (e.g. before the app id is
       # configured); signature, issuer and expiry still apply.
       def initialize(token, audience:, jwks_client: Atlassian::Forge::JwksClient.new)
@@ -32,6 +60,11 @@ module Atlassian
 
       def cloud_id
         dig_claim('context', 'cloudId')
+      end
+
+      # @note Optional: a trigger or event FIT has no site URL.
+      def site_url
+        dig_claim('context', 'siteUrl')
       end
 
       def app_id

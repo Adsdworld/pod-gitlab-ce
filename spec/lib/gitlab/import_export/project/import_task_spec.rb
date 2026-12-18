@@ -36,7 +36,6 @@ RSpec.describe Gitlab::ImportExport::Project::ImportTask, :request_store, :silen
     shared_examples 'successful project import' do
       it 'performs project import successfully' do
         expect { subject }.to output(/Done!/).to_stdout
-        expect { subject }.not_to raise_error
         expect(subject).to be(true)
 
         expect(project.name).to eq(project_name)
@@ -66,7 +65,6 @@ RSpec.describe Gitlab::ImportExport::Project::ImportTask, :request_store, :silen
 
     it 'performs project import successfully' do
       expect { subject }.to output(not_imported_message).to_stdout
-      expect { subject }.not_to raise_error
       expect(subject).to be(true)
 
       expect(project.merge_requests).to be_empty

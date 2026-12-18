@@ -64,6 +64,30 @@ class NotifyPreview < ActionMailer::Preview
     end
   end
 
+  def note_issue_email_for_private_project
+    note_email(:note_issue_email) do
+      project.update!(visibility_level: Gitlab::VisibilityLevel::PRIVATE)
+
+      create_note(
+        noteable_type: 'Issue',
+        noteable_id: issue.id,
+        note: 'This is a note on an issue in a private project.'
+      )
+    end
+  end
+
+  def note_issue_email_for_internal_project
+    note_email(:note_issue_email) do
+      project.update!(visibility_level: Gitlab::VisibilityLevel::INTERNAL)
+
+      create_note(
+        noteable_type: 'Issue',
+        noteable_id: issue.id,
+        note: 'This is a note on an issue in an internal project.'
+      )
+    end
+  end
+
   def new_user_email
     Notify.new_user_email(user.id).message
   end
@@ -200,6 +224,12 @@ class NotifyPreview < ActionMailer::Preview
 
   def new_gpg_key_email
     Notify.new_gpg_key_email(gpg_key.id).message
+  end
+
+  def updated_gpg_key_email
+    user_ids = gpg_key.user_infos.map { |info| "#{info[:name]} <#{info[:email]}>" }
+
+    Notify.updated_gpg_key_email(gpg_key.id, gpg_key.subkeys.map(&:fingerprint), user_ids).message
   end
 
   def new_release_email

@@ -45,6 +45,7 @@ dont-interrupt-me:
     - echo "This jobs makes sure this pipeline won't be interrupted! See https://docs.gitlab.com/ci/yaml/#interruptible."
 
 clone-gitlab-repo:
+  description: "Clones the repository once so later jobs download it and skip a Gitaly clone"
   extends:
     - .absolutely-predictive-job
     - .setup:rules:clone-gitlab-repo
@@ -83,6 +84,7 @@ clone-gitlab-repo:
     expire_in: '12 hours'
 
 set-pipeline-name:
+  description: "Names the pipeline with tier and options so merge train checks can read them"
   extends:
     - .predictive-job
     - .setup:rules:set-pipeline-name
@@ -108,6 +110,7 @@ set-pipeline-name:
       - 3
 
 gitlab_git_test:
+  description: "Blocks pack files and unpacked refs committed into the vendored gitlab-git-test repository"
   extends:
     - .predictive-job
     - .setup:rules:gitlab_git_test
@@ -116,6 +119,7 @@ gitlab_git_test:
     - spec/support/prepare-gitlab-git-test-for-commit --check-for-changes
 
 verify-tests-yml:
+  description: "Catches a broken tests.yml mapping that makes predictive selection miss specs"
   extends:
     - .setup:rules:verify-tests-yml
   image: ${GITLAB_DEPENDENCY_PROXY_ADDRESS}ruby:${RUBY_VERSION}-alpine3.23
@@ -163,6 +167,7 @@ generate-frontend-fixtures-mapping:
       - ${GLCI_PREDICTIVE_FRONTEND_FIXTURES_MAPPING_PATH}
 
 detect-tests:
+  description: "Picks the RSpec, Jest and RuboCop targets that predictive test jobs run for an MR"
   extends:
     - .rails:rules:detect-tests
     - .with-ruby-slim-image
@@ -204,6 +209,7 @@ detect-tests:
       DUO_CLI_PACKAGE_URL="${DUO_CLI_REGISTRY_BASE_URL}/${DUO_CLI_PROJECT_ID}/packages/generic/duo-cli/${DUO_CLI_VERSION}"
 
 detect-system-tests-duo:
+  description: "Asks Duo to pick the system specs an MR needs, so tier 2 skips full system jobs"
   extends:
     - .with-ci-node-image
   needs: []
@@ -285,6 +291,7 @@ verify-start-workflow-service-assets:
         { echo "ERROR: ${REGISTRY}/${IMAGE_PATH} not found in registry. Update IMAGE_PATH or publish the image."; exit 1; }
 
 detect-previous-failed-tests:
+  description: "Lists specs that failed in the last pipeline so rerun jobs can run them again first"
   extends:
     - detect-tests
     - .rails:rules:detect-previous-failed-tests
@@ -301,6 +308,7 @@ detect-previous-failed-tests:
       - ${PREVIOUS_FAILED_TESTS_DIR}
 
 e2e-test-pipeline-generate:
+  description: "Generates the E2E child pipeline files that fit the MR diff and labels, for the e2e:test-on-* jobs to trigger"
   extends:
     - .qa-job-base
     - .needs-e2e-gem-cache
@@ -323,6 +331,7 @@ e2e-test-pipeline-generate:
 #                                                                         \-> e2e:test-on-omnibus-ce
 # build-qa-image as-if-foss ----------------------------------------------/
 e2e-test-pipeline-generate as-if-foss:
+  description: "Generates the CE E2E child pipeline files that e2e:test-on-omnibus-ce triggers, scoped to the MR diff and labels"
   extends:
     - e2e-test-pipeline-generate
     - .qa:rules:test-on-omnibus-ce:start

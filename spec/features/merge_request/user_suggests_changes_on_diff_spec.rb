@@ -313,7 +313,7 @@ RSpec.describe 'User comments on a diff', :js, feature_category: :code_review_wo
 
       expect(discussion_row).to have_css('.md-suggestion-diff', count: 2)
 
-      suggestion_1 = discussion_row.all(:css, '.md-suggestion-diff')[0]
+      suggestion_1 = discussion_row.first(:css, '.md-suggestion-diff')
       suggestion_2 = discussion_row.all(:css, '.md-suggestion-diff')[1]
 
       suggestion_1_expected_changing_content = [
@@ -434,42 +434,6 @@ RSpec.describe 'User comments on a diff', :js, feature_category: :code_review_wo
         expect(page).to have_field(
           'Commit message',
           placeholder: "Apply to #{merge_request.source_branch} in #{project.path} by #{user.username}"
-        )
-      end
-    end
-  end
-
-  context 'failed to load metadata' do
-    let(:file_path) { sample_compare.changes[1][:file_path] }
-    let(:line_code) { sample_compare.changes[1][:line_code] }
-    let(:line_holder) { find_line(line_code, file_path) }
-    let(:dummy_controller) do
-      Class.new(Projects::MergeRequests::DiffsController) do
-        def diffs_metadata
-          render json: '', status: :internal_server_error
-        end
-      end
-    end
-
-    before do
-      stub_const('Projects::MergeRequests::DiffsController', dummy_controller)
-
-      click_diff_line(line_holder)
-      next_discussion_row(line_holder).fill_in('note[note]', with: "```suggestion\n# change to a comment\n```")
-      click_button('Add comment now')
-      wait_for_requests
-
-      visit(project_merge_request_path(project, merge_request))
-      wait_for_requests
-    end
-
-    it 'displays an error' do
-      within_testid('discussion-content') do
-        click_button('Apply suggestion')
-
-        expect(page).to have_content(
-          'Unable to fully load the default commit message. ' \
-            'You can still apply this suggestion and the commit message will be correct.'
         )
       end
     end

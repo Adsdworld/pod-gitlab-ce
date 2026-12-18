@@ -103,7 +103,7 @@ describe('RunnerAwsInstructions', () => {
           expect(visitUrl).toHaveBeenCalledWith(url, true);
         });
 
-        it('should track an event when clicked', () => {
+        it('should track an event', () => {
           expect(trackingSpy).toHaveBeenCalledTimes(1);
           expect(trackingSpy).toHaveBeenCalledWith(undefined, 'template_clicked', {
             label: stackName,
@@ -126,11 +126,15 @@ describe('RunnerAwsInstructions', () => {
     expect(findCopyButton().props('text')).toBe(mockRegistrationToken);
   });
 
-  it('does not show registration token and copy button when token is not present', () => {
-    createComponent({ props: { registrationToken: null } });
+  describe('when token is not present', () => {
+    beforeEach(() => {
+      createComponent({ props: { registrationToken: null } });
+    });
 
-    expect(wrapper.find('pre').exists()).toBe(false);
-    expect(findCopyButton().exists()).toBe(false);
+    it('does not show registration token and copy button', () => {
+      expect(wrapper.find('pre').exists()).toBe(false);
+      expect(findCopyButton().exists()).toBe(false);
+    });
   });
 
   it('triggers the modal to close', () => {

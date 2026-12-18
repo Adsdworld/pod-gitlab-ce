@@ -1,6 +1,6 @@
 ---
-source_checksum: 17319123be2c6dac
-distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
+source_checksum: 862d6f2791626743
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -41,7 +41,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 
 ### Workhorse JWT Verification
 
-- DO NOT apply the `:verify_workhorse_jwt` tag to ordinary tests — a `before` hook in `spec/support/workhorse_jwt_injection.rb` auto-injects a valid JWT into every test request, so happy-path specs require no manual JWT setup. Use `:verify_workhorse_jwt` only when the test explicitly asserts the enforcement boundary (for example, a `403 Forbidden` response when the JWT header is absent); the tag opts out of both injection and detection.
+- Use `:verify_workhorse_jwt` only to test the enforcement boundary, such as a `403 Forbidden` response when the JWT header is absent. The tag disables automatic JWT injection and the controller-spec check for send-data without a verified JWT. Do not apply the tag to ordinary tests.
 
 ### Sign-In Race in Feature Specs
 

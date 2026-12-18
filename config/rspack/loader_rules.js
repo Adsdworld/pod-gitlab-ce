@@ -1,5 +1,6 @@
 const path = require('path');
 const browserslist = require('browserslist');
+const { version: CORE_JS_VERSION } = require('core-js/package.json');
 
 const ROOT_PATH = path.resolve(__dirname, '../..');
 
@@ -30,6 +31,15 @@ const shouldExcludeFromCompiling = (modulePath) => {
 const BROWSERSLIST_QUERIES = browserslist.loadConfig({ path: ROOT_PATH });
 const BROWSERSLIST_TARGETS = browserslist(BROWSERSLIST_QUERIES);
 
+const LIGHTNINGCSS_OPTIONS = Object.freeze({
+  // Queries: Rspack's own browser data lags caniuse-lite and fails on unknown versions.
+  targets: BROWSERSLIST_QUERIES,
+  // Recovery silently drops unparseable rules along with valid declarations next to them.
+  errorRecovery: false,
+  // Lowered light-dark() needs a color-scheme declaration, and GitLab has one only for dark mode.
+  exclude: { lightDark: true },
+});
+
 function buildSwcOptions() {
   const isIstanbul = process.env.BABEL_ENV === 'istanbul';
 
@@ -53,7 +63,7 @@ function buildSwcOptions() {
     },
     env: {
       mode: 'usage',
-      coreJs: '3',
+      coreJs: CORE_JS_VERSION,
       targets: BROWSERSLIST_TARGETS,
     },
     module: {
@@ -72,8 +82,14 @@ function buildSwcOptions() {
   return options;
 }
 
-function buildLoaderRules({ vueLoaderOptions = {} } = {}) {
+function buildLoaderRules({ vueLoaderOptions = {}, minify = false } = {}) {
   const swcOptions = buildSwcOptions();
+  // CSS imported from JS, Vue <style> blocks included, never reaches Lightning CSS otherwise,
+  // and ends up in JS where the CSS minimizer can't minify it.
+  const injectedLightningcssLoader = {
+    loader: 'builtin:lightningcss-loader',
+    options: { ...LIGHTNINGCSS_OPTIONS, minify },
+  };
 
   return [
     {
@@ -185,6 +201,7 @@ function buildLoaderRules({ vueLoaderOptions = {} } = {}) {
             localIdentName: '[name].[contenthash:8].[ext]',
           },
         },
+        injectedLightningcssLoader,
       ],
     },
 
@@ -201,6 +218,7 @@ function buildLoaderRules({ vueLoaderOptions = {} } = {}) {
             localIdentName: '[name].[contenthash:8].[ext]',
           },
         },
+        injectedLightningcssLoader,
         {
           loader: 'sass-loader',
           options: {
@@ -217,6 +235,7 @@ module.exports = {
   shouldExcludeFromCompiling,
   BROWSERSLIST_TARGETS,
   BROWSERSLIST_QUERIES,
+  LIGHTNINGCSS_OPTIONS,
   STYLESHEET_QUERY,
   STYLESHEET_QUERY_RE,
 };

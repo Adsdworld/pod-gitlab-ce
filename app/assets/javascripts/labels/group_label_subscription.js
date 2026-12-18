@@ -1,4 +1,3 @@
-import $ from 'jquery';
 import { __ } from '~/locale';
 import { fixTitle, hide } from '~/tooltips';
 import { createAlert } from '~/alert';
@@ -12,24 +11,27 @@ const tooltipTitles = {
 
 export default class GroupLabelSubscription {
   constructor(container) {
-    const $container = $(container);
-    this.$dropdown = $container.find('.dropdown');
-    this.$subscribeButtons = $container.find('.js-subscribe-button');
-    this.$unsubscribeButtons = $container.find('.js-unsubscribe-button');
+    this.dropdowns = container.querySelectorAll('.dropdown');
+    this.subscribeButtons = container.querySelectorAll('.js-subscribe-button');
+    this.unsubscribeButtons = container.querySelectorAll('.js-unsubscribe-button');
 
-    this.$subscribeButtons.on('click', this.subscribe.bind(this));
-    this.$unsubscribeButtons.on('click', this.unsubscribe.bind(this));
+    this.subscribeButtons.forEach((button) =>
+      button.addEventListener('click', this.subscribe.bind(this)),
+    );
+    this.unsubscribeButtons.forEach((button) =>
+      button.addEventListener('click', this.unsubscribe.bind(this)),
+    );
   }
 
   unsubscribe(event) {
     event.preventDefault();
 
-    const url = this.$unsubscribeButtons.attr('data-url');
+    const url = this.unsubscribeButtons[0]?.getAttribute('data-url');
     axios
       .post(url)
       .then(() => {
         this.toggleSubscriptionButtons();
-        this.$unsubscribeButtons.removeAttr('data-url');
+        this.unsubscribeButtons.forEach((button) => button.removeAttribute('data-url'));
       })
       .catch(() =>
         createAlert({
@@ -41,14 +43,14 @@ export default class GroupLabelSubscription {
   subscribe(event) {
     event.preventDefault();
 
-    const $btn = $(event.currentTarget);
-    const url = $btn.attr('data-url');
+    const btn = event.currentTarget;
+    const url = btn.getAttribute('data-url');
 
-    this.$unsubscribeButtons.attr('data-url', url);
+    this.unsubscribeButtons.forEach((button) => button.setAttribute('data-url', url));
 
     axios
       .post(url)
-      .then(() => GroupLabelSubscription.setNewTooltip($btn))
+      .then(() => GroupLabelSubscription.setNewTooltip(btn))
       .then(() => this.toggleSubscriptionButtons())
       .catch(() =>
         createAlert({
@@ -58,20 +60,21 @@ export default class GroupLabelSubscription {
   }
 
   toggleSubscriptionButtons() {
-    this.$dropdown.toggleClass('hidden');
-    this.$subscribeButtons.toggleClass('hidden');
-    this.$unsubscribeButtons.toggleClass('hidden');
+    [this.dropdowns, this.subscribeButtons, this.unsubscribeButtons].forEach((elements) =>
+      elements.forEach((element) => element.classList.toggle('hidden')),
+    );
   }
 
-  static setNewTooltip($button) {
-    if (!$button.hasClass('js-subscribe-button')) return;
+  static setNewTooltip(button) {
+    if (!button.classList.contains('js-subscribe-button')) return;
 
-    const type = $button.hasClass('js-group-level') ? NAMESPACE_GROUP : NAMESPACE_PROJECT;
+    const type = button.classList.contains('js-group-level') ? NAMESPACE_GROUP : NAMESPACE_PROJECT;
     const newTitle = tooltipTitles[type];
 
-    const $el = $('.js-unsubscribe-button', $button.closest('.label-actions-list'));
-    hide($el);
-    $el.attr('title', `${newTitle}`);
-    fixTitle($el);
+    const unsubscribeButtons =
+      button.closest('.label-actions-list')?.querySelectorAll('.js-unsubscribe-button') ?? [];
+    hide(unsubscribeButtons);
+    unsubscribeButtons.forEach((element) => element.setAttribute('title', `${newTitle}`));
+    fixTitle(unsubscribeButtons);
   }
 }

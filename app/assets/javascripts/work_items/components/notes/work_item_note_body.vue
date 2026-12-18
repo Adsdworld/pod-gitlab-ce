@@ -46,7 +46,7 @@ export default {
       },
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.$refs['gfm-content']) {
       destroyImageLightbox(this.$refs['gfm-content']);
     }

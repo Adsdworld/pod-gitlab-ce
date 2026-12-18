@@ -9,6 +9,8 @@ module Types
 
         description 'Represents a summary of the compared codequality report.'
 
+        authorize_granular_token parent_authorizes: :read_job
+
         field :total,
           type: GraphQL::Types::Int,
           null: true,

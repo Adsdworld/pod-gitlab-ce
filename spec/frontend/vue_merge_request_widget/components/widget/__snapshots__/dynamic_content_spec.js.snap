@@ -47,7 +47,6 @@ exports[`~/vue_merge_request_widget/components/widget/dynamic_content.vue render
       <status-icon-stub
         iconname="success"
         level="2"
-        name="MyWidget"
       />
       <div
         class="gl-flex gl-flex-col gl-w-full"

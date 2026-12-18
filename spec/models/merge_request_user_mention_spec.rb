@@ -11,6 +11,6 @@ RSpec.describe MergeRequestUserMention, feature_category: :code_review_workflow 
 
   it_behaves_like 'has user mentions' do
     let_it_be(:mentionable_key) { 'merge_request_id' }
-    let_it_be(:mentionable) { create(:merge_request) }
+    let_it_be(:mentionable) { create(:merge_request, :skip_diff_creation) }
   end
 end

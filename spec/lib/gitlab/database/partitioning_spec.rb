@@ -150,6 +150,137 @@ RSpec.describe Gitlab::Database::Partitioning, feature_category: :database do
         end
       end
 
+      context 'with partitioned tables that are not registered' do
+        let(:unregistered_analyze_regex) { /ANALYZE \(SKIP_LOCKED\) "_test_gitlab_main_unregistered"/ }
+
+        # One table the main database owns and one it only holds for the ci database
+        before do
+          %w[_test_gitlab_main_unregistered _test_gitlab_ci_unregistered].each do |table_name|
+            main_connection.execute("CREATE TABLE #{table_name} (id bigint NOT NULL) PARTITION BY LIST (id)")
+            main_connection.execute("CREATE TABLE #{table_name}_1 PARTITION OF #{table_name} FOR VALUES IN (1)")
+          end
+        end
+
+        def analyze_count(recorder, regex)
+          recorder.occurrences.sum { |sql, count| regex.match?(sql) ? count : 0 }
+        end
+
+        it 'analyzes them with the default interval, once, next to the registered ones', :aggregate_failures do
+          control = ActiveRecord::QueryRecorder.new do
+            described_class.sync_partitions(models, only_on: 'main', analyze_tables_with_default_interval: true)
+          end
+
+          expect(analyze_count(control, unregistered_analyze_regex)).to eq(1)
+          expect(analyze_count(control, /ANALYZE \(SKIP_LOCKED\) "_test_partitioning_test1"/)).to eq(1)
+        end
+
+        it 'skips the ones another database owns', :aggregate_failures do
+          skip_if_shared_database(:ci)
+
+          control = ActiveRecord::QueryRecorder.new do
+            described_class.sync_partitions(models, only_on: 'main', analyze_tables_with_default_interval: true)
+          end
+
+          expect(analyze_count(control, unregistered_analyze_regex)).to eq(1)
+          expect(control.occurrences).not_to include(/ANALYZE \(SKIP_LOCKED\) "_test_gitlab_ci_unregistered"/)
+        end
+
+        it 'skips them on a database whose flag is disabled' do
+          stub_feature_flags(partition_manager_sync_partitions_main: false)
+
+          control = ActiveRecord::QueryRecorder.new do
+            described_class.sync_partitions(models, analyze_tables_with_default_interval: true)
+          end
+
+          expect(control.occurrences).not_to include(unregistered_analyze_regex)
+        end
+
+        it 'skips a registered table that is not part of this sync' do
+          described_class.register_tables([
+            { table_name: '_test_gitlab_main_unregistered', partitioned_column: :id, strategy: :analyze_only }
+          ])
+
+          control = ActiveRecord::QueryRecorder.new do
+            described_class.sync_partitions(models, only_on: 'main', analyze_tables_with_default_interval: true)
+          end
+
+          expect(control.occurrences).not_to include(unregistered_analyze_regex)
+        end
+
+        it 'skips the ones the manager does not analyze on a schedule' do
+          stub_const("#{described_class}::TABLES_WITHOUT_SCHEDULED_ANALYZE", %w[_test_gitlab_main_unregistered])
+
+          control = ActiveRecord::QueryRecorder.new do
+            described_class.sync_partitions(models, only_on: 'main', analyze_tables_with_default_interval: true)
+          end
+
+          expect(control.occurrences).not_to include(unregistered_analyze_regex)
+        end
+
+        it 'runs after every database is synced' do
+          skip_if_shared_database(:ci)
+
+          control = ActiveRecord::QueryRecorder.new do
+            described_class.sync_partitions(models, analyze_tables_with_default_interval: true)
+          end
+
+          last_partition_created = control.log.rindex { |sql| sql.include?('CREATE TABLE') }
+          first_unregistered_analyze = control.log.index { |sql| unregistered_analyze_regex.match?(sql) }
+
+          expect(first_unregistered_analyze).to be > last_partition_created
+        end
+
+        it 'leaves them alone when default interval tables are not analyzed' do
+          control = ActiveRecord::QueryRecorder.new { described_class.sync_partitions(models, only_on: 'main') }
+
+          expect(control.occurrences).not_to include(unregistered_analyze_regex)
+        end
+
+        it 'leaves them alone when analyze is disabled' do
+          control = ActiveRecord::QueryRecorder.new do
+            described_class.sync_partitions(
+              models, only_on: 'main', analyze: false, analyze_tables_with_default_interval: true
+            )
+          end
+
+          expect(control.occurrences).not_to include(unregistered_analyze_regex)
+        end
+      end
+
+      context 'with a table registered with the analyze_only strategy' do
+        let(:models) do
+          [
+            Class.new(Gitlab::Database::Partitioning::TableWithoutModel).tap do |klass|
+              klass.table_name = :_test_gitlab_main_static
+              klass.partitioned_by(:id, strategy: :analyze_only, analyze_interval: 3.days)
+              klass.limit_connection_names = %i[main]
+            end
+          ]
+        end
+
+        before do
+          main_connection.execute('CREATE TABLE _test_gitlab_main_static (id bigint NOT NULL) PARTITION BY LIST (id)')
+          main_connection.execute(
+            'CREATE TABLE _test_gitlab_main_static_1 PARTITION OF _test_gitlab_main_static FOR VALUES IN (1)'
+          )
+        end
+
+        it 'analyzes it on its own interval and manages no partitions', :aggregate_failures do
+          expect(Gitlab::AppLogger).not_to receive(:error)
+
+          control = ActiveRecord::QueryRecorder.new { described_class.sync_partitions(models, only_on: 'main') }
+
+          expect(control.occurrences).to include(/ANALYZE \(SKIP_LOCKED\) "_test_gitlab_main_static"/)
+          expect(control.occurrences).not_to include(/CREATE TABLE|DETACH PARTITION/)
+        end
+
+        it 'reports the partitions it has', :prometheus do
+          described_class.report_metrics(models)
+
+          expect(Gitlab::Metrics.client.get(:db_partitions_present).get({ table: '_test_gitlab_main_static' })).to eq(1)
+        end
+      end
+
       context 'when analyze_interval is set' do
         let(:models) do
           [
@@ -389,6 +520,15 @@ RSpec.describe Gitlab::Database::Partitioning, feature_category: :database do
         Gitlab::ExclusiveLease.get_uuid(lease_key).present?
       end
 
+      # -1 means the partition was never analyzed.
+      def partition_reltuples(table_name)
+        connection.select_values(<<~SQL)
+          SELECT pg_class.reltuples FROM pg_class
+          INNER JOIN pg_inherits ON pg_class.oid = inhrelid
+          WHERE inhparent = '#{table_name}'::regclass
+        SQL
+      end
+
       def watching_queries(hook)
         callback = ->(*, payload) { hook.call(payload[:sql]) }
 
@@ -426,6 +566,35 @@ RSpec.describe Gitlab::Database::Partitioning, feature_category: :database do
           expect(created_with_lease).to be_present.and all(be(true))
           expect(analyzed_with_lease).to be_present.and all(be(false))
         end
+
+        context 'when the lease is lost during the sync' do
+          subject(:sync) do
+            watching_queries(lose_lease) { described_class.sync_partitions(models, only_on: 'main') }
+          end
+
+          let(:lose_lease) do
+            lost = false
+
+            ->(sql) do
+              next if lost || sql.exclude?('CREATE TABLE')
+
+              lost = true
+              Gitlab::ExclusiveLease.cancel(lease_key, Gitlab::ExclusiveLease.get_uuid(lease_key))
+            end
+          end
+
+          it 'stops syncing the remaining models' do
+            expect { sync }
+              .to change { find_partitions(table_names.first).size }.from(0)
+              .and not_change { find_partitions(table_names.last).size }.from(0)
+          end
+
+          it 'analyzes the models it synced before it stopped' do
+            sync
+
+            expect(partition_reltuples(table_names.first)).to be_present.and all(be >= 0)
+          end
+        end
       end
 
       it 'renews the lease after each model' do
@@ -443,23 +612,6 @@ RSpec.describe Gitlab::Database::Partitioning, feature_category: :database do
         watching_queries(hook) { described_class.sync_partitions(models, only_on: 'main') }
 
         expect(ttls.last).to be > 30
-      end
-
-      context 'when the lease is lost during the sync' do
-        it 'stops syncing the remaining models' do
-          lost = false
-
-          hook = ->(sql) do
-            next if lost || sql.exclude?('CREATE TABLE')
-
-            lost = true
-            Gitlab::ExclusiveLease.cancel(lease_key, Gitlab::ExclusiveLease.get_uuid(lease_key))
-          end
-
-          expect { watching_queries(hook) { described_class.sync_partitions(models, only_on: 'main') } }
-            .to change { find_partitions(table_names.first).size }.from(0)
-            .and not_change { find_partitions(table_names.last).size }.from(0)
-        end
       end
 
       context 'when another process holds the lease' do
@@ -632,6 +784,25 @@ RSpec.describe Gitlab::Database::Partitioning, feature_category: :database do
         expect(Gitlab::AppLogger).to receive(:warn).with(
           message: 'Skipping drop of detached postgres partitions',
           feature_flag: :partition_manager_sync_partitions_ci, database_name: 'ci'
+        )
+        expect(Gitlab::Database::Partitioning::DetachedPartitionDropper).to receive(:new).once.and_call_original
+
+        expect { described_class.drop_detached_partitions }
+          .to change { Postgresql::DetachedPartition.count }.from(2).to(0)
+      end
+    end
+
+    context 'when the feature flag for pm is disabled' do
+      before do
+        stub_feature_flags(partition_manager_sync_partitions_pm: false)
+        allow(Gitlab::Database::EachDatabase).to receive(:each_connection)
+          .and_yield(connection, 'main').and_yield(connection, 'pm')
+      end
+
+      it 'skips pm and drops on the others' do
+        expect(Gitlab::AppLogger).to receive(:warn).with(
+          message: 'Skipping drop of detached postgres partitions',
+          feature_flag: :partition_manager_sync_partitions_pm, database_name: 'pm'
         )
         expect(Gitlab::Database::Partitioning::DetachedPartitionDropper).to receive(:new).once.and_call_original
 

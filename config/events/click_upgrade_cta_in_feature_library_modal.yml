@@ -16,6 +16,6 @@ tiers:
 - ultimate
 additional_properties:
   label:
-    description: The plan of the Explore page (premium or ultimate).
+    description: The Explore page the viewer is on.
   property:
-    description: The type of call to action (upgrade or talk_to_sales).
+    description: The type of call to action.

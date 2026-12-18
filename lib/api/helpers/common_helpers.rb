@@ -7,9 +7,7 @@ module API
         params.tap do |params|
           assignee_id = params.delete(:assignee_id)
 
-          if assignee_id.present?
-            params[:assignee_ids] = [assignee_id]
-          end
+          params[:assignee_ids] = [assignee_id] if assignee_id.present?
         end
       end
 
@@ -27,9 +25,7 @@ module API
         options[:route_options][:params].map do |key, val|
           param_type = val[:type]
           # Search for parameters with Array types (e.g. "[String]", "[Integer]", etc.)
-          if %r{\[\w*\]}.match?(param_type)
-            key
-          end
+          key if %r{\[\w*\]}.match?(param_type)
         end.compact.to_set
       end
 

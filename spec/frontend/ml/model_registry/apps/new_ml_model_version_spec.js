@@ -21,15 +21,23 @@ describe('ml/model_registry/apps/new_ml_model_version.vue', () => {
 
   const findModelVersion = () => wrapper.findComponent(ModelVersionCreate);
 
-  it('when user has no permission renders the model create component', () => {
-    mountComponent({ canWriteModelRegistry: false });
+  describe('when user has no permission', () => {
+    beforeEach(() => {
+      mountComponent({ canWriteModelRegistry: false });
+    });
 
-    expect(findModelVersion().exists()).toBe(false);
+    it('does not render the model create component', () => {
+      expect(findModelVersion().exists()).toBe(false);
+    });
   });
 
-  it('when user has permission renders the model create component', () => {
-    mountComponent({ canWriteModelRegistry: true });
+  describe('when user has permission', () => {
+    beforeEach(() => {
+      mountComponent({ canWriteModelRegistry: true });
+    });
 
-    expect(findModelVersion().exists()).toBe(true);
+    it('renders the model create component', () => {
+      expect(findModelVersion().exists()).toBe(true);
+    });
   });
 });

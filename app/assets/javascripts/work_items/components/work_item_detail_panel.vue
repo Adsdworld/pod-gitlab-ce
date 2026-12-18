@@ -145,7 +145,7 @@ export default {
     document.addEventListener('keydown', this.handleKeydown);
     window.addEventListener('popstate', this.handlePopState);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('popstate', this.handlePopState);
   },
@@ -200,7 +200,7 @@ export default {
       }
     },
     handleCopyToClipboard() {
-      this.copyTooltipText = this.$options.i18n.copiedTooltipText;
+      this.copyTooltipText = __('Copied');
       setTimeout(() => {
         this.copyTooltipText = this.$options.i18n.copyTooltipText;
       }, 2000);
@@ -275,7 +275,6 @@ export default {
   },
   i18n: {
     copyTooltipText: __('Copy item URL'),
-    copiedTooltipText: __('Copied'),
   },
 };
 </script>

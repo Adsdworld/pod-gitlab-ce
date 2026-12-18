@@ -10,11 +10,13 @@ import {
   cloneDate,
   localeDateFormat,
 } from '~/lib/utils/datetime_utility';
+import { isPositiveInteger } from '~/lib/utils/number_utils';
 import { days, percentHundred, minutes } from '~/lib/utils/unit_format';
-import { joinPaths, mergeUrlParams } from '~/lib/utils/url_utility';
+import { mergeUrlParams } from '~/lib/utils/url_utility';
 import dateFormat from '~/lib/dateformat';
+import { METRIC_LINKS } from 'ee_else_ce/analytics/shared/links';
 import { UNITS, dateFormats, VALUE_STREAM_METRIC_METADATA } from '~/analytics/shared/constants';
-import { formatBigInt } from '~/analytics/shared/utils';
+import { buildNamespaceMetricPath, formatBigInt } from '~/analytics/shared/utils';
 import {
   TABLE_METRICS,
   SUPPORTED_DORA_METRICS,
@@ -465,19 +467,50 @@ export const getMonthsInDateRange = (startDate, endDate) => {
  * @returns {String} The drill-down URL, or `''` if none is available
  */
 export const buildMetricLink = ({ identifier, isProject, namespace, filterLabels = [] }) => {
-  const metadata = VALUE_STREAM_METRIC_METADATA[identifier];
-  if (!metadata || !namespace) return '';
+  if (!VALUE_STREAM_METRIC_METADATA[identifier] || !namespace) return '';
 
-  const { groupLink, projectLink } = metadata;
-  const url = joinPaths(
-    '/',
-    gon.relative_url_root,
-    !isProject ? 'groups' : '',
-    namespace,
-    isProject ? projectLink : groupLink,
-  );
+  const url = buildNamespaceMetricPath({
+    links: METRIC_LINKS[identifier],
+    namespacePath: namespace,
+    isProject,
+  });
 
   if (!filterLabels.length) return url;
 
   return mergeUrlParams({ label_name: filterLabels }, url, { spreadArrays: true });
+};
+
+/**
+ * Calculates a rate, given a numerator and a denominator
+ * returns null if the values given are invalid, or a division by 0 is attempted
+ *
+ * @param {number} numerator - The value to be divided (above the line)
+ * @param {number} denominator - The number to be divided by (below the line)
+ * @param {boolean} [asDecimal=false] - If true, returns decimal rate (e.g., 0.75). Otherwise, returns percentage (e.g., 75)
+ * @returns {number|null} - Rate as percentage or decimal, or null if either count is invalid
+ */
+export const calculateRate = ({ numerator, denominator, asDecimal = false }) => {
+  const hasValidCounts =
+    isPositiveInteger(numerator) && isPositiveInteger(denominator) && denominator > 0;
+
+  if (!hasValidCounts) return null;
+
+  const rate = numerator / denominator;
+
+  return asDecimal ? rate : rate * 100;
+};
+
+/**
+ * Generates a string with a rate's numerator and denominator to be used
+ * in the metric table's tooltips.
+ * @param {number} numerator
+ * @param {number} denominator
+ * @returns {String|'No data'} The rate's raw values as a fraction. If the rate is `null`, returns 'No data.'
+ */
+export const generateMetricTableTooltip = ({ numerator, denominator }) => {
+  const rate = calculateRate({ numerator, denominator });
+
+  if (rate === null) return __('No data');
+
+  return `${numerator}/${denominator}`;
 };

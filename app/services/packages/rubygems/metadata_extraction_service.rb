@@ -16,9 +16,9 @@ module Packages
 
       attr_reader :package, :gemspec
 
-      # rubocop:disable Metrics/AbcSize
-      # rubocop:disable Metrics/PerceivedComplexity
-      # rubocop:disable Metrics/CyclomaticComplexity
+      # rubocop:disable Metrics/AbcSize -- The method only maps gemspec attributes to metadatum columns
+      # rubocop:disable Metrics/PerceivedComplexity -- The method only maps gemspec attributes to the metadatum
+      # rubocop:disable Metrics/CyclomaticComplexity -- The method only maps gemspec attributes to the metadatum
       def write_metadata
         metadatum.update!(
           authors: gemspec&.authors,
@@ -50,7 +50,7 @@ module Packages
       def metadatum
         # safe_find_or_create_by! was originally called here.
         # We merely switched to `find_or_create_by!`
-        # rubocop: disable CodeReuse/ActiveRecord
+        # rubocop: disable CodeReuse/ActiveRecord -- find_or_create_by! replaced safe_find_or_create_by!
         Packages::Rubygems::Metadatum.find_or_create_by!(package: package)
         # rubocop: enable CodeReuse/ActiveRecord
       end

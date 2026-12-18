@@ -45,7 +45,7 @@ module Types
       def value(*args, **kwargs, &block)
         enum[args[0].downcase] = kwargs[:value] || args[0]
 
-        super(*args, **kwargs, &block)
+        super
       end
 
       # Returns an indifferent access hash with the key being the downcased name of the attribute
@@ -68,3 +68,4 @@ module Types
     end
   end
 end
+# rubocop:enable Graphql/GraphqlNamePosition

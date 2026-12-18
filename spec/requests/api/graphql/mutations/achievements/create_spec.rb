@@ -40,7 +40,7 @@ RSpec.describe Mutations::Achievements::Create, feature_category: :user_profile 
 
   context 'when the user does not have permission' do
     let(:current_user) { developer }
-    let(:avatar) {}
+    let(:avatar) { nil }
 
     it_behaves_like 'a mutation that returns a top-level access error'
 
@@ -53,7 +53,7 @@ RSpec.describe Mutations::Achievements::Create, feature_category: :user_profile 
     let(:current_user) { maintainer }
 
     context 'when the params are invalid' do
-      let(:name) {}
+      let(:name) { nil }
 
       it 'returns the validation error' do
         subject

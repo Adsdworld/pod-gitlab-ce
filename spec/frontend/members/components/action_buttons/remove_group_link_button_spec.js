@@ -60,9 +60,13 @@ describe('RemoveGroupLinkButton', () => {
     expect(findButton().attributes('aria-label')).toBe('Remove group');
   });
 
-  it('calls Vuex action to open remove group link modal when clicked', () => {
-    findButton().trigger('click');
+  describe('when clicked', () => {
+    beforeEach(() => {
+      findButton().trigger('click');
+    });
 
-    expect(actions.showRemoveGroupLinkModal).toHaveBeenCalledWith(expect.any(Object), group);
+    it('calls Vuex action to open remove group link modal', () => {
+      expect(actions.showRemoveGroupLinkModal).toHaveBeenCalledWith(expect.any(Object), group);
+    });
   });
 });

@@ -19,15 +19,6 @@ namespace :contracts do
       )
     end
 
-    Pact::VerificationTask.new(:get_list_project_pipelines) do |pact|
-      pact_helper_location = "pact_helpers/project/pipelines/index/get_list_project_pipelines_helper.rb"
-
-      pact.uri(
-        Provider::ContractSourceHelper.contract_location(requester: :rake, file_path: pact_helper_location),
-        pact_helper: "#{provider}/#{pact_helper_location}"
-      )
-    end
-
     Pact::VerificationTask.new(:get_pipeline_header_data) do |pact|
       pact_helper_location = "pact_helpers/project/pipelines/show/get_pipeline_header_data_helper.rb"
 
@@ -50,7 +41,6 @@ namespace :contracts do
     task 'test:pipelines', :contract_pipelines do |_t|
       errors = %w[
         create_a_new_pipeline
-        get_list_project_pipelines
         get_pipeline_header_data
         delete_pipeline
       ].each_with_object([]) do |task, err|

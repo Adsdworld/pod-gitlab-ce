@@ -1,26 +1,23 @@
 <script>
 import { GlLink, GlLoadingIcon, GlSprintf } from '@gitlab/ui';
-import Visibility from 'visibilityjs';
+import { debounce } from 'lodash-es';
 import { createAlert } from '~/alert';
-import { __, s__ } from '~/locale';
-import { reportToSentry } from '~/ci/utils';
-import { getIncreasedPollInterval } from '~/ci/utils/polling_utils';
-import { NETWORK_STATUS_READY, PIPELINE_POLL_INTERVAL_DEFAULT } from '~/ci/constants';
+import { __ } from '~/locale';
+import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
+import { createSubscriptionsCollection, reportToSentry } from '~/ci/utils';
+import { PIPELINE_ALIVE_STATUSES } from '~/ci/constants';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import { getQueryHeaders } from '~/ci/pipeline_details/graph/utils';
+import { MAX_RENDERED_DOWNSTREAM_PIPELINES } from '~/ci/pipeline_mini_graph/constants';
 import PipelineMiniGraph from '~/ci/pipeline_mini_graph/pipeline_mini_graph.vue';
 import getPipelineSummaryQuery from './graphql/queries/get_pipeline_summary.query.graphql';
+import pipelineSummaryStatusUpdatedSubscription from './graphql/subscriptions/pipeline_summary_status_updated.subscription.graphql';
+import pipelineSummaryDownstreamStatusUpdatedSubscription from './graphql/subscriptions/pipeline_summary_downstream_status_updated.subscription.graphql';
 
 export default {
   name: 'PipelineSummary',
-  i18n: {
-    loadingText: s__('Pipeline|Checking pipeline status'),
-    pipelineSummaryFetchError: __('There was a problem fetching the pipeline summary.'),
-    pipelineStatusText: s__('Pipelines|Pipeline %{linkStart}#%{pipelineId}%{linkEnd} %{status}'),
-    pipelineCommitText: s__('Pipelines|Pipeline %{status} for %{linkStart}%{commit}%{linkEnd} '),
-  },
   components: {
     CiIcon,
     GlLink,
@@ -50,9 +47,8 @@ export default {
   },
   data() {
     return {
-      hasGraphQLError: false,
       pipeline: {},
-      pollInterval: PIPELINE_POLL_INTERVAL_DEFAULT,
+      forcedAliveDownstreamIds: [],
     };
   },
   apollo: {
@@ -66,36 +62,36 @@ export default {
       skip() {
         return !this.iid;
       },
-      notifyOnNetworkStatusChange: true,
-      pollInterval() {
-        return this.pollInterval;
-      },
       variables() {
-        return {
-          fullPath: this.fullPath,
-          iid: this.iid,
-          includeCommitInfo: this.includeCommitInfo,
-        };
-      },
-      result({ networkStatus }) {
-        // We need this for handling the reactive poll interval while also using frontend cache
-        // a status of 7 = 'ready'
-        if (networkStatus !== NETWORK_STATUS_READY) return;
-        this.pollInterval = this.increasePollInterval();
+        return this.queryVariables;
       },
       update({ project }) {
         return project?.pipeline || {};
       },
       error(error) {
-        // GraphQL errors will not resolve on their own, so polling would only
-        // repeat the same failing request. Network errors may be transient.
-        if (error.graphQLErrors?.length) {
-          this.hasGraphQLError = true;
-          this.pollInterval = 0;
-        }
-
-        createAlert({ message: this.$options.i18n.pipelineSummaryFetchError });
+        createAlert({ message: __('There was a problem fetching the pipeline summary.') });
         reportToSentry(this.$options.name, error);
+      },
+    },
+    // Updates arrive as a normalized Pipeline, so Apollo merges them into the query's cache entry.
+    $subscribe: {
+      // eslint-disable-next-line @gitlab/vue-no-undef-apollo-properties
+      pipelineStatusUpdated: {
+        query: pipelineSummaryStatusUpdatedSubscription,
+        // Fires on the first confirm and on every reconnect, recovering events sent before either.
+        // A closure, because with a cached pipeline this runs before created() defines the function.
+        context() {
+          return { onSubscriptionConfirmed: () => this.debouncedRefetchPipeline() };
+        },
+        variables() {
+          return { pipelineId: this.pipeline.id };
+        },
+        skip() {
+          return !this.pipeline?.id;
+        },
+        error(error) {
+          reportToSentry(this.$options.name, error);
+        },
       },
     },
   },
@@ -109,6 +105,17 @@ export default {
     downstreamPipelines() {
       return this.pipeline?.downstream?.nodes || [];
     },
+    // A downstream pipeline's own status changes don't fire the parent's event
+    aliveDownstreamIds() {
+      return this.downstreamPipelines
+        .slice(0, MAX_RENDERED_DOWNSTREAM_PIPELINES)
+        .filter(
+          ({ id, detailedStatus }) =>
+            this.forcedAliveDownstreamIds.includes(id) ||
+            PIPELINE_ALIVE_STATUSES.includes(detailedStatus?.name),
+        )
+        .map(({ id }) => id);
+    },
     finishedAt() {
       return this.pipeline?.finishedAt;
     },
@@ -120,6 +127,13 @@ export default {
     },
     pipelinePath() {
       return this.status?.detailsPath || '';
+    },
+    queryVariables() {
+      return {
+        fullPath: this.fullPath,
+        iid: this.iid,
+        includeCommitInfo: this.includeCommitInfo,
+      };
     },
     pipelineStages() {
       return this.pipeline?.stages?.nodes || [];
@@ -134,30 +148,57 @@ export default {
       return this.pipeline?.upstream || {};
     },
   },
-  mounted() {
-    Visibility.change(() => {
-      this.handlePolling();
-    });
+  watch: {
+    aliveDownstreamIds(ids) {
+      this.downstreamSubscriptions.syncSubscriptions(ids, (pipelineId) => {
+        const subscription = this.$apollo
+          .subscribe({
+            query: pipelineSummaryDownstreamStatusUpdatedSubscription,
+            variables: { pipelineId },
+            context: { onSubscriptionConfirmed: this.debouncedRefetchPipeline },
+          })
+          .subscribe({ error: (error) => reportToSentry(this.$options.name, error) });
+
+        return () => subscription.unsubscribe();
+      });
+    },
+  },
+  created() {
+    this.downstreamSubscriptions = createSubscriptionsCollection();
+    // The parent and each downstream subscription confirm on load and on every reconnect
+    this.debouncedRefetchPipeline = debounce(
+      this.refetchPipeline,
+      DEFAULT_DEBOUNCE_AND_THROTTLE_MS,
+    );
+  },
+  beforeUnmount() {
+    this.downstreamSubscriptions.unsubscribeAll();
+    this.debouncedRefetchPipeline.cancel();
   },
   methods: {
-    /** Note: cannot use `setupQueryPollingByVisibility` because interval is dynamic */
-    handlePolling() {
-      if (!Visibility.hidden()) {
-        this.resetPollInterval();
-      } else {
-        this.pollInterval = 0;
-      }
-    },
-    increasePollInterval() {
-      return getIncreasedPollInterval(this.pollInterval);
-    },
+    // A job action can restart a finished downstream pipeline, which has no subscription
+    // and only fires the parent's event when its trigger job uses `strategy:`.
     onJobActionExecuted() {
-      this.resetPollInterval();
-    },
-    resetPollInterval() {
-      if (this.hasGraphQLError) return;
+      const downstreamIds = this.downstreamPipelines
+        .slice(0, MAX_RENDERED_DOWNSTREAM_PIPELINES)
+        .map(({ id }) => id);
 
-      this.pollInterval = PIPELINE_POLL_INTERVAL_DEFAULT;
+      this.forcedAliveDownstreamIds = [
+        ...new Set([...this.forcedAliveDownstreamIds, ...downstreamIds]),
+      ];
+      this.refetchPipeline();
+    },
+    // Not `refetch()`: that sets the query loading and swaps the summary for the spinner
+    async refetchPipeline() {
+      try {
+        await this.$apollo.query({
+          query: getPipelineSummaryQuery,
+          variables: this.queryVariables,
+          fetchPolicy: 'network-only',
+        });
+      } catch (error) {
+        reportToSentry(this.$options.name, error);
+      }
     },
   },
 };
@@ -167,7 +208,7 @@ export default {
   <div class="!gl-w-full">
     <div v-if="isLoading" class="gl-mx-2 gl-flex !gl-items-center">
       <gl-loading-icon class="gl-mr-4" />
-      {{ $options.i18n.loadingText }}
+      {{ s__('Pipeline|Checking pipeline status') }}
     </div>
     <div v-else-if="pipeline.id" class="gl-flex !gl-w-full !gl-items-center">
       <div
@@ -177,7 +218,9 @@ export default {
         <ci-icon v-if="status" class="gl-mt-1 gl-self-start" :status="status" />
         <div class="gl-flex !gl-grow gl-flex-col">
           <span>
-            <gl-sprintf :message="$options.i18n.pipelineStatusText">
+            <gl-sprintf
+              :message="s__('Pipelines|Pipeline %{linkStart}#%{pipelineId}%{linkEnd} %{status}')"
+            >
               <template #status>{{ statusLabel }}</template>
               <template #link="{ content }">
                 <gl-link data-testid="pipeline-path" :href="pipelinePath">
@@ -190,7 +233,9 @@ export default {
           </span>
           <span class="gl-flex !gl-items-center gl-text-sm gl-text-subtle">
             <span v-if="includeCommitInfo" data-testid="commit-info">
-              <gl-sprintf :message="$options.i18n.pipelineCommitText">
+              <gl-sprintf
+                :message="s__('Pipelines|Pipeline %{status} for %{linkStart}%{commit}%{linkEnd} ')"
+              >
                 <template #status>{{ statusLabel }}</template>
                 <template #link>
                   <gl-link

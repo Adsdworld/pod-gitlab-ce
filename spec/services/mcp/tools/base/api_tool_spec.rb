@@ -51,6 +51,12 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
     end
   end
 
+  describe '#human_description' do
+    it 'returns the route description' do
+      expect(api_tool.human_description).to eq('Test API endpoint')
+    end
+  end
+
   describe '#tool_aliases' do
     it 'returns an empty array when the route declares none' do
       expect(api_tool.tool_aliases).to eq([])
@@ -272,9 +278,268 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
     let(:request_env) { { 'grape.routing_args' => {} } }
     let(:params) { { arguments: { param1: 'value1', param2: 42 } } }
 
+    context 'with response fields configured' do
+      let(:mcp_settings) { super().merge(response_fields: response_fields) }
+      let(:status) { 200 }
+      let(:body) { '{"id":1,"internal":"DO_NOT_RETURN"}' }
+      let(:rack_body) { [body] }
+      let(:excluded_markers) { ['DO_NOT_RETURN'] }
+
+      let(:response_fields) do
+        %w[id external_url deployable.pipeline.id deployable.active deployable.missing]
+      end
+
+      let(:response) do
+        {
+          'id' => 0,
+          'external_url' => nil,
+          'deployable' => { 'pipeline' => { 'id' => 42, 'ref' => 'main' }, 'active' => false, 'name' => 'build' },
+          'internal' => 'omit'
+        }
+      end
+
+      let(:projected_response) do
+        { 'id' => 0, 'external_url' => nil, 'deployable' => { 'pipeline' => { 'id' => 42 }, 'active' => false } }
+      end
+
+      it 'projects selected fields at status 299 and regenerates the text', :aggregate_failures do
+        allow(app).to receive(:call).with(request_env).and_return([299, {}, [Gitlab::Json.dump(response)]])
+
+        result = api_tool.execute(request: request, params: params)
+        expect(result[:structuredContent]).to eq(projected_response)
+        expect(Gitlab::Json.safe_parse(result[:content].first[:text])).to eq(result[:structuredContent])
+        expect(result[:isError]).to be(false)
+      end
+
+      it 'preserves both representations at status 300', :aggregate_failures do
+        allow(app).to receive(:call).with(request_env).and_return([300, {}, [body]])
+
+        result = api_tool.execute(request: request, params: params)
+
+        expect(result[:content]).to eq([{ type: 'text', text: body }])
+        expect(result[:structuredContent]).to eq('id' => 1, 'internal' => 'DO_NOT_RETURN')
+        expect(result[:isError]).to be(false)
+      end
+
+      it 'projects each array item and keeps the existing list envelope', :aggregate_failures do
+        data = [
+          response,
+          { 'id' => 1, 'deployable' => { 'pipeline' => false } },
+          { 'id' => 2, 'deployable' => nil },
+          { 'id' => 3, 'deployable' => { 'pipeline' => nil } },
+          { 'id' => 4 },
+          'omit'
+        ]
+        allow(app).to receive(:call).with(request_env).and_return([200, {}, [Gitlab::Json.dump(data)]])
+
+        result = api_tool.execute(request: request, params: params)
+        items = [
+          projected_response,
+          { 'id' => 1 },
+          { 'id' => 2, 'deployable' => nil },
+          { 'id' => 3, 'deployable' => { 'pipeline' => nil } },
+          { 'id' => 4 },
+          {}
+        ]
+
+        expect(result[:structuredContent]).to eq(items: items, metadata: { count: 6, has_more: false })
+        expect(Gitlab::Json.safe_parse(result[:content].first[:text])).to eq(result[:structuredContent][:items])
+      end
+
+      context 'with paths through nested arrays and whole fields' do
+        let(:response_fields) { [:id, 'jobs.name', 'empty.name', 'pipeline.id', 'pipeline'] }
+
+        it 'projects array items and keeps explicitly selected whole objects', :aggregate_failures do
+          pipeline = { 'id' => 42, 'ref' => 'main' }
+          data = { 'id' => 0, 'jobs' => [{ 'name' => nil, 'id' => 1 }, { 'id' => 2 }],
+                   'empty' => [], 'pipeline' => pipeline }
+          allow(app).to receive(:call).with(request_env).and_return([201, {}, [Gitlab::Json.dump(data)]])
+
+          result = api_tool.execute(request: request, params: params)
+          expected = { 'id' => 0, 'jobs' => [{ 'name' => nil }, {}], 'empty' => [], 'pipeline' => pipeline }
+
+          expect(result[:structuredContent]).to eq(expected)
+          expect(result[:content]).to eq([{ type: 'text', text: Gitlab::Json.dump(expected) }])
+        end
+      end
+
+      context 'with overlapping and duplicate selectors' do
+        where(:selectors) do
+          [
+            [%w[pipeline pipeline.id pipeline.id]],
+            [%w[pipeline.id pipeline.id pipeline]]
+          ]
+        end
+
+        with_them do
+          let(:response_fields) { selectors }
+
+          it 'keeps the entire explicitly selected field', :aggregate_failures do
+            pipeline = { 'id' => 42, 'ref' => 'main' }
+            data = { 'pipeline' => pipeline, 'id' => 1 }
+            allow(app).to receive(:call).with(request_env).and_return([200, {}, [Gitlab::Json.dump(data)]])
+
+            result = api_tool.execute(request: request, params: params)
+
+            expect(result[:structuredContent]).to eq('pipeline' => pipeline)
+            expect(Gitlab::Json.safe_parse(result[:content].first[:text])).to eq(result[:structuredContent])
+          end
+        end
+      end
+
+      context 'with empty containers or unmatched fields' do
+        where(:selectors, :json_body, :projected_data) do
+          [
+            [[], '{"id":1}', {}],
+            [[], '[{"id":1},{"id":2}]', [{}, {}]],
+            [['id'], '{}', {}],
+            [['id'], '[]', []],
+            [['id'], '{"name":"build"}', {}],
+            [['id'], '[{"name":"build"},{"name":"test"}]', [{}, {}]]
+          ]
+        end
+
+        with_them do
+          let(:response_fields) { selectors }
+
+          it 'returns a successful empty projection', :aggregate_failures do
+            allow(app).to receive(:call).with(request_env).and_return([200, {}, [json_body]])
+
+            result = api_tool.execute(request: request, params: params)
+            expected = if projected_data.is_a?(Array)
+                         { items: projected_data, metadata: { count: projected_data.length, has_more: false } }
+                       else
+                         projected_data
+                       end
+
+            expect(result[:isError]).to be(false)
+            expect(result[:structuredContent]).to eq(expected)
+            expect(Gitlab::Json.safe_parse(result[:content].first[:text])).to eq(projected_data)
+          end
+        end
+      end
+
+      shared_examples 'a response projection error' do |error_class = described_class::ResponseFieldsError|
+        it 'returns an error without the original response body', :aggregate_failures do
+          allow(app).to receive(:call).with(request_env).and_return([status, {}, rack_body])
+          expect(::Gitlab::ErrorTracking).to receive(:track_exception)
+            .with(a_kind_of(error_class), { mcp_tool: 'test_tool', response_fields: response_fields })
+
+          result = api_tool.execute(request: request, params: params)
+
+          expect(result).to include(
+            isError: true,
+            content: [{ type: 'text', text: 'Unable to select fields from the tool response.' }],
+            structuredContent: {},
+            reason: :error,
+            described_class::ROUTE_STATUS_KEY => status
+          )
+          excluded_markers.each { |marker| expect(result.inspect).not_to include(marker) }
+        end
+      end
+
+      context 'with an invalid response_fields setting' do
+        where(:invalid_fields) { [[nil], [false], ['id'], [{ id: true }]] }
+
+        with_them do
+          let(:response_fields) { invalid_fields }
+
+          it_behaves_like 'a response projection error'
+        end
+      end
+
+      context 'with malformed JSON' do
+        let(:body) { '{"id":1,"internal":"DO_NOT_RETURN"' }
+
+        it_behaves_like 'a response projection error', JSON::ParserError
+      end
+
+      context 'with JSON exceeding the parser depth limit' do
+        let(:body) do
+          depth = Gitlab::Json::PARSE_LIMITS.fetch(:max_depth) + 1
+          "#{'{"child":' * depth}\"DO_NOT_RETURN\"#{'}' * depth}"
+        end
+
+        it_behaves_like 'a response projection error', JSON::ParserError
+      end
+
+      context 'with a top-level JSON scalar' do
+        where(:scalar_body) { [['"DO_NOT_RETURN"'], ['null'], ['false'], ['true'], ['0']] }
+
+        with_them do
+          let(:body) { scalar_body }
+
+          it_behaves_like 'a response projection error'
+        end
+      end
+
+      context 'with an empty Rack body' do
+        let(:status) { 204 }
+        let(:rack_body) { [] }
+
+        it_behaves_like 'a response projection error'
+      end
+
+      context 'with an empty response string' do
+        let(:body) { '' }
+
+        it_behaves_like 'a response projection error'
+      end
+
+      context 'when JSON serialization fails' do
+        let(:excluded_markers) { super() + ['SERIALIZATION_FAILURE_MARKER'] }
+
+        before do
+          rack_body
+          allow(Gitlab::Json).to receive(:dump).and_call_original
+          allow(Gitlab::Json).to receive(:dump).with({ 'id' => 1 })
+            .and_raise(JSON::GeneratorError, 'SERIALIZATION_FAILURE_MARKER')
+        end
+
+        it_behaves_like 'a response projection error', JSON::GeneratorError
+      end
+
+      it 'preserves the original error details' do
+        error = { 'message' => 'Validation failed', 'details' => 'invalid input' }
+        allow(app).to receive(:call).with(request_env).and_return([422, {}, [Gitlab::Json.dump(error)]])
+
+        expect(api_tool.execute(request: request, params: params)).to eq(
+          Mcp::Tools::Base::Response.error('Validation failed', error, reason: :bad_request)
+            .merge(described_class::ROUTE_STATUS_KEY => 422)
+        )
+      end
+    end
+
+    context 'without response fields configured' do
+      it 'preserves the original JSON array text and structured envelope', :aggregate_failures do
+        body = '[ { "id": 1 }, { "id": 2 } ]'
+        allow(app).to receive(:call).with(request_env).and_return([200, {}, [body]])
+
+        result = api_tool.execute(request: request, params: params)
+
+        expect(result[:content]).to eq([{ type: 'text', text: body }])
+        expect(result[:structuredContent]).to eq(items: [{ 'id' => 1 }, { 'id' => 2 }],
+          metadata: { count: 2, has_more: false })
+      end
+    end
+
     context 'with successful response' do
       before do
         allow(app).to receive(:call).with(request_env).and_return([200, {}, ['{"result": "success"}']])
+      end
+
+      it 'exposes the lookups governance recorded to the route' do
+        api_tool.governed_lookups.record(::Project, '1', nil)
+
+        api_tool.execute(request: request, params: params)
+
+        expect(request_env[Mcp::Tools::Concerns::GovernedLookups::ENV_KEY]).to equal(api_tool.governed_lookups)
+      end
+
+      it 'exposes nothing when governance recorded nothing' do
+        api_tool.execute(request: request, params: params)
+
+        expect(request_env).not_to have_key(Mcp::Tools::Concerns::GovernedLookups::ENV_KEY)
       end
 
       it 'merges arguments into routing args, sets request method, and executes route' do
@@ -373,7 +638,8 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
           'grape.routing_args' => {},
           Rack::REQUEST_METHOD => 'POST',
           'api.format' => :json,
-          Rack::RACK_INPUT => original_input
+          Rack::RACK_INPUT => original_input,
+          Rack::QUERY_STRING => 'issue_type=incident'
         }
       end
 
@@ -406,6 +672,63 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
         end
       end
 
+      context 'when Rack has already parsed the outer request params' do
+        let(:original_input) { StringIO.new('confidential=true') }
+        # Every key Rack and Grape wrote for the outer request, read after the before block, so the
+        # spec fails when PARAMS_CACHE_KEYS misses a key or a new Rack version adds one.
+        let(:cache_keys) { request_env.keys.grep(/\A(rack|api)\.request\./) }
+
+        before do
+          request_env['CONTENT_TYPE'] = 'application/x-www-form-urlencoded'
+          Rack::Request.new(request_env).params
+          # Grape's formatter stores the raw and parsed body of non-form requests here.
+          request_env['api.request.input'] = '{"confidential":true}'
+          request_env['api.request.body'] = { 'confidential' => true }
+        end
+
+        it 'parses both the query string and the body into the caches', :aggregate_failures do
+          expect(request_env['rack.request.query_hash']).to eq('issue_type' => 'incident')
+          expect(request_env['rack.request.form_hash']).to eq('confidential' => 'true')
+          expect(cache_keys).to include('api.request.input', 'api.request.body')
+        end
+
+        it 'hides the parsed params from the route and restores them afterward', :aggregate_failures do
+          cached_params = request_env.slice(*cache_keys)
+          route_params = nil
+
+          allow(app).to receive(:call).with(request_env) do |env|
+            expect(env.keys & cache_keys).to be_empty
+            route_params = Rack::Request.new(env).params
+            [200, {}, ['{}']]
+          end
+
+          api_tool.execute(request: request, params: params)
+
+          expect(route_params).not_to include('issue_type', 'confidential')
+          expect(request_env.slice(*cache_keys)).to eq(cached_params)
+        end
+
+        it 'drops params the route cached that the outer request did not' do
+          allow(app).to receive(:call).with(request_env) do |env|
+            env['rack.request.form_error'] = EOFError.new
+            [200, {}, ['{}']]
+          end
+
+          api_tool.execute(request: request, params: params)
+
+          expect(request_env).not_to have_key('rack.request.form_error')
+        end
+
+        it 'restores the parsed params when the route raises' do
+          cached_params = request_env.slice(*cache_keys)
+          allow(app).to receive(:call).with(request_env).and_raise(StandardError, 'boom')
+
+          expect { api_tool.execute(request: request, params: params) }.to raise_error(StandardError, 'boom')
+
+          expect(request_env.slice(*cache_keys)).to eq(cached_params)
+        end
+      end
+
       context 'when the route raises' do
         before do
           allow(app).to receive(:call).with(request_env).and_raise(StandardError, 'boom')
@@ -417,6 +740,7 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
           expect(request_env[Rack::REQUEST_METHOD]).to eq('POST')
           expect(request_env['api.format']).to eq(:json)
           expect(request_env[Rack::RACK_INPUT]).to be(original_input)
+          expect(request_env[Rack::QUERY_STRING]).to eq('issue_type=incident')
           expect(request_env).not_to have_key(skip_key)
         end
       end
@@ -444,19 +768,27 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
         )
       end
 
-      it 'reports the delay and the throttle name instead of flattening to prose' do
-        result = api_tool.execute(request: request, params: params)
+      context 'with and without response fields' do
+        where(:response_field_settings) { [[{}], [{ response_fields: ['id'] }]] }
 
-        expect(result).to eq(
-          Mcp::Tools::Base::Response.rate_limited_error(
-            'This endpoint has been requested too many times. Try again later.',
-            retry_after: '60',
-            limit: 'search_rate_limit'
-          ).merge(described_class::ROUTE_STATUS_KEY => 429)
-        )
-        expect(result[:structuredContent][:error]).to include(
-          type: 'rate_limited', retry_after_seconds: 60, limit: 'search_rate_limit'
-        )
+        with_them do
+          let(:mcp_settings) { super().merge(response_field_settings) }
+
+          it 'reports the delay and the throttle name instead of flattening to prose', :aggregate_failures do
+            result = api_tool.execute(request: request, params: params)
+
+            expect(result).to eq(
+              Mcp::Tools::Base::Response.rate_limited_error(
+                'This endpoint has been requested too many times. Try again later.',
+                retry_after: '60',
+                limit: 'search_rate_limit'
+              ).merge(described_class::ROUTE_STATUS_KEY => 429)
+            )
+            expect(result[:structuredContent][:error]).to include(
+              type: 'rate_limited', retry_after_seconds: 60, limit: 'search_rate_limit'
+            )
+          end
+        end
       end
 
       context 'when the headers use a different casing' do
@@ -582,6 +914,12 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
       let(:expected_error_message) { '404 Issue Not Found' }
 
       it_behaves_like 'a 404 response with stubbed Not Found body'
+
+      context 'with response fields configured' do
+        let(:mcp_settings) { super().merge(response_fields: ['id']) }
+
+        it_behaves_like 'a 404 response with stubbed Not Found body'
+      end
     end
 
     context 'with 404 response and multi-word resource_name' do
@@ -670,16 +1008,22 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
     end
 
     context 'with plain text error response' do
+      where(:response_field_settings) { [[{}], [{ response_fields: ['id'] }]] }
+
       before do
         allow(app).to receive(:call).with(request_env).and_return([500, {}, ['Internal Server Error']])
       end
 
-      it 'returns an error with the plain text body' do
-        result = api_tool.execute(request: request, params: params)
+      with_them do
+        let(:mcp_settings) { super().merge(response_field_settings) }
 
-        expect(result[:isError]).to be(true)
-        expect(result[:content][0][:text]).to eq('HTTP 500')
-        expect(result[:structuredContent]).to eq({ error: { body: 'Internal Server Error' } })
+        it 'returns an error with the plain text body', :aggregate_failures do
+          result = api_tool.execute(request: request, params: params)
+
+          expect(result[:isError]).to be(true)
+          expect(result[:content][0][:text]).to eq('HTTP 500')
+          expect(result[:structuredContent]).to eq({ error: { body: 'Internal Server Error' } })
+        end
       end
     end
 
@@ -709,18 +1053,50 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
       end
     end
 
-    context 'with filtered arguments based on settings' do
+    context 'with arguments outside the tool schema' do
       let(:params) { { arguments: { param1: 'value1', param2: 42, unauthorized_param: 'hack' } } }
 
       before do
         allow(app).to receive(:call).with(request_env).and_return([200, {}, [{ 'result' => 'success' }.to_json]])
       end
 
-      it 'only includes params specified in settings' do
-        api_tool.execute(request: request, params: params)
+      it 'rejects the call without running the route', :aggregate_failures do
+        result = api_tool.execute(request: request, params: params)
 
-        expect(request_env['grape.routing_args']).to eq(param1: 'value1', param2: 42)
-        expect(request_env['grape.routing_args']).not_to have_key(:unauthorized_param)
+        expect(result).to eq(Mcp::Tools::Base::Response.error(
+          'Validation error: unauthorized_param is invalid: unknown parameter; Accepted parameters: param1, param2',
+          reason: :bad_request
+        ))
+        expect(app).not_to have_received(:call)
+        expect(request_env['grape.routing_args']).to be_empty
+      end
+
+      context 'when the tool takes no parameters' do
+        let(:mcp_settings) { { params: [], tool_name: 'test_tool' } }
+
+        it 'says so' do
+          result = api_tool.execute(request: request, params: params)
+
+          expect(result[:content].first[:text]).to end_with('; This tool takes no parameters')
+        end
+      end
+
+      context 'when the unknown arguments are null or empty' do
+        let(:params) { { arguments: { param1: 'value1', unauthorized_param: nil, 'other_param' => '' } } }
+
+        it 'treats them as omitted, like BaseService tools do' do
+          api_tool.execute(request: request, params: params)
+
+          expect(request_env['grape.routing_args']).to eq(param1: 'value1')
+        end
+      end
+
+      context 'when an aggregated tool dispatches the call' do
+        it 'drops the unknown arguments and runs the route' do
+          api_tool.execute(request: request, params: params, reject_unknown_arguments: false)
+
+          expect(request_env['grape.routing_args']).to eq(param1: 'value1', param2: 42)
+        end
       end
     end
 
@@ -742,6 +1118,41 @@ RSpec.describe Mcp::Tools::Base::ApiTool, feature_category: :ai_agents do
 
         expect(input_seen_by_route).to eq([''])
         expect(request_env[Rack::RACK_INPUT]).to be(original_input)
+      end
+    end
+
+    context 'when the request URL carries a query string' do
+      let(:request_env) { { 'grape.routing_args' => {}, Rack::QUERY_STRING => 'issue_type=incident' } }
+      let(:query_string_seen_by_route) { [] }
+
+      before do
+        allow(app).to receive(:call) do |env|
+          query_string_seen_by_route << env[Rack::QUERY_STRING]
+          [200, {}, ['{"result": "success"}']]
+        end
+      end
+
+      it 'hides the query string from the inner route and restores it' do
+        api_tool.execute(request: request, params: params)
+
+        expect(query_string_seen_by_route).to eq([''])
+        expect(request_env[Rack::QUERY_STRING]).to eq('issue_type=incident')
+      end
+
+      context 'when the query string also carries credentials and sudo' do
+        let(:query_string) do
+          'access_token=a&bearer_token=b&private_token=p&job_token=j&sudo=someone&token=runner&issue_type=incident'
+        end
+
+        let(:request_env) { { 'grape.routing_args' => {}, Rack::QUERY_STRING => query_string } }
+
+        it 'keeps only those, since the inner route authenticates again' do
+          api_tool.execute(request: request, params: params)
+
+          expect(query_string_seen_by_route)
+            .to eq(['access_token=a&bearer_token=b&private_token=p&job_token=j&sudo=someone'])
+          expect(request_env[Rack::QUERY_STRING]).to eq(query_string)
+        end
       end
     end
   end

@@ -401,7 +401,7 @@ RSpec.describe WebHookService, :request_store, :clean_gitlab_redis_shared_state,
       stub_full_request(project_hook.url, method: :post)
       stub_const("#{Gitlab::WebHooks::RecursionDetection.name}::COUNT_LIMIT", 3)
       previous_hooks = create_list(:project_hook, 3)
-      previous_hooks.each { Gitlab::WebHooks::RecursionDetection.register!(_1) }
+      previous_hooks.each { |hook| Gitlab::WebHooks::RecursionDetection.register!(hook) }
 
       expect(Gitlab::AuthLogger).to receive(:error).with(
         include(
@@ -455,6 +455,23 @@ RSpec.describe WebHookService, :request_store, :clean_gitlab_redis_shared_state,
           payload: { Labkit::Fields::ERROR_TYPE.to_sym => exception_class.name }
         )
       end
+    end
+
+    it 'logs exceptions with the hook ID, duration and error message' do
+      exception = Net::ReadTimeout.new
+      project_hook.enable!
+
+      allow(Gitlab::WebHooks::RecursionDetection).to receive(:block?).and_return(false)
+      stub_full_request(project_hook.url, method: :post).to_raise(exception)
+
+      expect(Gitlab::AppLogger).to receive(:error).with(
+        message: 'WebHook Error',
+        hook_id: project_hook.id,
+        execution_duration_s: kind_of(Float),
+        error_message: exception.to_s
+      )
+
+      service_instance.execute
     end
 
     context 'when url is not encoded' do
@@ -892,7 +909,7 @@ RSpec.describe WebHookService, :request_store, :clean_gitlab_redis_shared_state,
             expect(::WebHooks::LogExecutionWorker).not_to receive(:perform_async)
             expect(::WebHooks::LogExecutionService)
               .to receive(:new)
-              .with(hook: project_hook, log_data: default_log_data, response_category: :ok)
+              .with(hook: project_hook, log_data: default_log_data, response_category: :ok, force: true)
               .and_return(double(execute: nil))
 
             service_instance.execute
@@ -1008,7 +1025,7 @@ RSpec.describe WebHookService, :request_store, :clean_gitlab_redis_shared_state,
 
       context 'with massive amount of headers' do
         let(:response_headers) do
-          (1..described_class::RESPONSE_HEADERS_COUNT_LIMIT + 1).to_a.to_h do |num|
+          (1..(described_class::RESPONSE_HEADERS_COUNT_LIMIT + 1)).to_a.to_h do |num|
             ["header-#{num}", SecureRandom.hex(num)]
           end
         end
@@ -1239,7 +1256,7 @@ RSpec.describe WebHookService, :request_store, :clean_gitlab_redis_shared_state,
       it 'does not queue a worker and logs an error if the call chain limit would be exceeded' do
         stub_const("#{Gitlab::WebHooks::RecursionDetection.name}::COUNT_LIMIT", 3)
         previous_hooks = create_list(:project_hook, 3)
-        previous_hooks.each { Gitlab::WebHooks::RecursionDetection.register!(_1) }
+        previous_hooks.each { |hook| Gitlab::WebHooks::RecursionDetection.register!(hook) }
 
         expect(WebHookWorker).not_to receive(:perform_async)
         expect(Gitlab::AuthLogger).to receive(:error).with(

@@ -10,7 +10,7 @@ Use groups to manage one or more related projects at the same time.
 > [!note]
 > On GitLab Self-Managed, if you want to see an overview of your entire organization, you should create one top-level group.
 > For more information about efforts to create an organization view of all groups,
-> [see epic 9266](https://gitlab.com/groups/gitlab-org/-/work_items/9266).
+> [see epic 9265](https://gitlab.com/groups/gitlab-org/-/work_items/9265).
 > A top-level group offers insights in your entire organization through a complete
 > [Security Dashboard and Center](../application_security/security_dashboard/_index.md),
 > [Vulnerability report](../application_security/vulnerability_report/_index.md),
@@ -38,6 +38,9 @@ To add a group README:
 
 You can change the Owner of a group. Each group must always have at least one
 human member with the Owner role. Internal users ("bots") and service accounts cannot be the only Owner of a group.
+
+GitLab does not remove the last Owner of a group. SAML group sync also does not lower the role of the last Owner.
+For more information, see [Automatic member removal](saml_sso/group_sync.md#automatic-member-removal).
 
 - As an administrator:
   1. In the top bar, select **Search or go to** and find your group.
@@ -73,9 +76,13 @@ To change your group path (group URL):
 1. Select **Change group URL**.
 
 > [!warning]
-> It is not possible to rename a namespace if it contains a
-> project with [Container Registry](../packages/container_registry/_index.md) tags,
+> You cannot change the path of a namespace that contains a
+> project with [container registry](../packages/container_registry/_index.md) tags,
 > because the project cannot be moved.
+>
+> You cannot change the path of a top-level group if any project in the group or its subgroups
+> contains npm packages scoped to the group path, such as `@my-org/package-name`
+> for a group with the path `my-org`.
 >
 > To ensure that groups with thousands of subgroups get processed correctly, you should test the path change in a test environment.
 > Consider increasing the [Puma worker timeout](../../administration/operations/puma.md#change-the-worker-timeout) temporarily.
@@ -229,6 +236,11 @@ A group transfer includes:
 - All subgroups and projects with the group
 - Explicit group memberships and roles
 - Group settings and configurations
+
+Labels from former parent groups are copied into the projects that use them.
+The copies are project labels with the same descriptions.
+Any user who can view the project can view them, even without access to the former parent group.
+If the destination hierarchy has a label with the same title, the project uses that label instead.
 
 ### Known issues
 
@@ -457,10 +469,20 @@ For members with `Minimal Access` in the selected group, their `Max Role` and `S
 
 ## Turn on restricted access
 
+{{< details >}}
+
+- Tier: Premium, Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
 Prerequisites:
 
 - You must have the Owner role for the group.
-- The group or one of its subgroups or projects must not be shared externally.
+- The top-level group, its subgroups, and its projects must not be shared with any group outside the top-level group hierarchy.
+  You can share with groups in the same hierarchy.
+  While a share with a group outside the hierarchy exists, you can't select {{< ui text="Restricted access" >}}.
+  Remove these shares first.
 
 To turn on restricted access:
 
@@ -707,7 +729,7 @@ To enable this setting:
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/244421) in GitLab 19.2. Enabled by default for new groups.
 - Group and instance settings UI [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/243465) in GitLab 19.3.
-- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/251669) to disabled by default for new groups in GitLab 19.2.6, GitLab 19.3.2, and GitLab 19.4.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/251669) to disabled by default for new groups in GitLab 19.2.6, 19.3.2, and 19.4.
 
 {{< /history >}}
 

@@ -238,7 +238,7 @@ export default {
       this.bindShortcuts();
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.unbindShortcuts();
   },
   methods: {
@@ -283,21 +283,19 @@ export default {
 <template>
   <section class="gl-flex gl-flex-wrap gl-items-center gl-justify-between gl-gap-3 gl-pt-3">
     <div
-      class="tree-ref-container gl-flex gl-flex-wrap gl-items-center gl-gap-3 @md/panel:!gl-mb-0"
-      :class="{
-        'gl-flex-grow': isProjectOverview,
-      }"
+      class="tree-ref-container gl-flex gl-flex-grow gl-flex-wrap gl-items-center gl-gap-3 @md/panel:!gl-mb-0"
     >
       <file-tree-browser-toggle
         v-if="!isReadmeView"
         v-show="showFileTreeBrowserToggle"
         ref="toggle"
+        data-testid="file-tree-browser-header-toggle"
         :aria-keyshortcuts="toggleFileBrowserShortcutKey"
         :inert="fileTreeBrowserIsVisible"
       />
       <ref-selector
         v-if="!isReadmeView"
-        class="tree-ref-holder gl-max-w-full @sm/panel:gl-max-w-4/10 @md/panel:gl-max-w-xs"
+        wrapper-class="tree-ref-holder gl-max-w-full @sm/panel:gl-max-w-4/10 @md/panel:gl-max-w-xs"
         fluid-width
         data-testid="ref-dropdown-container"
         :project-id="projectId"
@@ -310,6 +308,7 @@ export default {
       <breadcrumbs
         v-if="!isReadmeView"
         class="js-repo-breadcrumbs"
+        data-testid="repository-breadcrumbs"
         :current-path="currentPath"
         :ref-type="getRefType"
       />

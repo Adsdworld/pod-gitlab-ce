@@ -11,7 +11,9 @@ import {
   GlToastMixin,
 } from '@gitlab/ui';
 import ProjectSetSecretPushProtection from '~/security_configuration/graphql/set_secret_push_protection.graphql';
-import { __, s__ } from '~/locale';
+import { VARIANT_DANGER, VARIANT_WARNING } from '~/alert';
+import { captureException } from '~/sentry/sentry_browser_wrapper';
+import { s__ } from '~/locale';
 
 export default {
   name: 'SecretPushProtectionFeatureCard',
@@ -45,13 +47,13 @@ export default {
   data() {
     return {
       projectToggleValue: this.secretPushProtectionEnabled,
-      errorMessage: '',
+      alert: { message: '', variant: VARIANT_DANGER },
       isAlertDismissed: false,
     };
   },
   computed: {
     shouldShowAlert() {
-      return this.errorMessage && !this.isAlertDismissed;
+      return this.alert.message && !this.isAlertDismissed;
     },
     available() {
       return this.feature.available;
@@ -95,31 +97,37 @@ export default {
     },
     featureLockDescription() {
       if (this.isEnforced) {
-        return this.$options.i18n.enforcedTooltipDescription;
+        return s__(
+          'SecretDetection|This feature has been enforced for all projects in the instance by an administrator.',
+        );
       }
       if (!this.secretPushProtectionAvailable) {
-        return this.$options.i18n.tooltipDescription;
+        return s__(
+          'SecretDetection|This feature has been restricted for all projects in the instance. Contact an administrator to request activation.',
+        );
       }
       if (!this.userIsProjectAdmin && !this.feature.canUserConfigure) {
-        return this.$options.i18n.accessLevelTooltipDescription;
+        return s__(
+          'SecretDetection|Only security managers, maintainers, and owners can toggle this feature.',
+        );
       }
       return '';
     },
     availabilityText() {
-      return this.$options.i18n.availableWith;
+      return s__('SecurityConfiguration|Available with Ultimate');
     },
     statusText() {
       if (this.isEnforced) {
-        return this.$options.i18n.enforcedStatus;
+        return s__('SecurityConfiguration|Enforced by administrator');
       }
       if (this.enabled) {
-        return this.$options.i18n.enabled;
+        return s__('SecurityConfiguration|Enabled');
       }
       if (!this.secretPushProtectionAvailable) {
-        return this.$options.i18n.disabledAtInstance;
+        return s__('SecurityConfiguration|Restricted by administrator');
       }
       if (this.available) {
-        return this.$options.i18n.notEnabled;
+        return s__('SecurityConfiguration|Not enabled');
       }
       return this.availabilityText;
     },
@@ -141,13 +149,19 @@ export default {
   },
   methods: {
     reportError(error) {
-      this.errorMessage = error;
+      this.alert = { message: error, variant: VARIANT_DANGER };
+      this.isAlertDismissed = false;
+    },
+    reportWarning(warning) {
+      this.alert = { message: warning, variant: VARIANT_WARNING };
       this.isAlertDismissed = false;
     },
     async toggleSecretPushProtection(checked) {
       if (this.isToggleDisabled) {
         return;
       }
+
+      this.alert = { message: '', variant: VARIANT_DANGER };
 
       try {
         const { data } = await this.$apollo.mutate({
@@ -160,45 +174,30 @@ export default {
           },
         });
 
-        const { errors, secretPushProtectionEnabled } = data.setSecretPushProtection;
+        const { errors, warnings, secretPushProtectionEnabled } = data.setSecretPushProtection;
 
         if (errors.length > 0) {
-          this.reportError(errors[0].message);
+          this.reportError(errors[0]);
+        } else if (warnings?.length) {
+          this.reportWarning(warnings.join(' '));
         }
         if (secretPushProtectionEnabled !== null) {
           this.projectToggleValue = secretPushProtectionEnabled;
           this.$toast.show(
             secretPushProtectionEnabled
-              ? this.$options.i18n.toastMessageEnabled
-              : this.$options.i18n.toastMessageDisabled,
+              ? s__('SecretDetection|Secret push protection is enabled')
+              : s__('SecretDetection|Secret push protection is disabled'),
           );
         }
       } catch (error) {
-        this.reportError(error);
+        captureException(error);
+        this.reportError(
+          s__(
+            'SecretDetection|An error occurred while updating secret push protection. Try again.',
+          ),
+        );
       }
     },
-  },
-  i18n: {
-    enabled: s__('SecurityConfiguration|Enabled'),
-    enforcedStatus: s__('SecurityConfiguration|Enforced by administrator'),
-    disabledAtInstance: s__('SecurityConfiguration|Restricted by administrator'),
-    notEnabled: s__('SecurityConfiguration|Not enabled'),
-    availableWith: s__('SecurityConfiguration|Available with Ultimate'),
-    learnMore: __('Learn more'),
-    tooltipTitle: s__('SecretDetection|Action unavailable'),
-    tooltipDescription: s__(
-      'SecretDetection|This feature has been restricted for all projects in the instance. Contact an administrator to request activation.',
-    ),
-    enforcedTooltipDescription: s__(
-      'SecretDetection|This feature has been enforced for all projects in the instance by an administrator.',
-    ),
-    accessLevelTooltipDescription: s__(
-      'SecretDetection|Only security managers, maintainers, and owners can toggle this feature.',
-    ),
-    toastMessageEnabled: s__('SecretDetection|Secret push protection is enabled'),
-    toastMessageDisabled: s__('SecretDetection|Secret push protection is disabled'),
-    settingsButtonTooltip: s__('SecretDetection|Configure Secret Detection'),
-    toggleLabel: s__('SecurityConfiguration|Toggle secret push protection'),
   },
 };
 </script>
@@ -212,7 +211,7 @@ export default {
           <gl-icon v-if="showLock" id="lockIcon" name="lock" />
         </h3>
         <gl-popover target="lockIcon" placement="right">
-          <template #title> {{ $options.i18n.tooltipTitle }} </template>
+          <template #title> {{ s__('SecretDetection|Action unavailable') }} </template>
           <slot>
             {{ featureLockDescription }}
           </slot>
@@ -239,29 +238,29 @@ export default {
 
     <p class="gl-mb-0 gl-grow" :class="textClasses">
       {{ feature.description }}
-      <gl-link :href="feature.helpPath" target="_blank">{{ $options.i18n.learnMore }}.</gl-link>
+      <gl-link :href="feature.helpPath" target="_blank">{{ __('Learn more') }}.</gl-link>
     </p>
 
     <template v-if="available">
       <gl-alert
         v-if="shouldShowAlert"
         class="gl-mb-5 gl-mt-2"
-        variant="danger"
+        :variant="alert.variant"
         @dismiss="isAlertDismissed = true"
-        >{{ errorMessage }}</gl-alert
+        >{{ alert.message }}</gl-alert
       >
       <div class="gl-mt-5 gl-flex gl-justify-between">
         <gl-toggle
           class="gl-mt-2"
           :disabled="isToggleDisabled"
           :value="enabled"
-          :label="$options.i18n.toggleLabel"
+          :label="s__('SecurityConfiguration|Toggle secret push protection')"
           label-position="hidden"
           @change="toggleSecretPushProtection"
         />
         <gl-button
           v-if="secretPushProtectionAvailable"
-          v-gl-tooltip.left.viewport="$options.i18n.settingsButtonTooltip"
+          v-gl-tooltip.left="s__('SecretDetection|Configure Secret Detection')"
           icon="settings"
           category="secondary"
           :href="secretDetectionConfigurationPath"

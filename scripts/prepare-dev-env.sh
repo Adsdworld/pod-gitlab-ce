@@ -89,7 +89,7 @@ bundle install
 # ---- JavaScript / Yarn ---------------------------------------------------
 
 echo "Running yarn install..."
-yarn install --frozen-lockfile
+yarn install --immutable
 
 # ---- Git hooks / lefthook ------------------------------------------------
 

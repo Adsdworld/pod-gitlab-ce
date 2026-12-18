@@ -11,6 +11,11 @@ module Banzai
       CSS   = 'pre[data-canonical-lang="mermaid"] > code'
       XPATH = Gitlab::Utils::Nokogiri.css_to_xpath(CSS).freeze
 
+      # Try to match surrounding single-quotes, such that the trailing one doesn't get included as
+      # part of the path, query or fragment, as is permitted by the parser.  If we don't do this,
+      # a URL in text like <img src='https://hello.com/wow.gif'> will match "https://hello.com/wow.gif'".
+      URI_REGEXP = /(?<bare>#{URI::DEFAULT_PARSER.make_regexp})|'(?<sq>#{URI::DEFAULT_PARSER.make_regexp})'/
+
       def call
         # When the asset proxy is enabled, we pre-generate asset proxy URLs for any URLs we find in
         # the source and pass them through to the frontend.  The frontend substitutes the asset proxy
@@ -19,12 +24,6 @@ module Banzai
         # Mermaid by just not including an asset proxy URL for it.  If we don't need to proxy the image,
         # we set the key to `true` to signal it's permitted.
 
-        base_re = URI::DEFAULT_PARSER.make_regexp
-        # Try to match surrounding single-quotes, such that the trailing one doesn't get included as
-        # part of the path, query or fragment, as is permitted by the parser.  If we don't do this,
-        # a URL in text like <img src='https://hello.com/wow.gif'> will match "https://hello.com/wow.gif'".
-        uri_re = /(?<bare>#{base_re})|'(?<sq>#{base_re})'/
-
         doc.xpath(XPATH).each do |node|
           node.add_class('js-render-mermaid')
 
@@ -32,12 +31,12 @@ module Banzai
 
           proxied_urls = {}
 
-          node.content.scan(uri_re) do
+          node.content.scan(URI_REGEXP) do
             uri = $~['bare'] || $~['sq']
 
             next unless permit_url?(uri)
 
-            proxied_urls[uri] ||= can_skip_asset_proxy_for_url?(uri) ? true : asset_proxy_url(uri)
+            proxied_urls[uri] ||= can_skip_asset_proxy_for_url?(uri) || asset_proxy_url(uri)
           end
 
           # The presence of data-proxied-urls indicates we should perform the image checks.

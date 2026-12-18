@@ -53,135 +53,69 @@ RSpec.shared_examples 'an email that contains a header with author username' do
 end
 
 RSpec.shared_examples 'an email with X-GitLab headers containing IDs' do
-  it 'has X-GitLab-*-ID header' do
-    is_expected.to have_header "X-GitLab-#{model.class.name.gsub(/::/, '-')}-ID", model.id.to_s
-  end
-
-  it 'has X-GitLab-*-IID header if model has iid defined' do
-    if model.respond_to?(:iid)
-      is_expected.to have_header "X-GitLab-#{model.class.name}-IID", model.iid.to_s
-    else
-      expect(subject.header["X-GitLab-#{model.class.name}-IID"]).to be_nil
-    end
-  end
-
-  it 'has X-GitLab-*-State header if model has state defined' do
-    if model.respond_to?(:state)
-      is_expected.to have_header "X-GitLab-#{model.class.name}-State", model.state.to_s
-    else
-      expect(subject.header["X-GitLab-#{model.class.name}-State"]).to be_nil
-    end
-  end
-
-  it 'has X-GitLab-*-Type header if model is a work item' do
-    if model.is_a?(WorkItem) && model.respond_to?(:work_item_type)
-      is_expected.to have_header "X-GitLab-#{model.class.name}-Type", model.work_item_type.name
-    else
-      expect(subject.header["X-GitLab-#{model.class.name}-Type"]).to be_nil
-    end
+  it 'has X-GitLab-*-ID, -IID, -State and -Type headers', :aggregate_failures do
+    expect_x_gitlab_id_headers(model)
   end
 end
 
 RSpec.shared_examples 'an email with X-GitLab headers containing project details' do
-  it 'has X-GitLab-Project headers' do
-    aggregate_failures do
-      full_path_as_domain = "#{project.path}.#{project.namespace.path}"
-      is_expected.to have_header('X-GitLab-Project', /#{project.name}/)
-      is_expected.to have_header('X-GitLab-Project-Id', /#{project.id}/)
-      is_expected.to have_header('X-GitLab-Project-Path', /#{project.full_path}/)
-      is_expected.to have_header('List-Id', "#{project.full_path} <#{project.id}.#{full_path_as_domain}.#{Gitlab.config.gitlab.host}>")
-    end
-  end
-end
-
-RSpec.shared_examples 'an email with X-GitLab headers containing group details' do
-  it 'has X-GitLab-Group headers' do
-    aggregate_failures do
-      is_expected.to have_header('X-GitLab-Group', /#{group.name}/)
-      is_expected.to have_header('X-GitLab-Group-Id', /#{group.id}/)
-      is_expected.to have_header('X-GitLab-Group-Path', /#{group.full_path}/)
-      is_expected.to have_header('List-Id', "#{group.full_path} <#{group.id}.#{group.path}.#{Gitlab.config.gitlab.host}>")
-    end
+  it 'has X-GitLab-Project headers', :aggregate_failures do
+    expect_x_gitlab_project_headers(project)
   end
 end
 
 RSpec.shared_examples 'a new thread email with reply-by-email enabled' do
-  it 'has the characteristics of a threaded email' do
-    host = Gitlab.config.gitlab.host
-    route_key = "#{model.class.model_name.singular_route_key}_#{model.id}"
-
-    aggregate_failures do
-      is_expected.to have_header('Message-ID', "<#{route_key}@#{host}>")
-      is_expected.to have_header('References', /\A<reply-.*@#{host}>\Z/)
-    end
+  it 'has the characteristics of a threaded email', :aggregate_failures do
+    expect_new_thread_headers(model)
   end
 end
 
-RSpec.shared_examples 'a thread answer email with reply-by-email enabled' do |group_level = false|
-  include_examples 'an email with X-GitLab headers containing project details' unless group_level
-  include_examples 'an email with X-GitLab headers containing group details' if group_level
-  include_examples 'an email with X-GitLab headers containing IDs'
-
-  it 'has the characteristics of a threaded reply' do
-    host = Gitlab.config.gitlab.host
-    route_key = "#{model.class.model_name.singular_route_key}_#{model.id}"
-
-    aggregate_failures do
-      is_expected.to have_header('Message-ID', /\A<.*@#{host}>\Z/)
-      is_expected.to have_header('In-Reply-To', "<#{route_key}@#{host}>")
-      is_expected.to have_header('References', /\A<reply-.*@#{host}> <#{route_key}@#{host}>\Z/)
-      is_expected.to have_subject(/^Re: /)
-    end
-  end
-end
-
+# Each example re-renders the whole email, so these check every header in one example per reply-by-email setting.
 RSpec.shared_examples 'an email starting a new thread with reply-by-email enabled' do |group_level = false|
-  include_examples 'an email with X-GitLab headers containing project details' unless group_level
-  include_examples 'an email with X-GitLab headers containing group details' if group_level
-  include_examples 'an email with X-GitLab headers containing IDs'
-  include_examples 'a new thread email with reply-by-email enabled'
-
-  it 'includes "Reply to this email directly or <View it on GitLab>"' do
-    expect(subject.default_part.body).to include(%(Reply to this email directly or <a href="#{Gitlab::UrlBuilder.build(model)}">view it on GitLab</a>.))
-  end
-
   context 'when reply-by-email is enabled with incoming address with %{key}' do
-    it 'has a Reply-To header' do
+    it 'starts a thread with X-GitLab headers, a Reply-To header and a reply link', :aggregate_failures do
+      group_level ? expect_x_gitlab_group_headers(group) : expect_x_gitlab_project_headers(project)
+      expect_x_gitlab_id_headers(model)
+      expect_new_thread_headers(model)
       is_expected.to have_header 'Reply-To', /<reply+(.*)@#{Gitlab.config.gitlab.host}>\Z/
+      expect(subject.default_part.body).to include(%(Reply to this email directly or <a href="#{Gitlab::UrlBuilder.build(model)}">view it on GitLab</a>.))
     end
   end
 
   context 'when reply-by-email is enabled with incoming address without %{key}' do
     include_context 'reply-by-email is enabled with incoming address without %{key}'
-    include_examples 'a new thread email with reply-by-email enabled'
 
-    it 'has a Reply-To header' do
+    it 'starts a thread with a Reply-To header', :aggregate_failures do
+      expect_new_thread_headers(model)
       is_expected.to have_header 'Reply-To', /<reply@#{Gitlab.config.gitlab.host}>\Z/
     end
   end
 end
 
 RSpec.shared_examples 'an answer to an existing thread with reply-by-email enabled' do |group_level = false|
-  include_examples 'a thread answer email with reply-by-email enabled', group_level
-
   context 'when reply-by-email is enabled with incoming address with %{key}' do
-    it 'has a Reply-To header' do
+    it 'replies to the thread with X-GitLab headers and a Reply-To header', :aggregate_failures do
+      group_level ? expect_x_gitlab_group_headers(group) : expect_x_gitlab_project_headers(project)
+      expect_x_gitlab_id_headers(model)
+      expect_thread_answer_headers(model)
       is_expected.to have_header 'Reply-To', /<reply+(.*)@#{Gitlab.config.gitlab.host}>\Z/
     end
   end
 
   context 'when reply-by-email is enabled with incoming address without %{key}' do
     include_context 'reply-by-email is enabled with incoming address without %{key}'
-    include_examples 'a thread answer email with reply-by-email enabled', group_level
 
-    it 'has a Reply-To header' do
+    it 'replies to the thread with X-GitLab headers and a Reply-To header', :aggregate_failures do
+      group_level ? expect_x_gitlab_group_headers(group) : expect_x_gitlab_project_headers(project)
+      expect_x_gitlab_id_headers(model)
+      expect_thread_answer_headers(model)
       is_expected.to have_header 'Reply-To', /<reply@#{Gitlab.config.gitlab.host}>\Z/
     end
   end
 end
 
 RSpec.shared_examples 'it should have Gmail Actions links' do
-  it do
+  it 'has Gmail Actions links' do
     aggregate_failures do
       is_expected.to have_body_text('<script type="application/ld+json">')
       is_expected.to have_body_text('ViewAction')
@@ -190,7 +124,7 @@ RSpec.shared_examples 'it should have Gmail Actions links' do
 end
 
 RSpec.shared_examples 'it should not have Gmail Actions links' do
-  it do
+  it 'does not have Gmail Actions links' do
     aggregate_failures do
       is_expected.not_to have_body_text('<script type="application/ld+json">')
       is_expected.not_to have_body_text('ViewAction')
@@ -247,12 +181,10 @@ RSpec.shared_examples 'an unsubscribeable thread' do |group_level = false|
   end
 
   describe 'reply_key' do
-    unless group_level
-      it do
-        is_expected.to have_header(
-          'X-GitLab-Reply-Key', Gitlab::EmailHandler::ReplyKey::PARTITIONED_REPLY_KEY_REGEX
-        )
-      end
+    it 'has the X-GitLab-Reply-Key header', unless: group_level do
+      is_expected.to have_header(
+        'X-GitLab-Reply-Key', Gitlab::EmailHandler::ReplyKey::PARTITIONED_REPLY_KEY_REGEX
+      )
     end
   end
 end
@@ -368,7 +300,7 @@ RSpec.shared_examples 'a mail with default delivery method' do
 end
 
 RSpec.shared_examples 'does not render a manage notifications link' do
-  it do
+  it 'does not render a manage notifications link' do
     aggregate_failures do
       expect(subject).not_to have_body_text("Manage all notifications")
       expect(subject).not_to have_body_text(profile_notifications_url)
@@ -377,14 +309,14 @@ RSpec.shared_examples 'does not render a manage notifications link' do
 end
 
 RSpec.shared_examples 'email with default notification reason' do
-  it do
+  it 'has the default notification reason' do
     is_expected.to have_body_text("You're receiving this email because of your account")
     is_expected.to have_plain_text_content("You're receiving this email because of your account")
   end
 end
 
 RSpec.shared_examples 'email with link to issue' do
-  it do
+  it 'has a link to the issue' do
     is_expected.to have_body_text(%(<a href="#{Gitlab::UrlBuilder.build(issue)}">view it on GitLab</a>))
     is_expected.to have_plain_text_content("view it on GitLab: #{Gitlab::UrlBuilder.build(issue)}")
   end

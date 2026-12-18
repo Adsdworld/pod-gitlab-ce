@@ -7,6 +7,7 @@ export default {
   argTypes: {
     connectionName: { control: 'text' },
     backlog: { control: false },
+    severity: { control: 'select', options: [null, 'warning', 'error'] },
   },
 };
 
@@ -22,6 +23,7 @@ export const Default = Template.bind({});
 Default.args = {
   connectionName: 'main',
   backlog: lfkBacklogResults.connections.main,
+  severity: lfkBacklogResults.severity,
 };
 
 export const NoBacklog = Template.bind({});

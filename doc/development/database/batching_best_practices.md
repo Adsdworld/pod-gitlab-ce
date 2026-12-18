@@ -70,6 +70,18 @@ def perform(project_id, iid = nil)
 end
 ```
 
+A batch limits only the rows that its statement selects.
+A `DELETE` also removes or updates, in the same statement, the rows that reference the deleted rows through
+`ON DELETE CASCADE` or `ON DELETE SET NULL` foreign keys.
+One parent row can have thousands of child rows, so a smaller batch size alone doesn't bound the statement.
+When a parent row can have many child rows, delete the child rows first, in their own batches, from the leaf tables up to the parent table.
+Count the child rows in the limit on record modifications, and give the plan for the batch with the most child rows.
+
+A recurring job that processes new rows must process them faster than they arrive.
+Compare the rows that one run can process, multiplied by the runs per hour, with the peak arrival rate.
+A job that processes one batch for each run falls further behind on each run when more rows arrive than it processes.
+Process batches until no rows remain or the runtime limit is reached, then continue in the next job.
+
 Implementing a "continue later" mechanism can add significant complexity to the implementation. Hence, before committing to this work, analyze the existing data in the production database and try to extrapolate data growth. A few examples:
 
 - Marking all `pending` todos for a given user as `done` does not need a "continue later" mechanism.
@@ -307,6 +319,8 @@ Cons:
 - Query performance degrades in subsequent loops due to [negative side effects](https://gitlab.com/gitlab-org/gitlab/-/issues/544662) from repeated scans of stale index entries and visibility checks. As such, this strategy is only suitable for short-lived operations affecting a relatively small volume of data. The safe limit is generally at most 10k rows, but this can vary based on factors such as table size and index structure.
 - Thorough testing and manual verification of the underlying `DELETE` or `UPDATE` query is a must. There are some issues with [CTEs](../sql.md#when-to-use-common-table-expressions) when updating or deleting records.
 - If the `break` logic has a bug we might end up in an infinite loop.
+- A concurrent process can delete the rows that a batch selected. The batch then deletes fewer rows than its limit,
+  or no rows, while other rows remain. Before you exit the loop, check that no rows remain, for example with `exists?`.
 
 It's possible to make the loop-based approach process records in a specific order:
 

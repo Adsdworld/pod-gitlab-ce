@@ -81,8 +81,7 @@ RSpec.describe API::Ci::Helpers::RunnerJobExecutionStatusHelper, feature_categor
     end
 
     [
-      ['runners', :ci_runner, :runner],
-      ['runner managers', :ci_runner_machine, :runner_manager]
+      ['runners', :ci_runner, :runner]
     ].each do |description, factory_name, build_association|
       context "when #{description}" do
         it_behaves_like 'job execution status behavior', factory_name, build_association

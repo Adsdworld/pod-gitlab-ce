@@ -149,7 +149,7 @@ module Integrations
           unless member
             @additional_message =
               "However, " \
-              "#{user.name} was not assigned to the incident as they are not a member in #{project.name}."
+                "#{user.name} was not assigned to the incident as they are not a member in #{project.name}."
 
             return
           end

@@ -9,7 +9,7 @@ require_relative '../../../rubocop/cop/static_translation_definition'
 RSpec.describe RuboCop::Cop::StaticTranslationDefinition, feature_category: :internationalization do
   using RSpec::Parameterized::TableSyntax
 
-  let(:msg) { described_class::MSG }
+  let(:msg) { 'Translation is defined in static scope. Keep translations dynamic. See https://docs.gitlab.com/development/i18n/externalization/#keep-translations-dynamic ' }
 
   shared_examples 'offense' do |code|
     it 'registers an offense' do

@@ -1,6 +1,6 @@
 <script>
 import { debounce, uniq } from 'lodash-es';
-import { GlDropdownDivider, GlDropdownItem, GlCollapsibleListbox } from '@gitlab/ui';
+import { GlButton, GlCollapsibleListbox } from '@gitlab/ui';
 import { __, s__, sprintf } from '~/locale';
 import { convertEnvironmentScope } from './utils';
 import {
@@ -25,9 +25,8 @@ import {
 export default {
   name: 'CiEnvironmentsDropdown',
   components: {
+    GlButton,
     GlCollapsibleListbox,
-    GlDropdownDivider,
-    GlDropdownItem,
   },
   props: {
     ariaLabelledBy: {
@@ -161,11 +160,6 @@ export default {
     },
   },
   ENVIRONMENT_QUERY_LIMIT,
-  i18n: {
-    searchQueryNote: s__(
-      'CiVariable|Enter a search query to find more environments, or use * to create a wildcard.',
-    ),
-  },
 };
 </script>
 <template>
@@ -185,19 +179,33 @@ export default {
     @hidden="toggleDropdownShown(false)"
   >
     <template #footer>
-      <gl-dropdown-divider v-if="shouldRenderDivider" />
-      <gl-dropdown-item class="gl-list-none" disabled data-testid="search-query-note">
-        {{ $options.i18n.searchQueryNote }}
-      </gl-dropdown-item>
-      <div v-if="shouldRenderCreateScopeButton">
-        <!-- TODO: Rethink create wildcard button. https://gitlab.com/gitlab-org/gitlab/-/issues/396928 -->
-        <gl-dropdown-item
-          class="gl-list-none"
-          data-testid="create-scope-button"
-          @click="createEnvironmentScope"
-        >
-          {{ composedCreateScopeButtonLabel }}
-        </gl-dropdown-item>
+      <div
+        data-testid="footer-divider"
+        class="gl-flex gl-flex-col gl-px-2 gl-pb-2 gl-pt-0"
+        :class="{
+          'gl-border-t-1 gl-border-t-dropdown-divider gl-border-t-solid': shouldRenderDivider,
+        }"
+      >
+        <p class="gl-mb-0 gl-px-3 gl-py-2 gl-text-subtle" data-testid="search-query-note">
+          {{
+            s__(
+              'CiVariable|Enter a search query to find more environments, or use * to create a wildcard.',
+            )
+          }}
+        </p>
+        <div v-if="shouldRenderCreateScopeButton">
+          <!-- TODO: Rethink create wildcard button. https://gitlab.com/gitlab-org/gitlab/-/issues/396928 -->
+          <gl-button
+            category="tertiary"
+            block
+            class="gl-mt-2 !gl-justify-start"
+            button-text-classes="!gl-whitespace-normal gl-text-left gl-wrap-anywhere"
+            data-testid="create-scope-button"
+            @click="createEnvironmentScope"
+          >
+            {{ composedCreateScopeButtonLabel }}
+          </gl-button>
+        </div>
       </div>
     </template>
   </gl-collapsible-listbox>

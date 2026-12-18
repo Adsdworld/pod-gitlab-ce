@@ -18,7 +18,7 @@ RSpec.describe 'getting group label information', feature_category: :team_planni
   end
 
   it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_group, :read_label] do
-    let_it_be(:user) { create(:user) }
+    let_it_be(:user) { create(:user, developer_of: group) }
     let_it_be(:label) { create(:group_label, group: group) }
     let(:boundary_object) { group }
     let(:query) do
@@ -28,7 +28,5 @@ RSpec.describe 'getting group label information', feature_category: :team_planni
     end
 
     let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
-
-    before_all { group.add_developer(user) }
   end
 end

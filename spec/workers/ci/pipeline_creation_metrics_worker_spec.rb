@@ -31,6 +31,50 @@ RSpec.describe Ci::PipelineCreationMetricsWorker, feature_category: :continuous_
         end
       end
 
+      context 'when pipeline has several builds', :clean_gitlab_redis_shared_state do
+        let(:several_pipeline) { create(:ci_pipeline, project: project, user: user) }
+        let(:several_stage) { create(:ci_stage, pipeline: several_pipeline, project: project) }
+
+        def create_builds(count)
+          create_list(:ci_build, count,
+            pipeline: several_pipeline, ci_stage: several_stage, project: project, user: user)
+        end
+
+        def perform_for_several
+          described_class.new.perform(several_pipeline.id)
+        end
+
+        def create_ci_build_counters
+          Gitlab::Redis::SharedState.with do |redis|
+            redis.scan_each(match: '{event_counters}_create_ci_build*').index_with { |key| redis.get(key).to_i }
+          end
+        end
+
+        it 'increments the create_ci_build counters once per build' do
+          create_builds(4)
+
+          expect { perform_for_several }
+            .to trigger_internal_events('create_ci_build').exactly(4).times
+
+          counters = create_ci_build_counters
+          expect(counters.size).to eq(2)
+          expect(counters.values).to all(eq(4))
+        end
+
+        it 'does not write the event counters once per build' do
+          create_builds(1)
+          perform_for_several
+
+          control = RedisCommands::Recorder.new(pattern: 'event_counters') { perform_for_several }
+
+          create_builds(3)
+
+          recorder = RedisCommands::Recorder.new(pattern: 'event_counters') { perform_for_several }
+
+          expect(recorder).not_to exceed_redis_calls_limit(control.count)
+        end
+      end
+
       context 'when pipeline has builds with id_tokens' do
         let_it_be(:build_with_tokens) do
           create(:ci_build, pipeline: pipeline, ci_stage: stage, project: project,

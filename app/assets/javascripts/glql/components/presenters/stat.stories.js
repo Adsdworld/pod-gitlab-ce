@@ -1,3 +1,7 @@
+import {
+  dashboardThemeArgTypes,
+  withDashboardTheme,
+} from '~/explore/analytics_dashboards/stories_decorators';
 import Stat from './stat.vue';
 
 const METRIC_ONLY_FIELDS = [
@@ -11,7 +15,9 @@ const PREVIOUS_PERIOD_ROW = { nodes: [{ totalCount: 1000 }] };
 export default {
   component: Stat,
   title: 'glql/components/presenters/stat',
+  decorators: [withDashboardTheme()],
   argTypes: {
+    ...dashboardThemeArgTypes,
     data: { control: false, description: 'Aggregated query result, as `{ nodes: [] }`.' },
     comparisonData: {
       control: false,

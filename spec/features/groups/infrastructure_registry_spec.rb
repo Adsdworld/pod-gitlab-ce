@@ -102,8 +102,8 @@ RSpec.describe 'Infrastructure Registry', feature_category: :package_registry do
 
               expect(page).to have_css('.packages-app h1[data-testid="page-heading"]', text: terraform_module.name)
 
-              expect(page).to have_content('Provision instructions')
-              expect(page).to have_content('Registry setup')
+              expect(page).to have_text('Provision instructions')
+              expect(page).to have_text('Registry setup')
             end
           end
 
@@ -112,18 +112,18 @@ RSpec.describe 'Infrastructure Registry', feature_category: :package_registry do
               # this is still using the package copy in the UI too
               click_button('Remove package')
               within_modal do
-                expect(page).to have_content('Delete package')
+                expect(page).to have_text('Delete package')
                 click_button('Permanently delete')
               end
 
-              expect(page).to have_content 'Package deleted successfully'
-              expect(page).not_to have_content(terraform_module.name)
+              expect(page).to have_text 'Package deleted successfully'
+              expect(page).to have_no_text(terraform_module.name)
             end
           end
         end
 
         it 'displays the empty message' do
-          expect(page).to have_content('You have no Terraform modules in your group')
+          expect(page).to have_text('You have no Terraform modules in your group')
         end
       end
     end

@@ -2,6 +2,7 @@ import { GlTab, GlTabs } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import RunnerTypeTabs from '~/ci/runner/components/runner_type_tabs.vue';
 import RunnerCount from '~/ci/runner/components/stat/runner_count.vue';
+import { stubComponent } from 'helpers/stub_component';
 import {
   INSTANCE_TYPE,
   GROUP_TYPE,
@@ -54,7 +55,7 @@ describe('RunnerTypeTabs', () => {
         ...props,
       },
       stubs: {
-        GlTab,
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
         ...stubs,
       },
       ...options,
@@ -67,43 +68,47 @@ describe('RunnerTypeTabs', () => {
     expect(getTabsTitles()).toEqual(['All', 'Instance', 'Group', 'Project']);
   });
 
-  it('Shows count when receiving a number', () => {
-    createComponent({
-      stubs: {
-        RunnerCount: {
-          ...RunnerCount,
-          data() {
-            return {
-              count: mockCount(this.variables.type),
-            };
+  describe('when receiving a number', () => {
+    it('Shows count', () => {
+      createComponent({
+        stubs: {
+          RunnerCount: {
+            ...RunnerCount,
+            data() {
+              return {
+                count: mockCount(this.variables.type),
+              };
+            },
           },
         },
-      },
-    });
+      });
 
-    expect(getTabsTitles()).toEqual([`All 6`, `Instance 3`, `Group 2`, `Project 1`]);
+      expect(getTabsTitles()).toEqual([`All 6`, `Instance 3`, `Group 2`, `Project 1`]);
+    });
   });
 
-  it('Shows formatted count when receiving a large number', () => {
-    createComponent({
-      stubs: {
-        RunnerCount: {
-          ...RunnerCount,
-          data() {
-            return {
-              count: mockCount(this.variables.type, 1000),
-            };
+  describe('when receiving a large number', () => {
+    it('Shows formatted count', () => {
+      createComponent({
+        stubs: {
+          RunnerCount: {
+            ...RunnerCount,
+            data() {
+              return {
+                count: mockCount(this.variables.type, 1000),
+              };
+            },
           },
         },
-      },
-    });
+      });
 
-    expect(getTabsTitles()).toEqual([
-      `All 6,000`,
-      `Instance 3,000`,
-      `Group 2,000`,
-      `Project 1,000`,
-    ]);
+      expect(getTabsTitles()).toEqual([
+        `All 6,000`,
+        `Instance 3,000`,
+        `Group 2,000`,
+        `Project 1,000`,
+      ]);
+    });
   });
 
   it('Renders a count next to each tab', () => {
@@ -156,18 +161,20 @@ describe('RunnerTypeTabs', () => {
     expect(findActiveTab().text()).toBe('Instance');
   });
 
-  it('"All" is selected when the runner type has no tab', () => {
-    createComponent({
-      props: {
-        runnerTypes: [GROUP_TYPE, PROJECT_TYPE],
-        value: {
-          ...mockSearch,
-          runnerType: INSTANCE_TYPE,
+  describe('when the runner type has no tab', () => {
+    it('"All" is selected', () => {
+      createComponent({
+        props: {
+          runnerTypes: [GROUP_TYPE, PROJECT_TYPE],
+          value: {
+            ...mockSearch,
+            runnerType: INSTANCE_TYPE,
+          },
         },
-      },
-    });
+      });
 
-    expect(findActiveTab().text()).toBe('All');
+      expect(findActiveTab().text()).toBe('All');
+    });
   });
 
   describe('When the user selects a tab', () => {

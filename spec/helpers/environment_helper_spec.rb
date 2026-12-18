@@ -28,7 +28,7 @@ RSpec.describe EnvironmentHelper, feature_category: :environment_management do
         can_update_environment: true,
         can_destroy_environment: true,
         can_stop_environment: true,
-        can_admin_environment: true,
+        can_create_environment_terminal: true,
         environments_fetch_path: project_environments_path(project, format: :json),
         environment_edit_path: edit_project_environment_path(project, environment),
         environment_stop_path: stop_project_environment_path(project, environment),
@@ -43,6 +43,13 @@ RSpec.describe EnvironmentHelper, feature_category: :environment_management do
         auto_stop_at: auto_stop_at,
         graphql_etag_key: environment.etag_cache_key
       }.to_json)
+    end
+
+    it 'checks the terminal permission on the environment' do
+      allow(helper).to receive(:can?).with(user, :create_environment_terminal, environment).and_return(false)
+
+      expect(helper.environments_detail_data(user, project, environment))
+        .to include(can_create_environment_terminal: false)
     end
   end
 end

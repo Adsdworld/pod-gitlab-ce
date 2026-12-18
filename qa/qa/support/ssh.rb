@@ -23,7 +23,7 @@ module QA
 
       def setup(env: nil)
         File.binwrite(private_key_file, key.private_key)
-        File.chmod(0700, private_key_file)
+        File.chmod(0o700, private_key_file)
 
         keyscan_params = ['-T 60 -H']
         keyscan_params << "-p #{uri_port}" if uri_port

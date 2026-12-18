@@ -227,6 +227,17 @@ RSpec.describe DraftNotes::PublishService, feature_category: :code_review_workfl
           expect(service.publishes_draft_notes?).to be(false)
         end
       end
+
+      context 'when ids is empty' do
+        let(:params) { { ids: [] } }
+
+        it 'publishes no draft notes', :aggregate_failures do
+          draft
+
+          expect { publish }.not_to change { DraftNote.count }
+          expect(service.publishes_draft_notes?).to be(false)
+        end
+      end
     end
 
     context 'with a summary note' do
@@ -597,6 +608,182 @@ RSpec.describe DraftNotes::PublishService, feature_category: :code_review_workfl
 
       publish
     end
+
+    context 'when the merge request is set to auto-merge' do
+      let(:merge_request) { create(:merge_request, :merge_when_checks_pass) }
+
+      it 'publishes the discussions resolved event' do
+        expect { publish }
+          .to publish_event(MergeRequests::DiscussionsResolvedEvent)
+          .with(current_user_id: user.id, merge_request_id: merge_request.id)
+      end
+
+      context 'when notifications are deferred' do
+        let(:params) { { defer_notifications: true } }
+
+        it 'does not publish the discussions resolved event' do
+          expect { publish }.not_to publish_event(MergeRequests::DiscussionsResolvedEvent)
+        end
+      end
+    end
+
+    it 'reports all threads as resolved when the review resolves the last open thread' do
+      expect { publish }
+        .to change { merge_request.notes.system.where(note: 'resolved all threads').count }.from(0).to(1)
+    end
+  end
+
+  context 'with drafts that reopen resolved threads' do
+    let!(:note) { create(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+    let!(:draft_note) do
+      create(
+        :draft_note,
+        merge_request: merge_request,
+        author: user,
+        resolve_discussion: false,
+        discussion_id: note.discussion.reply_id
+      )
+    end
+
+    before do
+      note.discussion.resolve!(user)
+    end
+
+    it 'unresolves the thread' do
+      publish(draft: draft_note)
+
+      # discussion is memoized and reload doesn't clear the memoization
+      expect(Note.find(note.id).discussion.resolved?).to be false
+    end
+
+    it 'sends a merge request webhook' do
+      expect_next_instance_of(MergeRequests::UnresolvedDiscussionNotificationService) do |instance|
+        expect(instance).to receive(:execute).with(merge_request, all_discussions_resolved_before: true)
+      end
+
+      publish(draft: draft_note)
+    end
+
+    context 'when the thread was not resolved' do
+      before do
+        note.discussion.unresolve!
+      end
+
+      it 'does not send a merge request webhook' do
+        expect(MergeRequests::UnresolvedDiscussionNotificationService).not_to receive(:new)
+
+        publish(draft: draft_note)
+      end
+    end
+
+    context 'when the publisher cannot resolve threads' do
+      let(:user) do
+        user = create(:user)
+        create(:project_member, :reporter, user: user, project: project)
+        user
+      end
+
+      let!(:draft_note) do
+        create(
+          :draft_note,
+          merge_request: merge_request,
+          author: user,
+          resolve_discussion: true,
+          discussion_id: note.discussion.reply_id
+        )
+      end
+
+      it 'sends a merge request webhook when the reply reopens the thread' do
+        expect_next_instance_of(MergeRequests::UnresolvedDiscussionNotificationService) do |instance|
+          expect(instance).to receive(:execute).with(merge_request, all_discussions_resolved_before: true)
+        end
+
+        publish(draft: draft_note)
+      end
+    end
+  end
+
+  context 'with a review that reopens a resolved thread alongside other drafts' do
+    let!(:resolved_note) { create(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+
+    before do
+      resolved_note.discussion.resolve!(user)
+    end
+
+    def create_reopen_draft(note)
+      create(
+        :draft_note,
+        merge_request: merge_request,
+        author: user,
+        resolve_discussion: false,
+        discussion_id: note.discussion.reply_id
+      )
+    end
+
+    def expect_webhook(all_discussions_resolved_before)
+      expect_next_instance_of(MergeRequests::UnresolvedDiscussionNotificationService) do |instance|
+        expect(instance).to receive(:execute)
+          .with(merge_request, all_discussions_resolved_before: all_discussions_resolved_before)
+      end
+    end
+
+    context 'when every thread was resolved beforehand' do
+      it 'reports the threads as resolved when the reopening draft is published first' do
+        create_reopen_draft(resolved_note)
+        create(:draft_note, merge_request: merge_request, author: user, position: position)
+
+        expect_webhook(true)
+
+        publish
+      end
+
+      it 'reports the threads as resolved when a draft starting a new thread is published first' do
+        create(:draft_note, merge_request: merge_request, author: user, position: position)
+        create_reopen_draft(resolved_note)
+
+        expect_webhook(true)
+
+        publish
+      end
+
+      context 'with a second resolved thread the review also reopens' do
+        let!(:other_resolved_note) do
+          create(:discussion_note_on_merge_request, noteable: merge_request, project: project)
+        end
+
+        before do
+          other_resolved_note.discussion.resolve!(user)
+        end
+
+        it 'sends the event once for the whole review' do
+          create_reopen_draft(resolved_note)
+          create_reopen_draft(other_resolved_note)
+
+          expect_webhook(true)
+
+          publish
+        end
+      end
+    end
+
+    context 'when another thread was still open beforehand' do
+      let!(:open_note) { create(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+
+      it 'does not report the threads as resolved, even when the review resolves that thread first' do
+        create(
+          :draft_note,
+          merge_request: merge_request,
+          author: user,
+          resolve_discussion: true,
+          discussion_id: open_note.discussion.reply_id
+        )
+        create_reopen_draft(resolved_note)
+
+        expect_webhook(false)
+
+        publish
+      end
+    end
   end
 
   context 'when a draft note fails to persist' do
@@ -729,7 +916,7 @@ RSpec.describe DraftNotes::PublishService, feature_category: :code_review_workfl
     end
 
     context 'when executing_user is specified' do
-      let(:executing_user) { create(:user) }
+      let(:executing_user) { build_stubbed(:user) }
 
       context 'and executing_user can create notes' do
         before do

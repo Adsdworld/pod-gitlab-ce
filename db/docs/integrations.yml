@@ -55,6 +55,7 @@ classes:
 - Integrations::Telegram
 - Integrations::UnifyCircuit
 - Integrations::WebexTeams
+- Integrations::Workday
 - Integrations::Youtrack
 - Integrations::Zentao
 feature_categories:

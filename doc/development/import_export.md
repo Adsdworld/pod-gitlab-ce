@@ -187,8 +187,8 @@ Customize the export order of the model relationships:
 
 ```yaml
 # Specify a custom export reordering for a given relationship
-# For example for issues we use a custom export reordering by relative_position, so that on import, we can reset the
-# relative position value, but still keep the issues order to the order in which issues were in the exported project.
+# Issues use the default order: import resets their positions and `Issues::PlacementWorker` places them by
+# creation date, so the export order doesn't restore the manual order.
 # By default the ordering of relations is done by PK.
 # column - specify the column by which to reorder, by default it is relation's PK
 # direction - specify the ordering direction :asc or :desc, default :asc
@@ -198,8 +198,8 @@ Customize the export order of the model relationships:
 
 export_reorders:
   project:
-    issues:
-      column: :relative_position
+    merge_requests:
+      column: :created_at
       direction: :asc
       nulls_position: :nulls_last
 ```

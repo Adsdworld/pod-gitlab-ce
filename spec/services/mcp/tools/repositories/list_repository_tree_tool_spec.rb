@@ -25,12 +25,10 @@ RSpec.describe Mcp::Tools::Repositories::ListRepositoryTreeTool, feature_categor
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'reads the project root field' do
-      expect(tool.operation_name).to eq('project')
-    end
+    it_behaves_like 'an MCP GraphQL tool that infers its root field', 'project'
   end
 
   describe '#build_variables' do

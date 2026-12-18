@@ -22,7 +22,7 @@ module Projects
 
       delegator_override :description
       def description
-        self.respond_to?(:override_description) ? override_description : super
+        respond_to?(:override_description) ? override_description : super
       end
 
       delegator_override :protected_branches

@@ -84,4 +84,47 @@ RSpec.describe Gitlab::Config::Entry::Configurable do
       end
     end
   end
+
+  describe '#compose!' do
+    let(:entry_class) { Class.new(Gitlab::Config::Entry::Node) }
+    let(:instance) { entry.new({ first: 'a', second: 'b' }) }
+
+    before do
+      entry.class_exec(entry_class) do |entry_class|
+        entry :first, entry_class
+        entry :second, entry_class
+      end
+    end
+
+    it 'creates an entry for each node' do
+      instance.compose!
+
+      expect(instance[:first]).to have_attributes(value: 'a', key: :first, parent: instance)
+      expect(instance[:second]).to have_attributes(value: 'b', key: :second, parent: instance)
+    end
+
+    it 'reads the nodes once' do
+      expect(entry).to receive(:nodes).once.and_call_original
+
+      instance.compose!
+    end
+
+    context 'when the child entries are configurable' do
+      let(:entry_class) do
+        Class.new(Gitlab::Config::Entry::Node) do
+          include Gitlab::Config::Entry::Configurable
+
+          entry :leaf, Gitlab::Config::Entry::Node
+        end
+      end
+
+      let(:instance) { entry.new({ first: { leaf: 'a' }, second: { leaf: 'b' } }) }
+
+      it 'reads the nodes of the child class once for each child' do
+        expect(entry_class).to receive(:nodes).twice.and_call_original
+
+        instance.compose!
+      end
+    end
+  end
 end

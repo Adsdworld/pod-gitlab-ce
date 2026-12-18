@@ -11,6 +11,8 @@ module Types
           include Gitlab::Graphql::Authorize::AuthorizeResource
 
           authorize :read_usage_trends_measurement
+          authorize_granular_token permissions: :read_usage_trends_measurement, boundary: :instance,
+            boundary_type: :instance, assignable_when: [:admin]
 
           field :recorded_at, Types::TimeType, null: true,
             description: 'Time the measurement was recorded.'

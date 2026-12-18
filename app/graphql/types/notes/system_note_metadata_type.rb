@@ -6,6 +6,7 @@ module Types
       graphql_name 'SystemNoteMetadata'
 
       authorize :read_note
+      authorize_granular_token parent_authorizes: :read_note
 
       field :id, ::Types::GlobalIDType[::SystemNoteMetadata],
         null: false,

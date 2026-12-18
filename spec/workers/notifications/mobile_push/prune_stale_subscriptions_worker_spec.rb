@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Notifications::MobilePush::PruneStaleSubscriptionsWorker, feature_category: :notifications do
+RSpec.describe Notifications::MobilePush::PruneStaleSubscriptionsWorker, feature_category: :mobile do
   let_it_be(:user) { create(:user) }
 
   subject(:worker) { described_class.new }

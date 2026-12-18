@@ -7,5 +7,7 @@ xml.link    href: project_merge_requests_url(@project), rel: "alternate", type: 
 xml.id      project_merge_requests_url(@project)
 xml.updated @merge_requests.first.updated_at.xmlschema if @merge_requests.reorder(nil).any?
 
-xml << render(partial: 'projects/merge_requests/merge_request', collection: @merge_requests) if @merge_requests.reorder(nil).any?
+if @merge_requests.reorder(nil).any?
+  xml << render(partial: 'projects/merge_requests/merge_request', collection: @merge_requests)
+end
 # rubocop: enable CodeReuse/ActiveRecord

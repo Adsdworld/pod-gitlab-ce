@@ -35,10 +35,6 @@ $work-item-overview-gap-width: 2rem;
   .work-item-overview {
     display: block !important;
   }
-
-  .work-item-container-xs-hidden {
-    display: none !important;
-  }
 }
 
 .work-item-overview:not(.sidebar-hidden) {
@@ -53,18 +49,6 @@ $work-item-overview-gap-width: 2rem;
   }
 }
 
-.work-item-overview-right-sidebar {
-   .work-item-attributes-item {
-    @apply gl-mb-4;
-
-    &:not(:first-child) {
-      @apply gl-pt-4;
-      @apply gl-border-t;
-      @apply gl-border-subtle;
-    }
-  }
-}
-
 // 2-column layout for attributes at sm container widths, where the sidebar
 // sits below content full-width. Reverts to single column at md+, where the
 // sidebar becomes a narrow right column.
@@ -76,7 +60,8 @@ $work-item-overview-gap-width: 2rem;
 
     // First item of the right column has nothing above it within its column,
     // so drop the separator border applied by the sidebar rule above.
-    > .work-item-attributes-item:nth-child(2) {
+    // stylelint-disable-next-line gitlab/no-gl-class
+    > .gl-detail-layout-sidebar-item:nth-child(2) {
       @apply gl-border-t-0;
       @apply gl-pt-0;
     }
@@ -85,7 +70,8 @@ $work-item-overview-gap-width: 2rem;
   @include gl-container-width-up(md) {
     display: block;
 
-    > .work-item-attributes-item:nth-child(2) {
+    // stylelint-disable-next-line gitlab/no-gl-class
+    > .gl-detail-layout-sidebar-item:nth-child(2) {
       @apply gl-border-t;
       @apply gl-pt-4;
     }
@@ -388,20 +374,69 @@ $disclosure-hierarchy-chevron-dimension: 1.2rem;
   }
 }
 
+// Fill the panel in board view, so the board takes the height left below the filters.
+.planning-view-board {
+  @apply gl-flex;
+  @apply gl-flex-col;
+  height: var(--panel-content-inner-height);
+
+  // stylelint-disable-next-line gitlab/no-gl-class
+  .gl-base-layout-content {
+    @apply gl-flex;
+    @apply gl-min-h-0;
+    @apply gl-flex-1;
+    @apply gl-flex-col;
+  }
+}
+
 .work-item-list-container, .planning-view {
   .row-content-block {
     @apply gl-bg-transparent;
     @apply gl-border-b-0;
     @apply gl-p-0;
   }
+}
 
-  .sticky-filter {
+.planning-view-filter-bar {
+  @include gl-container-width-up(sm, panel) {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    container-type: scroll-state;
+    container-name: planning-view-filter-bar;
+    // Cancels the inner padding, which only matters once the bar is stuck.
+    margin-top: calc(-1 * #{$gl-spacing-scale-2});
+    margin-bottom: calc(-1 * #{$gl-spacing-scale-3});
+    margin-inline: calc(-1 * var(--container-padding-x));
+  }
+}
+
+.planning-view-filter-bar-inner {
+  @include gl-container-width-up(sm, panel) {
     @apply gl-bg-default;
-    @apply gl-left-0;
     @apply gl-pt-2;
     @apply gl-pb-3;
     @apply gl-px-[--container-padding-x];
-    @apply gl-border-b;
+  }
+
+  @container planning-view-filter-bar scroll-state(stuck: top) {
+    box-shadow: inset 0 -1px 0 var(--gl-border-color-default);
+  }
+}
+
+.work-item-list-group-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+
+  // Keep in sync with the height of .planning-view-filter-bar, which is sticky from the same width.
+  @include gl-container-width-up(sm, panel) {
+    top: calc(2.75rem + #{$gl-spacing-scale-2});
+    box-shadow: 0 calc(-1 * #{$gl-spacing-scale-2}) 0 var(--gl-background-color-default);
+  }
+
+  + .issuable-list {
+    isolation: isolate;
   }
 }
 
@@ -546,13 +581,6 @@ ul.content-list {
   .gl-avatar-labeled-sublabel {
     color: var(--gl-text-color-disabled);
   }
-}
-
-// GlDrawer's default max-height uses the viewport (100vh), which is too tall here and cuts
-// off the bottom of the drawer. Size it to the panel instead so it scrolls fully.
-// stylelint-disable-next-line gitlab/no-gl-class -- overriding GlDrawer's inline max-height
-.work-item-display-settings-drawer.gl-drawer {
-  max-height: calc(100% - var(--drawer-top-offset, 0px)) !important;
 }
 
 // The workplan flow appends a machine-readable copy of its clarifying question

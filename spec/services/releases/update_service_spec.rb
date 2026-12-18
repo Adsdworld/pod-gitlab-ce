@@ -69,7 +69,7 @@ RSpec.describe Releases::UpdateService, feature_category: :continuous_integratio
     end
 
     context 'when the release does not exist' do
-      let!(:release) {}
+      let!(:release) { nil }
 
       it_behaves_like 'a failed update'
     end

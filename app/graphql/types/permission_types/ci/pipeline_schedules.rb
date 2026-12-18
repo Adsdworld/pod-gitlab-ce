@@ -6,6 +6,8 @@ module Types
       class PipelineSchedules < BasePermissionType
         graphql_name 'PipelineSchedulePermissions'
 
+        authorize_granular_token parent_authorizes: :read_pipeline_schedule
+
         abilities :update_pipeline_schedule,
           :admin_pipeline_schedule
 

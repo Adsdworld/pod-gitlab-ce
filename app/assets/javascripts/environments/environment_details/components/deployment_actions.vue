@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import { GlButtonGroup, GlButton, GlModalDirective, GlTooltipDirective } from '@gitlab/ui';
 import { translations } from '~/environments/environment_details/constants';
 import ActionsComponent from '~/environments/components/environment_actions.vue';
@@ -13,7 +14,7 @@ export default {
     GlButtonGroup,
     GlButton,
     ActionsComponent,
-    EnvironmentApproval: () => EnvironmentApprovalComponent,
+    EnvironmentApproval: defineAsyncComponent(() => EnvironmentApprovalComponent),
   },
   directives: {
     GlModal: GlModalDirective,

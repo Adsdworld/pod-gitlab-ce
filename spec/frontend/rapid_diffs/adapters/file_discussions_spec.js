@@ -25,7 +25,7 @@ jest.mock('~/rapid_diffs/app/discussions/diff_file_discussions.vue', () => {
     mounted() {
       this.$el.instance = () => this;
     },
-    beforeDestroy() {
+    beforeUnmount() {
       this.$el.onDestroy?.();
     },
     render(h) {
@@ -54,7 +54,7 @@ describe('fileDiscussionsAdapter', () => {
     userPermissions: { can_create_note: true },
     discussionsEndpoint: 'discussionsEndpoint',
     previewMarkdownEndpoint: 'previewMarkdownEndpoint',
-    markdownDocsEndpoint: 'markdownDocsEndpoint',
+    markdownDocsPath: 'markdownDocsPath',
     registerPath: 'registerPath',
     signInPath: 'signInPath',
     noteableType: 'MergeRequest',

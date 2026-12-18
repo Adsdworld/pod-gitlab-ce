@@ -6,10 +6,6 @@ import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 
 export default {
   name: 'GroupsAndProjectsEmptyState',
-  i18n: {
-    title: __('No results found'),
-    description: __('Edit your criteria and try again.'),
-  },
   components: { GlEmptyState },
   mixins: [glSlotsMixin],
   props: {
@@ -40,8 +36,8 @@ export default {
         return {
           ...baseProps,
           svgPath: emptySearchSvgPath,
-          title: this.$options.i18n.title,
-          description: this.$options.i18n.description,
+          title: __('No results found'),
+          description: __('Edit your criteria and try again.'),
         };
       }
 

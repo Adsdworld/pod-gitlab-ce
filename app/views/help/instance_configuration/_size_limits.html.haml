@@ -47,3 +47,6 @@
         %tr
           %td= s_('BulkImport|Maximum download file size (MiB)')
           %td= instance_configuration_human_size_cell(size_limits[:bulk_import_max_download_file_size])
+        %tr
+          %td= s_('Import|Maximum size of a single record in import files (MiB)')
+          %td= instance_configuration_human_size_cell(size_limits[:max_import_record_size])

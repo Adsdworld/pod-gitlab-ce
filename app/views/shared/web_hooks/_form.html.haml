@@ -25,3 +25,10 @@
 .form-group
   = form.label :enable_ssl_verification, s_('Webhooks|SSL verification'), class: 'label-bold'
   = form.gitlab_ui_checkbox_component :enable_ssl_verification, s_('Webhooks|Enable SSL verification')
+
+.form-group
+  = form.label :log_successful_deliveries, s_('Webhooks|Delivery logging'), class: 'label-bold'
+  = form.gitlab_ui_checkbox_component :log_successful_deliveries, s_('Webhooks|Log successful deliveries'),
+      help_text: s_('Webhooks|Record successful deliveries in Recent events.')
+  = form.gitlab_ui_checkbox_component :log_failed_deliveries, s_('Webhooks|Log failed deliveries'),
+      help_text: s_('Webhooks|Record failed deliveries in Recent events.')

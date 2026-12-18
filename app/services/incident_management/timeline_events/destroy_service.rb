@@ -29,6 +29,10 @@ module IncidentManagement
 
       attr_reader :project, :timeline_event, :user, :incident
 
+      def allowed?
+        Ability.allowed?(user, :delete_timeline_event, incident)
+      end
+
       def add_system_note(incident, user)
         SystemNoteService.delete_timeline_event(incident, user)
       end

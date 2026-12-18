@@ -33,3 +33,10 @@ LongQuery.args = {
     },
   ],
 };
+
+// In a drawer, the queries are a list with their load under each one.
+export const List = Template.bind({});
+List.args = {
+  queries: activeSessionHistoryQueries,
+  list: true,
+};

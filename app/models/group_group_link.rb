@@ -74,7 +74,7 @@ class GroupGroupLink < ApplicationRecord
   end
 
   def human_access
-    Gitlab::Access.human_access(self.group_access)
+    Gitlab::Access.human_access(group_access)
   end
 end
 

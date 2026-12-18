@@ -78,7 +78,12 @@ module Gitlab
 
       def execute_message(context, arg)
         return if noop?
-        return _('Could not apply %{name} command.') % { name: name } unless available?(context)
+
+        if types == [WorkItem] && context.quick_action_target.instance_of?(Issue)
+          return format(_('The %{name} command is not available for this issue.'), name: name)
+        end
+
+        return format(_('Could not apply %{name} command.'), name: name) unless available?(context)
 
         if execution_message.respond_to?(:call)
           execute_block(execution_message, context, arg)

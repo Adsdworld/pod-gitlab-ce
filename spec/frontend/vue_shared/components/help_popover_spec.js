@@ -54,10 +54,14 @@ describe('HelpPopover', () => {
   });
 
   describe('aria label', () => {
-    it('renders default "Help" label when no content or custom aria label is provided', () => {
-      createComponent({ props: { options: {} } });
+    describe('when no content or custom aria label is provided', () => {
+      beforeEach(() => {
+        createComponent({ props: { options: {} } });
+      });
 
-      expect(findQuestionButton().attributes('aria-label')).toBe('Help');
+      it('renders default "Help" label', () => {
+        expect(findQuestionButton().attributes('aria-label')).toBe('Help');
+      });
     });
 
     it('renders custom aria label', () => {

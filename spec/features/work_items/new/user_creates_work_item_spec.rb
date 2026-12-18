@@ -11,8 +11,25 @@ RSpec.describe 'User creates work items', :js, feature_category: :team_planning 
   let_it_be(:group) { create(:group, :public) }
   let_it_be(:project) { create(:project, :public, developers: user, group: group) }
 
+  let(:suggestions_dropdown) { '[data-testid="content-editor-suggestions-dropdown"]' }
+
   before do
     sign_in(user)
+  end
+
+  # @note The suggestions load their data asynchronously, so a trigger typed
+  #   too early shows no dropdown. Type it again until the user is listed.
+  def open_user_suggestions
+    wait_for('the user suggestions to show', max_wait_time: 20) do
+      type_in_content_editor '@'
+
+      page.has_css?(suggestions_dropdown, text: user.username, wait: 2) || remove_last_character
+    end
+  end
+
+  def remove_last_character
+    type_in_content_editor :backspace
+    false
   end
 
   context 'when opening modal from super sidebar' do
@@ -59,25 +76,26 @@ RSpec.describe 'User creates work items', :js, feature_category: :team_planning 
     end
 
     it 'closes the description suggestions on Escape and reaches the form only on a second Escape' do
-      suggestions_dropdown = '[data-testid="content-editor-suggestions-dropdown"]'
       discard_prompt = 'Are you sure you want to cancel creating this issue?'
 
       fill_work_item_title('Keyboard draft')
       switch_to_content_editor
-      type_in_content_editor 'Draft description :'
+      type_in_content_editor 'Draft description '
+      open_user_suggestions
 
-      expect(find(suggestions_dropdown)).to have_text('grinning')
+      expect(find(suggestions_dropdown)).to have_text(user.username)
 
       send_keys :escape
 
       expect(page).not_to have_css(suggestions_dropdown)
       expect(page).not_to have_text(discard_prompt)
       expect(page).to have_css('.create-work-item-modal')
-      expect(find(content_editor_testid)).to have_text('Draft description :')
+      expect(find(content_editor_testid)).to have_text('Draft description @')
+      expect(page).to have_css("#{content_editor_testid}:focus")
 
       send_keys :escape
 
-      expect(page).to have_text(discard_prompt).or(have_no_css('.create-work-item-modal'))
+      expect(page).to have_text(discard_prompt)
     end
   end
 

@@ -73,7 +73,7 @@ Administrators can look up a project's hashed path from its name or ID using:
 To look up a project's hash path in the **Admin** area:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Projects** and select the project.
+1. In the left sidebar, select **Instance overview** > **Projects** and select the project.
 1. Locate the **Relative path** field. The value is similar to:
 
    ```plaintext
@@ -92,10 +92,7 @@ To look up a project's hash path using a Rails console:
 
 #### From hashed path to project name
 
-Administrators can look up a project's name from its hashed relative path using:
-
-- A Rails console.
-- The `config` file in the `*.git` directory.
+Administrators can look up a project's name from its hashed relative path using a Rails console.
 
 To look up a project's name using the Rails console:
 
@@ -297,7 +294,7 @@ CI/CD artifacts are S3-compatible.
 storage pattern using two characters and two-level folders, following the Git implementation:
 
 ```ruby
-"shared/lfs-objects/#{oid[0..1}/#{oid[2..3]}/#{oid[4..-1]}"
+"shared/lfs-objects/#{oid[0..1]}/#{oid[2..3]}/#{oid[4..-1]}"
 
 # Based on object `oid`: `8909029eb962194cfb326259411b22ae3f4a814b5be4f80651735aeef9f3229c`, path will be:
 "shared/lfs-objects/89/09/029eb962194cfb326259411b22ae3f4a814b5be4f80651735aeef9f3229c"

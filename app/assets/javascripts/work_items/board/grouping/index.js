@@ -27,7 +27,8 @@ export { GROUP_NONE, getGroupKey, getGroupId } from './identity';
  * piece of that, so a consumer of this contract — today that's `board_view`
  * and `board_column`, rendering groups as board columns — doesn't need to
  * know or care which attribute it's grouped by. To support a new attribute,
- * write a strategy and add it to the `strategies` list.
+ * write a strategy, add it to the `strategies` list and, if its column title
+ * repeats a card field, add that field to `CARD_METADATA_KEY_BY_GROUP_PROPERTY`.
  *
  * @typedef {Object} GroupingStrategy
  * @property {string} property - The `groupBy` property it handles, e.g. 'status'.
@@ -53,7 +54,8 @@ export const DEFAULT_GROUP_BY = { property: 'status' };
 /** @type {Object<string, GroupingStrategy>} */
 const STRATEGIES = Object.fromEntries(strategies.map((strategy) => [strategy.property, strategy]));
 
-export const groupingStrategyFor = (property) => STRATEGIES[property] ?? null;
+export const groupingStrategyFor = (property) =>
+  Object.hasOwn(STRATEGIES, property) ? STRATEGIES[property] : null;
 
 export const hasDecorationIcon = (decoration) =>
   decoration.type === 'icon' && Boolean(decoration.name);

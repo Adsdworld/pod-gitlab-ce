@@ -9,6 +9,17 @@ RSpec.describe BulkImports::FinishBatchedRelationExportWorker, feature_category:
   let(:job_args) { [export_id] }
 
   describe '#perform' do
+    context 'when the offline export is canceled' do
+      let(:export) { create(:bulk_import_export, :started, offline_export: create(:offline_export, :canceled)) }
+
+      it 'does not finish or re-enqueue the export' do
+        expect(described_class).not_to receive(:perform_in)
+        expect(Gitlab::Cache::Import::Caching).not_to receive(:expire)
+
+        expect { described_class.new.perform(export.id) }.not_to change { export.reload.status }
+      end
+    end
+
     it_behaves_like 'an idempotent worker' do
       it 'marks export as finished and expires batches cache', :aggregate_failures do
         allow(Gitlab::Cache::Import::Caching).to receive(:expire)
@@ -22,6 +33,43 @@ RSpec.describe BulkImports::FinishBatchedRelationExportWorker, feature_category:
         perform_multiple(job_args)
 
         expect(export.reload.finished?).to be(true)
+      end
+
+      it 'does not write offline relation metadata' do
+        expect(Import::Clients::ObjectStorage).not_to receive(:new)
+
+        perform_multiple(job_args)
+      end
+
+      context 'when export is for an offline transfer' do
+        let_it_be(:offline_export) { create(:offline_export, :with_configuration) }
+        let_it_be(:project) { create(:project) }
+
+        let(:configuration) { offline_export.configuration }
+        let(:export) do
+          create(:bulk_import_export, :started, project: project, offline_export: offline_export,
+            relation: 'issues', total_objects_count: 7)
+        end
+
+        let(:storage) { Fog::Storage.new(provider: 'AWS', **configuration.object_storage_credentials) }
+        let(:directory) { storage.directories.new(key: configuration.bucket) }
+        let(:metadata_key) { "#{configuration.export_prefix}/project_#{project.id}/metadata/issues.json" }
+
+        before do
+          stub_object_storage(
+            connection_params: { provider: configuration.provider }.merge(configuration.object_storage_credentials),
+            remote_directory: configuration.bucket
+          )
+        end
+
+        it 'writes the relation metadata and marks export as finished', :aggregate_failures do
+          perform_multiple(job_args)
+
+          file = directory.files.get(metadata_key)
+
+          expect(Gitlab::Json.safe_parse(file.body)).to eq('status' => 'finished', 'total_objects_count' => 7)
+          expect(export.reload.finished?).to be(true)
+        end
       end
 
       context 'when export is finished' do
@@ -92,6 +140,23 @@ RSpec.describe BulkImports::FinishBatchedRelationExportWorker, feature_category:
 
           perform_multiple(job_args)
         end
+      end
+    end
+
+    context 'when writing the offline relation metadata fails' do
+      let(:offline_export) { create(:offline_export, :with_configuration) }
+      let(:export) { create(:bulk_import_export, :started, offline_export: offline_export, relation: 'labels') }
+
+      before do
+        allow_next_instance_of(Import::Offline::Exports::WriteRelationMetadataService) do |service|
+          allow(service).to receive(:execute).and_raise(Import::Clients::ObjectStorage::UploadError)
+        end
+      end
+
+      it 'raises the error and leaves the export started', :aggregate_failures do
+        expect { described_class.new.perform(export_id) }.to raise_error(Import::Clients::ObjectStorage::UploadError)
+
+        expect(export.reload.started?).to be(true)
       end
     end
   end

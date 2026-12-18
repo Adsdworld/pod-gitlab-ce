@@ -124,7 +124,7 @@ To mount the Docker socket with the Docker executor, add `"/var/run/docker.sock:
    ```toml
    [[runners]]
      url = "https://gitlab.com/"
-     token = RUNNER_TOKEN
+     token = "<runner_authentication_token>"
      executor = "docker"
      [runners.docker]
        tls_verify = false
@@ -156,7 +156,7 @@ To mount the Docker socket with the Docker executor, add `"/var/run/docker.sock:
 ### Use the Kubernetes executor with Docker socket binding
 
 To mount the Docker socket with the Kubernetes executor, add `"/var/run/docker.sock"` to the
-[Volumes in the `[[runners.kubernetes.volumes.host_path]]` section](https://docs.gitlab.com/runner/executors/kubernetes/index/#hostpath-volume).
+[Volumes in the `[[runners.kubernetes.volumes.host_path]]` section](https://docs.gitlab.com/runner/executors/kubernetes/#hostpath-volume).
 
 1. To specify a volume mount, update the
    [`values.yml` file](https://gitlab.com/gitlab-org/charts/gitlab-runner/-/blob/00c1a2098f303dffb910714752e9a981e119f5b5/values.yaml#L133-137)
@@ -291,7 +291,7 @@ To mount the Docker pipe with the Docker executor, add `"\\\\.\\pipe\\docker_eng
    ```toml
    [[runners]]
      url = "https://gitlab.com/"
-     token = RUNNER_TOKEN
+     token = "<runner_authentication_token>"
      executor = "docker-windows"
      [runners.docker]
        tls_verify = false
@@ -329,7 +329,7 @@ For more information, see [Windows containers in Kubernetes](https://kubernetes.
 You can use [Runner operating in a Linux environment but targeting Windows nodes](https://docs.gitlab.com/runner/executors/kubernetes/#example-for-windowsamd64)
 
 To mount the Docker pipe with the Kubernetes executor, add `"\\.\pipe\docker_engine"` to the
-[Volumes in the `[[runners.kubernetes.volumes.host_path]]` section](https://docs.gitlab.com/runner/executors/kubernetes/index/#hostpath-volume).
+[Volumes in the `[[runners.kubernetes.volumes.host_path]]` section](https://docs.gitlab.com/runner/executors/kubernetes/#hostpath-volume).
 
 1. To specify a volume mount, update the
    [`values.yml` file](https://gitlab.com/gitlab-org/charts/gitlab-runner/-/blob/00c1a2098f303dffb910714752e9a981e119f5b5/values.yaml#L133-137)
@@ -402,7 +402,7 @@ Docker pipe binding has the same set of security and isolation issues as the [Kn
 
 When the Docker daemon starts inside the service container, it uses
 the default configuration. You might want to configure a
-[registry mirror](https://docs.docker.com/docker-hub/mirror/) for
+[registry mirror](https://docs.docker.com/docker-hub/image-library/mirror/) for
 performance improvements and to ensure you do not exceed Docker Hub rate limits.
 
 ### The service in the `.gitlab-ci.yml` file

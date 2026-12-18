@@ -11,14 +11,18 @@ export const TAB_NAME = {
   all: 'all',
   namespaces: 'namespaces',
   analytics: 'analytics',
+  organization: 'organization',
+  gitlabMaintained: 'gitlab_maintained',
 };
 
 export const SORT_OPTION_POPULARITY = 'USAGE_COUNT';
 export const SORT_OPTION_RELEASED = 'LATEST_RELEASED_AT';
 export const SORT_OPTION_STAR_COUNT = 'STAR_COUNT';
+export const SORT_OPTION_NAME = 'NAME';
 export const SORT_ASC = 'ASC';
 export const SORT_DESC = 'DESC';
 export const DEFAULT_SORT_VALUE = `${SORT_OPTION_POPULARITY}_${SORT_DESC}`;
+export const DEFAULT_BUNDLED_SORT_VALUE = `${SORT_OPTION_RELEASED}_${SORT_DESC}`;
 
 export const COMPONENTS_DOCS_URL = helpPagePath('ci/components/_index');
 

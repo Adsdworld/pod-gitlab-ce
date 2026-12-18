@@ -18,6 +18,15 @@ fi
 if [ "$STUB_MODE" = "literal" ]; then
   echo "command 43 · ok"; echo "plan:"; echo "  Index Cond: (name = 'resume: pgai joe result 7'::text)"; exit 0
 fi
+if [ "$STUB_MODE" = "large" ]; then
+  echo "command 44 · ok"; echo "plan:"; seq 1 200000 | sed 's/^/  -> Bitmap Index Scan /'; echo "plan: end"; exit 0
+fi
+if [ "$STUB_MODE" = "large_noid" ]; then
+  echo "budget reached — resume: later"; seq 1 200000; exit 0
+fi
+if [ "$STUB_MODE" = "large_pending" ]; then
+  yes "started 42 · pending · budget 25s reached — resume:  pgai joe result 42" | head -n 200000; exit 0
+fi
 if [ "$STUB_MODE" = "banner" ]; then
   echo "WARNING: new CLI version available"
   echo "started 42 · pending · budget 25s reached — resume:  pgai joe result 42"; exit 0
@@ -48,9 +57,13 @@ STUB_MODE=fast run "passes through immediate result" 0 "plan: fast"
 if [ "$(grep -c result "$tmp/calls")" -ne 0 ]; then echo "FAIL - fast path polled"; failures=$((failures + 1)); fi
 STUB_MODE=literal run "passes through a result whose body echoes resume literals" 0 "joe result 7"
 if [ "$(grep -c result "$tmp/calls")" -ne 0 ]; then echo "FAIL - literal path polled"; failures=$((failures + 1)); fi
+# A result larger than the pipe buffer must not trip pipefail on the header scan.
+STUB_MODE=large run "passes through a large result" 0 "plan: end"
 STUB_MODE=banner STUB_READY_AFTER=2 run "polls when a banner precedes the status line" 0 "plan: done"
 STUB_MODE=reworded STUB_READY_AFTER=2 run "polls on reworded line carrying the resume command" 0 "plan: done"
 STUB_MODE=noid run "fails loud when resume: has no id" 1 ""
+STUB_MODE=large_noid run "fails loud when a large result's resume: has no id" 1 ""
+STUB_MODE=large_pending STUB_READY_AFTER=2 run "polls when a large output repeats the resume line" 0 "plan: done"
 export STUB_MODE=pending
 STUB_READY_AFTER=2 run "polls pending until ready" 0 "plan: done"
 STUB_READY_AFTER=2 run "prints only the final result" 0 "command 42 · ok"

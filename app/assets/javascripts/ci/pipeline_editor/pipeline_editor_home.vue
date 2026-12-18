@@ -174,7 +174,6 @@ export default {
         <pipeline-editor-tabs
           :ci-config-data="ciConfigData"
           :ci-file-content="ciFileContent"
-          :commit-sha="commitSha"
           :show-help-drawer="showHelpDrawer"
           :show-job-assistant-drawer="showJobAssistantDrawer"
           v-on="glListeners()"

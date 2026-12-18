@@ -16,7 +16,9 @@ module API
     %w[project group].each do |source_type|
       resource source_type.pluralize, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
         desc "List all #{source_type} access tokens" do
-          detail "Lists all #{source_type} access tokens for a specified #{source_type}."
+          detail "Lists all #{source_type} access tokens for a specified #{source_type}. The `last_used_ips` " \
+            "attribute was [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/600347) in GitLab 19.2 " \
+            "and made generally available in GitLab 19.4."
           is_array true
           tags ['access_tokens']
           success code: 200, model: Entities::ResourceAccessToken
@@ -29,7 +31,7 @@ module API
         get ":id/access_tokens" do
           resource = find_source(source_type, params[:id])
 
-          next unauthorized! unless Ability.allowed?(current_user, :read_resource_access_tokens, resource)
+          next unauthorized! unless Ability.allowed?(current_user, :read_resource_access_token, resource)
 
           tokens = PersonalAccessTokensFinder
             .new(declared(params, include_missing: false).merge({ user: resource.bots, impersonation: false }))
@@ -60,7 +62,7 @@ module API
         get ":id/access_tokens/:token_id" do
           resource = find_source(source_type, params[:id])
 
-          next unauthorized! unless Ability.allowed?(current_user, :read_resource_access_tokens, resource)
+          next unauthorized! unless Ability.allowed?(current_user, :read_resource_access_token, resource)
 
           token = find_token(resource, params[:token_id])
 
@@ -103,7 +105,8 @@ module API
           detail "Creates a #{source_type} access token for a specified #{source_type}. You cannot create a token " \
             "with an access level greater than your account. For example, a user with the Maintainer role cannot " \
             "create a #{source_type} access token with the Owner role. You must use a personal access token with " \
-            "this endpoint. You cannot authenticate with a #{source_type} access token."
+            "this endpoint. You cannot authenticate with a #{source_type} access token." \
+            "#{' You must have the Owner role for the group.' if source_type == 'group'}"
           tags ['access_tokens']
           success code: 201, model: Entities::ResourceAccessTokenWithToken
         end
@@ -158,13 +161,17 @@ module API
             "token. Generally, this endpoint rotates a specific #{source_type} access token by authenticating with " \
             "a personal access token. You can also use a #{source_type} access token to rotate itself. If you " \
             "attempt to use this endpoint to rotate a token that was previously revoked, any active tokens from " \
-            "the same token family are revoked. This feature was introduced in GitLab 16.0."
+            "the same token family are revoked. To rotate another #{source_type} access token, you must use a " \
+            "personal access token with the `api` scope. To self-rotate a #{source_type} access token, the token " \
+            "must have the `api` or `self_rotate` scope. This feature was introduced in GitLab 16.0."
           tags ['access_tokens']
           success code: 200, model: Entities::ResourceAccessTokenWithToken
         end
         params do
           requires :id, type: String, desc: "ID or URL-encoded path of the #{source_type}."
-          requires :token_id, type: String, desc: 'ID of the token.'
+          requires :token_id,
+            type: String,
+            desc: 'ID of the token, or the keyword `self` to rotate the token used to authenticate the request.'
           optional :expires_at,
             type: Date,
             desc: 'Date when the access token expires. If omitted, the new token expires one week after rotation when [token expiry is enforced](https://docs.gitlab.com/user/profile/personal_access_tokens/#access-token-expiration), and does not expire otherwise.',
@@ -174,7 +181,7 @@ module API
         post ':id/access_tokens/:token_id/rotate' do
           resource = find_source(source_type, params[:id])
 
-          resource_accessible = Ability.allowed?(current_user, :manage_resource_access_tokens, resource)
+          resource_accessible = Ability.allowed?(current_user, :rotate_resource_access_token, resource)
           token = find_token(resource, params[:token_id]) if resource_accessible
 
           if token

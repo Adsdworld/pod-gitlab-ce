@@ -58,11 +58,11 @@ Requires Git v2.26.0 or later.
 
 1. Import the test resources
 
-   ```ruby
+   ```shell
    docker exec gitlab bash -c "wget -O - https://gitlab.com/gitlab-org/gitlab/-/raw/master/scripts/data_seeder/test_resources.sh | bash"
    ```
 
-   ```ruby
+   ```shell
    # OR check out a specific branch, commit, or tag
    docker exec gitlab bash -c "wget -O - https://gitlab.com/gitlab-org/gitlab/-/raw/master/scripts/data_seeder/test_resources.sh | REF=v16.7.0-ee bash"
    ```
@@ -82,7 +82,7 @@ You can then sign in to `http://localhost:8080/users/sign_in` using the credenti
 
 ### Seed the data
 
-**IMPORTANT**: This step should not be executed until the container has started completely and you are able to see the login page at `http://localhost:8080`.
+Do not run this step until the container has started completely and you can see the sign-in page at `http://localhost:8080`.
 
 ```shell
 docker exec -it gitlab gitlab-rake "ee:gitlab:seed:data_seeder[beautiful_data.rb]"

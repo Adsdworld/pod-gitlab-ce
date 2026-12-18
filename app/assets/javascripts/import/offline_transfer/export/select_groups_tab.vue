@@ -7,7 +7,7 @@ import {
   GlSearchBoxByType,
 } from '@gitlab/ui';
 import EMPTY_SVG_URL from '@gitlab/svgs/dist/illustrations/empty-state/empty-catalog-md.svg';
-import { __, s__, n__ } from '~/locale';
+import { s__, n__ } from '~/locale';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 import GroupRow from '~/import/offline_transfer/components/group_row.vue';
 
@@ -84,8 +84,8 @@ export default {
     },
     emptyStateTitle() {
       return this.hasSearchTerm
-        ? this.$options.i18n.NO_RESULTS_TITLE
-        : this.$options.i18n.EMPTY_TITLE;
+        ? s__('OfflineTransferExport|No groups match your search')
+        : s__('OfflineTransferExport|You have no groups available to export');
     },
     showEmptyState() {
       return !this.loading && this.currentPageGroups.length === 0;
@@ -100,18 +100,6 @@ export default {
       return this.selectedIds.includes(id);
     },
   },
-
-  i18n: {
-    SELECT_PAGE: s__('OfflineTransferExport|Select page'),
-    DESELECT_ALL: s__('OfflineTransferExport|Deselect all'),
-    EMPTY_TITLE: s__('OfflineTransferExport|You have no groups available to export'),
-    NO_RESULTS_TITLE: s__('OfflineTransferExport|No groups match your search'),
-    SEARCH_PLACEHOLDER: s__('OfflineTransferExport|Search by name'),
-    SELECT_GROUP_ERROR: s__('OfflineTransferExport|Select at least one group to continue'),
-    FETCH_ERROR_TITLE: s__('OfflineTransferExport|Something went wrong retrieving your groups'),
-    FETCH_ERROR_DESCRIPTION: s__('OfflineTransferExport|Try again, or refresh the page.'),
-    RETRY: __('Retry'),
-  },
   EMPTY_SVG_URL,
   SEARCH_DEBOUNCE_MS: DEFAULT_DEBOUNCE_AND_THROTTLE_MS,
 };
@@ -124,7 +112,7 @@ export default {
       :value="searchTerm"
       :debounce="$options.SEARCH_DEBOUNCE_MS"
       :is-loading="loading"
-      :placeholder="$options.i18n.SEARCH_PLACEHOLDER"
+      :placeholder="s__('OfflineTransferExport|Search by name')"
       class="gl-mb-3"
       @input="$emit('search', $event)"
     />
@@ -134,13 +122,13 @@ export default {
       v-else-if="hasFetchError"
       :svg-path="$options.EMPTY_SVG_URL"
       :svg-height="150"
-      :title="$options.i18n.FETCH_ERROR_TITLE"
-      :description="$options.i18n.FETCH_ERROR_DESCRIPTION"
+      :title="s__('OfflineTransferExport|Something went wrong retrieving your groups')"
+      :description="s__('OfflineTransferExport|Try again, or refresh the page.')"
       data-testid="groups-fetch-error"
     >
       <template #actions>
         <gl-button variant="confirm" data-testid="retry-button" @click="$emit('retry-fetch')">
-          {{ $options.i18n.RETRY }}
+          {{ __('Retry') }}
         </gl-button>
       </template>
     </gl-empty-state>
@@ -159,7 +147,7 @@ export default {
           role="alert"
           class="gl-font-semibold gl-text-danger"
           data-testid="no-group-selected-error"
-          >{{ $options.i18n.SELECT_GROUP_ERROR }}</span
+          >{{ s__('OfflineTransferExport|Select at least one group to continue') }}</span
         >
         <span v-else class="gl-font-semibold" data-testid="selected-count">{{ countText }}</span>
         <div class="gl-flex gl-gap-3">
@@ -169,7 +157,7 @@ export default {
             :disabled="currentPageSelected"
             @click="$emit('select-current-page')"
           >
-            {{ $options.i18n.SELECT_PAGE }}
+            {{ s__('OfflineTransferExport|Select page') }}
           </gl-button>
           <gl-button
             variant="link"
@@ -177,7 +165,7 @@ export default {
             :disabled="noneSelected"
             @click="$emit('deselect-all')"
           >
-            {{ $options.i18n.DESELECT_ALL }}
+            {{ s__('OfflineTransferExport|Deselect all') }}
           </gl-button>
         </div>
       </div>

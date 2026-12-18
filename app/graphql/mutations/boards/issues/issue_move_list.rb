@@ -9,6 +9,9 @@ module Mutations
         ListID = ::GraphQL::Types::ID
         IssueID = ::GraphQL::Types::ID
 
+        authorize_granular_token permissions: :update_issue,
+          boundary_argument: :project_path, boundary_type: :project
+
         argument :board_id, BoardGID, # rubocop:disable Graphql/ForbiddenLoadsArgument -- pre-existing code; removing `loads:` would be a breaking change
           required: true,
           loads: Types::BoardType,

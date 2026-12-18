@@ -82,6 +82,14 @@ RSpec.describe Sidebars::MenuItem, feature_category: :navigation do
         expect(subject).not_to have_key(:badge)
       end
     end
+
+    context 'with search keywords' do
+      let(:extra) { { search_keywords: ['Former name'] } }
+
+      it 'includes the search keywords' do
+        expect(subject[:search_keywords]).to eq(['Former name'])
+      end
+    end
   end
 
   describe '#render?' do

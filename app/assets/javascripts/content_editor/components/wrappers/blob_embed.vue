@@ -4,7 +4,7 @@ import { GlIcon, GlLink } from '@gitlab/ui';
 import { s__ } from '~/locale';
 
 const BLOB_ROUTE = /\/-\/blob\//;
-const FULL_SHA = /^[0-9a-f]{40}\//;
+const FULL_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?\//i;
 
 export default {
   name: 'BlobEmbedWrapper',

@@ -43,7 +43,7 @@ describe('Infrastructure Search', () => {
     createStore();
 
     wrapper = shallowMount(component, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         isGroupPage,
       },

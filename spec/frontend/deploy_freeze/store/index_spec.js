@@ -224,10 +224,14 @@ describe('deploy freeze store', () => {
       expect(store.freezePeriods).toEqual([{ id: 'other' }]);
     });
 
-    it('does nothing to the list when the freeze period is unknown', async () => {
-      await store.deleteFreezePeriod({ id: 'unknown' });
+    describe('when the freeze period is unknown', () => {
+      beforeEach(async () => {
+        await store.deleteFreezePeriod({ id: 'unknown' });
+      });
 
-      expect(store.freezePeriods).toEqual([{ id: freezePeriodFixture.id }, { id: 'other' }]);
+      it('keeps the freeze periods list unchanged', () => {
+        expect(store.freezePeriods).toEqual([{ id: freezePeriodFixture.id }, { id: 'other' }]);
+      });
     });
 
     it('should show alert and reset the deleting flag on delete failure', async () => {

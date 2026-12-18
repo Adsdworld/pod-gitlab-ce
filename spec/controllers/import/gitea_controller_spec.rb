@@ -137,6 +137,30 @@ RSpec.describe Import::GiteaController, feature_category: :importers do
         get :status, format: :json
       end
     end
+
+    context 'with the gitea_import_limit setting', :freeze_time, :clean_gitlab_redis_rate_limiting do
+      before do
+        session[:gitea_access_token] = 'gitea token'
+        assign_host_url
+        allow(Gitlab::LegacyGithubImport::Client).to receive(:new).and_return(double('Gitlab::LegacyGithubImport::Client', repos: [], orgs: []))
+      end
+
+      it 'returns 429 once the limit is reached' do
+        stub_application_setting(gitea_import_limit: 2)
+
+        3.times { get :status, format: :json }
+
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+
+      it 'does not limit requests when the limit is 0' do
+        stub_application_setting(gitea_import_limit: 0)
+
+        7.times { get :status, format: :json }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
   end
 
   describe 'POST create' do

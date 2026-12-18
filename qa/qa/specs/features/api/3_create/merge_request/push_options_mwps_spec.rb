@@ -62,8 +62,8 @@ module QA
       it(
         'merges when pipeline succeeds',
         quarantine: {
-          type: :flaky,
-          issue: "https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/24013"
+          type: :bug,
+          issue: 'https://gitlab.com/gitlab-org/gitlab/-/issues/643939'
         }
       ) do
         create(:commit, project: project, commit_message: 'Add .gitlab-ci.yml', actions: [
@@ -92,7 +92,7 @@ module QA
         merge_request = project.merge_request_with_title(title)
 
         expect(merge_request).not_to be_nil, "There was a problem creating the merge request"
-        expect(merge_request[:auto_merge]).to be true
+        expect(merge_request[:merge_when_pipeline_succeeds]).to be true
 
         mr = nil
         begin

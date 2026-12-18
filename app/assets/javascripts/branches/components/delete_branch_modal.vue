@@ -1,7 +1,7 @@
 <script>
 import { GlButton, GlFormGroup, GlFormInput, GlModal, GlSprintf } from '@gitlab/ui';
 import csrf from '~/lib/utils/csrf';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import eventHub from '../event_hub';
 
 export default {
@@ -28,18 +28,22 @@ export default {
   computed: {
     title() {
       return this.isProtectedBranch
-        ? this.$options.i18n.modalTitleProtectedBranch
-        : this.$options.i18n.modalTitle;
+        ? s__('Branches|Delete protected branch?')
+        : s__('Branches|Delete branch?');
     },
     modalMessage() {
       return this.isProtectedBranch
-        ? this.$options.i18n.modalMessageProtectedBranch
-        : this.$options.i18n.modalMessage;
+        ? s__(
+            "Branches|You're about to permanently delete the protected branch %{branchName}. This cannot be undone.",
+          )
+        : s__(
+            "Branches|You're about to permanently delete the branch %{branchName}. This cannot be undone.",
+          );
     },
     buttonText() {
       return this.isProtectedBranch
-        ? this.$options.i18n.deleteButtonTextProtectedBranch
-        : this.$options.i18n.deleteButtonText;
+        ? s__('Branches|Delete protected branch')
+        : s__('Branches|Delete branch');
     },
     branchNameConfirmed() {
       return this.enteredBranchName === this.branchName;
@@ -51,7 +55,7 @@ export default {
   mounted() {
     eventHub.$on('open-modal', this.openModal);
   },
-  destroyed() {
+  unmounted() {
     eventHub.$off('open-modal', this.openModal);
   },
   methods: {
@@ -74,23 +78,6 @@ export default {
       this.$refs.modal.hide();
     },
   },
-  i18n: {
-    modalTitle: s__('Branches|Delete branch?'),
-    modalTitleProtectedBranch: s__('Branches|Delete protected branch?'),
-    modalMessage: s__(
-      "Branches|You're about to permanently delete the branch %{branchName}. This cannot be undone.",
-    ),
-    modalMessageProtectedBranch: s__(
-      "Branches|You're about to permanently delete the protected branch %{branchName}. This cannot be undone.",
-    ),
-    unmergedWarning: s__(
-      "Branches|This branch hasn't been merged into %{defaultBranchName}. To avoid data loss, consider merging this branch before deleting it.",
-    ),
-    cancelButtonText: __('Cancel'),
-    confirmationTextProtectedBranch: __('Enter the following to confirm: %{phrase}'),
-    deleteButtonText: s__('Branches|Delete branch'),
-    deleteButtonTextProtectedBranch: s__('Branches|Delete protected branch'),
-  },
 };
 </script>
 
@@ -107,7 +94,13 @@ export default {
         </gl-sprintf>
       </p>
       <p v-if="!merged" class="gl-text-danger">
-        <gl-sprintf :message="$options.i18n.unmergedWarning">
+        <gl-sprintf
+          :message="
+            s__(
+              `Branches|This branch hasn't been merged into %{defaultBranchName}. To avoid data loss, consider merging this branch before deleting it.`,
+            )
+          "
+        >
           <template #defaultBranchName>
             <code class="gl-whitespace-pre-wrap">{{ defaultBranchName }}</code>
           </template>
@@ -118,7 +111,7 @@ export default {
     <form ref="form" :action="deletePath" method="post" @submit.prevent="submitForm">
       <gl-form-group v-if="isProtectedBranch" label-for="delete-branch-input">
         <template #label>
-          <gl-sprintf :message="$options.i18n.confirmationTextProtectedBranch">
+          <gl-sprintf :message="__('Enter the following to confirm: %{phrase}')">
             <template #phrase>
               <code class="gl-whitespace-pre-wrap">{{ branchName }}</code>
             </template>
@@ -140,7 +133,7 @@ export default {
     <template #modal-footer>
       <div class="gl-m-0 gl-flex gl-flex-row gl-flex-wrap gl-justify-end">
         <gl-button data-testid="delete-branch-cancel-button" @click="closeModal">
-          {{ $options.i18n.cancelButtonText }}
+          {{ __('Cancel') }}
         </gl-button>
         <div class="gl-mr-3"></div>
         <gl-button

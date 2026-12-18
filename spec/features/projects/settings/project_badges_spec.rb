@@ -135,7 +135,7 @@ RSpec.describe 'Project Badges', feature_category: :groups_and_projects do
 
       within_testid('badge-settings') do
         expect(page).to have_css('tbody tr', count: 1)
-        expect(all('tbody tr').first).to have_content group_badge.link_url
+        expect(first('tbody tr')).to have_content group_badge.link_url
       end
     end
   end

@@ -12,17 +12,11 @@ module Gitlab
             COMMIT_NOT_FOUND_MESSAGE = 'Commit not found'
 
             def perform!
-              if @command.ambiguous_ref?
-                return error('Ref is ambiguous')
-              end
+              return error('Ref is ambiguous') if @command.ambiguous_ref?
 
-              unless @command.ref_exists?
-                return error(REFERENCE_NOT_FOUND_MESSAGE)
-              end
+              return error(REFERENCE_NOT_FOUND_MESSAGE) unless @command.ref_exists?
 
-              unless @command.sha
-                return error(COMMIT_NOT_FOUND_MESSAGE)
-              end
+              return error(COMMIT_NOT_FOUND_MESSAGE) unless @command.sha
 
               cache_tag_message if @command.tag?
             rescue Gitlab::Git::ResourceExhaustedError => e

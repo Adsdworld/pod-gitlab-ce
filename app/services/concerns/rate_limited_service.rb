@@ -6,6 +6,8 @@ module RateLimitedService
   RateLimitedNotSetupError = Class.new(StandardError)
 
   class RateLimitedError < StandardError
+    attr_reader :key
+
     def initialize(key:, rate_limiter:)
       @key = key
       @rate_limiter = rate_limiter
@@ -22,7 +24,7 @@ module RateLimitedService
 
     private
 
-    attr_reader :key, :rate_limiter
+    attr_reader :rate_limiter
   end
 
   class RateLimiterScopedAndKeyed

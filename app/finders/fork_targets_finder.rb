@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class ForkTargetsFinder
+  include Gitlab::Utils::StrongMemoize
+
   def initialize(project, user)
     @project = project
     @user = user
@@ -30,10 +32,21 @@ class ForkTargetsFinder
 
   def fork_targets(options)
     if options[:only_groups]
-      Groups::AcceptingProjectCreationsFinder.new(user).execute # rubocop: disable CodeReuse/Finder
+      groups_accepting_project_creations
     else
-      user.forkable_namespaces.sort_by_type
+      forkable_namespaces.sort_by_type
     end
+  end
+
+  def forkable_namespaces
+    personal_namespace = Namespace.id_in(user.namespace_id)
+
+    Namespace.from_union([groups_accepting_project_creations, personal_namespace])
+  end
+  strong_memoize_attr :forkable_namespaces
+
+  def groups_accepting_project_creations
+    Groups::AcceptingProjectCreationsFinder.new(user).execute # rubocop: disable CodeReuse/Finder -- fork targets are built from the groups this finder returns
   end
 end
 

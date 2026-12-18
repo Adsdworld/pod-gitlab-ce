@@ -2,7 +2,8 @@
 
 require 'spec_helper'
 
-RSpec.describe Mutations::Organizations::Restore, feature_category: :organization do
+RSpec.describe Mutations::Organizations::Restore, :clean_gitlab_redis_rate_limiting,
+  feature_category: :organization do
   include GraphqlHelpers
 
   let_it_be(:admin) { create(:admin) }
@@ -88,6 +89,48 @@ RSpec.describe Mutations::Organizations::Restore, feature_category: :organizatio
 
         expect(mutation_response['errors']).to contain_exactly('Organization is not soft-deleted')
         expect(organization.reload.state).to eq('active')
+      end
+    end
+  end
+
+  context 'when rate limiting the mutation as an admin', :enable_admin_mode do
+    let(:current_user) { admin }
+
+    before do
+      # Keep the organization soft-deleted so repeated requests reach the rate limit check.
+      organization.soft_delete(transition_user: admin)
+      allow_next_instance_of(::Organizations::RestoreService) do |service|
+        allow(service).to receive(:execute).and_return(ServiceResponse.error(message: 'stubbed'))
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_restore, graphql: true do
+      def request
+        post_graphql_mutation(mutation, current_user: current_user)
+      end
+
+      def request_with_second_scope
+        post_graphql_mutation(mutation, current_user: create(:admin))
+      end
+    end
+
+    context 'when the organization_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(organization_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        post_graphql_mutation(mutation, current_user: current_user)
+
+        expect(rate_limit_state)
+          .to include('applimiter_organization_restore:limit_organization_restores_by_user_log:allow')
       end
     end
   end

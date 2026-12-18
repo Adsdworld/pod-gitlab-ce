@@ -475,6 +475,19 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Create, feature_category: :pipeline_
       end
     end
 
+    it 'does not query when reading the associations of the inserted job definition instances' do
+      step.perform!
+
+      instances = [job1, job2].map(&:job_definition_instance)
+
+      expect do
+        instances.each do |instance|
+          instance.job
+          instance.job_definition
+        end
+      end.not_to exceed_query_limit(0)
+    end
+
     context 'when insert fails' do
       before do
         allow_next_instance_of(Gitlab::Ci::Pipeline::Chain::Create) do |instance|
@@ -644,6 +657,64 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Create, feature_category: :pipeline_
         expect(control.count).to be < 100
         expect(pipeline.reload.stages.count).to eq(3)
         expect(pipeline.reload.builds.count).to eq(170)
+      end
+    end
+
+    context 'when jobs have needs' do
+      let(:stage) { build(:ci_stage, pipeline: pipeline, project: project, name: 'test', position: 0) }
+      let(:needs) { ->(i) { [{ name: 'build', artifacts: true }, { name: "lint#{i}", artifacts: false }] } }
+
+      let(:jobs) do
+        Array.new(3) do |i|
+          build(:ci_build,
+            :without_job_definition,
+            ci_stage: stage,
+            pipeline: pipeline,
+            project: project,
+            name: "job#{i}",
+            options: { script: ['echo test'] },
+            **needs_attribute.call(needs.call(i))
+          )
+        end
+      end
+
+      before do
+        pipeline.stages = [stage]
+        stage.statuses = jobs
+      end
+
+      shared_examples 'inserting the needs' do |needs_selects:|
+        it 'inserts the needs' do
+          recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) { step.perform! }
+
+          expect(pipeline).to be_persisted
+          expect(recorder.log.grep(/SELECT.*"p_ci_build_needs"/).size).to eq(needs_selects)
+
+          expect(Ci::BuildNeed.where(build_id: jobs.map(&:id)).map { |need| need.attributes.except('id') })
+            .to match_array(jobs.flat_map do |job|
+              [['build', true], ["lint#{jobs.index(job)}", false]].map do |name, artifacts|
+                {
+                  'build_id' => job.id, 'partition_id' => job.partition_id, 'project_id' => project.id,
+                  'name' => name, 'artifacts' => artifacts, 'optional' => false
+                }
+              end
+            end)
+
+          expect(jobs.map { |job| job.needs.map(&:name) })
+            .to eq(Array.new(3) { |i| ['build', "lint#{i}"] })
+        end
+      end
+
+      context 'when the needs are assigned as records' do
+        let(:needs_attribute) { ->(needs) { { needs: needs.map { |need| Ci::BuildNeed.new(need) } } } }
+
+        it_behaves_like 'inserting the needs', needs_selects: 0
+      end
+
+      context 'when the needs are built from nested attributes' do
+        let(:needs_attribute) { ->(needs) { { needs_attributes: needs } } }
+
+        it_behaves_like 'inserting the needs', needs_selects: 3
       end
     end
 

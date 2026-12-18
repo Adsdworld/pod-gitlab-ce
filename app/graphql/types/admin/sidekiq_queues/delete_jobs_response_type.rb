@@ -9,6 +9,8 @@ module Types
         graphql_name 'DeleteJobsResponse'
         description 'The response from the AdminSidekiqQueuesDeleteJobs mutation'
 
+        authorize_granular_token parent_authorizes: :read_sidekiq_metric
+
         field :completed,
           GraphQL::Types::Boolean,
           null: true,

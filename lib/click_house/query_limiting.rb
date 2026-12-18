@@ -3,8 +3,13 @@
 module ClickHouse # rubocop:disable Gitlab/BoundedContexts -- existing module
   class QueryLimiting
     module NoLimit
-      def self.type = 'none'
-      def self.settings = {}
+      def self.type
+        'none'
+      end
+
+      def self.settings
+        {}
+      end
     end
 
     RULES = [

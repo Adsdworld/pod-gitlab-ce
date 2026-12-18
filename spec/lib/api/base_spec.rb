@@ -38,8 +38,10 @@ RSpec.describe ::API::Base do
 
         namespace '/test' do
           get 'hello' do
+            nil
           end
           post 'hi' do
+            nil
           end
         end
       end
@@ -61,8 +63,10 @@ RSpec.describe ::API::Base do
       Class.new(described_class) do
         namespace '/test' do
           get 'hello', feature_category: :foo, urgency: :low do
+            nil
           end
           post 'hi', feature_category: :bar, urgency: :medium do
+            nil
           end
         end
       end
@@ -87,8 +91,10 @@ RSpec.describe ::API::Base do
 
         namespace '/test' do
           get 'hello' do
+            nil
           end
           post 'hi', feature_category: :bar, urgency: :medium do
+            nil
           end
         end
       end
@@ -102,6 +108,86 @@ RSpec.describe ::API::Base do
     it 'sets target duration for a particular route', :aggregate_failures do
       expect(api_handler.urgency_for_app(app_hello)).to be_request_urgency(:low)
       expect(api_handler.urgency_for_app(app_hi)).to be_request_urgency(:medium)
+    end
+  end
+
+  describe 'declare feature categories at route level in a class mounted under a prefix' do
+    def mount_under_prefix(handler)
+      Class.new(described_class) do
+        namespace('/prefix') { mount handler }
+      end
+    end
+
+    def app_for(handler, path)
+      handler.endpoints.find { |endpoint| endpoint.options[:path] == [path] }
+    end
+
+    it 'sets feature category and urgency for a particular route', :aggregate_failures do
+      handler = Class.new(described_class) do
+        get('hello', feature_category: :foo, urgency: :low) { nil }
+      end
+      mount_under_prefix(handler)
+
+      expect(handler.feature_category_for_app(app_for(handler, 'hello'))).to eq(:foo)
+      expect(handler.urgency_for_app(app_for(handler, 'hello'))).to be_request_urgency(:low)
+    end
+
+    it 'lets a route override the class-level urgency', :aggregate_failures do
+      handler = Class.new(described_class) do
+        urgency :low
+
+        get('hello') { nil }
+        get('hi', urgency: :default) { nil }
+      end
+      mount_under_prefix(handler)
+
+      expect(handler.urgency_for_app(app_for(handler, 'hello'))).to be_request_urgency(:low)
+      expect(handler.urgency_for_app(app_for(handler, 'hi'))).to be_request_urgency(:default)
+    end
+
+    context 'when the class is mounted inside another mounted class' do
+      let(:handler) do
+        Class.new(described_class) do
+          get('hello', urgency: :low) { nil }
+        end
+      end
+
+      let(:middle) do
+        inner = handler
+        Class.new(described_class) do
+          namespace('/middle') { mount inner }
+        end
+      end
+
+      it 'applies the outer prefix too' do
+        mount_under_prefix(middle)
+
+        expect(handler.urgency_for_app(app_for(handler, 'hello'))).to be_request_urgency(:low)
+      end
+
+      it 'applies the outer prefix when mounted with a path' do
+        inner = middle
+        Class.new(described_class) do
+          namespace('/prefix') { mount inner => '/' }
+        end
+
+        expect(handler.urgency_for_app(app_for(handler, 'hello'))).to be_request_urgency(:low)
+      end
+    end
+
+    it 'raises when a route sets an unknown urgency' do
+      expect { Class.new(described_class) { get('hello', urgency: :whenever) { nil } } }
+        .to raise_error(ArgumentError, 'Urgency not supported: whenever')
+    end
+
+    it 'raises on mount when routes on the same path set different urgencies' do
+      handler = Class.new(described_class) do
+        get('hello', urgency: :low) { nil }
+        delete('hello', urgency: :high) { nil }
+      end
+
+      expect { Class.new(described_class) { mount handler } }
+        .to raise_error(ArgumentError, /Attributes re-defined for action/)
     end
   end
 end

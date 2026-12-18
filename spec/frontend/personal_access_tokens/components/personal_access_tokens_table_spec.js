@@ -64,25 +64,37 @@ describe('PersonalAccessTokensTable', () => {
   });
 
   describe('loading state', () => {
-    it('shows loading icon when loading', () => {
-      createComponent({ loading: true });
+    describe('when loading', () => {
+      beforeEach(() => {
+        createComponent({ loading: true });
+      });
 
-      expect(findTable().attributes('busy')).toBe('true');
-      expect(findLoadingIcon().exists()).toBe(true);
+      it('shows loading icon', () => {
+        expect(findTable().attributes('busy')).toBe('true');
+        expect(findLoadingIcon().exists()).toBe(true);
+      });
     });
 
-    it('hides loading icon when not loading', () => {
-      createComponent({ loading: false });
+    describe('when not loading', () => {
+      beforeEach(() => {
+        createComponent({ loading: false });
+      });
 
-      expect(findTable().attributes('busy')).toBeUndefined();
+      it('hides loading icon', () => {
+        expect(findTable().attributes('busy')).toBeUndefined();
+      });
     });
   });
 
   describe('empty state', () => {
-    it('shows empty message when no tokens', () => {
-      createComponent({ tokens: [], loading: false, mountFn: mountExtended });
+    describe('when no tokens', () => {
+      beforeEach(() => {
+        createComponent({ tokens: [], loading: false, mountFn: mountExtended });
+      });
 
-      expect(findTable().text()).toContain('No access tokens');
+      it('shows empty message', () => {
+        expect(findTable().text()).toContain('No access tokens');
+      });
     });
   });
 
@@ -97,11 +109,15 @@ describe('PersonalAccessTokensTable', () => {
       expect(findTokenNameLinks().at(1).text()).toBe('Token 2');
     });
 
-    it('emits `select` event when token name is clicked', () => {
-      findTokenNameLinks().at(0).vm.$emit('click');
+    describe('when token name is clicked', () => {
+      beforeEach(() => {
+        findTokenNameLinks().at(0).vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('select')).toHaveLength(1);
-      expect(wrapper.emitted('select')[0]).toEqual([mockTokens[0]]);
+      it('emits `select` event', () => {
+        expect(wrapper.emitted('select')).toHaveLength(1);
+        expect(wrapper.emitted('select')[0]).toEqual([mockTokens[0]]);
+      });
     });
   });
 
@@ -110,12 +126,16 @@ describe('PersonalAccessTokensTable', () => {
       createComponent({ mountFn: mountExtended });
     });
 
-    it('displays token description when present', () => {
-      expect(findTable().text()).toContain('Test token 1');
+    describe('when present', () => {
+      it('displays token description', () => {
+        expect(findTable().text()).toContain('Test token 1');
+      });
     });
 
-    it('displays placeholder when description is missing', () => {
-      expect(findTable().text()).toContain('No description provided.');
+    describe('when description is missing', () => {
+      it('displays placeholder', () => {
+        expect(findTable().text()).toContain('No description provided.');
+      });
     });
   });
 
@@ -192,12 +212,14 @@ describe('PersonalAccessTokensTable', () => {
 
       describe('when the token is granular', () => {
         describe('when the token is active', () => {
-          it('shows view details, duplicate, rotate and revoke actions', () => {
+          beforeEach(() => {
             createComponent({
               mountFn: mountExtended,
               tokens: [{ ...mockTokens[0], granular: true, active: true }],
             });
+          });
 
+          it('shows view details, duplicate, rotate and revoke actions', () => {
             expect(findActionItems(0)).toHaveLength(4);
             expect(findActionItems(0).at(0).text()).toBe('View details');
             expect(findActionItems(0).at(1).text()).toBe('Duplicate');
@@ -208,12 +230,14 @@ describe('PersonalAccessTokensTable', () => {
         });
 
         describe('when the token is inactive', () => {
-          it('shows view details, duplicate actions', () => {
+          beforeEach(() => {
             createComponent({
               mountFn: mountExtended,
               tokens: [{ ...mockTokens[0], granular: true, active: false }],
             });
+          });
 
+          it('shows view details, duplicate actions', () => {
             expect(findActionItems(0)).toHaveLength(2);
             expect(findActionItems(0).at(0).text()).toBe('View details');
             expect(findActionItems(0).at(1).text()).toBe('Duplicate');
@@ -223,12 +247,14 @@ describe('PersonalAccessTokensTable', () => {
 
       describe('when the token is not granular', () => {
         describe('when the token is active', () => {
-          it('shows view details, rotate and revoke actions', () => {
+          beforeEach(() => {
             createComponent({
               mountFn: mountExtended,
               tokens: [{ ...mockTokens[1], granular: false, active: true }],
             });
+          });
 
+          it('shows view details, rotate and revoke actions', () => {
             expect(findActionItems(0)).toHaveLength(3);
             expect(findActionItems(0).at(0).text()).toBe('View details');
             expect(findActionItems(0).at(1).text()).toBe('Rotate');
@@ -238,12 +264,14 @@ describe('PersonalAccessTokensTable', () => {
         });
 
         describe('when the token is inactive', () => {
-          it('shows view details action', () => {
+          beforeEach(() => {
             createComponent({
               mountFn: mountExtended,
               tokens: [{ ...mockTokens[1], granular: false, active: false }],
             });
+          });
 
+          it('shows view details action', () => {
             expect(findActionItems(0)).toHaveLength(1);
             expect(findActionItems(0).at(0).text()).toBe('View details');
           });
@@ -252,13 +280,15 @@ describe('PersonalAccessTokensTable', () => {
 
       describe('when granular tokens are enforced', () => {
         describe('when the token is granular and active', () => {
-          it('shows rotate button', () => {
+          beforeEach(() => {
             createComponent({
               mountFn: mountExtended,
               tokens: [{ ...mockTokens[0], granular: true, active: true }],
               provide: { granularTokensEnforced: true },
             });
+          });
 
+          it('shows rotate button', () => {
             expect(findActionItems(0)).toHaveLength(4);
             expect(findActionItems(0).at(0).text()).toBe('View details');
             expect(findActionItems(0).at(1).text()).toBe('Duplicate');
@@ -268,13 +298,15 @@ describe('PersonalAccessTokensTable', () => {
         });
 
         describe('when the token is not granular and active', () => {
-          it('does not show rotate button', () => {
+          beforeEach(() => {
             createComponent({
               mountFn: mountExtended,
               tokens: [{ ...mockTokens[1], granular: false, active: true }],
               provide: { granularTokensEnforced: true },
             });
+          });
 
+          it('does not show rotate button', () => {
             expect(findActionItems(0)).toHaveLength(2);
             expect(findActionItems(0).at(0).text()).toBe('View details');
             expect(findActionItems(0).at(1).text()).toBe('Revoke');
@@ -282,32 +314,48 @@ describe('PersonalAccessTokensTable', () => {
         });
       });
 
-      it('emits `select` event when view details is clicked', () => {
-        findActionItems(0).at(0).vm.$emit('action');
+      describe('when view details is clicked', () => {
+        beforeEach(() => {
+          findActionItems(0).at(0).vm.$emit('action');
+        });
 
-        expect(wrapper.emitted('select')).toHaveLength(1);
-        expect(wrapper.emitted('select')[0]).toEqual([mockTokens[0]]);
+        it('emits `select` event', () => {
+          expect(wrapper.emitted('select')).toHaveLength(1);
+          expect(wrapper.emitted('select')[0]).toEqual([mockTokens[0]]);
+        });
       });
 
-      it('emits `duplicate` event when duplicate is clicked', () => {
-        findActionItems(0).at(1).vm.$emit('action');
+      describe('when duplicate is clicked', () => {
+        beforeEach(() => {
+          findActionItems(0).at(1).vm.$emit('action');
+        });
 
-        expect(wrapper.emitted('duplicate')).toHaveLength(1);
-        expect(wrapper.emitted('duplicate')[0]).toEqual([mockTokens[0]]);
+        it('emits `duplicate` event', () => {
+          expect(wrapper.emitted('duplicate')).toHaveLength(1);
+          expect(wrapper.emitted('duplicate')[0]).toEqual([mockTokens[0]]);
+        });
       });
 
-      it('emits `rotate` event when rotate is clicked', () => {
-        findActionItems(0).at(2).vm.$emit('action');
+      describe('when rotate is clicked', () => {
+        beforeEach(() => {
+          findActionItems(0).at(2).vm.$emit('action');
+        });
 
-        expect(wrapper.emitted('rotate')).toHaveLength(1);
-        expect(wrapper.emitted('rotate')[0]).toEqual([mockTokens[0]]);
+        it('emits `rotate` event', () => {
+          expect(wrapper.emitted('rotate')).toHaveLength(1);
+          expect(wrapper.emitted('rotate')[0]).toEqual([mockTokens[0]]);
+        });
       });
 
-      it('emits `revoke` event when revoke is clicked', () => {
-        findActionItems(0).at(3).vm.$emit('action');
+      describe('when revoke is clicked', () => {
+        beforeEach(() => {
+          findActionItems(0).at(3).vm.$emit('action');
+        });
 
-        expect(wrapper.emitted('revoke')).toHaveLength(1);
-        expect(wrapper.emitted('revoke')[0]).toEqual([mockTokens[0]]);
+        it('emits `revoke` event', () => {
+          expect(wrapper.emitted('revoke')).toHaveLength(1);
+          expect(wrapper.emitted('revoke')[0]).toEqual([mockTokens[0]]);
+        });
       });
     });
   });

@@ -46,6 +46,13 @@ module Projects
         return ServiceResponse.error(message: _('Target project must belong to source project organization'), reason: :fork_organization_mismatch)
       end
 
+      if object_format_mismatch?(fork_to_project)
+        message = format(_('Target project must use the same object format as source project: %{object_format}'),
+          object_format: @project.repository.object_format)
+
+        return ServiceResponse.error(message: message, reason: :object_format_mismatch)
+      end
+
       build_fork_network_member(fork_to_project)
 
       if link_fork_network(fork_to_project)
@@ -53,6 +60,15 @@ module Projects
       else
         ServiceResponse.error(message: fork_to_project.errors.full_messages)
       end
+    end
+
+    def object_format_mismatch?(fork_to_project)
+      source_format = @project.repository.object_format
+      target_format = fork_to_project.repository.object_format
+      # A project without a repository has no objects to share yet
+      return false if source_format.nil? || target_format.nil?
+
+      source_format != target_format
     end
 
     def fork_new_project
@@ -69,9 +85,7 @@ module Projects
 
       new_project = CreateService.new(current_user, new_fork_params).execute
 
-      unless new_project.persisted?
-        return ServiceResponse.error(message: new_project.errors.full_messages)
-      end
+      return ServiceResponse.error(message: new_project.errors.full_messages) unless new_project.persisted?
 
       new_project.project_feature.update!(
         @project.project_feature.slice(ProjectFeature::FEATURES.map { |f| "#{f}_access_level" })
@@ -109,9 +123,7 @@ module Projects
         repository_storage: @project.repository_storage
       }
 
-      if @project.avatar.present? && @project.avatar.image?
-        new_params[:avatar] = @project.avatar
-      end
+      new_params[:avatar] = @project.avatar if @project.avatar.present? && @project.avatar.image?
 
       new_params[:mr_default_target_self] = target_mr_default_target_self unless target_mr_default_target_self.nil?
 
@@ -181,7 +193,9 @@ module Projects
 
     def target_visibility_level
       target_level = [@project.visibility_level, target_namespace.visibility_level].min
-      target_level = [target_level, Gitlab::VisibilityLevel.level_value(params[:visibility])].min if params.key?(:visibility)
+      if params.key?(:visibility)
+        target_level = [target_level, Gitlab::VisibilityLevel.level_value(params[:visibility])].min
+      end
 
       Gitlab::VisibilityLevel.closest_allowed_level(target_level)
     end

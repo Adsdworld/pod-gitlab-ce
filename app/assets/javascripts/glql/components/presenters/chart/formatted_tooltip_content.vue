@@ -7,7 +7,7 @@ export default {
   props: {
     content: {
       required: true,
-      type: Object,
+      type: Map,
     },
     formatValue: {
       required: true,
@@ -20,7 +20,7 @@ export default {
 <template>
   <div>
     <div
-      v-for="(entry, label) in content"
+      v-for="[label, entry] in content"
       :key="label"
       class="gl-charts-tooltip-default-format-series"
     >

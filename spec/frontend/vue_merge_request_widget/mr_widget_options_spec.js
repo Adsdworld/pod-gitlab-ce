@@ -1,6 +1,7 @@
 import MockAdapter from 'axios-mock-adapter';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
+import { ObservableQuery } from '@apollo/client/core';
 import { createMockSubscription as createMockApolloSubscription } from 'mock-apollo-client';
 import approvedByCurrentUser from 'test_fixtures/graphql/merge_requests/approvals/approvals.query.graphql.json';
 import getStateQueryResponse from 'test_fixtures/graphql/merge_requests/get_state.query.graphql.json';
@@ -14,7 +15,7 @@ import { setFaviconOverlay } from '~/lib/utils/favicon';
 import notify from '~/lib/utils/notify';
 import SmartInterval from '~/smart_interval';
 import { STATUS_CLOSED, STATUS_OPEN, STATUS_MERGED } from '~/issues/constants';
-import { STATE_MACHINE } from '~/vue_merge_request_widget/constants';
+import { STATE_MACHINE, EVENT_PIPELINE_STATUS_UPDATED } from '~/vue_merge_request_widget/constants';
 import { SUCCESS } from '~/vue_merge_request_widget/components/deployment/constants';
 import eventHub from '~/vue_merge_request_widget/event_hub';
 import MrWidgetOptions from '~/vue_merge_request_widget/mr_widget_options.vue';
@@ -43,7 +44,12 @@ import MRWidgetStore from 'ee_else_ce/vue_merge_request_widget/stores/mr_widget_
 import missingBranchQuery from '~/vue_merge_request_widget/queries/states/missing_branch.query.graphql';
 
 import { faviconDataUrl, overlayDataUrl } from '../lib/utils/mock_data';
-import mockData, { mockDeployment, mockMergePipeline, mockPostMergeDeployments } from './mock_data';
+import mockData, {
+  mockDeployment,
+  mockMergePipeline,
+  mockMrWidgetData,
+  mockPostMergeDeployments,
+} from './mock_data';
 
 jest.mock('~/api.js');
 
@@ -78,6 +84,8 @@ describe('MrWidgetOptions', () => {
 
   const createComponent = ({
     updatedMrData = {},
+    // Fields of the `getState` GraphQL merge request.
+    mergeRequest = {},
     options = {},
     data = {},
     stateSubscriptionHandler = jest
@@ -85,8 +93,8 @@ describe('MrWidgetOptions', () => {
       .mockResolvedValue({ data: { mergeRequestMergeStatusUpdated: null } }),
     mountFn = shallowMountExtended,
   } = {}) => {
-    gl.mrWidgetData = { ...mockData, ...updatedMrData };
-    const mrData = { ...mockData, ...updatedMrData };
+    const mrData = mockMrWidgetData(updatedMrData);
+    gl.mrWidgetData = { ...mrData };
     const mockedApprovalsSubscription = createMockApolloSubscription();
     queryResponse = {
       data: {
@@ -95,11 +103,12 @@ describe('MrWidgetOptions', () => {
           mergeTrains: null,
           mergeRequest: {
             ...getStateQueryResponse.data.project.mergeRequest,
-            mergeError: mrData.mergeError || null,
+            mergeError: mergeRequest.mergeError || null,
             mergeTrainCar: null,
             commitCount:
-              mrData.commitCount ?? getStateQueryResponse.data.project.mergeRequest.commitCount,
-            preparing: mrData.preparing ?? false,
+              mergeRequest.commitCount ??
+              getStateQueryResponse.data.project.mergeRequest.commitCount,
+            preparing: mergeRequest.preparing ?? false,
           },
         },
       },
@@ -191,7 +200,8 @@ describe('MrWidgetOptions', () => {
     return axios.waitForAll();
   };
 
-  const findMergedPipelineContainer = () => wrapper.findByTestId('merged-pipeline-container');
+  const findMergedPipelineContainer = () =>
+    wrapper.findComponentByTestId('merged-pipeline-container');
   const findPipelineContainer = () => wrapper.findComponentByTestId('pipeline-container');
   const findAlertMessage = () => wrapper.findComponent(MrWidgetAlertMessage);
   const findMergePipelineForkAlert = () => wrapper.findByTestId('merge-pipeline-fork-warning');
@@ -284,7 +294,7 @@ describe('MrWidgetOptions', () => {
       describe('shouldRenderCollaborationStatus', () => {
         it('renders collaboration message when collaboration is allowed and the MR is open', () => {
           createComponent({
-            updatedMrData: { allow_collaboration: true, state: STATUS_OPEN, not: false },
+            updatedMrData: { allow_collaboration: true, state: STATUS_OPEN },
           });
           expect(findPipelineContainer().props('mr')).toMatchObject({
             allowCollaboration: true,
@@ -295,7 +305,7 @@ describe('MrWidgetOptions', () => {
 
         it('does not render collaboration message when collaboration is allowed and the MR is closed', () => {
           createComponent({
-            updatedMrData: { allow_collaboration: true, state: STATUS_CLOSED, not: true },
+            updatedMrData: { allow_collaboration: true, state: STATUS_CLOSED },
           });
           expect(findPipelineContainer().props('mr')).toMatchObject({
             allowCollaboration: true,
@@ -306,7 +316,7 @@ describe('MrWidgetOptions', () => {
 
         it('does not render collaboration message when collaboration is not allowed and the MR is closed', () => {
           createComponent({
-            updatedMrData: { allow_collaboration: undefined, state: STATUS_CLOSED, not: true },
+            updatedMrData: { allow_collaboration: undefined, state: STATUS_CLOSED },
           });
           expect(findPipelineContainer().props('mr')).toMatchObject({
             allowCollaboration: undefined,
@@ -317,7 +327,7 @@ describe('MrWidgetOptions', () => {
 
         it('does not render collaboration message when collaboration is not allowed and the MR is open', () => {
           createComponent({
-            updatedMrData: { allow_collaboration: undefined, state: STATUS_OPEN, not: true },
+            updatedMrData: { allow_collaboration: undefined, state: STATUS_OPEN },
           });
           expect(findPipelineContainer().props('mr')).toMatchObject({
             allowCollaboration: undefined,
@@ -377,12 +387,48 @@ describe('MrWidgetOptions', () => {
           await nextTick();
           expect(findMergePipelineForkAlert().exists()).toBe(true);
         });
+
+        describe('top corners', () => {
+          const showForkAlert = async (mergeError = null) => {
+            createComponent({
+              updatedMrData: {
+                source_project_id: 1,
+                target_project_id: 2,
+              },
+            });
+            await nextTick();
+
+            wrapper.vm.mr = {
+              ...wrapper.vm.mr,
+              setGraphqlData: jest.fn(),
+              setGraphqlSubscriptionData: jest.fn(),
+              setMergeabilityChecks: jest.fn(),
+              mergePipelinesEnabled: true,
+              mergeError,
+            };
+
+            await nextTick();
+          };
+
+          it('keeps them rounded without a merge error', async () => {
+            await showForkAlert();
+
+            expect(findMergePipelineForkAlert().classes()).not.toContain('gl-rounded-t-none');
+          });
+
+          it('squares them under a merge error', async () => {
+            await showForkAlert('Rebase failed');
+
+            expect(findMergeError().exists()).toBe(true);
+            expect(findMergePipelineForkAlert().classes()).toContain('gl-rounded-t-none');
+          });
+        });
       });
     });
 
     describe('methods', () => {
       describe('checkStatus', () => {
-        const updatedMrData = { foo: 1, title: '<test>' };
+        const updatedMrData = { title: '<test>' };
         beforeEach(() => {
           mock
             .onGet(mockData.merge_request_widget_path)
@@ -550,6 +596,38 @@ describe('MrWidgetOptions', () => {
 
           expect(mockSetData).toHaveBeenCalledWith(data);
         });
+
+        it('writes pipeline status updates from the pipeline row into the store', () => {
+          const mockSetPipelineStatusData = jest.spyOn(
+            MRWidgetStore.prototype,
+            'setPipelineStatusData',
+          );
+          const pipeline = { id: 'gid://gitlab/Ci::Pipeline/1', status: 'SUCCESS' };
+
+          eventHub.$emit(EVENT_PIPELINE_STATUS_UPDATED, { pipeline, isPostMerge: true });
+
+          expect(mockSetPipelineStatusData).toHaveBeenCalledWith(pipeline, true);
+        });
+      });
+
+      describe('when the pipeline row reports a new status', () => {
+        const favicon = '/favicon_status_success.png';
+        const withFavicon = { detailedStatus: { favicon } };
+
+        it.each`
+          result                 | case                                  | state       | isPostMerge | pipeline                                 | faviconCalls
+          ${'sets the favicon'}  | ${'the head pipeline of an open MR'}  | ${'opened'} | ${false}    | ${withFavicon}                           | ${[[favicon]]}
+          ${'keeps the favicon'} | ${'the head pipeline of a merged MR'} | ${'merged'} | ${false}    | ${withFavicon}                           | ${[]}
+          ${'keeps the favicon'} | ${'the post-merge pipeline'}          | ${'opened'} | ${true}     | ${withFavicon}                           | ${[]}
+          ${'keeps the favicon'} | ${'a status without a favicon'}       | ${'opened'} | ${false}    | ${{ detailedStatus: { favicon: null } }} | ${[]}
+        `('$result for $case', async ({ state, isPostMerge, pipeline, faviconCalls }) => {
+          await createComponent({ updatedMrData: { state } });
+          setFaviconOverlay.mockClear();
+
+          eventHub.$emit(EVENT_PIPELINE_STATUS_UPDATED, { pipeline, isPostMerge });
+
+          expect(setFaviconOverlay.mock.calls).toEqual(faviconCalls);
+        });
       });
 
       describe('setFavicon', () => {
@@ -704,17 +782,16 @@ describe('MrWidgetOptions', () => {
 
     describe('rendering deployments', () => {
       it('renders multiple deployments', async () => {
-        await createComponent({
-          updatedMrData: {
-            deployments: [
-              mockDeployment,
-              {
-                ...mockDeployment,
-                id: mockDeployment.id + 1,
-              },
-            ],
-          },
-        });
+        mock
+          .onGet(mockData.ci_environments_status_path)
+          .reply(HTTP_STATUS_OK, [
+            mockDeployment,
+            { ...mockDeployment, id: mockDeployment.id + 1 },
+          ]);
+        await createComponent();
+        eventHub.$emit('fetch-deployments', {});
+        await waitForPromises();
+
         expect(findPipelineContainer().props('isPostMerge')).toBe(false);
         expect(findPipelineContainer().props('mr').deployments).toHaveLength(2);
         expect(findPipelineContainer().props('mr').postMergeDeployments).toHaveLength(0);
@@ -732,14 +809,19 @@ describe('MrWidgetOptions', () => {
 
         describe('with post merge deployments', () => {
           it('renders post deployment information', async () => {
-            await createComponent({
-              updatedMrData: {
-                state,
-                merge_pipeline: mockMergePipeline,
-                post_merge_deployments: mockPostMergeDeployments,
-              },
-            });
-            expect(findMergedPipelineContainer().exists()).toBe(true);
+            mock
+              .onGet(mockData.ci_environments_status_path, {
+                params: { environment_target: 'merge_commit' },
+              })
+              .reply(HTTP_STATUS_OK, mockPostMergeDeployments);
+            await createComponent({ updatedMrData: { state, merge_pipeline: mockMergePipeline } });
+            await waitForPromises();
+            eventHub.$emit('fetch-deployments', {});
+            await waitForPromises();
+
+            expect(findMergedPipelineContainer().props('mr').postMergeDeployments).toEqual(
+              mockPostMergeDeployments,
+            );
           });
         });
       });
@@ -767,7 +849,7 @@ describe('MrWidgetOptions', () => {
       ${'merged'} | ${true}  | ${'shows'}
       ${'open'}   | ${true}  | ${'shows'}
     `('$showText merge error when state is $state', async ({ state, show }) => {
-      createComponent({ updatedMrData: { state, mergeError: 'Error!' } });
+      createComponent({ updatedMrData: { state }, mergeRequest: { mergeError: 'Error!' } });
 
       await waitForPromises();
 
@@ -840,7 +922,8 @@ describe('MrWidgetOptions', () => {
       async ({ preparing, showsPreparing, showsApprovals }) => {
         await createComponent({
           mountFn: mountExtended,
-          updatedMrData: { state: 'opened', preparing },
+          updatedMrData: { state: 'opened' },
+          mergeRequest: { preparing },
         });
 
         expect(findPreparingWidget().exists()).toBe(showsPreparing);
@@ -852,7 +935,8 @@ describe('MrWidgetOptions', () => {
       const stateSubscriptions = [];
 
       await createComponent({
-        updatedMrData: { state: 'opened', preparing: true },
+        updatedMrData: { state: 'opened' },
+        mergeRequest: { preparing: true },
         stateSubscriptionHandler: () => {
           const subscription = createMockApolloSubscription();
           stateSubscriptions.push(subscription);
@@ -912,6 +996,170 @@ describe('MrWidgetOptions', () => {
       await waitForPromises();
 
       expect(wrapper.findComponent(MergedState).exists()).toBe(true);
+    });
+
+    describe('when the websocket reconnects', () => {
+      const reconnect = () => {
+        document.dispatchEvent(new CustomEvent('actioncable:reconnected'));
+        return waitForPromises();
+      };
+
+      const createComponentWithStateSubscription = () =>
+        createComponent({
+          updatedMrData: {
+            state: 'opened',
+            source_branch_exists: true,
+            target_branch_sha: 'abc123',
+          },
+          stateSubscriptionHandler: () => createMockApolloSubscription(),
+        });
+
+      it('does not refetch while the widget polls', async () => {
+        await createComponentWithStateSubscription();
+        mock.resetHistory();
+
+        await reconnect();
+
+        expect(stateQueryHandler).toHaveBeenCalledTimes(1);
+        expect(mock.history.get).toHaveLength(0);
+      });
+
+      it('refetches when a failed poll stopped polling', async () => {
+        stateQueryHandler = jest.fn().mockRejectedValueOnce({ errors: [] });
+        await createComponentWithStateSubscription();
+        stateQueryHandler.mockResolvedValue(queryResponse);
+
+        await reconnect();
+
+        expect(stateQueryHandler).toHaveBeenCalledTimes(2);
+      });
+
+      describe('when polling is off', () => {
+        beforeEach(async () => {
+          gon.features.mergeWidgetStopPolling = true;
+          await createComponentWithStateSubscription();
+          stateQueryHandler.mockClear();
+          mock.resetHistory();
+        });
+
+        it('refetches the state without REST while they agree', async () => {
+          await reconnect();
+
+          expect(stateQueryHandler).toHaveBeenCalledTimes(1);
+          expect(mock.history.get).toHaveLength(0);
+        });
+
+        it('picks up a merge whose push was missed', async () => {
+          const { project } = queryResponse.data;
+          stateQueryHandler.mockResolvedValue({
+            data: {
+              project: { ...project, mergeRequest: { ...project.mergeRequest, state: 'merged' } },
+            },
+          });
+          mock.resetHandlers();
+          mock
+            .onGet(mockData.merge_request_widget_path)
+            .reply(HTTP_STATUS_OK, { ...mockData, state: 'merged' });
+          mock.onGet(mockData.merge_request_cached_widget_path).reply(HTTP_STATUS_OK, {});
+
+          expect(wrapper.findComponent(MergedState).exists()).toBe(false);
+
+          await reconnect();
+
+          expect(wrapper.findComponent(MergedState).exists()).toBe(true);
+        });
+      });
+
+      it('stops listening once the widget is destroyed', async () => {
+        jest.spyOn(document, 'addEventListener');
+        jest.spyOn(document, 'removeEventListener');
+        await createComponentWithStateSubscription();
+        const [, listener] = document.addEventListener.mock.calls.find(
+          ([type]) => type === 'actioncable:reconnected',
+        );
+
+        wrapper.destroy();
+
+        expect(document.removeEventListener).toHaveBeenCalledWith(
+          'actioncable:reconnected',
+          listener,
+        );
+      });
+    });
+
+    describe('when ActionCable confirms the subscription', () => {
+      const confirmStateSubscription = () =>
+        ObservableQuery.prototype.subscribeToMore.mock.calls
+          .findLast(([{ document }]) => document === getStateSubscription)[0]
+          .context.onSubscriptionConfirmed();
+
+      const createComponentWithStateSubscription = () =>
+        createComponent({
+          updatedMrData: {
+            state: 'opened',
+            source_branch_exists: true,
+            target_branch_sha: 'abc123',
+          },
+          stateSubscriptionHandler: () => createMockApolloSubscription(),
+        });
+
+      beforeEach(() => {
+        jest.spyOn(ObservableQuery.prototype, 'subscribeToMore');
+      });
+
+      it('does not refetch while the widget polls', async () => {
+        await createComponentWithStateSubscription();
+
+        confirmStateSubscription();
+        await waitForPromises();
+
+        expect(stateQueryHandler).toHaveBeenCalledTimes(1);
+      });
+
+      describe('when polling is off', () => {
+        beforeEach(async () => {
+          gon.features.mergeWidgetStopPolling = true;
+          await createComponentWithStateSubscription();
+          mock.resetHistory();
+        });
+
+        it('refetches the state once for each target branch, without REST while they agree', async () => {
+          confirmStateSubscription();
+          await waitForPromises();
+          confirmStateSubscription();
+          await waitForPromises();
+
+          expect(stateQueryHandler).toHaveBeenCalledTimes(2);
+          expect(mock.history.get).toHaveLength(0);
+
+          eventHub.$emit('UpdateWidgetData', { ...mockData, target_branch: 'feature' });
+          await nextTick();
+          stateQueryHandler.mockClear();
+          confirmStateSubscription();
+          await waitForPromises();
+
+          expect(stateQueryHandler).toHaveBeenCalledTimes(1);
+        });
+
+        it('fetches REST when the refetch finds a merge that REST missed', async () => {
+          const { project } = queryResponse.data;
+          stateQueryHandler.mockResolvedValue({
+            data: {
+              project: { ...project, mergeRequest: { ...project.mergeRequest, state: 'merged' } },
+            },
+          });
+          mock.resetHandlers();
+          mock
+            .onGet(mockData.merge_request_widget_path)
+            .reply(HTTP_STATUS_OK, { ...mockData, state: 'merged' });
+          mock.onGet(mockData.merge_request_cached_widget_path).reply(HTTP_STATUS_OK, {});
+
+          confirmStateSubscription();
+          await waitForPromises();
+
+          expect(wrapper.findComponent(MergedState).exists()).toBe(true);
+        });
+      });
     });
 
     describe('when a push reports the head pipeline', () => {

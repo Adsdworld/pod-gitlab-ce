@@ -2192,7 +2192,7 @@ RSpec.describe Member, feature_category: :groups_and_projects do
       shared_examples 'an action that creates an organization record after commit' do
         it 'inserts new record on member creation' do
           expect { commit_member }.to change { Organizations::OrganizationUser.count }.by(1)
-          expect(group.organization.user?(user)).to be(true)
+          expect(::Organizations::OrganizationUser.member?(group.organization, user)).to be(true)
         end
 
         context 'when organization does not exist' do
@@ -2217,7 +2217,7 @@ RSpec.describe Member, feature_category: :groups_and_projects do
 
           it 'rolls back the member creation', :aggregate_failures do
             expect { commit_member }.to raise_error(ActiveRecord::StatementTimeout)
-            expect(group.organization.user?(user)).to be(false)
+            expect(::Organizations::OrganizationUser.member?(group.organization, user)).to be(false)
             expect(member.reset.user).to be_nil
           end
         end
@@ -2238,7 +2238,7 @@ RSpec.describe Member, feature_category: :groups_and_projects do
 
           it 'rolls back the member creation', :aggregate_failures do
             expect { commit_member }.to raise_error(ActiveRecord::StatementTimeout)
-            expect(group.organization.user?(user)).to be(false)
+            expect(::Organizations::OrganizationUser.member?(group.organization, user)).to be(false)
             expect(member.reset.requested_at).not_to be_nil
           end
         end

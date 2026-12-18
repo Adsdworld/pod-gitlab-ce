@@ -71,6 +71,7 @@ class Todo < ApplicationRecord
   ].freeze
 
   BATCH_DELETE_SIZE = 100
+  RETENTION_PERIOD = 90.days
 
   belongs_to :author, class_name: "User"
   belongs_to :note
@@ -78,9 +79,10 @@ class Todo < ApplicationRecord
   belongs_to :group
   belongs_to :organization, class_name: 'Organizations::Organization'
   has_one :review_link, class_name: 'Todos::ReviewLink', inverse_of: :todo
+  has_one :pipeline_link, class_name: 'Todos::PipelineLink', inverse_of: :todo
   belongs_to :target, -> {
-    if self.klass.respond_to?(:with_api_entity_associations)
-      self.with_api_entity_associations
+    if klass.respond_to?(:with_api_entity_associations)
+      with_api_entity_associations
     else
       self
     end
@@ -119,10 +121,10 @@ class Todo < ApplicationRecord
   scope :for_type, ->(type) { where(target_type: type) }
   scope :for_target, ->(id) { where(target_id: id) }
   scope :for_commit, ->(id) { where(commit_id: id) }
-  scope :created_before, ->(time) { where(arel_table[:created_at].lt(time)) }
   scope :not_in_users, ->(user_ids) { where.not('todos.user_id' => user_ids) }
   scope :with_entity_associations, -> do
-    preload(:target, :author, :note, group: :route, project: [:route, :group, { namespace: [:route, :owner] }, :project_setting])
+    preload(:target, :author, { note: :system_note_metadata }, group: :route,
+      project: [:route, :group, { namespace: [:route, :owner] }, :project_setting])
   end
   scope :joins_issue_and_assignees, -> { left_joins(issue: :assignees) }
   scope :for_internal_notes, -> { joins(:note).where(note: { internal: true }) }
@@ -142,6 +144,8 @@ class Todo < ApplicationRecord
       :author,
       :note,
       :target,
+      :pipeline_link,
+      :review_link,
       project: [:route, { namespace: :route }],
       group: :route,
       user: [:mobile_device_push_subscriptions, :user_preference]
@@ -201,6 +205,18 @@ class Todo < ApplicationRecord
       SQL
     end
 
+    # @note Each to-do has exactly one sharding key, so this matches whichever one is set. The left joins keep
+    #   the user_id-leading indexes driving the query and cost one primary key lookup per to-do, unlike
+    #   `IN (subquery)` conditions that would read every project and namespace of the Organization.
+    def for_organization(organization_id)
+      relation = left_joins(:project, :group)
+      organization_filter = { organization_id: organization_id }
+
+      relation.where(projects: organization_filter)
+        .or(relation.where(group: organization_filter))
+        .or(relation.where(organization_filter))
+    end
+
     def pending_for_expiring_ssh_keys(ssh_key_ids)
       where(
         target_type: Key,
@@ -250,6 +266,7 @@ class Todo < ApplicationRecord
       # Only update those that have different state
       base = todos_to_update.where.not(state: new_attributes[:state]).except(:order)
       ids = base.pluck(:id)
+      return ids if ids.empty?
 
       base.update_all(new_attributes.merge(updated_at: Time.current))
 
@@ -381,6 +398,14 @@ class Todo < ApplicationRecord
     action == BUILD_FAILED
   end
 
+  # Id of the pipeline whose job failure raised a build_failed to-do, recorded
+  # when the to-do was created; nil for to-dos that predate todo_pipeline_links.
+  def pipeline_id
+    return unless build_failed?
+
+    pipeline_link&.pipeline_id
+  end
+
   def assigned?
     action == ASSIGNED
   end
@@ -497,7 +522,25 @@ class Todo < ApplicationRecord
     end
   end
 
+  # The note of a to-do item hangs off records the to-do item already holds: its noteable is the
+  # target, and its project and author are the to-do item's. Hand those over so that authorizing
+  # and rendering the note does not load them again, one to-do item at a time.
+  def share_associations_with_note
+    return if note.nil?
+
+    note.author = author if author && note.author_id == author_id
+    note.project = project if project && note.project_id == project_id
+    note.noteable = target if shares_target_with_note?
+  end
+
   private
+
+  def shares_target_with_note?
+    return false if for_commit? || target_id.nil?
+    return false unless note.noteable_type == target_type && note.noteable_id == target_id
+
+    target.present?
+  end
 
   # The namespace carrying the transfer state: a group is its own namespace, a project keeps it
   # on its project namespace.

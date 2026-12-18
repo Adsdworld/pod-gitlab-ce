@@ -17,6 +17,6 @@
 
   = yield
 
-  - if can? current_user, :admin_project, @project
+  - if can?(current_user, :delete_protected_tag, @project)
     %td{ data: { label: _('Actions') }, class: '!gl-align-middle' }
       = link_button_to 'Unprotect', [@project, protected_tag, { update_section: 'js-protected-tags-settings' }], aria: { label: s_('ProtectedTags|Unprotect tag') }, data: { confirm: 'Tag will be writable for developers. Are you sure?', confirm_btn_variant: 'danger' }, method: :delete, variant: :danger, category: :secondary, size: :small

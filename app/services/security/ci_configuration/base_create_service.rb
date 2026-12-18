@@ -34,7 +34,7 @@ module Security
           )
         end
 
-        project.repository.add_branch(current_user, branch_name, project.default_branch)
+        project.repository.add_branch(current_user, branch_name, project.default_branch_or_main)
 
         attributes_for_commit = attributes
 
@@ -83,11 +83,19 @@ module Security
           Gitlab::Ci::Config::Yaml.load!(@gitlab_ci_yml, ::Gitlab::Ci::Config::Yaml::Context.new)
         end
       rescue Gitlab::Config::Loader::FormatError => e
-        Gitlab::AppLogger.error("Failed to process existing .gitlab-ci.yml: #{e.message}")
+        Gitlab::AppLogger.error(
+          message: "Failed to process existing .gitlab-ci.yml",
+          Labkit::Fields::GL_PROJECT_ID => project.id,
+          error_message: e.message
+        )
 
         raise CiContentParseError, "#{name} merge request creation failed"
       rescue ::Gitlab::Ci::Config::Yaml::LoadError => e
-        Gitlab::AppLogger.error("Failed to load existing .gitlab-ci.yml: #{e.message}")
+        Gitlab::AppLogger.error(
+          message: "Failed to load existing .gitlab-ci.yml",
+          Labkit::Fields::GL_PROJECT_ID => project.id,
+          error_message: e.message
+        )
 
         raise CiContentParseError, "#{name} merge request creation failed"
       end

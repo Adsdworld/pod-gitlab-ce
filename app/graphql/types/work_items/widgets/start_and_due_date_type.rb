@@ -9,7 +9,7 @@ module Types
         graphql_name 'WorkItemWidgetStartAndDueDate'
         description 'Represents a start and due date widget'
 
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_work_item
 
         implements ::Types::WorkItems::WidgetInterface
 

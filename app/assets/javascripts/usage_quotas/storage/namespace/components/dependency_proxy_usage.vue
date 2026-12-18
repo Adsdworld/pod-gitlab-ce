@@ -28,16 +28,12 @@ export default {
       default: s__('UsageQuota|Local proxy used for frequently-accessed upstream Docker images.'),
     },
   },
-  i18n: {
-    dependencyProxy: s__('UsageQuota|Dependency proxy'),
-    storageUsed: s__('UsageQuota|Storage used'),
-  },
 };
 </script>
 <template>
   <usage-banner :loading="loading">
     <template #left-primary-text>
-      {{ $options.i18n.dependencyProxy }}
+      {{ s__('UsageQuota|Dependency proxy') }}
     </template>
     <template #left-secondary-text>
       <div data-testid="dependency-proxy-description">
@@ -48,7 +44,7 @@ export default {
       </div>
     </template>
     <template #right-primary-text>
-      {{ $options.i18n.storageUsed }}
+      {{ s__('UsageQuota|Storage used') }}
     </template>
     <template #right-secondary-text>
       <number-to-human-size

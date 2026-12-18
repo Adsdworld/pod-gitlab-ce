@@ -3,6 +3,11 @@
 module API
   module Entities
     module WorkItems
+      # Wraps Grape's `expose` with request and permission guards for work item entities.
+      #
+      # {.expose_feature} takes a `source:` option naming the model widget behind the feature; it defaults to the
+      # feature name, and `source: nil` means no backing widget. A sourced feature is only exposed when the work
+      # item has that widget and the user has its `required_user_ability`, and the block receives the widget.
       module ConditionalExposureHelpers
         extend ActiveSupport::Concern
 
@@ -15,9 +20,6 @@ module API
             # rubocop:enable API/EntityFieldType
           end
 
-          # `source:` is the model widget backing the feature and defaults to the feature name: the exposure is
-          # skipped unless the work item has that widget, and the block receives the widget object instead of
-          # the work item. Pass `source: nil` for a feature with no backing widget.
           def expose_feature(feature_name, source: feature_name, **opts, &block)
             resolved_source = ensure_source_name(feature_name, source)
 

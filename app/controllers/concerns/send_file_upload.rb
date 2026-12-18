@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 module SendFileUpload
+  # rubocop:disable Metrics/ParameterLists -- Adding optional download_mode keyword argument
   def send_upload(
     file_upload, send_params: {}, redirect_params: {}, attachment: nil, proxy: false,
-    disposition: 'attachment', ssrf_params: {}, sanitize_content_type: false)
+    disposition: 'attachment', ssrf_params: {}, sanitize_content_type: false, download_mode: nil)
+    # rubocop:enable Metrics/ParameterLists
     resolved_content_type = nil
 
     if attachment
@@ -39,7 +41,7 @@ module SendFileUpload
       head :ok
     elsif file_upload.file_storage?
       send_file file_upload.path, send_params
-    elsif file_upload.proxy_download_enabled? || proxy
+    elsif proxy_upload?(file_upload, proxy: proxy, download_mode: download_mode)
       store_workhorse_send_data! { Gitlab::Workhorse.send_url(file_upload.url(**redirect_params), **ssrf_params) }
       head :ok
     else
@@ -52,6 +54,13 @@ module SendFileUpload
   end
 
   private
+
+  def proxy_upload?(file_upload, proxy:, download_mode:)
+    return true if proxy
+    return download_mode == :proxy if download_mode
+
+    file_upload.proxy_download_enabled?
+  end
 
   # Emits a Gitlab-Workhorse-Send-Data header only after asserting that the
   # request transited Workhorse. This is the controller-side analog of the Grape

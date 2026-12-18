@@ -1,7 +1,6 @@
 <script>
 import { GlLink, GlSprintf } from '@gitlab/ui';
 import { helpPagePath } from '~/helpers/help_page_helper';
-import { s__ } from '~/locale';
 
 export default {
   name: 'ExpirationIntervalDescription',
@@ -15,11 +14,6 @@ export default {
       required: true,
     },
   },
-  i18n: {
-    fieldHelpText: s__(
-      'AdminSettings|If no unit is written, it defaults to seconds. For example, these are all equivalent: %{oneDayInSeconds}, %{oneDayInHoursHumanReadable}, or %{oneDayHumanReadable}. Minimum value is two hours. %{linkStart}Learn more%{linkEnd}.',
-    ),
-  },
   computed: {
     helpUrl() {
       return helpPagePath('ci/runners/configure_runners', {
@@ -32,7 +26,13 @@ export default {
 <template>
   <p>
     {{ message }}
-    <gl-sprintf :message="$options.i18n.fieldHelpText">
+    <gl-sprintf
+      :message="
+        s__(
+          'AdminSettings|If no unit is written, it defaults to seconds. For example, these are all equivalent: %{oneDayInSeconds}, %{oneDayInHoursHumanReadable}, or %{oneDayHumanReadable}. Minimum value is two hours. %{linkStart}Learn more%{linkEnd}.',
+        )
+      "
+    >
       <template #oneDayInSeconds>
         <!-- eslint-disable-next-line @gitlab/vue-require-i18n-strings -->
         <code>86400</code>

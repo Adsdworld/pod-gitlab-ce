@@ -165,6 +165,16 @@ RSpec.describe Tooling::Danger::AnalyticsInstrumentation, feature_category: :ser
       end
     end
 
+    context 'when a domain model with an affected scope was modified' do
+      let(:modified_files) { ['domains/cd/ee/app/models/super_user.rb'] }
+
+      it 'produces a warning' do
+        expect(analytics_instrumentation).to receive(:warn).with(/`SuperUser\.active`/)
+
+        analytics_instrumentation.check_affected_scopes!
+      end
+    end
+
     context 'when an unrelated model with matching scope was modified' do
       let(:modified_files) { ['app/models/post_box.rb'] }
 

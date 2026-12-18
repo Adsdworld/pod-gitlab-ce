@@ -6,12 +6,14 @@ import initRevertCommitModal from '~/projects/commit/init_revert_commit_modal';
 import initCommitPipelineSummary from '~/projects/commit_box/info/init_commit_pipeline_summary';
 import initCommitReferences from '~/projects/commit_box/info/init_commit_references';
 import { createCommitRapidDiffsApp } from '~/rapid_diffs/commit_app';
+import initCommitSessionRows from 'ee_else_ce/commit/init_commit_session_rows';
 
 // eslint-disable-next-line no-new
 new ZenMode();
 fetchCommitMergeRequests();
 initCommitPipelineSummary();
 initCommitReferences();
+initCommitSessionRows(document, 'commit');
 
 initRevertCommitModal();
 initCherryPickCommitModal();

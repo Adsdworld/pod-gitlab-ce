@@ -17,9 +17,7 @@ describe('WorkItemLinkedResources component', () => {
   let wrapper;
 
   const zoomUrl = 'http://zoom.example.com/j/1234567890';
-  const successHandler = jest
-    .fn()
-    .mockResolvedValue(workItemLinkedResourcesResponseFactory({ useWorkItemFeatures: true }));
+  const successHandler = jest.fn().mockResolvedValue(workItemLinkedResourcesResponseFactory());
   const subscriptionHandler = jest.fn().mockResolvedValue({ data: { workItemUpdated: null } });
 
   const findCrudComponent = () => wrapper.findComponent(CrudComponent);
@@ -66,16 +64,9 @@ describe('WorkItemLinkedResources component', () => {
       );
     });
 
-    it('passes useWorkItemFeatures as true to the query', () => {
-      expect(successHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ useWorkItemFeatures: true }),
-      );
-    });
-
     it('subscribes to work item updates so quick actions are reflected', () => {
       expect(subscriptionHandler).toHaveBeenCalledWith({
         id: 'gid://gitlab/WorkItem/1',
-        useWorkItemFeatures: true,
       });
     });
   });
@@ -85,9 +76,7 @@ describe('WorkItemLinkedResources component', () => {
       createComponent({
         handler: jest
           .fn()
-          .mockResolvedValue(
-            workItemLinkedResourcesResponseFactory({ resources: [], useWorkItemFeatures: true }),
-          ),
+          .mockResolvedValue(workItemLinkedResourcesResponseFactory({ resources: [] })),
       });
       await waitForPromises();
     });

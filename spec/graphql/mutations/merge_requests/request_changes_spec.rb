@@ -6,7 +6,7 @@ RSpec.describe Mutations::MergeRequests::RequestChanges, feature_category: :code
   include GraphqlHelpers
 
   let(:user) { create(:user) }
-  let(:merge_request) { create(:merge_request) }
+  let(:merge_request) { create(:merge_request, :skip_diff_creation) }
 
   let(:query) { GraphQL::Query.new(empty_schema, document: nil, context: {}, variables: {}) }
   let(:context) { GraphQL::Query::Context.new(query: query, values: { current_user: user }) }

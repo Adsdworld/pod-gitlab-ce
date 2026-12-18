@@ -20,7 +20,7 @@ RSpec.describe Projects::MergeRequests::ContentController, feature_category: :co
     }.merge(params)
   end
 
-  context 'user has access to the project' do
+  context 'when user has access to the project' do
     before_all do
       project.add_maintainer(user)
     end
@@ -90,7 +90,7 @@ RSpec.describe Projects::MergeRequests::ContentController, feature_category: :co
         expect(response.headers['Poll-Interval']).to eq('10000')
       end
 
-      context 'merged merge request' do
+      context 'for merged merge request' do
         let(:merge_request) do
           create(:merged_merge_request, :with_test_reports, target_project: project, source_project: project)
         end
@@ -105,7 +105,7 @@ RSpec.describe Projects::MergeRequests::ContentController, feature_category: :co
     end
   end
 
-  context 'user does not have access to the project' do
+  context 'when user does not have access to the project' do
     describe 'GET cached_widget' do
       it 'returns 404' do
         do_request

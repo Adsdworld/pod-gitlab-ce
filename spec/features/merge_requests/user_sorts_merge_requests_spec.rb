@@ -25,6 +25,11 @@ RSpec.describe 'User sorts merge requests', :js, feature_category: :code_review_
   it 'keeps the sort option' do
     pajamas_sort_by(s_('SortOptions|Milestone'), from: s_('SortOptions|Created date'))
 
+    # The preference is saved by an async mutation with no UI signal, so poll the DB
+    wait_for('merge requests sort preference to be saved', polling_interval: 0.1) do
+      user.reload.user_preference.merge_requests_sort == 'milestone_due_desc'
+    end
+
     visit(project_merge_requests_path(project))
 
     expect(find('.sort-dropdown-container')).to have_content('Milestone')

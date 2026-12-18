@@ -6,6 +6,7 @@ module Types
       graphql_name 'BranchRule'
       description 'Branch rules configured for a rule target.'
       authorize :read_branch_rule
+      authorize_granular_token permissions: :read_branch_rule, boundary: :project, boundary_type: :project
 
       alias_method :branch_rule, :object
 
@@ -50,7 +51,9 @@ module Types
         type: ::Types::Projects::BranchRules::SquashOptionType,
         null: true,
         description: 'Default behavior for squashing in merge requests. ',
-        experiment: { milestone: '17.9' }
+        experiment: { milestone: '17.9' },
+        directives: granular_scope_directive(
+          permissions: :read_squash_option, boundary: :project, boundary_type: :project)
 
       field :updated_at,
         Types::TimeType,

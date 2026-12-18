@@ -123,6 +123,15 @@ RSpec.describe UserSettings::ProfilesController, :request_store, feature_categor
       expect(response).to have_gitlab_http_status(:found)
     end
 
+    it 'allows updating whether agent contributions show on the profile', :aggregate_failures do
+      sign_in(user)
+
+      put :update, params: { user: { include_agent_contributions: true } }
+
+      expect(user.reload.include_agent_contributions).to be(true)
+      expect(response).to have_gitlab_http_status(:found)
+    end
+
     it 'allows updating user specified pronunciation', :aggregate_failures do
       user = create(:user, name: 'Example')
       pronunciation = 'uhg-zaam-pl'

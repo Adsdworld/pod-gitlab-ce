@@ -130,7 +130,6 @@ const FLOW_TYPES = [
   'business_context_security_guidelines/experimental',
   'security_review/v1',
   'workplan/v1',
-  'readiness_score/v1',
 ];
 
 const WEEK_LABELS = Array.from({ length: 26 }, (_, index) => {

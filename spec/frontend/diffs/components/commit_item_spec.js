@@ -7,6 +7,7 @@ import { trimText } from 'helpers/text_helper';
 import Component from '~/diffs/components/commit_item.vue';
 import { getTimeago } from '~/lib/utils/datetime_utility';
 import CommitPipelineStatus from '~/projects/tree/components/commit_pipeline_status.vue';
+import SimpleCopyButton from '~/vue_shared/components/simple_copy_button.vue';
 
 const TEST_AUTHOR_NAME = 'test';
 const TEST_AUTHOR_EMAIL = 'test+test@gitlab.com';
@@ -69,10 +70,17 @@ describe('diffs/components/commit_item', () => {
     it('renders commit sha', () => {
       const shaElement = findShaElement();
       const labelElement = shaElement.find('[data-testid="commit-sha-short-id"]');
-      const buttonElement = shaElement.findComponent('button.input-group-text');
+      const buttonElement = shaElement.findComponent(SimpleCopyButton);
 
       expect(labelElement.text()).toEqual(commit.short_id);
-      expect(buttonElement.props('text')).toBe(commit.id);
+      expect(labelElement.classes()).not.toContain('btn');
+      expect(labelElement.classes()).toContain('gl-font-monospace');
+      expect(buttonElement.props()).toMatchObject({
+        text: commit.id,
+        title: 'Copy commit SHA',
+        category: 'tertiary',
+        size: 'small',
+      });
     });
 
     it('renders author avatar', () => {
@@ -94,7 +102,9 @@ describe('diffs/components/commit_item', () => {
       expect(trimText(committerElement.text())).toEqual(expectedText);
       expect(nameElement.attributes('href')).toBe(commit.author.path);
       expect(nameElement.text()).toBe(commit.author.name);
-      expect(nameElement.classes()).toContain('js-user-link');
+      expect(nameElement.classes()).toEqual(
+        expect.arrayContaining(['commit-author-link', 'js-user-link']),
+      );
       expect(nameElement.attributes('data-user-id')).toEqual(commit.author.id.toString());
     });
   });
@@ -141,6 +151,7 @@ describe('diffs/components/commit_item', () => {
 
       expect(nameElement.attributes('href')).toBe(`mailto:${TEST_AUTHOR_EMAIL}`);
       expect(nameElement.text()).toBe(TEST_AUTHOR_NAME);
+      expect(nameElement.classes()).toEqual(['commit-author-link']);
     });
   });
 

@@ -1,5 +1,4 @@
 import { debounce, identity, isEqual, memoize, isEmpty, sortBy } from 'lodash-es';
-import fuzzaldrinPlus from 'fuzzaldrin-plus';
 import { initEmojiMap, getAllEmoji, getEmojiInfo, searchEmoji } from '~/emoji';
 import { withPreferredTone } from '~/emoji/skin_tone';
 import { newDate } from '~/lib/utils/datetime_utility';
@@ -7,18 +6,21 @@ import axios from '~/lib/utils/axios_utils';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 import {
   currentAssignees,
+  currentReviewers,
   appliedLabels,
   linkedItems,
   availableStatuses,
   supportedConversionTypes,
 } from '~/graphql_shared/issuable_client_state';
 import { REFERENCE_TYPES } from '~/content_editor/constants/reference_types';
-import { getDuoCodeReviewDepths } from 'ee_else_ce/content_editor/services/duo_code_review_depths';
-import { demoteCurrentUser, prioritizeMentionedMembers } from '~/lib/utils/autocomplete_mentions';
+import { getDuoCodeReviewLevels } from 'ee_else_ce/content_editor/services/duo_code_review_levels';
 import { isCurrentViewWorkItem } from '~/work_items/utils';
-import { flowTriggerEventForCommand, isRemovalCommand, userIsDisabled } from '~/ai/agents_utils';
-import { FLOW_TRIGGER_EVENTS } from '~/vue_shared/constants';
-import { COMMANDS, COMMANDS_WITH_LOCAL_DATA, MEMBER_COMMANDS } from '../constants';
+import SidebarMediator from '~/sidebar/sidebar_mediator';
+import { prioritizeMentionedMembers } from '~/lib/utils/autocomplete_mentions';
+import { membersForCommand } from '~/lib/utils/member_commands';
+import { userIsDisabled } from '~/ai/agents_utils';
+import { filterLabelsByTitle, foldAccents } from '~/labels/utils';
+import { COMMANDS, COMMANDS_WITH_LOCAL_DATA } from '../constants';
 
 // A plain emoji with skin tones is suggested and inserted in the user's default tone, as in the plain text editor.
 const withDefaultSkinTone = (item) => {
@@ -31,7 +33,7 @@ const withDefaultSkinTone = (item) => {
 
 const MAX_BACKEND_RESULTS = 50;
 
-export function defaultSorter(searchFields) {
+export function defaultSorter(searchFields, normalize = identity) {
   return (items, query) => {
     if (!query) return items;
 
@@ -39,8 +41,8 @@ export function defaultSorter(searchFields) {
 
     items.forEach((item) => {
       const sortOrders = searchFields.map((searchField) => {
-        const haystack = String(item[searchField]).toLocaleLowerCase();
-        const needle = query.toLocaleLowerCase();
+        const haystack = normalize(String(item[searchField])).toLocaleLowerCase();
+        const needle = normalize(query).toLocaleLowerCase();
 
         const i = haystack.indexOf(needle);
         if (i < 0) return i;
@@ -103,12 +105,10 @@ export function userSorter(items, query) {
   );
 }
 
-// Plain mentions list the signed-in user last; member quick actions often target yourself.
-export function mentionSorter(items, query) {
+const userMatchTier = (query) => {
   const needle = query ? withoutSpaces(query) : '';
-  const tierOf = (user) => (userSearchTerms(user).some((term) => term.startsWith(needle)) ? 0 : 1);
-  return demoteCurrentUser(userSorter(items, query), tierOf);
-}
+  return (user) => (userSearchTerms(user).some((term) => term.startsWith(needle)) ? 0 : 1);
+};
 
 export function customSorter(sorter) {
   return (items) => items.sort(sorter);
@@ -246,7 +246,7 @@ export function createDataSource({
     );
   };
 
-  const filterAndSort = (data, query, { prioritizeUsernames, threadParticipants }) => {
+  const filterAndSort = (data, query, { mentioned, threadParticipants }) => {
     let results = data.map(mapper);
     if (filter) results = filter(results, query);
 
@@ -254,17 +254,16 @@ export function createDataSource({
       // We want fuzzy search only on labels but it can
       // be expanded to other commands if needed
       if (referenceType === REFERENCE_TYPES.LABEL) {
-        results = fuzzaldrinPlus.filter(results, query, { key: searchFields });
+        results = filterLabelsByTitle(results, query);
       } else {
         results = results.filter((item) => !searchFields.length || matcher(item, query));
       }
     }
 
-    // Thread participants go first within each match tier, and users already
-    // mentioned go above all for member quick actions, before the limit applies.
+    // Thread participants go first within each match tier. Sort before truncating, so
+    // mentioned users float up and survive the limit.
     const boosted = prioritizeMentionedMembers(results, threadParticipants);
-    const sorted = prioritizeMentionedMembers(sorter(boosted, query), prioritizeUsernames);
-    return sorted.slice(0, limit);
+    return sorter(boosted, query, { mentioned }).slice(0, limit);
   };
 
   const refine = debounce(async ({ query, mentioned, boosts, shown, onRefine }) => {
@@ -279,9 +278,9 @@ export function createDataSource({
     search: async (
       prefixCommand = '',
       query,
-      { mentioned = [], prioritizeUsernames = [], threadParticipants = [], onRefine } = {},
+      { mentioned = [], threadParticipants = [], onRefine } = {},
     ) => {
-      const boosts = { prioritizeUsernames, threadParticipants };
+      const boosts = { mentioned, threadParticipants };
       let results = [];
       let narrowed = false;
 
@@ -319,15 +318,30 @@ export function createDataSource({
 export default class AutocompleteHelper {
   tiptapEditor;
 
-  constructor({ dataSourceUrls, sidebarMediator, threadParticipants = [] }) {
+  constructor({ dataSourceUrls, threadParticipants = [] }) {
     this.isWorkItemsView = isCurrentViewWorkItem();
     this.threadParticipants = threadParticipants;
 
     this.updateDataSources(dataSourceUrls);
 
-    this.sidebarMediator = sidebarMediator;
-
     initEmojiMap();
+  }
+
+  #workItemAssignees() {
+    const { workItemId } = this.tiptapEditor?.view.dom.closest('.js-gfm-wrapper')?.dataset || {};
+    return this.isWorkItemsView && workItemId ? currentAssignees()[workItemId] || [] : null;
+  }
+
+  // Read at search time: the editor can be created before the sidebar creates its mediator.
+  // Reviewers come from the GraphQL sidebar, as in the plain text editor.
+  #memberRoles() {
+    const assignees =
+      this.#workItemAssignees() ?? SidebarMediator.singleton?.store?.assignees ?? [];
+
+    return {
+      assignees: assignees.map(({ username }) => username),
+      reviewers: currentReviewers().map(({ username }) => username),
+    };
   }
 
   updateDataSources(dataSourceUrls) {
@@ -371,7 +385,7 @@ export default class AutocompleteHelper {
       iteration: ['id', 'title'],
       status: ['name'],
       type: ['name'],
-      [REFERENCE_TYPES.DUO_CODE_REVIEW_DEPTH]: ['name'],
+      [REFERENCE_TYPES.DUO_CODE_REVIEW_LEVEL]: ['name'],
       vulnerability: ['id', 'title'],
       merge_request: ['iid', 'title'],
       milestone: ['title', 'iid'],
@@ -396,48 +410,10 @@ export default class AutocompleteHelper {
           return true;
         });
       },
-      user: (allItems) => {
-        const flowTriggerEvent = flowTriggerEventForCommand(command) ?? FLOW_TRIGGER_EVENTS.MENTION;
-        const items = isRemovalCommand(command)
-          ? allItems
-          : allItems.filter((item) => !userIsDisabled(item, flowTriggerEvent));
-        const { workItemId } =
-          this.tiptapEditor?.view.dom.closest('.js-gfm-wrapper')?.dataset || {};
-
-        // For work items, read from its cache to handle both /assign and /unassign
-        if (this.isWorkItemsView && workItemId) {
-          const cachedAssignees = currentAssignees()[workItemId] || [];
-
-          // Return assigned users as present in work item cache
-          if (command === COMMANDS.UNASSIGN) {
-            return cachedAssignees;
-          }
-
-          // For /assign, filter out already-assigned users from network results
-          if (command === COMMANDS.ASSIGN) {
-            return items.filter(
-              (item) => !cachedAssignees.some((assignee) => assignee.username === item.username),
-            );
-          }
-        }
-
-        // Non-work-items path (uses sidebarMediator)
-        return items.filter((item) => {
-          const assigned = this.sidebarMediator?.store?.assignees.some(
-            (assignee) => assignee.username === item.username,
-          );
-          const assignedReviewer = this.sidebarMediator?.store?.reviewers.some(
-            (reviewer) => reviewer.username === item.username,
-          );
-
-          if (command === COMMANDS.ASSIGN) return !assigned;
-          if (command === COMMANDS.ASSIGN_REVIEWER) return !assignedReviewer;
-          if (command === COMMANDS.UNASSIGN) return assigned;
-          if (command === COMMANDS.UNASSIGN_REVIEWER || command === COMMANDS.REMOVE_REVIEWER)
-            return assignedReviewer;
-
-          return true;
-        });
+      // Work item /unassign lists the cached assignees, which aren't fetched.
+      user: (items) => {
+        const workItemAssignees = this.#workItemAssignees();
+        return workItemAssignees && command === COMMANDS.UNASSIGN ? workItemAssignees : items;
       },
       /**
        * We're overriding returned items instead of filtering out
@@ -491,7 +467,7 @@ export default class AutocompleteHelper {
         }
         return [];
       },
-      [REFERENCE_TYPES.DUO_CODE_REVIEW_DEPTH]: () => getDuoCodeReviewDepths(command),
+      [REFERENCE_TYPES.DUO_CODE_REVIEW_LEVEL]: () => getDuoCodeReviewLevels(command),
       command: (items) => {
         // Forms opt out of quick actions they reject, e.g. /internal_note on diff comments.
         const { excludeCommands } =
@@ -510,8 +486,19 @@ export default class AutocompleteHelper {
 
     const sorters = {
       milestone: customSorter(sortMilestones),
-      user: MEMBER_COMMANDS.includes(command) ? userSorter : mentionSorter,
+      user: (items, query, { mentioned } = {}) =>
+        membersForCommand(userSorter(items, query), {
+          command,
+          ...this.#memberRoles(),
+          mentioned,
+          tierOf: userMatchTier(query),
+          isDisabled: userIsDisabled,
+        }),
       command: commandSorter(searchFields[referenceType]),
+      // Rich text queries keep trailing spaces; trimming keeps the exact title match first.
+      // Titles are compared without Latin accents, as in filterLabelsByTitle.
+      label: (items, query) =>
+        defaultSorter(searchFields[referenceType], foldAccents)(items, query?.trim()),
       default: defaultSorter(searchFields[referenceType]),
       // do not sort emoji
       emoji: customSorter(() => 0),

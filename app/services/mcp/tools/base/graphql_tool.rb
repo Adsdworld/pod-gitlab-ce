@@ -5,7 +5,7 @@ module Mcp
     module Base
       class GraphqlTool
         include Mcp::Tools::Concerns::Versionable
-        include Mcp::Tools::Concerns::Constants
+        include Mcp::Tools::Concerns::GovernedLookups
 
         QUERIES_ROOT = Rails.root.join('app/graphql/queries/mcp').freeze
         IMPORT_PATTERN = %r{^#\s*import "\./(?<path>[^"]+)"$}
@@ -13,6 +13,10 @@ module Mcp
           ::Mcp::Tools::Base::Response::Reason::NOT_FOUND,
           ::Mcp::Tools::Base::Response::Reason::UNAUTHORIZED
         ].freeze
+
+        # Raised when a query returns more than one root field and the tool did not set
+        # operation_name. A developer error, so it must not be rescued as a validation error.
+        MultipleRootFieldsError = Class.new(StandardError)
 
         def self.load_graphql(relative_path)
           query = read_graphql_file(relative_path)
@@ -30,11 +34,12 @@ module Mcp
 
         attr_reader :current_user, :params, :access_token, :request
 
-        def initialize(current_user:, params:, access_token:, request: nil, version: nil)
+        def initialize(current_user:, params:, access_token:, request: nil, version: nil, governed_lookups: nil)
           @current_user = current_user
           @params = params
           @access_token = access_token
           @request = request
+          self.governed_lookups = governed_lookups
           initialize_version(version)
         end
 
@@ -45,9 +50,15 @@ module Mcp
           self.class.version_metadata(version)[:graphql_operation]
         end
 
+        # Returns the explicit root field, or nil when the tool relies on inference.
+        # Subclasses may still override (explicit name always wins).
+        # @return [String, nil]
         def operation_name
-          self.class.version_metadata(version)[:operation_name] ||
-            raise(NotImplementedError, "operation_name must be defined")
+          self.class.version_metadata(version)[:operation_name]
+        end
+
+        def governed_containers
+          raise NotImplementedError, "#{self.class.name}#governed_containers must be implemented"
         end
 
         # Can be overridden with version-specific methods
@@ -96,20 +107,29 @@ module Mcp
           )
         end
 
+        # @note Call only when the mutation returned no errors, because that shows the write ran.
+        def mutation_response_without_details(fallback_message, retry_warning: false)
+          permissions = Array(::Current.granular_denied_permissions)
+          return ::Mcp::Tools::Base::Response.error(fallback_message) if permissions.empty?
+
+          labels = ::Authz::Tokens::AuthorizeGranularScopesService.permission_labels(permissions)
+          message = 'Operation completed successfully. ' \
+            "The token needs these permissions to read the result: [#{labels}]."
+          message += ' Do not repeat this operation: it has already succeeded.' if retry_warning
+
+          ::Mcp::Tools::Base::Response.success([{ type: 'text', text: message }])
+        end
+
         def execution_context
           {
             current_user: current_user,
             access_token: access_token,
             request: request,
             is_sessionless_user: false,
-            mcp_tool: mcp_tool_identifier
+            # rubocop:disable Gitlab/AvoidCurrentOrganization -- GraphQL entry point, like GraphqlController
+            current_organization: (::Current.organization if ::Current.organization_assigned)
+            # rubocop:enable Gitlab/AvoidCurrentOrganization
           }
-        end
-
-        # Override in subclasses. Lets a mutation apply tool-specific behaviour without
-        # exposing the identifier through any public GraphQL input.
-        def mcp_tool_identifier
-          nil
         end
 
         def process_result(result)
@@ -124,10 +144,10 @@ module Mcp
           not_found_error = resource_not_found_error_for_result(result)
           return not_found_error if not_found_error
 
-          operation_data = result.dig('data', operation_name)
-          return resource_not_found_error if operation_data.nil?
+          payload = operation_data(result)
+          return resource_not_found_error if payload.nil?
 
-          operation_errors = operation_data['errors']
+          operation_errors = payload['errors']
           if operation_errors&.any?
             error_messages = extract_error_messages(operation_errors)
             return ::Mcp::Tools::Base::Response.error(
@@ -135,8 +155,8 @@ module Mcp
             )
           end
 
-          formatted_content = [{ type: 'text', text: Gitlab::Json.dump(operation_data) }]
-          ::Mcp::Tools::Base::Response.success(formatted_content, operation_data)
+          formatted_content = [{ type: 'text', text: Gitlab::Json.dump(payload) }]
+          ::Mcp::Tools::Base::Response.success(formatted_content, payload)
         end
 
         def rate_limited_error(errors)
@@ -160,9 +180,26 @@ module Mcp
         end
 
         def resource_not_found_error_for_result(result)
-          return unless result.dig('data', operation_name).nil?
+          return unless operation_data(result).nil?
 
           resource_not_found_error
+        end
+
+        # Returns the payload under the query's root field, or nil when there is none.
+        # @param result [Hash, GraphQL::Query::Result]
+        # @return [Hash, Array, Object, nil]
+        # @raise [MultipleRootFieldsError]
+        def operation_data(result)
+          data = result['data'] || {}
+          name = operation_name
+          return data[name] if name
+
+          if data.size > 1
+            raise MultipleRootFieldsError,
+              "Query returned multiple root fields (#{data.keys.join(', ')}); set operation_name"
+          end
+
+          data.each_value.first
         end
 
         def resource_access_denied?(result)

@@ -18,6 +18,7 @@ describe('SandboxedMermaid', () => {
   const createComponent = () => {
     wrapper = shallowMount(SandboxedMermaid, {
       propsData: { source: 'graph LR' },
+      attachTo: document.body,
     });
   };
 
@@ -44,6 +45,31 @@ describe('SandboxedMermaid', () => {
     expect(findIframe().attributes('height')).toBe('510');
   });
 
+  // Exhaustive natural width cases live in render_sandboxed_mermaid_spec.js; this just checks the wiring.
+  describe('when the diagram reports a natural width', () => {
+    const findNaturalWidth = () =>
+      findIframe().element.style.getPropertyValue('--mermaid-natural-width');
+
+    beforeEach(async () => {
+      await receiveMessage({ h: 50, w: 500, nw: 1216 });
+    });
+
+    it('sets the natural diagram width on the iframe', () => {
+      expect(findNaturalWidth()).toBe('1216px');
+      expect(findIframe().attributes('height')).toBe('60');
+    });
+
+    describe('when a later render reports no natural width', () => {
+      beforeEach(async () => {
+        await receiveMessage({ h: 50, w: 500 });
+      });
+
+      it('clears the natural width', () => {
+        expect(findNaturalWidth()).toBe('');
+      });
+    });
+  });
+
   // Exhaustive height payload cases live in render_sandboxed_mermaid_spec.js; this just checks the wiring.
   it('ignores a message with an invalid height payload', async () => {
     expect(findIframe().attributes('height')).toBe('10');
@@ -55,6 +81,47 @@ describe('SandboxedMermaid', () => {
     });
 
     expect(findIframe().attributes('height')).toBe('510');
+  });
+
+  describe('diagram source delivery', () => {
+    let postMessageSpy;
+
+    const postedSources = () => postMessageSpy.mock.calls.map(([{ source }]) => source);
+
+    beforeEach(() => {
+      postMessageSpy = jest.spyOn(findIframe().element.contentWindow, 'postMessage');
+    });
+
+    describe('when the iframe loads', () => {
+      beforeEach(async () => {
+        await findIframe().trigger('load');
+      });
+
+      it('posts the current source to the iframe', () => {
+        expect(postMessageSpy).toHaveBeenCalledWith({ source: 'graph LR', proxiedUrls: null }, '*');
+      });
+    });
+
+    describe('when the source changes', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ source: 'graph TD' });
+      });
+
+      it('posts the new source to the iframe', () => {
+        expect(postedSources()).toEqual(['graph TD']);
+      });
+
+      describe('and changes again before the iframe loads', () => {
+        beforeEach(async () => {
+          await wrapper.setProps({ source: 'graph RL' });
+          await findIframe().trigger('load');
+        });
+
+        it('posts the current source once for the load', () => {
+          expect(postedSources()).toEqual(['graph TD', 'graph RL', 'graph RL']);
+        });
+      });
+    });
   });
 
   describe('link click messages from the sandboxed iframe', () => {

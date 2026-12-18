@@ -107,13 +107,17 @@ class MembersFinder
     # picking request records over valid memberships in the union query.
     # This matches the filtering behavior of direct_group_members via GroupMembersFinder.
     invited_group_members = GroupMember
-      .with_source_id(invited_groups_ids_including_ancestors)
       .non_minimal_access
       .non_request
-    return invited_group_members.select(member_columns_for_invited_members) if project.share_with_group_enabled?
+
+    if project.share_with_group_enabled?
+      return invited_group_members
+        .joins(invited_group_link_caps_join(invited_groups_ids_including_ancestors)) # rubocop: disable CodeReuse/ActiveRecord -- the join is built from raw SQL specific to this query
+        .select(member_columns_for_invited_members)
+    end
 
     # Return no access for invited group members when project sharing with group is disabled
-    invited_group_members.coerce_to_no_access
+    invited_group_members.with_source_id(invited_groups_ids_including_ancestors).coerce_to_no_access
   end
 
   # The early return in #find_members skips the COALESCE in #member_columns, so a direct membership reports the
@@ -129,13 +133,20 @@ class MembersFinder
 
     # enumerate the columns here since we are enumerating them in the union and want to be immune to
     # column caching issues when adding/removing columns
-    Member.select(*Member.column_names)
-          .preload(:user).from([Arel.sql("(#{sql}) AS #{Member.table_name}")]) # rubocop: disable CodeReuse/ActiveRecord -- TODO: Usage of `from` forces us to use this.
+    if Feature.enabled?(:members_finder_union_sql_literal, project)
+      Member.select(*Member.column_names)
+            .preload(:user).from(Arel.sql("(#{sql}) AS #{Member.table_name}")) # rubocop: disable CodeReuse/ActiveRecord -- TODO: Usage of `from` forces us to use this.
+    else
+      Member.select(*Member.column_names)
+            .preload(:user).from([Arel.sql("(#{sql}) AS #{Member.table_name}")]) # rubocop: disable CodeReuse/ActiveRecord -- TODO: Usage of `from` forces us to use this.
+    end
   end
 
   def distinct_on(union)
     # We're interested in a list of members without duplicates by user_id.
-    # We prefer project members over group members, project members should go first.
+    # We prefer project members over group members (type CASE), then active rows
+    # over awaiting ones (state ASC: STATE_ACTIVE=0 < STATE_AWAITING=1), then the
+    # row with the highest access_level, then a stable id tie-break.
     <<~SQL
           SELECT DISTINCT ON (user_id, invite_email) #{member_columns}
           FROM (#{union.to_sql}) AS #{member_union_table}
@@ -148,7 +159,10 @@ class MembersFinder
               WHEN type = 'ProjectMember' THEN 1
               WHEN type = 'GroupMember' THEN 2
               ELSE 3
-            END
+            END,
+            #{member_union_table}.state ASC,
+            #{member_union_table}.access_level DESC,
+            #{member_union_table}.id ASC
     SQL
   end
 
@@ -171,14 +185,42 @@ class MembersFinder
     end.join(',')
   end
 
-  # Remove me when group project sharing is enabled
-  # https://gitlab.com/gitlab-org/gitlab/-/issues/468329
   def member_columns_for_invited_members
     Member.column_names.map do |column_name|
-      next Member.null_member_role_id_sql if column_name == 'member_role_id'
-
-      column_name
+      case column_name
+      when 'access_level'
+        Arel::Nodes::As.new(
+          Arel::Nodes::NamedFunction.new('LEAST', [
+            Arel::Table.new(:link_caps)[:group_access],
+            Member.arel_table[:access_level]
+          ]),
+          Arel::Nodes::SqlLiteral.new('access_level')
+        )
+      when 'member_role_id'
+        # Remove me when group project sharing is enabled
+        # https://gitlab.com/gitlab-org/gitlab/-/issues/468329
+        Member.null_member_role_id_sql
+      else
+        column_name
+      end
     end
+  end
+
+  # Highest group_access per invited group or ancestor, from the project's links to that group or its descendants.
+  # A derived table rather than a per-row subquery; group_ids is filtered here (not on members) so the planner
+  # checks ~100 ids instead of every member row.
+  def invited_group_link_caps_join(group_ids)
+    <<~SQL.squish
+      INNER JOIN (
+        SELECT ancestor_id AS group_id, MAX(project_group_links.group_access) AS group_access
+        FROM project_group_links
+        JOIN namespaces link_ns ON link_ns.id = project_group_links.group_id
+        CROSS JOIN LATERAL unnest(link_ns.traversal_ids) AS ancestor_id
+        WHERE project_group_links.project_id = #{project.id}
+          AND ancestor_id IN (#{group_ids.to_sql})
+        GROUP BY ancestor_id
+      ) link_caps ON link_caps.group_id = members.source_id
+    SQL
   end
 end
 

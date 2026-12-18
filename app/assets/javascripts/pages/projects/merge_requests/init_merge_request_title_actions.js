@@ -1,6 +1,6 @@
-import Vue from 'vue';
 import { parseBoolean } from '@gitlab/frontend-utils';
 import { convertObjectPropsToCamelCase } from '~/lib/utils/common_utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { apolloProvider } from '~/graphql_shared/issuable_client';
 import { pinia } from '~/pinia/instance';
 import { initReportAbuse } from '~/projects/report_abuse';
@@ -57,7 +57,9 @@ export default () => {
     moreDropdownProps = {};
   }
 
-  return new Vue({
+  initReportAbuse();
+
+  return initVueApp({
     el,
     name: 'MergeRequestTitleActionsRoot',
     apolloProvider,
@@ -66,21 +68,16 @@ export default () => {
       isClassicSidebar: true,
       reportAbusePath,
     },
-    beforeCreate() {
-      initReportAbuse();
+    component: MergeRequestTitleActions,
+    props: {
+      projectPath,
+      iid,
+      id: Number(id),
+      canUpdate: parseBoolean(canUpdate),
+      isSignedIn: parseBoolean(isSignedIn),
+      editPath,
+      codeDropdownProps,
+      moreDropdownProps,
     },
-    render: (createElement) =>
-      createElement(MergeRequestTitleActions, {
-        props: {
-          projectPath,
-          iid,
-          id: Number(id),
-          canUpdate: parseBoolean(canUpdate),
-          isSignedIn: parseBoolean(isSignedIn),
-          editPath,
-          codeDropdownProps,
-          moreDropdownProps,
-        },
-      }),
   });
 };

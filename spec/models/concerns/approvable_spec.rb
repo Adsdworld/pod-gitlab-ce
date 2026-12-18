@@ -24,6 +24,7 @@ RSpec.describe Approvable, feature_category: :code_review_workflow do
     end
 
     context 'when a user is nil' do
+      let(:merge_request) { build_stubbed(:merge_request) }
       let(:user) { nil }
 
       it 'returns false' do
@@ -70,6 +71,7 @@ RSpec.describe Approvable, feature_category: :code_review_workflow do
     end
 
     context 'when a user is nil' do
+      let(:merge_request) { build_stubbed(:merge_request) }
       let(:user) { nil }
 
       it 'returns false' do
@@ -98,6 +100,7 @@ RSpec.describe Approvable, feature_category: :code_review_workflow do
     end
 
     context 'when a user is nil' do
+      let(:merge_request) { build_stubbed(:merge_request) }
       let(:user) { nil }
 
       it 'returns false' do

@@ -132,8 +132,8 @@ class BasePolicy < DeclarativePolicy::Base
     # so we only want to return true here if an instance admin is running in admin mode
     return false if admin_mode_required?
 
-    # Load the owners with a single query.
-    org.owner_user_ids.include?(@user.id)
+    # One owners list serves the checks for every user on this organization.
+    ::Organizations::OrganizationUser.owner_user_ids(org).include?(@user.id)
   end
 
   def admin_mode_required?

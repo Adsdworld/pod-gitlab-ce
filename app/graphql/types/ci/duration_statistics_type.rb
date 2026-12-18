@@ -7,6 +7,8 @@ module Types
       graphql_name 'CiDurationStatistics'
       description 'Histogram of durations for a group of CI/CD jobs or pipelines.'
 
+      authorize_granular_token parent_authorizes: :read_ci_cd_analytics
+
       PERCENTILES = ::Ci::CollectPipelineAnalyticsServiceBase::ALLOWED_PERCENTILES
 
       field :mean, Types::DurationType,

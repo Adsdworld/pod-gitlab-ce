@@ -37,14 +37,16 @@ RSpec.describe Projects::Settings::PackagesAndRegistriesController, feature_cate
   end
 
   describe 'GET #cleanup_tags' do
-    subject { get cleanup_image_tags_namespace_project_settings_packages_and_registries_path(user.namespace, project) }
+    subject(:get_cleanup_tags) do
+      get cleanup_image_tags_namespace_project_settings_packages_and_registries_path(user.namespace, project)
+    end
 
     context 'when user is unauthorized' do
       let_it_be(:user) { create(:user, reporter_of: project) }
 
       before do
         sign_in(user)
-        subject
+        get_cleanup_tags
       end
 
       it 'shows 404' do
@@ -57,19 +59,19 @@ RSpec.describe Projects::Settings::PackagesAndRegistriesController, feature_cate
 
       before do
         sign_in(user)
-        subject
+        get_cleanup_tags
       end
 
       it 'renders content' do
         expect(response).to have_gitlab_http_status(:ok)
-        expect(response).to render_template(:cleanup_tags)
+        expect(response.body).to have_css('#js-registry-settings-cleanup-image-tags')
       end
 
       context 'when registry is disabled' do
         let(:container_registry_enabled) { false }
 
         it 'shows 404' do
-          subject
+          get_cleanup_tags
 
           expect(response).to have_gitlab_http_status(:not_found)
         end
@@ -79,7 +81,7 @@ RSpec.describe Projects::Settings::PackagesAndRegistriesController, feature_cate
         let(:container_registry_enabled_on_project) { ProjectFeature::DISABLED }
 
         it 'shows 404' do
-          subject
+          get_cleanup_tags
 
           expect(response).to have_gitlab_http_status(:not_found)
         end

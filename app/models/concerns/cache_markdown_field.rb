@@ -34,14 +34,15 @@ module CacheMarkdownField
       cached_markdown_fields.key?(field)
 
     # Always include a project key, or Banzai complains
-    project = self.project if self.respond_to?(:project)
-    group   = self.group if self.respond_to?(:group)
+    project = self.project if respond_to?(:project)
+    group   = self.group if respond_to?(:group)
     context = cached_markdown_fields[field].merge(project: project, group: group)
+    context[:record] = self if respond_to?(:organization)
 
     # Banzai is less strict about authors, so don't always have an author key
-    context[:author] = self.author if self.respond_to?(:author)
+    context[:author] = author if respond_to?(:author)
 
-    context[:user] = self.parent_user
+    context[:user] = parent_user
 
     context
   end
@@ -195,7 +196,7 @@ module CacheMarkdownField
 
   def mentions_to_store
     # We can only store mentions if the mentionable is a database object
-    return unless self.is_a?(ApplicationRecord)
+    return unless is_a?(ApplicationRecord)
 
     identifier = user_mention_identifier
 
@@ -203,7 +204,7 @@ module CacheMarkdownField
     # that no longer exists as we cannot have FK on noteable_id
     return if identifier.blank?
 
-    refs = all_references(self.author)
+    refs = all_references(author)
 
     references = {}
     references[:mentioned_users_ids] = mentioned_filtered_user_ids_for(refs)

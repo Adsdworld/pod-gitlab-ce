@@ -3,15 +3,9 @@ import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import WikiSidebar from '~/wikis/components/wiki_sidebar.vue';
 import WikiSidebarHeader from '~/wikis/components/wiki_sidebar_header.vue';
 import WikiSidebarEntries from '~/wikis/components/wiki_sidebar_entries.vue';
-import { observeSidebarResponsiveness } from '~/wikis/utils/sidebar_responsive';
-import { toggleWikiSidebar } from '~/wikis/utils/sidebar_toggle';
-
-jest.mock('~/wikis/utils/sidebar_responsive');
-jest.mock('~/wikis/utils/sidebar_toggle');
 
 describe('WikiSidebar', () => {
   let wrapper;
-  let cleanupSpy;
 
   const findSidebarHeader = () => wrapper.findComponent(WikiSidebarHeader);
   const findSidebarEntries = () => wrapper.findComponent(WikiSidebarEntries);
@@ -25,34 +19,6 @@ describe('WikiSidebar', () => {
     });
   };
 
-  beforeEach(() => {
-    cleanupSpy = jest.fn();
-    observeSidebarResponsiveness.mockReturnValue(cleanupSpy);
-  });
-
-  describe('responsive sidebar observer', () => {
-    beforeEach(() => {
-      createComponent({ hasCustomSidebar: false });
-    });
-
-    it('sets up the responsive observer on mount', () => {
-      expect(observeSidebarResponsiveness).toHaveBeenCalledWith(expect.any(Function));
-    });
-
-    it('calls toggleWikiSidebar without persisting when overlap is detected', () => {
-      const onAutoClose = observeSidebarResponsiveness.mock.calls[0][0];
-      onAutoClose();
-
-      expect(toggleWikiSidebar).toHaveBeenCalledWith(false);
-    });
-
-    it('cleans up the observer on destroy', () => {
-      wrapper.destroy();
-
-      expect(cleanupSpy).toHaveBeenCalled();
-    });
-  });
-
   describe('without custom sidebar', () => {
     beforeEach(() => {
       createComponent({ hasCustomSidebar: false });
@@ -62,31 +28,17 @@ describe('WikiSidebar', () => {
       expect(wrapper.exists()).toBe(true);
     });
 
-    it('has an aria label', () => {
-      expect(wrapper.attributes('aria-label')).toBe('Wiki');
+    it('is not a landmark, since the layout labels the sidebar', () => {
+      expect(wrapper.element.tagName).toBe('DIV');
+      expect(wrapper.attributes('aria-label')).toBeUndefined();
     });
 
-    it('renders the resizer', () => {
-      expect(wrapper.find('.js-wiki-sidebar-resizer').exists()).toBe(true);
+    it('does not render the pages list toggle', () => {
+      expect(findSidebarHeader().exists()).toBe(false);
     });
 
-    it('renders the wiki sidebar header', () => {
-      expect(findSidebarHeader().exists()).toBe(true);
-    });
-
-    it('renders the wiki sidebar entries', () => {
-      expect(findSidebarEntries().exists()).toBe(true);
-    });
-
-    it('passes the pages list expanded state to header and entries', async () => {
-      expect(findSidebarHeader().props('pagesListExpanded')).toBe(true);
+    it('renders the wiki sidebar entries expanded', () => {
       expect(findSidebarEntries().props('pagesListExpanded')).toBe(true);
-
-      findSidebarHeader().vm.$emit('toggle-pages-list');
-      await nextTick();
-
-      expect(findSidebarHeader().props('pagesListExpanded')).toBe(false);
-      expect(findSidebarEntries().props('pagesListExpanded')).toBe(false);
     });
   });
 
@@ -98,6 +50,14 @@ describe('WikiSidebar', () => {
     it('passes pages list expanded = false by default', () => {
       expect(findSidebarHeader().props('pagesListExpanded')).toBe(false);
       expect(findSidebarEntries().props('pagesListExpanded')).toBe(false);
+    });
+
+    it('passes the pages list expanded state to header and entries', async () => {
+      findSidebarHeader().vm.$emit('toggle-pages-list');
+      await nextTick();
+
+      expect(findSidebarHeader().props('pagesListExpanded')).toBe(true);
+      expect(findSidebarEntries().props('pagesListExpanded')).toBe(true);
     });
   });
 });

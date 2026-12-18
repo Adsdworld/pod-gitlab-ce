@@ -59,7 +59,7 @@ module Nav
 
       menu_items.push(create_group_wiki_menu_item(group))
 
-      if can?(current_user, :admin_group_member, group)
+      if can?(current_user, :create_group_member, group)
         menu_items.push(invite_members_menu_item(partial: 'groups/invite_members_top_nav_link'))
       end
 
@@ -98,7 +98,7 @@ module Nav
           ::Gitlab::Nav::TopNavMenuItem.build(
             id: 'new_wiki_page',
             title: _('New wiki page'),
-            href: project_wikis_new_path(project)
+            href: project_wikis_new_path(project, back_url: request.fullpath)
           )
         )
       end

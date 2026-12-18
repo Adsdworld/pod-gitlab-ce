@@ -14,13 +14,6 @@ import { findNotificationsWidget } from '../utils';
 
 export default {
   name: 'WorkItemNotificationsWidget',
-  i18n: {
-    notificationOn: s__('WorkItem|Notifications turned on.'),
-    notificationOff: s__('WorkItem|Notifications turned off.'),
-    labelOn: __('Notifications are on'),
-    labelOff: __('Notifications are off'),
-    label: __('Notifications'),
-  },
   components: {
     GlButton,
     GlAnimatedNotificationIcon,
@@ -49,7 +42,6 @@ export default {
       variables() {
         return {
           id: this.workItemId,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -66,8 +58,8 @@ export default {
   computed: {
     notificationTooltip() {
       return this.workItemNotificationsSubscribed
-        ? this.$options.i18n.labelOn
-        : this.$options.i18n.labelOff;
+        ? __('Notifications are on')
+        : __('Notifications are off');
     },
     isLoggedIn() {
       return isLoggedIn();
@@ -92,7 +84,6 @@ export default {
               id: this.workItemId,
               subscribed,
             },
-            useWorkItemFeatures: true,
           },
           optimisticResponse: {
             workItemSubscribe: {
@@ -115,7 +106,9 @@ export default {
           }
 
           toast(
-            subscribed ? this.$options.i18n.notificationOn : this.$options.i18n.notificationOff,
+            subscribed
+              ? s__('WorkItem|Notifications turned on.')
+              : s__('WorkItem|Notifications turned off.'),
           );
         })
         .catch((error) => {
@@ -137,7 +130,7 @@ export default {
     :selected="workItemNotificationsSubscribed"
     data-testid="subscribe-button"
     :data-subscribed="workItemNotificationsSubscribedStateText"
-    :aria-label="$options.i18n.label"
+    :aria-label="__('Notifications')"
     :aria-pressed="workItemNotificationsSubscribedStateText"
     class="btn-icon"
     @click="toggleNotifications(!workItemNotificationsSubscribed)"

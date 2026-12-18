@@ -268,7 +268,6 @@ export default {
     <p v-if="description" class="gl-mb-3 gl-px-5 gl-pt-3 gl-text-subtle" data-testid="description">
       {{ description }}
     </p>
-    <!-- Set from the wrapper: editing the table tag re-flags it in the Pajamas adoption scan. -->
     <div
       class="gl-table-shadow"
       :class="{ '[&>table]:gl-w-full [&>table]:gl-table-fixed': hasColumnWidths }"

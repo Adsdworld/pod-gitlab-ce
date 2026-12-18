@@ -55,6 +55,16 @@ RSpec.describe Admin::HooksController, feature_category: :webhooks do
     end
   end
 
+  describe 'GET /admin/hooks', :enable_admin_mode, :with_current_organization do
+    it 'renders the delivery logging callout' do
+      get admin_hooks_path
+
+      expect(response.body).to have_dismissible_callout(
+        feature_id: Users::CalloutsHelper::WEB_HOOK_DELIVERY_LOGGING_CALLOUT
+      )
+    end
+  end
+
   # The column is on the shared web_hooks table, so a system hook can carry it, but a
   # system hook has no container to gate the attribute on.
   describe 'duo_flow_callback_enabled', :enable_admin_mode do

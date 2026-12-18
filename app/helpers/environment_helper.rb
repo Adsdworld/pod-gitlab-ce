@@ -23,7 +23,7 @@ module EnvironmentHelper
       can_update_environment: can?(current_user, :update_environment, environment),
       can_destroy_environment: can_destroy_environment?(environment),
       can_stop_environment: can?(current_user, :stop_environment, environment),
-      can_admin_environment: can?(current_user, :admin_environment, project),
+      can_create_environment_terminal: can?(current_user, :create_environment_terminal, environment),
       environments_fetch_path: project_environments_path(project, format: :json),
       environment_edit_path: edit_project_environment_path(project, environment),
       environment_stop_path: stop_project_environment_path(project, environment),

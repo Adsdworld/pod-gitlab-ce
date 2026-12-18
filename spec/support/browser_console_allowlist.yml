@@ -28,34 +28,7 @@
   specs:
   - spec/features/work_items/issues/list/filtered_search/dropdown_assignee_spec.rb
   - spec/features/work_items/issues/list/filtered_search/dropdown_author_spec.rb
-- message: "TypeError: Cannot read properties of null (reading 'projectRepositoryRegistries')"
-  specs:
-  - ee/spec/features/admin/geo/admin_geo_replication_nav_spec.rb
-- message: "TypeError: Cannot read properties of null (reading 'getAttribute')"
-  specs:
-  - ee/spec/features/groups/wiki_spec.rb
-- message: "TypeError: Cannot read properties of null (reading 'assigned')"
-  specs:
-  - spec/features/users/login/regular_user_spec.rb
-- message: "TypeError: Cannot read properties of null (reading 'recentlyViewedItems')"
-  specs:
-  - spec/features/users/login/regular_user_spec.rb
-- message: "TypeError: Cannot destructure property 'id' of '{}' as it is null."
-  specs:
-  - spec/features/users/login/regular_user_spec.rb
-- message: "TypeError: Cannot read properties of null (reading 'close')"
-  specs:
-  - spec/features/projects/ci/editor_spec.rb
 - message: "Error sending the query 'apiFuzzingCiConfiguration' ServerError: Response not successful: Received status code 500"
-  specs:
-  - ee/spec/features/user_sees_active_nav_items_spec.rb
-- message: "TypeError: Cannot read properties of null (reading 'scanModes')"
-  specs:
-  - ee/spec/features/user_sees_active_nav_items_spec.rb
-- message: "TypeError: Cannot read properties of undefined (reading 'scanModes')"
-  specs:
-  - ee/spec/features/user_sees_active_nav_items_spec.rb
-- message: "TypeError: Cannot read properties of undefined (reading 'value')"
   specs:
   - ee/spec/features/user_sees_active_nav_items_spec.rb
 - message: "[Vue warn]: Property or method targetUrl is not defined on the instance"
@@ -119,7 +92,7 @@
   - ee/spec/features/search/zoekt/search_spec.rb
 - message: "Error: failed to parse query"
   specs:
-  - ee/spec/features/search/elastic/project_search_spec.rb
+  - ee/spec/features/search/elastic/project_search/zoekt_search_error_spec.rb
 # FOSS only: every work item list page writes a namespace without an id into the Apollo cache.
 - message: "Missing field 'id' while writing result"
   specs:
@@ -152,6 +125,3 @@
 - message: "TypeError: Cannot read properties of null (reading 'group')"
   specs:
   - ee/spec/features/boards/swimlanes/epics_swimlanes_sidebar_labels_spec.rb
-- message: "TypeError: Cannot read properties of undefined (reading 'queries')"
-  specs:
-  - ee/spec/features/admin/geo/admin_geo_replication_nav_spec.rb

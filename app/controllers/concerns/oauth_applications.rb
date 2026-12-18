@@ -58,17 +58,27 @@ module OauthApplications
 
   def application_params_with_granular_scopes
     inputs = granular_scope_inputs
-    return application_params if inputs.nil?
+    return application_params if inputs.blank?
 
     application_params.to_h.merge(granular_scopes: inputs)
   end
 
+  def application_update_params_with_granular_scopes
+    return application_params unless Feature.enabled?(:granular_oauth_tokens, current_user)
+
+    # The form posts nothing for unchecked scopes or an empty picker, so a missing field means none
+    application_params.to_h.reverse_merge('scopes' => '').merge(granular_scopes: granular_scope_inputs)
+  end
+
+  # @note Nil when no form was submitted, and empty when it carried no fine-grained permissions
   def granular_scope_inputs
     return unless Feature.enabled?(:granular_oauth_tokens, current_user)
 
-    scopes = params.permit(authn_oauth_application: { granular_scopes: GRANULAR_SCOPE_PARAMS })
-      .dig(:authn_oauth_application, :granular_scopes)
-    return if scopes.blank?
+    form = params.permit(authn_oauth_application: { granular_scopes: GRANULAR_SCOPE_PARAMS })[:authn_oauth_application]
+    return unless form
+
+    scopes = form[:granular_scopes]
+    return [] if scopes.blank?
 
     # Posted as granular_scopes[0][...] because Rack cannot tell which element a
     # granular_scopes[][permissions][] value belongs to, so they arrive keyed by index

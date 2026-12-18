@@ -8,16 +8,17 @@ module WebHooks
     LOCK_SLEEP = 0.25.seconds.freeze
     LOCK_RETRY = 25
 
-    attr_reader :hook, :log_data, :response_category
+    attr_reader :hook, :log_data, :response_category, :force
 
-    def initialize(hook:, log_data:, response_category:)
+    def initialize(hook:, log_data:, response_category:, force: false)
       @hook = hook
       @log_data = log_data.as_json
       @response_category = response_category
+      @force = force
     end
 
     def execute
-      log_execution
+      log_execution if force || hook.log_delivery?(response_category)
       update_hook_failure_state
     end
 
@@ -79,20 +80,11 @@ module WebHooks
     end
 
     def healthy_success?
-      response_category == :ok &&
-        hook.recent_failures == 0 &&
-        hook.disabled_until.nil? &&
-        Feature.enabled?(:skip_web_hook_failure_state_lock_when_healthy, feature_flag_actor)
-    end
+      return false unless response_category == :ok
 
-    def feature_flag_actor
-      if hook.project_id
-        ::Project.actor_from_id(hook.project_id)
-      elsif hook.group_id
-        ::Group.actor_from_id(hook.group_id)
-      else
-        Feature.current_request
-      end
+      # The worker can load the hook from a lagging replica.
+      ::Gitlab::Database::LoadBalancing::SessionMap.current(hook.load_balancer).use_primary { hook.reset }
+      hook.recent_failures == 0 && hook.disabled_until.nil?
     end
 
     def lock_name

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['PackageDependencyType'] do
+RSpec.describe GitlabSchema.types['PackageDependencyType'], feature_category: :package_registry do
   it 'exposes all depeendency type values' do
     expect(described_class.values.keys).to match_array(
       %w[DEPENDENCIES DEV_DEPENDENCIES BUNDLE_DEPENDENCIES PEER_DEPENDENCIES]

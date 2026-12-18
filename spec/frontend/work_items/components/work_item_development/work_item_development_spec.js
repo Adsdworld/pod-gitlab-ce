@@ -297,17 +297,15 @@ describe('WorkItemDevelopment CE', () => {
       await waitForPromises();
     });
 
-    it('passes useWorkItemFeatures as true to the query', () => {
+    it('passes the work item id to the query', () => {
       expect(queryHandler).toHaveBeenCalledWith({
         id: 'gid://gitlab/WorkItem/1',
-        useWorkItemFeatures: true,
       });
     });
 
-    it('passes useWorkItemFeatures as true to the subscription', () => {
+    it('passes the work item id to the subscription', () => {
       expect(subscriptionHandler).toHaveBeenCalledWith({
         id: 'gid://gitlab/WorkItem/1',
-        useWorkItemFeatures: true,
       });
     });
   });

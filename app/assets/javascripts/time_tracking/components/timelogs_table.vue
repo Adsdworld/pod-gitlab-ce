@@ -1,6 +1,6 @@
 <script>
 import { GlTable } from '@gitlab/ui';
-import { formatTimeSpent, localeDateFormat, newDate } from '~/lib/utils/datetime_utility';
+import { formatLocalizedTimeSpent, localeDateFormat, newDate } from '~/lib/utils/datetime_utility';
 import UserAvatarLink from '~/vue_shared/components/user_avatar/user_avatar_link.vue';
 import { s__ } from '~/locale';
 import TimelogSourceCell from './timelog_source_cell.vue';
@@ -57,7 +57,7 @@ export default {
       return localeDateFormat.asDateTimeFull.format(newDate(date));
     },
     formatTimeSpent(seconds) {
-      return formatTimeSpent(seconds, this.limitToHours);
+      return formatLocalizedTimeSpent(seconds, this.limitToHours);
     },
     extractTimelogSummary(timelog) {
       const { note, summary } = timelog;

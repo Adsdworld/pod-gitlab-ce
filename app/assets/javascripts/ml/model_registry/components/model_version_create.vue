@@ -1,8 +1,9 @@
 <script>
 import { defineAsyncComponent } from 'vue';
 import { GlAlert, GlButton, GlForm, GlFormGroup, GlFormInput } from '@gitlab/ui';
-import { __, s__, sprintf } from '~/locale';
-import { visitUrl, visitUrlWithAlerts } from '~/lib/utils/url_utility';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
+import { s__, sprintf } from '~/locale';
+import { visitUrl } from '~/lib/utils/url_utility';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { semverRegex } from '~/lib/utils/regexp';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
@@ -79,7 +80,7 @@ export default {
       }
       if (!this.isSemver) {
         this.submitDisabled();
-        return this.$options.i18n.versionInvalid;
+        return s__('MlModelRegistry|Version is not a valid semantic version.');
       }
       this.submitAvailable();
       return null;
@@ -89,8 +90,8 @@ export default {
         id: 'import-artifact-alert',
         variant: this.importErrorsText ? 'danger' : 'info',
         message: this.importErrorsText
-          ? `${this.$options.i18n.someFailed} ${this.importErrorsText}`
-          : this.$options.i18n.allSucceeded,
+          ? `${s__('MlModelRegistry|Artifact uploads completed with errors.')} ${this.importErrorsText}`
+          : s__('MlModelRegistry|Artifacts uploaded successfully.'),
       };
     },
   },
@@ -157,24 +158,6 @@ export default {
     id: 'model-version-description',
     name: 'model-version-description',
   },
-  i18n: {
-    allSucceeded: s__('MlModelRegistry|Artifacts uploaded successfully.'),
-    someFailed: s__('MlModelRegistry|Artifact uploads completed with errors.'),
-    actionPrimaryText: s__('MlModelRegistry|Create & import'),
-    actionSecondaryText: __('Cancel'),
-    versionDescription: s__('MlModelRegistry|Enter a semantic version.'),
-    versionValid: s__('MlModelRegistry|Version is valid semantic version.'),
-    versionInvalid: s__('MlModelRegistry|Version is not a valid semantic version.'),
-    versionPlaceholder: s__('MlModelRegistry|For example 1.0.0'),
-    descriptionPlaceholder: s__('MlModelRegistry|Enter some description'),
-    title: s__('MlModelRegistry|New version'),
-    description: s__(
-      'MlModelRegistry|Models have different versions. You can deploy and test versions. Complete the following fields to create a new version of the model.',
-    ),
-    optionalText: s__('MlModelRegistry|(Optional)'),
-    versionLabelText: s__('MlModelRegistry|Version'),
-    versionDescriptionText: s__('MlModelRegistry|Description'),
-  },
 };
 </script>
 
@@ -189,20 +172,24 @@ export default {
       >{{ errorMessage }}
     </gl-alert>
 
-    <page-heading :heading="$options.i18n.title">
+    <page-heading :heading="s__('MlModelRegistry|New version')">
       <template #description>
-        {{ $options.i18n.description }}
+        {{
+          s__(
+            'MlModelRegistry|Models have different versions. You can deploy and test versions. Complete the following fields to create a new version of the model.',
+          )
+        }}
       </template>
     </page-heading>
 
     <gl-form>
       <gl-form-group
         data-testid="versionDescriptionId"
-        :label="$options.i18n.versionLabelText"
+        :label="s__('MlModelRegistry|Version')"
         label-for="versionId"
         :state="isSemver"
         :invalid-feedback="!version ? '' : invalidFeedback"
-        :valid-feedback="isSemver ? $options.i18n.versionValid : ''"
+        :valid-feedback="isSemver ? s__('MlModelRegistry|Version is valid semantic version.') : ''"
         :description="versionDescription"
       >
         <gl-form-input
@@ -211,16 +198,16 @@ export default {
           data-testid="versionId"
           type="text"
           required
-          :placeholder="$options.i18n.versionPlaceholder"
+          :placeholder="s__('MlModelRegistry|For example 1.0.0')"
           autocomplete="off"
         />
       </gl-form-group>
       <gl-form-group
-        :label="$options.i18n.versionDescriptionText"
+        :label="s__('MlModelRegistry|Description')"
         label-for="descriptionId"
         class="common-note-form gfm-form js-main-target-form new-note gl-grow"
         optional
-        :optional-text="$options.i18n.optionalText"
+        :optional-text="s__('MlModelRegistry|(Optional)')"
       >
         <markdown-editor
           ref="markdownEditor"
@@ -233,7 +220,7 @@ export default {
           :render-markdown-path="markdownPreviewPath"
           :markdown-docs-path="markdownDocPath"
           :disable-attachments="disableAttachments"
-          :placeholder="$options.i18n.descriptionPlaceholder"
+          :placeholder="s__('MlModelRegistry|Enter some description')"
           :restricted-tool-bar-items="markdownEditorRestrictedToolBarItems"
           @input="setDescription"
         />
@@ -259,10 +246,10 @@ export default {
           variant="confirm"
           :disabled="submitButtonDisabled"
           @click="create"
-          >{{ $options.i18n.actionPrimaryText }}
+          >{{ s__('MlModelRegistry|Create & import') }}
         </gl-button>
         <gl-button data-testid="secondary-button" variant="default" @click="cancel"
-          >{{ $options.i18n.actionSecondaryText }}
+          >{{ __('Cancel') }}
         </gl-button>
       </div>
     </gl-form>

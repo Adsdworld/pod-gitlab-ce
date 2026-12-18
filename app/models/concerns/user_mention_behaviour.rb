@@ -16,8 +16,4 @@ module UserMentionBehaviour # rubocop:disable Gitlab/BoundedContexts -- Module i
   def mentioned_groups
     Group.where(id: mentioned_groups_ids)
   end
-
-  def mentioned_projects
-    Project.where(id: mentioned_projects_ids)
-  end
 end

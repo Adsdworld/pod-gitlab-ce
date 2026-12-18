@@ -180,9 +180,9 @@ export default {
           <p
             v-if="!instanceWorkspace"
             class="gl-mb-0 gl-mt-3 gl-text-left gl-text-subtle"
-            data-testid="group-not-listed"
+            data-testid="target-not-listed"
           >
-            {{ $options.i18n.groupNotListed }}
+            {{ $options.i18n.targetNotListed }}
           </p>
 
           <div class="gl-mt-3 gl-flex gl-justify-end">
@@ -206,6 +206,14 @@ export default {
             :selected-project="selectedProject"
             @project-selected="selectProject"
           />
+
+          <p
+            v-if="!instanceWorkspace"
+            class="gl-mb-0 gl-mt-3 gl-text-left gl-text-subtle"
+            data-testid="project-not-listed"
+          >
+            {{ $options.i18n.projectNotListed }}
+          </p>
 
           <div class="gl-mt-3 gl-flex gl-justify-end">
             <gl-button

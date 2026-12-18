@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe Security::ReportSchemaVersionMatcher do
+RSpec.describe Security::ReportSchemaVersionMatcher, feature_category: :vulnerability_management do
   let(:vendored_versions) { %w[14.0.0 14.0.1 14.0.2 14.1.0] }
   let(:version_finder) do
     described_class.new(

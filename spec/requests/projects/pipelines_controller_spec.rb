@@ -3,8 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Projects::PipelinesController, feature_category: :continuous_integration do
-  let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :small_repo) }
+  let_it_be(:user) { create(:user, developer_of: project) }
   let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
   let_it_be(:build_stage) { create(:ci_stage, pipeline: pipeline, name: 'build') }
 
@@ -12,51 +12,48 @@ RSpec.describe Projects::PipelinesController, feature_category: :continuous_inte
     create(:ci_build, pipeline: pipeline, ci_stage: build_stage)
     create(:ci_bridge, pipeline: pipeline, ci_stage: build_stage)
     create(:generic_commit_status, pipeline: pipeline, ci_stage: build_stage)
-
-    project.add_developer(user)
   end
 
   before do
     login_as(user)
   end
 
-  describe "GET index.json" do
-    it 'does not execute N+1 queries' do
-      get_pipelines_index
+  describe 'GET index.html' do
+    subject(:request_index) do
+      get namespace_project_pipelines_path(namespace_id: project.namespace, project_id: project, format: :html)
+    end
 
-      create_pipelines
-      create_manual_pipeline
+    it_behaves_like 'pushed feature flag', :pipeline_name_filter
 
-      control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
-        get_pipelines_index
+    context 'when the flag is enabled for another project' do
+      let_it_be(:other_project) { create(:project) }
+
+      before do
+        stub_feature_flags(pipeline_name_filter: other_project)
       end
 
-      create_pipelines
-      create_manual_pipeline
+      it 'pushes the flag as disabled for this project' do
+        request_index
 
-      expect { get_pipelines_index }.to issue_same_number_of_queries_as(control)
-      expect(response).to have_gitlab_http_status(:ok)
-      expect(json_response['pipelines'].count).to eq(13)
-    end
-
-    def create_pipelines
-      %w[pending running success failed canceled].each do |status|
-        pipeline = create(:ci_pipeline, project: project, status: status)
-        create(:ci_build, :failed, pipeline: pipeline)
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.body).to have_pushed_frontend_feature_flags(pipelineNameFilter: false)
       end
     end
+  end
 
-    def create_manual_pipeline
-      manual_pipeline = create(:ci_pipeline, project: project, status: :success)
-      manual_stage = create(:ci_stage, name: 'manual', status: 'skipped', pipeline: manual_pipeline)
-      create(:ci_build, :manual, pipeline: manual_pipeline, ci_stage: manual_stage)
+  describe 'GET index.json' do
+    it 'returns not found' do
+      get namespace_project_pipelines_path(namespace_id: project.namespace, project_id: project, format: :json)
+
+      expect(response).to have_gitlab_http_status(:not_found)
     end
+  end
 
-    def get_pipelines_index
-      get namespace_project_pipelines_path(
-        namespace_id: project.namespace.to_param,
-        project_id: project.to_param,
-        format: :json)
+  describe 'GET status.json' do
+    it 'returns not found' do
+      get "#{project_pipeline_path(project, pipeline)}/status.json"
+
+      expect(response).to have_gitlab_http_status(:not_found)
     end
   end
 

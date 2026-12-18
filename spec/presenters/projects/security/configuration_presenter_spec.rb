@@ -99,8 +99,9 @@ RSpec.describe Projects::Security::ConfigurationPresenter, feature_category: :so
               end
             end
 
+            # to_h holds the same value, without the EE data attributes that run real policy checks.
             it 'returns expected permission result for can_apply_profiles' do
-              expect(html_data[:can_apply_profiles]).to eq(result)
+              expect(presenter.to_h[:can_apply_profiles]).to eq(result)
             end
           end
         end
@@ -184,7 +185,7 @@ RSpec.describe Projects::Security::ConfigurationPresenter, feature_category: :so
             allow_next_instance_of(described_class) do |presenter|
               allow(presenter).to receive_messages(
                 can?: is_admin,
-                archived?: archived,
+                self_or_ancestors_archived?: archived,
                 feature_available?: feature_available
               )
             end
@@ -442,124 +443,12 @@ RSpec.describe Projects::Security::ConfigurationPresenter, feature_category: :so
       end
     end
 
-    describe 'business_logic without EE', unless: Gitlab.ee? do
+    context 'with flow-backed scanners' do
       let(:project) { build_stubbed(:project) }
 
-      it 'does not include business_logic' do
-        expect(Gitlab::Json.parse(html_data[:features]).pluck('type')).not_to include('business_logic')
-      end
-    end
-
-    describe 'business_logic', if: Gitlab.ee? do
-      let(:project) { build_stubbed(:project) }
-      let(:feature) { Gitlab::Json.parse(html_data[:features]).find { |scan| scan['type'] == 'business_logic' } }
-
-      before do
-        stub_application_setting(instance_level_ai_beta_features_enabled: true)
-        # On Self-Managed the flow also needs GitLab's per-instance enablement.
-        if Gitlab.ee?
-          allow(Ai::Catalog::FoundationalFlows::EnabledFlowsClient).to receive(:enabled?)
-            .with('bl_security').and_return(true)
-        end
-      end
-
-      it 'includes business_logic' do
-        expect(feature).not_to be_nil
-      end
-
-      context 'when bl_security_analyzer feature flag is disabled' do
-        before do
-          stub_feature_flags(bl_security_analyzer: false)
-        end
-
-        it 'does not include business_logic' do
-          expect(feature).to be_nil
-        end
-
-        context 'on GitLab Dedicated with the instance beta setting on', :dedicated, if: Gitlab.ee? do
-          before do
-            stub_application_setting(instance_level_ai_beta_features_enabled: true)
-            allow(Ai::Catalog::FoundationalFlows::EnabledFlowsClient).to receive(:enabled?)
-              .with('bl_security').and_return(true)
-          end
-
-          it 'includes business_logic' do
-            expect(feature).not_to be_nil
-          end
-
-          context 'when GitLab has not enabled the flow for the instance' do
-            before do
-              allow(Ai::Catalog::FoundationalFlows::EnabledFlowsClient).to receive(:enabled?)
-                .with('bl_security').and_return(false)
-            end
-
-            it 'does not include business_logic' do
-              expect(feature).to be_nil
-            end
-          end
-        end
-      end
-
-      context 'when bl_security_analyzer feature flag is enabled only for the root namespace' do
-        before do
-          stub_feature_flags(bl_security_analyzer: project.root_ancestor)
-        end
-
-        it 'includes business_logic' do
-          expect(feature).not_to be_nil
-        end
-      end
-
-      context 'on GitLab.com when the flow is beta', :saas, if: Gitlab.ee? do
-        before do
-          allow(Ai::Catalog::FoundationalFlow.bl_security_experimental).to receive(:beta?).and_return(true)
-          allow(project.root_ancestor).to receive(:experiment_features_enabled).and_return(experiment_features)
-        end
-
-        context 'with the Experiment and beta features setting off' do
-          let(:experiment_features) { false }
-
-          it 'does not include business_logic' do
-            expect(feature).to be_nil
-          end
-        end
-
-        context 'with the Experiment and beta features setting on' do
-          let(:experiment_features) { true }
-
-          it 'includes business_logic' do
-            expect(feature).not_to be_nil
-          end
-        end
-      end
-    end
-
-    describe 'skillguard' do
-      let(:project) { build_stubbed(:project) }
-      let(:feature) { Gitlab::Json.parse(html_data[:features]).find { |scan| scan['type'] == 'skillguard' } }
-
-      it 'includes skillguard' do
-        expect(feature).not_to be_nil
-      end
-
-      context 'when skillguard_analyzer feature flag is disabled' do
-        before do
-          stub_feature_flags(skillguard_analyzer: false)
-        end
-
-        it 'does not include skillguard' do
-          expect(feature).to be_nil
-        end
-      end
-
-      context 'when skillguard_analyzer feature flag is enabled only for the root namespace' do
-        before do
-          stub_feature_flags(skillguard_analyzer: project.root_ancestor)
-        end
-
-        it 'includes skillguard' do
-          expect(feature).not_to be_nil
-        end
+      it 'does not list them, because scan profiles enable them' do
+        expect(Gitlab::Json.parse(html_data[:features]).pluck('type'))
+          .not_to include(*Enums::Security::FLOW_BACKED_SCAN_TYPES)
       end
     end
 

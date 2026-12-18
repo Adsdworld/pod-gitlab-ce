@@ -19,7 +19,7 @@ RSpec.describe Packages::Npm::CreatePackageService, feature_category: :package_r
     let(:version) { '1.0.1' }
 
     let(:params) do
-      Gitlab::Json.parse(fixture_file('packages/npm/payload.json')
+      Gitlab::Json::SafeParser.parse(fixture_file('packages/npm/payload.json')
           .gsub('@root/npm-test', package_name)
           .gsub('1.0.1', version)).with_indifferent_access
     end
@@ -303,6 +303,22 @@ RSpec.describe Packages::Npm::CreatePackageService, feature_category: :package_r
       end
     end
 
+    context 'without versions' do
+      let(:params) { super().except(:versions) }
+
+      it_behaves_like 'returning an error service response', message: 'Version is empty.' do
+        it { is_expected.to have_attributes reason: :invalid_parameter }
+      end
+    end
+
+    context 'with null versions' do
+      let(:params) { super().merge(versions: nil) }
+
+      it_behaves_like 'returning an error service response', message: 'Version is empty.' do
+        it { is_expected.to have_attributes reason: :invalid_parameter }
+      end
+    end
+
     context 'with empty versions' do
       let(:params) { super().merge!({ versions: {} }) }
 
@@ -441,7 +457,7 @@ RSpec.describe Packages::Npm::CreatePackageService, feature_category: :package_r
     let(:version) { '1.0.1' }
 
     let(:params) do
-      Gitlab::Json.parse(
+      Gitlab::Json::SafeParser.parse(
         fixture_file('packages/npm/payload.json')
           .gsub('@root/npm-test', package_name)
           .gsub('1.0.1', version)
@@ -473,7 +489,7 @@ RSpec.describe Packages::Npm::CreatePackageService, feature_category: :package_r
     def create_packages_with_versions(project, user, params)
       with_threads do |i|
         # Modify the package's version
-        modified_params = Gitlab::Json.parse(params.to_json
+        modified_params = Gitlab::Json::SafeParser.parse(params.to_json
           .gsub(version, "1.0.#{i}")).with_indifferent_access
 
         described_class.new(project, user, modified_params).execute

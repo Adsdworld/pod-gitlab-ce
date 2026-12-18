@@ -15,12 +15,12 @@ RSpec.describe ::Packages::Npm::PackageFinder, feature_category: :package_regist
       project.update!(namespace: namespace)
     end
 
-    context 'that is a group' do
+    context 'when the namespace is a group' do
       let_it_be(:namespace) { create(:group) }
 
       it_behaves_like example_name
 
-      context 'within another group' do
+      context 'in another group' do
         let_it_be(:subgroup) { create(:group, parent: namespace) }
 
         before do
@@ -32,7 +32,7 @@ RSpec.describe ::Packages::Npm::PackageFinder, feature_category: :package_regist
       end
     end
 
-    context 'that is a user namespace' do
+    context 'when the namespace is a user namespace' do
       let_it_be(:user) { create(:user) }
       let_it_be(:namespace) { user.namespace }
 
@@ -95,7 +95,7 @@ RSpec.describe ::Packages::Npm::PackageFinder, feature_category: :package_regist
       it_behaves_like 'finding packages by name and version'
       it_behaves_like 'avoids N+1 database queries in the package registry'
 
-      context 'set to nil' do
+      context 'when set to nil' do
         let(:project) { nil }
 
         it { is_expected.to be_empty }
@@ -108,7 +108,7 @@ RSpec.describe ::Packages::Npm::PackageFinder, feature_category: :package_regist
       it_behaves_like 'accepting a namespace for', 'finding packages by name'
       it_behaves_like 'accepting a namespace for', 'finding packages by name and version'
 
-      context 'set to nil' do
+      context 'when set to nil' do
         let_it_be(:namespace) { nil }
 
         it { is_expected.to be_empty }

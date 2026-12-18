@@ -1,5 +1,4 @@
 <script>
-import { s__ } from '~/locale';
 import ReportSection from '~/merge_requests/reports/components/report_section.vue';
 import { accessibilitySummaryText } from '~/vue_merge_request_widget/widgets/accessibility/utils';
 
@@ -16,9 +15,6 @@ export default {
     'statusIconName',
     'sections',
   ],
-  i18n: {
-    loading: s__('Reports|Accessibility scanning results are being parsed'),
-  },
   computed: {
     summary() {
       return {
@@ -32,7 +28,7 @@ export default {
 <template>
   <report-section
     :is-loading="isAccessibilityLoading"
-    :loading-text="$options.i18n.loading"
+    :loading-text="s__('Reports|Accessibility scanning results are being parsed')"
     :summary="summary"
     :status-icon-name="statusIconName"
     :sections="sections"

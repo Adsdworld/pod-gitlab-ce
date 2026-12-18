@@ -132,7 +132,7 @@ export default {
   created() {
     window.addEventListener('beforeunload', this.onBeforeUnload);
   },
-  destroyed() {
+  unmounted() {
     window.removeEventListener('beforeunload', this.onBeforeUnload);
   },
   methods: {
@@ -222,7 +222,7 @@ export default {
       v-if="isLoading"
       :label="__('Loading snippet')"
       size="lg"
-      class="loading-animation gl-mb-6 gl-mt-5"
+      class="gl-mb-6 gl-mt-5"
     />
     <template v-else>
       <gl-form-group

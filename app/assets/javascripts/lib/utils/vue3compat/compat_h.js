@@ -1,7 +1,5 @@
-import Vue, { h } from 'vue';
+import { h } from 'vue';
 import { toHandlerKey } from './to_handler_key';
-
-const isVue2 = Vue.version.startsWith('2');
 
 const mergeTruthy = (...values) => {
   const present = values.filter(Boolean);
@@ -59,20 +57,17 @@ const toVue3Data = ({
 };
 
 /**
- * Version-agnostic `h` for hand-written render functions built on the
- * Vue 2 vnode-data shape (`{ props, attrs, on, nativeOn, domProps,
- * scopedSlots, class, style, key, ref }`).
+ * `h` for hand-written render functions built on the Vue 2 vnode-data
+ * shape (`{ props, attrs, on, nativeOn, domProps, scopedSlots, class, style,
+ * key, ref }`).
  *
- * - On Vue 2, this is exactly `h(tag, data, children)` (the Vue 2.7 named
- *   `h` export, valid inside any render running with an active instance).
- * - On Vue 3 (plain or @vue/compat), the data object is flattened to native
- *   vnode props the way @vue/compat converts legacy data: `attrs`/`props`/
- *   `domProps` merge into flat props, `on`/`nativeOn` become camelized
- *   `onX` handlers (an event key present in both channels keeps both
- *   handlers, merged into an array), `class`/`staticClass` and
- *   `style`/`staticStyle` merge,
- *   and `scopedSlots` (plus any non-slot-object children of a component)
- *   become the slots argument.
+ * The data object is flattened to native vnode props the way @vue/compat
+ * converts legacy data: `attrs`/`props`/`domProps` merge into flat props,
+ * `on`/`nativeOn` become camelized `onX` handlers (an event key present in
+ * both channels keeps both handlers, merged into an array),
+ * `class`/`staticClass` and `style`/`staticStyle` merge, and `scopedSlots`
+ * (plus any non-slot-object children of a component) become the slots
+ * argument.
  *
  * Callers should take no `h` parameter (plain Vue 3 does not pass one) and
  * wrap their component with normalizeRender (see ./normalize_render.js) so
@@ -86,10 +81,6 @@ const toVue3Data = ({
  * @returns {Object} A vnode of the running Vue runtime.
  */
 export function compatH(tag, data = undefined, children = undefined) {
-  if (isVue2) {
-    return children === undefined ? h(tag, data) : h(tag, data, children);
-  }
-
   const flat = data ? toVue3Data(data) : data;
   const isComponent = typeof tag !== 'string';
 

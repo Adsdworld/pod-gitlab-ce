@@ -48,7 +48,7 @@ describe('search_params.js', () => {
       });
     });
 
-    it('When search params appear as array, they are concatenated', () => {
+    it('concatenates search params that appear as an array', () => {
       expect(fromUrlQueryToSearch('?search[]=my&search[]=text').filters).toEqual([
         { type: FILTERED_SEARCH_TERM, value: { data: 'my text' } },
       ]);
@@ -68,14 +68,14 @@ describe('search_params.js', () => {
       'http://test.host/?paused[]=true',
       'http://test.host/?search=my_text',
       'http://test.host/?creator[]=root',
-    ])('When a filter is removed, it is removed from the URL', (initialUrl) => {
+    ])('removes the filter from the URL', (initialUrl) => {
       const search = { filters: [], sort: DEFAULT_SORT };
       const expectedUrl = `http://test.host/`;
 
       expect(fromSearchToUrl(search, initialUrl)).toBe(expectedUrl);
     });
 
-    it('When unrelated search parameter is present, it does not get removed', () => {
+    it('does not remove an unrelated search parameter', () => {
       const initialUrl = `http://test.host/?unrelated=UNRELATED&status[]=ACTIVE`;
       const search = { filters: [], sort: DEFAULT_SORT };
       const expectedUrl = `http://test.host/?unrelated=UNRELATED`;
@@ -91,7 +91,7 @@ describe('search_params.js', () => {
       });
     });
 
-    it('When a search param is empty, it gets removed', () => {
+    it('removes an empty search param', () => {
       expect(
         fromSearchToVariables({
           filters: [

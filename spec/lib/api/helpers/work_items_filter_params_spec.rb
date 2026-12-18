@@ -180,6 +180,17 @@ RSpec.describe API::Helpers::WorkItemsFilterParams, feature_category: :team_plan
       end
     end
 
+    context 'with relative_date_filters param' do
+      let(:params) do
+        { 'relative_date_filters' => { 'created_after' => { 'amount' => -7, 'unit' => 'DAY' } } }
+      end
+
+      it 'replaces it with the resolved absolute filter', :freeze_time, :aggregate_failures do
+        expect(transform[:created_after]).to eq(7.days.ago.beginning_of_day)
+        expect(transform).not_to have_key(:relative_date_filters)
+      end
+    end
+
     context 'with combined params' do
       let(:params) do
         {

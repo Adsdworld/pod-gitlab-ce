@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe JiraConnect::AppDataSerializer do
+RSpec.describe JiraConnect::AppDataSerializer, feature_category: :integrations do
   describe '#as_json' do
     subject(:app_data_json) { described_class.new(subscriptions).as_json }
 

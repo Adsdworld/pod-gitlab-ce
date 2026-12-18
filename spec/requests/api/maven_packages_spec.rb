@@ -11,7 +11,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
   let_it_be_with_refind(:package_settings) { create(:namespace_package_setting, :group) }
   let_it_be_with_refind(:group) { package_settings.namespace }
-  let_it_be(:user, freeze: false) { create(:user, organization: group.organization) }
+  let_it_be_with_reload(:user) { create(:user, organization: group.organization) }
   let_it_be_with_reload(:project) { create(:project, :public, namespace: group, developers: user) }
   let_it_be_with_reload(:package) { create(:maven_package, project: project, name: project.full_path) }
   let_it_be_with_reload(:maven_metadatum) { package.maven_metadatum }
@@ -19,10 +19,17 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
   let_it_be(:jar_file) { package.package_files.with_file_name_like('%.jar').first }
   let_it_be(:personal_access_token) { create(:personal_access_token, user: user) }
   let_it_be_with_reload(:job) { create(:ci_build, user: user, status: :running, project: project) }
-  let_it_be(:deploy_token, freeze: false) { create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project]) }
-  let_it_be(:deploy_token_for_group, freeze: false) { create(:deploy_token, :group, read_package_registry: true, write_package_registry: true, groups: [group]) }
+  let_it_be_with_reload(:deploy_token) do
+    create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project])
+  end
 
-  let(:snowplow_gitlab_standard_context) { { project: project, namespace: project.namespace, user: user, property: 'i_package_maven_user' } }
+  let_it_be_with_reload(:deploy_token_for_group) do
+    create(:deploy_token, :group, read_package_registry: true, write_package_registry: true, groups: [group])
+  end
+
+  let(:snowplow_gitlab_standard_context) do
+    { project: project, namespace: project.namespace, user: user, property: 'i_package_maven_user' }
+  end
 
   let(:package_name) { 'com/example/my-app' }
   let(:headers) { workhorse_headers }
@@ -43,9 +50,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
   end
 
   shared_examples 'handling groups and subgroups for' do |shared_example_name, visibilities: { public: :redirect }|
-    context 'within a group' do
+    context 'when within a group' do
       visibilities.each do |visibility, not_found_response|
-        context "that is #{visibility}" do
+        context "with visibility #{visibility}" do
           before_all do
             group.update_column(:visibility_level, Gitlab::VisibilityLevel.level_value(visibility.to_s))
           end
@@ -55,7 +62,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       end
     end
 
-    context 'within a subgroup' do
+    context 'when within a subgroup' do
       let_it_be_with_reload(:subgroup) { create(:group, parent: group, visibility_level: group.visibility_level) }
 
       before_all do
@@ -63,7 +70,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       end
 
       visibilities.each do |visibility, not_found_response|
-        context "that is #{visibility}" do
+        context "with visibility #{visibility}" do
           before_all do
             subgroup.update_column(:visibility_level, Gitlab::VisibilityLevel.level_value(visibility.to_s))
             group.update_column(:visibility_level, Gitlab::VisibilityLevel.level_value(visibility.to_s))
@@ -75,16 +82,19 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     end
   end
 
-  shared_examples 'handling groups, subgroups and user namespaces for' do |shared_example_name, visibilities: { public: :redirect }|
+  shared_examples 'handling groups, subgroups and user namespaces for' do |
+    shared_example_name,
+    visibilities: { public: :redirect }
+  |
     it_behaves_like 'handling groups and subgroups for', shared_example_name, visibilities: visibilities
 
-    context 'within a user namespace' do
+    context 'when within a user namespace' do
       before_all do
         move_project_to_namespace(user.namespace)
       end
 
       visibilities.each do |visibility|
-        context "that is #{visibility}" do
+        context "with visibility #{visibility}" do
           before_all do
             user.namespace.update_column(:visibility_level, Gitlab::VisibilityLevel.level_value(visibility.to_s))
           end
@@ -246,7 +256,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       expect(response).to have_gitlab_http_status(:ok)
       expect(response.media_type).to eq('application/octet-stream')
-      expect(response.headers['Content-Disposition']).to eq("attachment; filename=\"#{package_file.file_name}\"; filename*=UTF-8''#{package_file.file_name}")
+      expect(response.headers['Content-Disposition']).to eq(
+        "attachment; filename=\"#{package_file.file_name}\"; filename*=UTF-8''#{package_file.file_name}"
+      )
       expect(response.headers[sha1_checksum_header]).to be_an_instance_of(String)
 
       if include_md5_checksum
@@ -262,7 +274,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       it_behaves_like 'successfully returning the file', include_md5_checksum: false
 
       it 'rejects the request for an md5 file' do
-        download_file(file_name: package_file.file_name + '.md5')
+        download_file(file_name: "#{package_file.file_name}.md5")
 
         expect(response).to have_gitlab_http_status(:unprocessable_entity)
       end
@@ -270,7 +282,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
   end
 
   shared_examples 'forwarding package requests' do |not_found_response: 'package not found'|
-    context 'request forwarding' do
+    context 'with request forwarding' do
       include_context 'dependency proxy helpers context'
 
       subject { download_file(file_name: package_name) }
@@ -317,7 +329,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
           before do
             stub_feature_flags(maven_central_request_forwarding: false)
-            allow_fetch_cascade_application_setting(attribute: 'maven_package_requests_forwarding', return_value: forward)
+            allow_fetch_cascade_application_setting(
+              attribute: 'maven_package_requests_forwarding',
+              return_value: forward
+            )
           end
 
           it_behaves_like params[:shared_examples_name]
@@ -330,13 +345,17 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     context 'with invalid maven path' do
       subject { download_file(file_name: package_file.file_name, path: 'foo/bar/%0d%0ahttp:/%2fexample.com') }
 
-      it_behaves_like 'returning response status with error', status: :bad_request, error: 'path should be a valid file path'
+      it_behaves_like 'returning response status with error',
+        status: :bad_request,
+        error: 'path should be a valid file path'
     end
 
     context 'with invalid file name' do
       subject { download_file(file_name: '%0d%0ahttp:/%2fexample.com') }
 
-      it_behaves_like 'returning response status with error', status: :bad_request, error: 'file_name should be a valid file path'
+      it_behaves_like 'returning response status with error',
+        status: :bad_request,
+        error: 'file_name should be a valid file path'
     end
   end
 
@@ -347,8 +366,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
   end
 
   describe 'GET /api/v4/packages/maven/*path/:file_name' do
-    context 'a public project' do
-      let(:snowplow_gitlab_standard_context) { { project: project, namespace: project.namespace, property: 'i_package_maven_user' } }
+    context 'with a public project' do
+      let(:snowplow_gitlab_standard_context) do
+        { project: project, namespace: project.namespace, property: 'i_package_maven_user' }
+      end
 
       subject { download_file(file_name: package_file.file_name) }
 
@@ -359,7 +380,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         it_behaves_like 'file download in FIPS mode'
 
         it 'returns sha1 of the file' do
-          download_file(file_name: package_file.file_name + '.sha1')
+          download_file(file_name: "#{package_file.file_name}.sha1")
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(response.media_type).to eq('text/plain')
@@ -392,7 +413,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         it_behaves_like 'rejecting request with invalid params'
 
         it 'returns not found when a package is not found' do
-          finder = double('finder', execute: nil)
+          finder = instance_double(::Packages::Maven::PackageFinder, execute: nil)
           expect(::Packages::Maven::PackageFinder).to receive(:new).and_return(finder)
 
           subject
@@ -404,7 +425,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       it_behaves_like 'handling groups, subgroups and user namespaces for', 'getting a file'
     end
 
-    context 'internal project' do
+    context 'with internal project' do
       before_all do
         project.team.truncate
         project.update_column(:visibility_level, Gitlab::VisibilityLevel::INTERNAL)
@@ -434,10 +455,12 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       it_behaves_like 'rejecting request with invalid params'
 
-      it_behaves_like 'handling groups, subgroups and user namespaces for', 'getting a file', visibilities: { public: :redirect, internal: :not_found }
+      it_behaves_like 'handling groups, subgroups and user namespaces for',
+        'getting a file',
+        visibilities: { public: :redirect, internal: :not_found }
     end
 
-    context 'private project' do
+    context 'with private project' do
       subject { download_file_with_token(file_name: package_file.file_name) }
 
       before_all do
@@ -476,8 +499,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         it 'does not allow download by a unauthorized deploy token with same id as a user with access' do
           unauthorized_deploy_token = create(:deploy_token, read_package_registry: true, write_package_registry: true)
 
-          another_user = create(:user)
-          project.add_developer(another_user)
+          another_user = create(:user, developer_of: project)
 
           # We force the id of the deploy token and the user to be the same,
           # which requires deleting the joining record as we cannot update
@@ -511,10 +533,12 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       it_behaves_like 'rejecting request with invalid params'
 
-      it_behaves_like 'handling groups, subgroups and user namespaces for', 'getting a file', visibilities: { public: :redirect, internal: :not_found, private: :not_found }
+      it_behaves_like 'handling groups, subgroups and user namespaces for',
+        'getting a file',
+        visibilities: { public: :redirect, internal: :not_found, private: :not_found }
     end
 
-    context 'project name is different from a package name' do
+    context 'when project name is different from a package name' do
       it 'rejects request' do
         download_file(file_name: package_file.file_name, path: "wrong_name/#{package.version}")
 
@@ -527,7 +551,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     end
 
     it_behaves_like 'not touching last downloaded at field for head request' do
-      subject { head api("/packages/maven/#{maven_metadatum.path}/#{package_file.file_name}"), headers: headers_with_token }
+      subject do
+        head api("/packages/maven/#{maven_metadatum.path}/#{package_file.file_name}"), headers: headers_with_token
+      end
     end
 
     it_behaves_like 'authorizing granular token permissions', :download_maven_package_file do
@@ -542,7 +568,12 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       get api("/packages/maven/#{path}/#{file_name}"), params: params, headers: request_headers
     end
 
-    def download_file_with_token(file_name:, params: {}, request_headers: headers_with_token, path: maven_metadatum.path)
+    def download_file_with_token(
+      file_name:,
+      params: {},
+      request_headers: headers_with_token,
+      path: maven_metadatum.path
+    )
       download_file(file_name: file_name, params: params, request_headers: request_headers, path: path)
     end
   end
@@ -555,8 +586,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
     it_behaves_like 'forwarding package requests', not_found_response: 'unauthorized access'
 
-    context 'a public project' do
-      let(:snowplow_gitlab_standard_context) { { project: project, namespace: project.namespace, property: 'i_package_maven_user' } }
+    context 'with a public project' do
+      let(:snowplow_gitlab_standard_context) do
+        { project: project, namespace: project.namespace, property: 'i_package_maven_user' }
+      end
 
       subject { download_file(file_name: package_file.file_name) }
 
@@ -567,7 +600,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         it_behaves_like 'file download in FIPS mode'
 
         it 'returns sha1 of the file' do
-          download_file(file_name: package_file.file_name + '.sha1')
+          download_file(file_name: "#{package_file.file_name}.sha1")
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(response).to have_attributes(
@@ -588,7 +621,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       it_behaves_like 'handling groups and subgroups for', 'getting a file for a group'
     end
 
-    context 'internal project' do
+    context 'with internal project' do
       before_all do
         group.member(user).destroy!
         project.update_column(:visibility_level, Gitlab::VisibilityLevel::INTERNAL)
@@ -618,10 +651,12 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       it_behaves_like 'rejecting request with invalid params'
 
-      it_behaves_like 'handling groups and subgroups for', 'getting a file for a group', visibilities: { internal: :unauthorized, public: :redirect }
+      it_behaves_like 'handling groups and subgroups for',
+        'getting a file for a group',
+        visibilities: { internal: :unauthorized, public: :redirect }
     end
 
-    context 'private project' do
+    context 'with private project' do
       before_all do
         project.update_column(:visibility_level, Gitlab::VisibilityLevel::PRIVATE)
       end
@@ -664,7 +699,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         it_behaves_like 'rejecting request with invalid params'
 
         context 'with group deploy token' do
-          subject { download_file_with_token(file_name: package_file.file_name, request_headers: group_deploy_token_headers) }
+          subject do
+            download_file_with_token(file_name: package_file.file_name, request_headers: group_deploy_token_headers)
+          end
 
           it_behaves_like 'successfully returning the file'
 
@@ -678,7 +715,13 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
           end
 
           context 'with a non existing maven path' do
-            subject { download_file_with_token(file_name: package_file.file_name, path: 'foo/bar/1.2.3', request_headers: group_deploy_token_headers) }
+            subject do
+              download_file_with_token(
+                file_name: package_file.file_name,
+                path: 'foo/bar/1.2.3',
+                request_headers: group_deploy_token_headers
+              )
+            end
 
             it_behaves_like 'returning response status', :redirect
           end
@@ -716,13 +759,21 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         end
       end
 
-      it_behaves_like 'handling groups and subgroups for', 'getting a file for a group', visibilities: { private: :unauthorized, internal: :unauthorized, public: :redirect }
+      it_behaves_like 'handling groups and subgroups for',
+        'getting a file for a group',
+        visibilities: { private: :unauthorized, internal: :unauthorized, public: :redirect }
 
       context 'with a reporter from a subgroup accessing the root group' do
         let_it_be(:root_group) { create(:group, :private) }
         let_it_be(:group) { create(:group, :private, parent: root_group, reporters: user) }
 
-        subject { download_file_with_token(file_name: package_file.file_name, request_headers: headers_with_token, group_id: root_group.id) }
+        subject do
+          download_file_with_token(
+            file_name: package_file.file_name,
+            request_headers: headers_with_token,
+            group_id: root_group.id
+          )
+        end
 
         before_all do
           project.update!(namespace: group)
@@ -731,7 +782,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         it_behaves_like 'successfully returning the file'
 
         context 'with a non existing maven path' do
-          subject { download_file_with_token(file_name: package_file.file_name, path: 'foo/bar/1.2.3', request_headers: headers_with_token, group_id: root_group.id) }
+          subject do
+            download_file_with_token(file_name: package_file.file_name, path: 'foo/bar/1.2.3',
+              request_headers: headers_with_token, group_id: root_group.id)
+          end
 
           it_behaves_like 'returning response status', :redirect
         end
@@ -760,24 +814,24 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       it_behaves_like 'updating personal access token last used'
     end
 
-    context 'maven metadata file' do
+    context 'with maven metadata file' do
       let_it_be(:sub_group1) { create(:group, parent: group) }
       let_it_be(:sub_group2)   { create(:group, parent: group) }
       let_it_be(:project1) { create(:project, :private, group: sub_group1) }
       let_it_be(:project2) { create(:project, :private, group: sub_group2) }
       let_it_be(:project3) { create(:project, :private, group: sub_group1) }
       let_it_be(:package_name) { 'foo' }
-      let_it_be(:package1, freeze: false) do
+      let_it_be_with_reload(:package1) do
         create(:maven_package, project: project1, name: package_name, version: nil)
       end
 
       let_it_be(:package_file1) { create(:package_file, :xml, package: package1, file_name: 'maven-metadata.xml') }
-      let_it_be(:package2, freeze: false) do
+      let_it_be_with_reload(:package2) do
         create(:maven_package, project: project2, name: package_name, version: nil)
       end
 
       let_it_be(:package_file2) { create(:package_file, :xml, package: package2, file_name: 'maven-metadata.xml') }
-      let_it_be(:package3, freeze: false) do
+      let_it_be_with_reload(:package3) do
         create(:maven_package, project: project3, name: package_name, version: nil)
       end
 
@@ -785,7 +839,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       let(:maven_metadatum) { package3.maven_metadatum }
 
-      subject { download_file_with_token(file_name: package_file3.file_name) }
+      subject(:download_latest_file) { download_file_with_token(file_name: package_file3.file_name) }
 
       before_all do
         sub_group1.add_developer(user)
@@ -799,7 +853,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
           expect(::Packages::PackageFileFinder)
             .to receive(:new).with(package2, 'maven-metadata.xml').and_call_original
 
-          subject
+          download_latest_file
         end
       end
 
@@ -817,7 +871,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
           expect(::Packages::PackageFileFinder)
             .to receive(:new).with(package3, 'maven-metadata.xml').and_call_original
 
-          subject
+          download_latest_file
         end
       end
     end
@@ -827,7 +881,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     end
 
     it_behaves_like 'not touching last downloaded at field for head request' do
-      subject { head api("/groups/#{group.id}/-/packages/maven/#{maven_metadatum.path}/#{package_file.file_name}"), headers: headers_with_token }
+      subject do
+        head api("/groups/#{group.id}/-/packages/maven/#{maven_metadatum.path}/#{package_file.file_name}"),
+          headers: headers_with_token
+      end
     end
 
     it_behaves_like 'authorizing granular token permissions', :download_maven_package_file do
@@ -842,14 +899,28 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       get api("/groups/#{group_id}/-/packages/maven/#{path}/#{file_name}"), params: params, headers: request_headers
     end
 
-    def download_file_with_token(file_name:, params: {}, request_headers: headers_with_token, path: maven_metadatum.path, group_id: group.id)
-      download_file(file_name: file_name, params: params, request_headers: request_headers, path: path, group_id: group_id)
+    def download_file_with_token(
+      file_name:,
+      params: {},
+      request_headers: headers_with_token,
+      path: maven_metadatum.path,
+      group_id: group.id
+    )
+      download_file(
+        file_name: file_name,
+        params: params,
+        request_headers: request_headers,
+        path: path,
+        group_id: group_id
+      )
     end
   end
 
   describe 'GET /api/v4/projects/:id/packages/maven/*path/:file_name' do
-    context 'a public project' do
-      let(:snowplow_gitlab_standard_context) { { project: project, namespace: project.namespace, property: 'i_package_maven_user' } }
+    context 'with a public project' do
+      let(:snowplow_gitlab_standard_context) do
+        { project: project, namespace: project.namespace, property: 'i_package_maven_user' }
+      end
 
       subject { download_file(file_name: package_file.file_name) }
 
@@ -889,7 +960,8 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
             # builds cannot have higher visibility than repository.
             merge_requests_access_level: ProjectFeature::DISABLED,
             builds_access_level: ProjectFeature::DISABLED,
-            repository_access_level: ProjectFeature::DISABLED)
+            repository_access_level: ProjectFeature::DISABLED
+          )
         end
 
         it_behaves_like 'successfully returning the file'
@@ -904,12 +976,12 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       it_behaves_like 'rejecting request with invalid params'
     end
 
-    context 'private project' do
+    context 'with private project' do
       before_all do
         project.update_column(:visibility_level, Gitlab::VisibilityLevel::PRIVATE)
       end
 
-      subject { download_file_with_token(file_name: package_file.file_name) }
+      subject(:download_with_token) { download_file_with_token(file_name: package_file.file_name) }
 
       it_behaves_like 'enforcing job token policies', :read_packages,
         allow_public_access_for_enabled_project_features: :package_registry do
@@ -930,7 +1002,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         it 'denies download when not enough permissions' do
           project.add_guest(user)
 
-          subject
+          download_with_token
 
           expect(response).to have_gitlab_http_status(:forbidden)
         end
@@ -940,6 +1012,53 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         download_file(file_name: package_file.file_name)
 
         expect(response).to have_gitlab_http_status(:unauthorized)
+      end
+
+      context 'with a personal access token GitLab cannot find' do
+        shared_examples 'answering with the Basic challenge' do
+          it 'returns 401 with the package registry realm', :aggregate_failures do
+            download_file(
+              file_name: package_file.file_name,
+              request_headers: headers.merge('Private-Token' => 'glpat-unknown')
+            )
+
+            expect(response).to have_gitlab_http_status(:unauthorized)
+            expect(response.headers['WWW-Authenticate']).to eq('Basic realm="GitLab Packages Registry"')
+            expect(json_response['message']).to eq('401 Unauthorized')
+          end
+        end
+
+        context 'when the api_invalid_token_for_unknown_token feature flag is enabled' do
+          before do
+            stub_feature_flags(api_invalid_token_for_unknown_token: true)
+          end
+
+          it_behaves_like 'answering with the Basic challenge'
+
+          context 'with the perf_bar_enabled cookie' do
+            before do
+              cookies[:perf_bar_enabled] = 'true'
+            end
+
+            it_behaves_like 'answering with the Basic challenge'
+          end
+        end
+
+        context 'when the api_invalid_token_for_unknown_token feature flag is disabled' do
+          before do
+            stub_feature_flags(api_invalid_token_for_unknown_token: false)
+          end
+
+          it_behaves_like 'answering with the Basic challenge'
+
+          context 'with the perf_bar_enabled cookie' do
+            before do
+              cookies[:perf_bar_enabled] = 'true'
+            end
+
+            it_behaves_like 'answering with the Basic challenge'
+          end
+        end
       end
 
       context 'with access to package registry for everyone' do
@@ -970,7 +1089,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     end
 
     it_behaves_like 'not touching last downloaded at field for head request' do
-      subject { head api("/projects/#{project.id}/packages/maven/#{maven_metadatum.path}/#{package_file.file_name}"), headers: headers_with_token }
+      subject do
+        head api("/projects/#{project.id}/packages/maven/#{maven_metadatum.path}/#{package_file.file_name}"),
+          headers: headers_with_token
+      end
     end
 
     it_behaves_like 'authorizing granular token permissions', :download_maven_package_file do
@@ -983,10 +1105,15 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
     def download_file(file_name:, params: {}, request_headers: headers, path: maven_metadatum.path)
       get api("/projects/#{project.id}/packages/maven/" \
-              "#{path}/#{file_name}"), params: params, headers: request_headers
+        "#{path}/#{file_name}"), params: params, headers: request_headers
     end
 
-    def download_file_with_token(file_name:, params: {}, request_headers: headers_with_token, path: maven_metadatum.path)
+    def download_file_with_token(
+      file_name:,
+      params: {},
+      request_headers: headers_with_token,
+      path: maven_metadatum.path
+    )
       download_file(file_name: file_name, params: params, request_headers: request_headers, path: path)
     end
   end
@@ -997,7 +1124,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     end
 
     it 'rejects a malicious request' do
-      put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/%2e%2e%2F.ssh%2Fauthorized_keys/authorize"), headers: headers_with_token
+      url = "/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/" \
+        "%2e%2e%2F.ssh%2Fauthorized_keys/authorize"
+      put api(url), headers: headers_with_token
 
       expect(response).to have_gitlab_http_status(:bad_request)
     end
@@ -1049,8 +1178,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     it 'rejects requests by a unauthorized deploy token with same id as a user with access' do
       unauthorized_deploy_token = create(:deploy_token, read_package_registry: true, write_package_registry: true)
 
-      another_user = create(:user)
-      project.add_developer(another_user)
+      another_user = create(:user, developer_of: project)
 
       # We force the id of the deploy token and the user to be the same,
       # which requires deleting the joining record as we cannot update
@@ -1058,7 +1186,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       unauthorized_deploy_token.project_deploy_tokens.delete_all(:delete_all)
       unauthorized_deploy_token.update!(id: another_user.id)
 
-      authorize_upload({}, headers.merge(Gitlab::Auth::AuthFinders::DEPLOY_TOKEN_HEADER => unauthorized_deploy_token.token))
+      authorize_upload(
+        {},
+        headers.merge(Gitlab::Auth::AuthFinders::DEPLOY_TOKEN_HEADER => unauthorized_deploy_token.token)
+      )
 
       expect(response).to have_gitlab_http_status(:forbidden)
     end
@@ -1116,9 +1247,14 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       context 'for personal access token' do
         let_it_be(:pat_project_developer) { create(:personal_access_token, user: user) }
-        let_it_be(:pat_project_maintainer) { create(:personal_access_token, user: create(:user, maintainer_of: project)) }
+        let_it_be(:pat_project_maintainer) do
+          create(:personal_access_token, user: create(:user, maintainer_of: project))
+        end
+
         let_it_be(:pat_project_owner) { create(:personal_access_token, user: create(:user, owner_of: project)) }
-        let_it_be(:pat_with_scope_admin_mode) { create(:personal_access_token, user: create(:admin), scopes: [:api, :admin_mode]) }
+        let_it_be(:pat_with_scope_admin_mode) do
+          create(:personal_access_token, user: create(:admin), scopes: [:api, :admin_mode])
+        end
 
         where(:package_name_pattern, :minimum_access_level_for_push, :personal_access_token, :shared_examples_name) do
           ref(:maven_package_name)          | :maintainer | ref(:pat_project_developer)     | 'protected package'
@@ -1196,7 +1332,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       it 'does not count the checksum upload' do
         2.times do
-          put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/my-app-1.0-20180724.124855-1.jar.sha1/authorize"), headers: headers_with_token
+          put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/" \
+            'my-app-1.0-20180724.124855-1.jar.sha1/authorize'),
+            headers: headers_with_token
 
           expect(response).to have_gitlab_http_status(:ok)
         end
@@ -1208,7 +1346,8 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
     context 'for use_final_store_path' do
       subject(:authorize_file_upload) do
-        put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/#{file_name}/authorize"), headers: headers_with_token
+        put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/#{file_name}/authorize"),
+          headers: headers_with_token
       end
 
       where(:file_name, :checksum_file) do
@@ -1260,7 +1399,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
     end
 
     def authorize_upload(params = {}, request_headers = headers)
-      put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/maven-metadata.xml/authorize"), params: params, headers: request_headers
+      put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/maven-metadata.xml/authorize"),
+        params: params,
+        headers: request_headers
     end
 
     def authorize_upload_with_token(params = {}, request_headers = headers_with_token)
@@ -1308,7 +1449,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
       subject { upload_file_with_token(params: params) }
 
-      context 'FIPS mode', :fips_mode do
+      context 'with FIPS mode', :fips_mode do
         it_behaves_like 'package workhorse uploads'
 
         it 'returns 200 for the request for md5 file' do
@@ -1318,7 +1459,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         end
       end
 
-      context 'file size is too large' do
+      context 'when file size is too large' do
         it 'rejects the request' do
           allow_next_instance_of(UploadedFile) do |uploaded_file|
             allow(uploaded_file).to receive(:size).and_return(project.actual_limits.maven_max_file_size + 1)
@@ -1331,14 +1472,16 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       end
 
       it 'rejects a malicious request' do
-        put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/%2e%2e%2f.ssh%2fauthorized_keys"), params: params, headers: headers_with_token
+        put api("/projects/#{project.id}/packages/maven/com/example/my-app/#{version}/%2e%2e%2f.ssh%2fauthorized_keys"),
+          params: params,
+          headers: headers_with_token
 
         expect(response).to have_gitlab_http_status(:bad_request)
       end
 
       it_behaves_like 'package workhorse uploads'
 
-      context 'event tracking' do
+      context 'with event tracking' do
         it_behaves_like 'a package tracking event', described_class.name, 'push_package'
 
         context 'when the package file fails to be created' do
@@ -1355,7 +1498,8 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       it 'creates package and stores package file' do
         expect_use_primary
 
-        expect { upload_file_with_token(params: params) }.to change { ::Packages::Maven::Package.for_projects(project).count }.by(1)
+        expect { upload_file_with_token(params: params) }
+          .to change { ::Packages::Maven::Package.for_projects(project).count }.by(1)
           .and change { Packages::Maven::Metadatum.count }.by(1)
           .and change { Packages::PackageFile.count }.by(1)
 
@@ -1392,8 +1536,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       it 'rejects uploads by a unauthorized deploy token with same id as a user with access' do
         unauthorized_deploy_token = create(:deploy_token, read_package_registry: true, write_package_registry: true)
 
-        another_user = create(:user, id: unauthorized_deploy_token.id)
-        project.add_developer(another_user)
+        another_user = create(:user, id: unauthorized_deploy_token.id, developer_of: project)
 
         # We force the id of the deploy token and the user to be the same,
         # which requires deleting the joining record as we cannot update
@@ -1403,7 +1546,9 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
         upload_file(
           params: params,
-          request_headers: headers.merge(Gitlab::Auth::AuthFinders::DEPLOY_TOKEN_HEADER => unauthorized_deploy_token.token)
+          request_headers: headers.merge(
+            Gitlab::Auth::AuthFinders::DEPLOY_TOKEN_HEADER => unauthorized_deploy_token.token
+          )
         )
 
         expect(response).to have_gitlab_http_status(:forbidden)
@@ -1418,14 +1563,16 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
           let(:token) { send(token_type).token }
 
           it "allows upload with #{params[:token_type]} token" do
-            upload_file(params: params, request_headers: headers.merge(basic_auth_header(token_type == :job ? ::Gitlab::Auth::CI_JOB_USER : user.username, token)))
+            username = token_type == :job ? ::Gitlab::Auth::CI_JOB_USER : user.username
+
+            upload_file(params: params, request_headers: headers.merge(basic_auth_header(username, token)))
 
             expect(response).to have_gitlab_http_status(:ok)
           end
         end
       end
 
-      context 'file name is too long' do
+      context 'when file name is too long' do
         let(:file_name) { 'a' * (Packages::Maven::FindOrCreatePackageService::MAX_FILE_NAME_LENGTH + 1) }
 
         it 'rejects request' do
@@ -1436,7 +1583,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         end
       end
 
-      context 'version is not correct' do
+      context 'when version is not correct' do
         let(:version) { '$%123' }
 
         it 'rejects request' do
@@ -1457,7 +1604,8 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
 
         shared_examples 'storing the package file' do |file_name: 'my-app-1.0-20180724.124855-1'|
           it 'stores the file', :aggregate_failures do
-            expect { upload_file_with_token(params: params, file_name: file_name) }.to change { package.package_files.count }.by(1)
+            expect { upload_file_with_token(params: params, file_name: file_name) }
+              .to change { package.package_files.count }.by(1)
 
             expect(response).to have_gitlab_http_status(:ok)
             expect(jar_file.file_name).to eq(file_upload.original_filename)
@@ -1510,7 +1658,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       end
 
       context 'for sha1 file' do
-        let(:dummy_package) { double(Packages::Package) }
+        let(:dummy_package_file) { instance_double(Packages::PackageFile, file_sha1: stored_sha1) }
         let(:file_upload) { fixture_file_upload('spec/fixtures/packages/maven/my-app-1.0-20180724.124855-1.pom.sha1') }
         let(:stored_sha1) { File.read(file_upload.path) }
 
@@ -1526,8 +1674,8 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
           # - the sha256 of the sha1 of the uploaded package file
           # We're going to send `file_upload` for the sha1 and stub the sha1 of the package file so that
           # both sha256 being the same
-          allow(::Packages::PackageFileFinder).to receive(:new).and_return(double(execute!: dummy_package))
-          allow(dummy_package).to receive(:file_sha1).and_return(stored_sha1)
+          allow(::Packages::PackageFileFinder).to receive(:new)
+            .and_return(instance_double(::Packages::PackageFileFinder, execute!: dummy_package_file))
         end
 
         it 'verifies the stored file without finding-or-creating the package' do
@@ -1550,12 +1698,12 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       end
 
       context 'for md5 file' do
-        subject { upload_file_with_token(params: params, file_extension: 'jar.md5') }
+        subject(:upload_md5_file) { upload_file_with_token(params: params, file_extension: 'jar.md5') }
 
         it 'returns an empty body without touching the package' do
           expect(::Packages::Maven::FindOrCreatePackageService).not_to receive(:new)
 
-          subject
+          upload_md5_file
 
           expect(response.body).to eq('')
           expect(response).to have_gitlab_http_status(:ok)
@@ -1565,7 +1713,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
           it 'returns an empty body' do
             expect(::Packages::Maven::FindOrCreatePackageService).not_to receive(:new)
 
-            subject
+            upload_md5_file
 
             expect(response.body).to eq('')
             expect(response).to have_gitlab_http_status(:ok)
@@ -1573,10 +1721,10 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         end
       end
 
-      context 'reading fingerprints from UploadedFile instance' do
+      context 'when reading fingerprints from UploadedFile instance' do
         let(:file) { Packages::Package.last.package_files.with_format('%.jar').last }
 
-        subject { upload_file_with_token(params: params) }
+        subject(:upload_jar_file) { upload_file_with_token(params: params) }
 
         before do
           allow_next_instance_of(UploadedFile) do |uploaded_file|
@@ -1585,7 +1733,7 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         end
 
         it 'reads size, sha1 and md5 fingerprints from uploaded_file instance' do
-          subject
+          upload_jar_file
 
           expect(file.size).to eq(123)
           expect(file.file_sha1).to eq('sha1')
@@ -1626,21 +1774,26 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
         end
 
         context 'for personal access token' do
-          let_it_be(:pat_project_developer) { create(:personal_access_token, user: user) }
-          let_it_be(:pat_project_maintainer) { create(:personal_access_token, user: create(:user, maintainer_of: project)) }
-          let_it_be(:pat_project_owner) { create(:personal_access_token, user: create(:user, owner_of: project)) }
-          let_it_be(:pat_with_scope_admin_mode) { create(:personal_access_token, user: create(:admin), scopes: [:api, :admin_mode]) }
+          let_it_be(:pat_developer) { create(:personal_access_token, user: user) }
+          let_it_be(:pat_maintainer) do
+            create(:personal_access_token, user: create(:user, maintainer_of: project))
+          end
+
+          let_it_be(:pat_owner) { create(:personal_access_token, user: create(:user, owner_of: project)) }
+          let_it_be(:pat_admin) do
+            create(:personal_access_token, user: create(:admin), scopes: [:api, :admin_mode])
+          end
 
           where(:package_name_pattern, :minimum_access_level_for_push, :personal_access_token, :shared_examples_name) do
-            ref(:maven_package_name)          | :maintainer | ref(:pat_project_developer)     | 'protected package'
-            ref(:maven_package_name)          | :maintainer | ref(:pat_project_maintainer)    | 'package workhorse uploads'
-            ref(:maven_package_name)          | :owner      | ref(:pat_project_developer)     | 'protected package'
-            ref(:maven_package_name)          | :owner      | ref(:pat_project_owner)         | 'package workhorse uploads'
-            ref(:maven_package_name)          | :admin      | ref(:pat_project_owner)         | 'protected package'
-            ref(:maven_package_name)          | :admin      | ref(:pat_with_scope_admin_mode) | 'package workhorse uploads'
-            ref(:maven_package_name_no_match) | :maintainer | ref(:pat_project_developer)     | 'package workhorse uploads'
-            ref(:maven_package_name_no_match) | :maintainer | ref(:pat_project_maintainer)    | 'package workhorse uploads'
-            ref(:maven_package_name_no_match) | :admin      | ref(:pat_project_owner)         | 'package workhorse uploads'
+            ref(:maven_package_name)          | :maintainer | ref(:pat_developer)  | 'protected package'
+            ref(:maven_package_name)          | :maintainer | ref(:pat_maintainer) | 'package workhorse uploads'
+            ref(:maven_package_name)          | :owner      | ref(:pat_developer)  | 'protected package'
+            ref(:maven_package_name)          | :owner      | ref(:pat_owner)      | 'package workhorse uploads'
+            ref(:maven_package_name)          | :admin      | ref(:pat_owner)      | 'protected package'
+            ref(:maven_package_name)          | :admin      | ref(:pat_admin)      | 'package workhorse uploads'
+            ref(:maven_package_name_no_match) | :maintainer | ref(:pat_developer)  | 'package workhorse uploads'
+            ref(:maven_package_name_no_match) | :maintainer | ref(:pat_maintainer) | 'package workhorse uploads'
+            ref(:maven_package_name_no_match) | :admin      | ref(:pat_owner)      | 'package workhorse uploads'
           end
 
           with_them do
@@ -1686,7 +1839,12 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       end
     end
 
-    def upload_file(params: {}, request_headers: headers, file_extension: 'jar', file_name: 'my-app-1.0-20180724.124855-1')
+    def upload_file(
+      params: {},
+      request_headers: headers,
+      file_extension: 'jar',
+      file_name: 'my-app-1.0-20180724.124855-1'
+    )
       url = "/projects/#{project.id}/packages/maven/#{param_path}/#{file_name}.#{file_extension}"
       workhorse_finalize(
         api(url),
@@ -1698,8 +1856,18 @@ RSpec.describe API::MavenPackages, feature_category: :package_registry do
       )
     end
 
-    def upload_file_with_token(params: {}, request_headers: headers_with_token, file_extension: 'jar', file_name: 'my-app-1.0-20180724.124855-1')
-      upload_file(params: params, request_headers: request_headers, file_name: file_name, file_extension: file_extension)
+    def upload_file_with_token(
+      params: {},
+      request_headers: headers_with_token,
+      file_extension: 'jar',
+      file_name: 'my-app-1.0-20180724.124855-1'
+    )
+      upload_file(
+        params: params,
+        request_headers: request_headers,
+        file_name: file_name,
+        file_extension: file_extension
+      )
     end
   end
 

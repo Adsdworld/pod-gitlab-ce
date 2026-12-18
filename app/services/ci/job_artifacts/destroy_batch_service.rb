@@ -16,13 +16,19 @@ module Ci
       # +job_artifacts+:: A relation of job artifacts to destroy (fewer than MAX_JOB_ARTIFACT_BATCH_SIZE)
       # +pick_up_at+:: When to pick up for deletion of files
       # +jobs_destroyed+:: Whether the caller also destroys the jobs of the artifacts
+      # +current_user+:: The user deleting the artifacts. Pass it only for deletions a user
+      #                  requests (UI or API), so they are audited. Leave it nil for automatic
+      #                  deletions such as expiry.
       # Returns:
       # +Hash+:: A hash with status and destroyed_artifacts_count keys
-      def initialize(job_artifacts, pick_up_at: nil, skip_projects_on_refresh: false, jobs_destroyed: false)
+      def initialize(
+        job_artifacts, pick_up_at: nil, skip_projects_on_refresh: false, jobs_destroyed: false,
+        current_user: nil)
         @job_artifacts = job_artifacts.with_destroy_preloads.to_a
         @pick_up_at = pick_up_at
         @skip_projects_on_refresh = skip_projects_on_refresh
         @jobs_destroyed = jobs_destroyed
+        @current_user = current_user
         @destroyed_ids = []
       end
 
@@ -55,6 +61,10 @@ module Ci
 
         Gitlab::Ci::Artifacts::Logger.log_deleted(@job_artifacts, 'Ci::JobArtifacts::DestroyBatchService#execute')
 
+        # Last, so an audit write error can't skip the statistics update or the
+        # deletion log for artifacts that are already gone.
+        audit_destroyed_artifacts(@job_artifacts)
+
         success(
           destroyed_ids: @destroyed_ids,
           destroyed_artifacts_count: artifacts_count,
@@ -64,20 +74,21 @@ module Ci
 
       private
 
-      attr_reader :jobs_destroyed
+      attr_reader :jobs_destroyed, :current_user
 
       # Overridden in EE
-      # simplecov:disable
       def destroy_around_hook(artifacts)
         yield
       end
-      # simplecov:enable
 
       # Overridden in EE
       def destroy_related_records(artifacts); end
 
       # Overridden in EE
       def after_batch_destroy_hook(artifacts); end
+
+      # Overridden in EE
+      def audit_destroyed_artifacts(artifacts); end
 
       # using ! here since this can't be called inside a transaction
       def update_project_statistics!
@@ -142,12 +153,12 @@ module Ci
           project_ids << artifact.project_id
         end
 
-        if project_ids.any?
-          Gitlab::ProjectStatsRefreshConflictsLogger.warn_skipped_artifact_deletion_during_stats_refresh(
-            method: 'Ci::JobArtifacts::DestroyBatchService#execute',
-            project_ids: project_ids
-          )
-        end
+        return unless project_ids.any?
+
+        Gitlab::ProjectStatsRefreshConflictsLogger.warn_skipped_artifact_deletion_during_stats_refresh(
+          method: 'Ci::JobArtifacts::DestroyBatchService#execute',
+          project_ids: project_ids
+        )
       end
     end
   end

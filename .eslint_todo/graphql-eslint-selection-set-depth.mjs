@@ -18,7 +18,7 @@ export default {
     'ee/app/assets/javascripts/oncall_schedules/graphql/queries/get_oncall_schedules_with_rotations_shifts.query.graphql',
     'ee/app/assets/javascripts/projects/settings/branch_rules/queries/branch_rules_details.query.graphql',
     'ee/app/assets/javascripts/rapid_diffs/graphql/get_mr_sast_report.query.graphql',
-    'ee/app/assets/javascripts/security_dashboard/graphql/queries/security_report_finding.query.graphql',
+    'ee/app/assets/javascripts/vulnerability_report/graphql/queries/security_report_finding.query.graphql',
   ],
   rules: {
     '@graphql-eslint/selection-set-depth': 'off',

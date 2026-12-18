@@ -60,6 +60,7 @@ RSpec.describe IntegrationsHelper, feature_category: :integrations do
         :project_id,
         :group_id,
         :manual_activation,
+        :propagatable,
         :activated,
         :activate_disabled,
         :type,
@@ -170,6 +171,10 @@ RSpec.describe IntegrationsHelper, feature_category: :integrations do
         expect(subject[:redirect_to]).to eq('/services')
       end
 
+      specify do
+        expect(subject[:propagatable]).to eq('true')
+      end
+
       it 'links correctly to documentation on default integration settings' do
         expect(subject[:learn_more_path]).to end_with('#choose-default-or-custom-settings-for-an-integration')
       end
@@ -187,8 +192,10 @@ RSpec.describe IntegrationsHelper, feature_category: :integrations do
     let(:integration) { build_stubbed(:jira_integration) }
     let(:fields) do
       [
-        edit_path: edit_admin_application_settings_integration_path(integration),
-        overrides_path: overrides_admin_application_settings_integration_path(integration, format: :json)
+        {
+          edit_path: edit_admin_application_settings_integration_path(integration),
+          overrides_path: overrides_admin_application_settings_integration_path(integration, format: :json)
+        }
       ]
     end
 
@@ -467,7 +474,7 @@ RSpec.describe IntegrationsHelper, feature_category: :integrations do
     end
   end
 
-  describe '#gitlab_slack_application_data' do
+  describe '#gitlab_slack_application_data', :with_current_organization do
     let_it_be(:projects) { create_list(:project, 3) }
 
     def relation

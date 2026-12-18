@@ -6,7 +6,7 @@ RSpec.describe 'Admin disables Git access protocol', :js, feature_category: :sou
   include StubENV
   include MobileHelpers
 
-  let(:project) { create(:project, :empty_repo) }
+  let_it_be(:project) { create(:project, :empty_repo) }
   let(:admin) { create(:admin) }
 
   before do
@@ -33,7 +33,7 @@ RSpec.describe 'Admin disables Git access protocol', :js, feature_category: :sou
       end
     end
 
-    context 'mobile component' do
+    context 'for mobile component' do
       it 'shows only the SSH clone information' do
         resize_screen_xs
         visit_project
@@ -66,7 +66,7 @@ RSpec.describe 'Admin disables Git access protocol', :js, feature_category: :sou
       end
     end
 
-    context 'mobile component' do
+    context 'for mobile component' do
       it 'shows only the HTTP clone information' do
         resize_screen_xs
         visit_project
@@ -100,7 +100,7 @@ RSpec.describe 'Admin disables Git access protocol', :js, feature_category: :sou
       end
     end
 
-    context 'mobile component' do
+    context 'for mobile component' do
       it 'shows both SSH and HTTP clone information' do
         resize_screen_xs
         visit_project
@@ -138,5 +138,7 @@ RSpec.describe 'Admin disables Git access protocol', :js, feature_category: :sou
       find('#application_setting_enabled_git_access_protocol').find(:xpath, "option[#{value}]").select_option
       click_on 'Save'
     end
+
+    expect(page).to have_content(_('Application settings saved successfully'))
   end
 end

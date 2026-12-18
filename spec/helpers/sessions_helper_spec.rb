@@ -77,7 +77,10 @@ RSpec.describe SessionsHelper, feature_category: :system_access do
   describe '#session_expire_modal_data' do
     subject { helper.session_expire_modal_data }
 
+    let(:user) { build_stubbed(:user) }
+
     before do
+      allow(helper).to receive(:current_user).and_return(user)
       allow(Gitlab::Sessions::Expiry).to receive_messages(reported?: true, expires_at: 5)
     end
 
@@ -88,12 +91,13 @@ RSpec.describe SessionsHelper, feature_category: :system_access do
       }))
     end
 
-    it 'measures the deadline from the timestamp this request will commit' do
+    it 'measures the deadline from the timestamp this request will commit, for the current user', :aggregate_failures do
       allow(Gitlab::Sessions::CacheStore).to receive(:last_write_at_after_commit).and_return(42)
 
       subject
 
-      expect(Gitlab::Sessions::Expiry).to have_received(:expires_at).with(anything, last_write_at: 42)
+      expect(Gitlab::Sessions::Expiry).to have_received(:reported?).with(user)
+      expect(Gitlab::Sessions::Expiry).to have_received(:expires_at).with(anything, last_write_at: 42, user: user)
     end
 
     context 'when the session expiry cannot be derived' do

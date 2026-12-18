@@ -62,8 +62,6 @@ class SnippetInputAction
   def ensure_allowed_action
     return if @allowed_actions.empty?
 
-    unless @allowed_actions.include?(action)
-      errors.add(:action, 'is not allowed')
-    end
+    errors.add(:action, 'is not allowed') unless @allowed_actions.include?(action)
   end
 end

@@ -281,7 +281,7 @@ RSpec.describe PersonalAccessToken, feature_category: :system_access do
 
     describe '.last_used_before' do
       context 'last_used_*' do
-        let_it_be(:date) { DateTime.new(2022, 01, 01) }
+        let_it_be(:date) { DateTime.new(2022, 1, 1) }
         let_it_be(:token) { create(:personal_access_token, last_used_at: date) }
         # This token should never occur in the following tests and indicates that filtering was done correctly with it
         let_it_be(:never_used_token) { create(:personal_access_token) }
@@ -571,6 +571,117 @@ RSpec.describe PersonalAccessToken, feature_category: :system_access do
     end
   end
 
+  describe '.accepted_by_authentication' do
+    using RSpec::Parameterized::TableSyntax
+
+    let_it_be(:user) { create(:user) }
+
+    let(:utc_date) { 2.days.from_now.utc.to_date }
+
+    # At 02:00 UTC it is still the day before in Los Angeles, and at 22:00 UTC it is already the next day in Kolkata.
+    where(:zone, :hour, :days_after_utc_date, :accepted) do
+      'UTC'                 | 22 | 0  | false
+      'UTC'                 | 22 | 1  | true
+      'Asia/Kolkata'        | 22 | 0  | false
+      'Asia/Kolkata'        | 22 | 1  | true
+      'America/Los_Angeles' | 22 | 0  | false
+      'America/Los_Angeles' | 22 | 1  | true
+      'America/Los_Angeles' | 2  | -1 | false
+      'America/Los_Angeles' | 2  | 0  | true
+    end
+
+    with_them do
+      around do |example|
+        Time.use_zone(zone) { travel_to(utc_date.in_time_zone('UTC').change(hour: hour)) { example.run } }
+      end
+
+      it 'has the token when the API rule or the Git rule of authentication accepts it', :aggregate_failures do
+        token = create(:personal_access_token, user: user, expires_at: utc_date + days_after_utc_date)
+
+        expect(!token.expired? || described_class.active.exists?(token.id)).to be(accepted)
+        expect(described_class.accepted_by_authentication.exists?(token.id)).to be(accepted)
+      end
+    end
+
+    it 'has tokens without an expiry date and tokens whose revoked column is NULL, and no revoked token' do
+      without_expiry = create(:personal_access_token, user: user).tap { |token| token.update_column(:expires_at, nil) }
+      revoked_null = create(:personal_access_token, user: user).tap { |token| token.update_column(:revoked, nil) }
+      create(:personal_access_token, :revoked, user: user)
+
+      expect(described_class.accepted_by_authentication).to contain_exactly(without_expiry, revoked_null)
+    end
+  end
+
+  describe 'revoking all tokens of a user' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:other_user) { create(:user) }
+
+    let_it_be_with_reload(:token) { create(:personal_access_token, user: user) }
+    let_it_be(:sudo_token) { create(:personal_access_token, :sudo, user: create(:admin)) }
+    let_it_be_with_reload(:without_expiry) do
+      create(:personal_access_token, user: user).tap { |token| token.update_column(:expires_at, nil) }
+    end
+
+    let_it_be_with_reload(:revoked_null) do
+      create(:personal_access_token, user: user).tap { |token| token.update_column(:revoked, nil) }
+    end
+
+    let_it_be_with_reload(:revoked_token) { create(:personal_access_token, :revoked, user: user) }
+    let_it_be(:expired_token) { create(:personal_access_token, :expired, user: user) }
+    let_it_be(:impersonation_token) { create(:personal_access_token, :impersonation, user: user) }
+    let_it_be_with_reload(:other_token) { create(:personal_access_token, user: other_user) }
+
+    describe '.revocable_ids_for_user' do
+      it 'returns the tokens of the user that still authenticate, except impersonation tokens' do
+        expect(described_class.revocable_ids_for_user(user, limit: 10))
+          .to contain_exactly(token.id, without_expiry.id, revoked_null.id)
+      end
+
+      it 'returns a token with the sudo flag' do
+        expect(described_class.revocable_ids_for_user(sudo_token.user, limit: 10)).to contain_exactly(sudo_token.id)
+      end
+
+      it 'returns no more IDs than the limit' do
+        expect(described_class.revocable_ids_for_user(user, limit: 2).size).to eq(2)
+      end
+    end
+
+    describe '.revocable_count_for_user' do
+      it 'counts what .revocable_ids_for_user finds' do
+        expect(described_class.revocable_count_for_user(user)).to eq(3)
+      end
+    end
+
+    describe '.revoke_unrevoked_for_user' do
+      it 'revokes the given tokens and sets updated_at, as #revoke! does', :aggregate_failures do
+        revoked_at = 1.hour.from_now.change(usec: 0)
+
+        travel_to(revoked_at) do
+          expect(described_class.revoke_unrevoked_for_user(user, [token.id, revoked_null.id])).to eq(2)
+        end
+
+        expect([token, revoked_null].map(&:reload)).to all(have_attributes(revoked: true, updated_at: revoked_at))
+        expect(without_expiry.reload).not_to be_revoked
+      end
+
+      it 'does not count or touch a token that is already revoked', :aggregate_failures do
+        expect { expect(described_class.revoke_unrevoked_for_user(user, [revoked_token.id])).to eq(0) }
+          .not_to change { revoked_token.reload.updated_at }
+      end
+
+      it 'leaves the token of another user, even when its ID is given', :aggregate_failures do
+        expect(described_class.revoke_unrevoked_for_user(user, [other_token.id])).to eq(0)
+
+        expect(other_token.reload).not_to be_revoked
+      end
+
+      it 'writes nothing but revoked and updated_at' do
+        expect { described_class.revoke_unrevoked_for_user(user, [token.id]) }
+          .not_to change { token.reload.attributes.except('revoked', 'updated_at') }
+      end
+    end
+  end
+
   describe '#revoke!' do
     let(:active_personal_access_token) { create(:personal_access_token) }
 
@@ -834,7 +945,7 @@ RSpec.describe PersonalAccessToken, feature_category: :system_access do
     end
   end
 
-  describe 'scopes' do
+  describe 'scopes for the token lifecycle' do
     describe '.inactive', :freeze_time do
       let_it_be(:token_expired_today) { create(:personal_access_token, expires_at: Date.current) }
       let_it_be(:token_expired_yesterday) { create(:personal_access_token, expires_at: Date.yesterday) }

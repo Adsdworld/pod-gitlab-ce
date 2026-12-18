@@ -10,6 +10,7 @@
 'ci_template_included-filter:[label:android,property:false]-project': p_ci_templates_android
 'ci_template_included-filter:[label:android_fastlane,property:false]-project': p_ci_templates_android_fastlane
 'ci_template_included-filter:[label:android_latest,property:false]-project': p_ci_templates_android_latest
+'ci_template_included-filter:[label:artifact_central_login,property:false]-project': p_ci_templates_artifact_central_login
 'ci_template_included-filter:[label:auto_devops,property:false]-project': p_ci_templates_auto_devops
 'ci_template_included-filter:[label:auto_devops,property:true]-project': p_ci_templates_implicit_auto_devops
 'ci_template_included-filter:[label:aws_cf_provision_and_deploy_ec2,property:false]-project': p_ci_templates_aws_cf_provision_and_deploy_ec2

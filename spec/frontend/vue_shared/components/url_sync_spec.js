@@ -86,11 +86,13 @@ describe('url sync component', () => {
     describe('when the query is modified', () => {
       const newQuery = { foo: true };
 
-      it('updates the URL with the new query', async () => {
+      beforeEach(async () => {
         createComponent();
         // using setProps to test the watcher
         await wrapper.setProps({ query: newQuery });
+      });
 
+      it('updates the URL with the new query', () => {
         expectUrlSyncWithMergeUrlParams(mockQuery, 2, mergeUrlParams.mock.results[1].value);
       });
     });
@@ -159,12 +161,16 @@ describe('url sync component', () => {
     });
   });
 
-  it('emits the popstate event when window dispatches popstate', () => {
-    createComponent();
+  describe('when window dispatches popstate', () => {
+    beforeEach(() => {
+      createComponent();
 
-    window.dispatchEvent(new Event('popstate'));
+      window.dispatchEvent(new Event('popstate'));
+    });
 
-    expect(wrapper.emitted('popstate')[0]).toHaveLength(1);
+    it('emits the popstate event', () => {
+      expect(wrapper.emitted('popstate')[0]).toHaveLength(1);
+    });
   });
 
   describe('with useRouter prop', () => {
@@ -173,34 +179,44 @@ describe('url sync component', () => {
     });
 
     describe('popstate behavior', () => {
-      it('does not add popstate listener when useRouter is true', () => {
-        const removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
-        const mockRouter = createMockRouter();
-        createComponent({
-          props: { query: null, useRouter: true },
-          mockRouter,
-        });
-        wrapper.destroy();
+      describe('when useRouter is true', () => {
+        let removeEventListenerSpy;
 
-        const popstateCall = removeEventListenerSpy.mock.calls.find(
-          ([event]) => event === 'popstate',
-        );
-        expect(popstateCall).toBeUndefined();
+        beforeEach(() => {
+          removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
+          const mockRouter = createMockRouter();
+          createComponent({
+            props: { query: null, useRouter: true },
+            mockRouter,
+          });
+          wrapper.destroy();
+        });
+
+        it('does not add popstate listener', () => {
+          const popstateCall = removeEventListenerSpy.mock.calls.find(
+            ([event]) => event === 'popstate',
+          );
+          expect(popstateCall).toBeUndefined();
+        });
       });
 
-      it('emits popstate when $route.query changes', () => {
-        const mockRouter = createMockRouter();
-        createComponent({
-          props: { query: null, useRouter: true },
-          mockRouter,
-          mockRoute: { query: {} },
+      describe('when $route.query changes', () => {
+        beforeEach(() => {
+          const mockRouter = createMockRouter();
+          createComponent({
+            props: { query: null, useRouter: true },
+            mockRouter,
+            mockRoute: { query: {} },
+          });
+
+          UrlSyncComponent.watch['$route.query'].handler.call(wrapper.vm, { new: 'query' }, {});
         });
 
-        UrlSyncComponent.watch['$route.query'].handler.call(wrapper.vm, { new: 'query' }, {});
-
-        expect(wrapper.emitted('popstate')).toHaveLength(1);
-        expect(wrapper.emitted('popstate')[0][0]).toEqual({
-          state: { query: { new: 'query' } },
+        it('emits popstate', () => {
+          expect(wrapper.emitted('popstate')).toHaveLength(1);
+          expect(wrapper.emitted('popstate')[0][0]).toEqual({
+            state: { query: { new: 'query' } },
+          });
         });
       });
     });
@@ -220,20 +236,28 @@ describe('url sync component', () => {
         });
       });
 
-      it('uses router.push when updating query', () => {
-        findButton().trigger('click');
+      describe('when updating query', () => {
+        beforeEach(() => {
+          findButton().trigger('click');
+        });
 
-        expect(mockRouter.push).toHaveBeenCalledWith({ query: { foo: 'bar' } });
-        expect(historyPushState).not.toHaveBeenCalled();
+        it('uses router.push', () => {
+          expect(mockRouter.push).toHaveBeenCalledWith({ query: { foo: 'bar' } });
+          expect(historyPushState).not.toHaveBeenCalled();
+        });
       });
 
-      it('uses router.replace when historyUpdateMethod is replace', async () => {
-        await wrapper.setProps({ historyUpdateMethod: HISTORY_REPLACE_UPDATE_METHOD });
+      describe('when historyUpdateMethod is replace', () => {
+        beforeEach(async () => {
+          await wrapper.setProps({ historyUpdateMethod: HISTORY_REPLACE_UPDATE_METHOD });
 
-        findButton().trigger('click');
+          findButton().trigger('click');
+        });
 
-        expect(mockRouter.replace).toHaveBeenCalledWith({ query: { foo: 'bar' } });
-        expect(historyReplaceState).not.toHaveBeenCalled();
+        it('uses router.replace', () => {
+          expect(mockRouter.replace).toHaveBeenCalledWith({ query: { foo: 'bar' } });
+          expect(historyReplaceState).not.toHaveBeenCalled();
+        });
       });
 
       it('removes null and undefined values from query', () => {
@@ -267,56 +291,78 @@ describe('url sync component', () => {
     });
 
     describe('query merging strategies', () => {
-      it('merges query params when using merge strategy', () => {
-        const mockRouter = createMockRouter();
-        createComponent({
-          props: { query: null, useRouter: true },
-          scopedSlots: {
-            default: `<button @click="props.updateQuery({new: 'param'})">Update</button>`,
-          },
-          mockRouter,
-          mockRoute: { query: { existing: 'param' } },
+      describe('when using merge strategy', () => {
+        let mockRouter;
+
+        beforeEach(() => {
+          mockRouter = createMockRouter();
+          createComponent({
+            props: { query: null, useRouter: true },
+            scopedSlots: {
+              default: `<button @click="props.updateQuery({new: 'param'})">Update</button>`,
+            },
+            mockRouter,
+            mockRoute: { query: { existing: 'param' } },
+          });
+
+          findButton().trigger('click');
         });
 
-        findButton().trigger('click');
-
-        expect(mockRouter.push).toHaveBeenCalledWith({
-          query: { existing: 'param', new: 'param' },
-        });
-      });
-
-      it('replaces query params when using set strategy', () => {
-        const mockRouter = createMockRouter();
-        createComponent({
-          props: { query: null, useRouter: true, urlParamsUpdateStrategy: URL_SET_PARAMS_STRATEGY },
-          scopedSlots: {
-            default: `<button @click="props.updateQuery({new: 'param'})">Update</button>`,
-          },
-          mockRouter,
-          mockRoute: { query: { existing: 'param' } },
-        });
-
-        findButton().trigger('click');
-
-        expect(mockRouter.push).toHaveBeenCalledWith({
-          query: { new: 'param' },
+        it('merges query params', () => {
+          expect(mockRouter.push).toHaveBeenCalledWith({
+            query: { existing: 'param', new: 'param' },
+          });
         });
       });
 
-      it('does not navigate when query has not changed', () => {
-        const mockRouter = createMockRouter();
-        createComponent({
-          props: { query: null, useRouter: true },
-          scopedSlots: {
-            default: `<button @click="props.updateQuery({same: 'query'})">Update</button>`,
-          },
-          mockRouter,
-          mockRoute: { query: { same: 'query' } },
+      describe('when using set strategy', () => {
+        let mockRouter;
+
+        beforeEach(() => {
+          mockRouter = createMockRouter();
+          createComponent({
+            props: {
+              query: null,
+              useRouter: true,
+              urlParamsUpdateStrategy: URL_SET_PARAMS_STRATEGY,
+            },
+            scopedSlots: {
+              default: `<button @click="props.updateQuery({new: 'param'})">Update</button>`,
+            },
+            mockRouter,
+            mockRoute: { query: { existing: 'param' } },
+          });
+
+          findButton().trigger('click');
         });
 
-        findButton().trigger('click');
+        it('replaces query params', () => {
+          expect(mockRouter.push).toHaveBeenCalledWith({
+            query: { new: 'param' },
+          });
+        });
+      });
 
-        expect(mockRouter.push).not.toHaveBeenCalled();
+      describe('when query has not changed', () => {
+        let mockRouter;
+
+        beforeEach(() => {
+          mockRouter = createMockRouter();
+          createComponent({
+            props: { query: null, useRouter: true },
+            scopedSlots: {
+              default: `<button @click="props.updateQuery({same: 'query'})">Update</button>`,
+            },
+            mockRouter,
+            mockRoute: { query: { same: 'query' } },
+          });
+
+          findButton().trigger('click');
+        });
+
+        it('does not navigate', () => {
+          expect(mockRouter.push).not.toHaveBeenCalled();
+        });
       });
 
       it('converts array values to use bracket notation', () => {
@@ -336,21 +382,27 @@ describe('url sync component', () => {
         });
       });
 
-      it('normalizes bracket notation keys from currentQuery when merging', () => {
-        const mockRouter = createMockRouter();
-        createComponent({
-          props: { query: null, useRouter: true },
-          scopedSlots: {
-            default: `<button @click="props.updateQuery({search: ['newTerm']})">Update</button>`,
-          },
-          mockRouter,
-          mockRoute: { query: { 'search[]': ['oldTerm'], orderBy: 'UPDATED' } },
+      describe('when the current query has bracket notation keys', () => {
+        let mockRouter;
+
+        beforeEach(() => {
+          mockRouter = createMockRouter();
+          createComponent({
+            props: { query: null, useRouter: true },
+            scopedSlots: {
+              default: `<button @click="props.updateQuery({search: ['newTerm']})">Update</button>`,
+            },
+            mockRouter,
+            mockRoute: { query: { 'search[]': ['oldTerm'], orderBy: 'UPDATED' } },
+          });
+
+          findButton().trigger('click');
         });
 
-        findButton().trigger('click');
-
-        expect(mockRouter.push).toHaveBeenCalledWith({
-          query: { 'search[]': ['newTerm'], orderBy: 'UPDATED' },
+        it('normalizes bracket notation keys from the current query', () => {
+          expect(mockRouter.push).toHaveBeenCalledWith({
+            query: { 'search[]': ['newTerm'], orderBy: 'UPDATED' },
+          });
         });
       });
     });

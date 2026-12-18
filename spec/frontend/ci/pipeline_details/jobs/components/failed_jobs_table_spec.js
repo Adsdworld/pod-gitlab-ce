@@ -61,10 +61,14 @@ describe('Failed Jobs Table', () => {
     expect(findSummary(0).text()).toBe('Html Summary');
   });
 
-  it('displays no job log when no trace', () => {
-    createComponent();
+  describe('when no trace', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findSummary(1).text()).toBe('No job log');
+    it('displays no job log', () => {
+      expect(findSummary(1).text()).toBe('No job log');
+    });
   });
 
   it('displays failure reason', () => {
@@ -131,6 +135,12 @@ describe('Failed Jobs Table', () => {
 
     expect(findJobLog().exists()).toBe(true);
     expect(findRetryButton().exists()).toBe(true);
+  });
+
+  it('shows the job log with no whitespace before the trace summary', () => {
+    createComponent();
+
+    expect(findJobLog().element.textContent).toBe(findSummary(0).element.textContent);
   });
 
   it('job name links to the correct job', () => {

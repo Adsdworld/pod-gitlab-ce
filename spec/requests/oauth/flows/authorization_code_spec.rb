@@ -129,6 +129,30 @@ RSpec.describe 'Gitlab OAuth2 Authorization Code Flow', feature_category: :syste
       end
     end
 
+    context 'when the request names another organization' do
+      let_it_be(:other_organization) { create(:organization) }
+      let_it_be(:openid_application) do
+        create(:oauth_application, redirect_uri: 'https://example.com/oauth/callback', scopes: 'openid')
+      end
+
+      it "issues the token and the OpenID request in the user's organization", :aggregate_failures do
+        post '/oauth/authorize',
+          params: authorization_params.merge(client_id: openid_application.uid, scope: 'openid', nonce: 'nonce'),
+          headers: { 'X-GitLab-Organization-ID' => other_organization.id.to_s }
+        code = Addressable::URI.parse(response.location).query_values['code']
+        grant = OauthAccessGrant.by_token(code)
+
+        expect(grant.organization_id).to eq(other_organization.id)
+        expect(grant.openid_request.organization_id).to eq(user.organization_id)
+
+        post oauth_token_path,
+          params: token_params.merge(client_id: openid_application.uid, client_secret: openid_application.secret,
+            code: code)
+
+        expect(OauthAccessToken.by_token(json_response['access_token']).organization_id).to eq(user.organization_id)
+      end
+    end
+
     context 'with invalid authorization code' do
       it 'fails to exchange token' do
         fetch_access_token('invalid')

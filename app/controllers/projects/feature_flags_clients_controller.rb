@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Projects::FeatureFlagsClientsController < Projects::ApplicationController
-  before_action :authorize_admin_feature_flags_client!
+  before_action :authorize_reset_feature_flags_client_token!
   before_action :feature_flags_client
 
   feature_category :feature_flags

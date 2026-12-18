@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.statement_timeout_above_maximum
 description: Whether statement_timeout for GitLab's own connection exceeds 60 seconds, holding a slow query's connection longer than recommended.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

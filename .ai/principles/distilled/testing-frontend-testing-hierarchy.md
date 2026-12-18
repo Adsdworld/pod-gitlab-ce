@@ -1,6 +1,6 @@
 ---
-source_checksum: db0151cd446382db
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: ee388bf7d8816cc5
+distilled_at_sha: 181e757c6115422b6b78d6e0052f22b5b2b0f8bc
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -14,6 +14,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Use an end-to-end test in `qa/qa/specs/` for a golden user journey that requires a fully running GitLab instance.
 - DO NOT use a unit or component test to prove an interaction between components, because child-component mocks cannot prove that interaction. DO NOT use a frontend integration test when a unit or component test can prove the behavior.
 - Use a unit or component test for behavior that depends on polling or another timer interval (fake timers let the test advance time); DO NOT use a frontend integration test for it (it uses real timers, so the test must wait the full interval).
+- Use a unit or component test for an edge case or error state of logic that a higher-level test already covers once.
 - Use a frontend integration test for UI that depends on a permission level (for example, a hidden button or read-only view); record a fixture variant as a user with that permission level.
 - DO NOT write a Capybara feature spec that needs only an authenticated user and factory records; fixtures supply both.
 

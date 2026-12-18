@@ -11,7 +11,9 @@ module Gitlab
 
           raise ArgumentError, "Unknown partition definition: #{definition}" unless matches
 
-          raise NotImplementedError, "Open-end time partitions with MAXVALUE are not supported yet" if matches[:to] == 'MAXVALUE'
+          if matches[:to] == 'MAXVALUE'
+            raise NotImplementedError, "Open-end time partitions with MAXVALUE are not supported yet"
+          end
 
           from = matches[:from] == 'MINVALUE' ? nil : matches[:from]
           to = matches[:to]
@@ -100,7 +102,7 @@ module Gitlab
         end
 
         def fully_qualified_partition
-          "%s.%s" % [conn.quote_table_name(Gitlab::Database::DYNAMIC_PARTITIONS_SCHEMA), conn.quote_table_name(partition_name)]
+          format("%s.%s", conn.quote_table_name(Gitlab::Database::DYNAMIC_PARTITIONS_SCHEMA), conn.quote_table_name(partition_name))
         end
 
         def conn

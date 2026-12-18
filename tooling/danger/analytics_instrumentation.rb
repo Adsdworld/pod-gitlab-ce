@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'yaml'
+require_relative 'project_helper'
 require_relative 'suggestor'
 
 module Tooling
@@ -8,6 +9,7 @@ module Tooling
     module AnalyticsInstrumentation
       include ::Tooling::Danger::Suggestor
 
+      MODEL_FILES_REGEX = %r{\A#{ProjectHelper::DOMAIN_PREFIX}(ee/)?app/models/}
       METRIC_DIRS = %w[lib/gitlab/usage/metrics/instrumentations ee/lib/gitlab/usage/metrics/instrumentations].freeze
       APPROVED_LABEL = 'analytics instrumentation::approved'
       REVIEW_LABEL = 'analytics instrumentation::review pending'
@@ -54,7 +56,9 @@ module Tooling
 
         return if analytics_instrumentation_paths_to_review.empty? || skip_review?
 
-        warn format(CHANGED_FILES_MESSAGE, changed_files: helper.markdown_list(analytics_instrumentation_paths_to_review)) unless has_approved_label?
+        unless has_approved_label?
+          warn format(CHANGED_FILES_MESSAGE, changed_files: helper.markdown_list(analytics_instrumentation_paths_to_review))
+        end
 
         helper.labels_to_add.concat(labels_to_add) unless labels_to_add.empty?
       end
@@ -90,7 +94,7 @@ module Tooling
           metric_removed = false
           has_removed_url = false
           has_removed_milestone = false
-          helper.changed_lines(filename).each do |mod_line, _i|
+          helper.changed_lines(filename).each do |mod_line|
             metric_removed = true if mod_line == '+status: removed'
             has_removed_url = true if /^\+removed_by_url:\s.+/.match?(mod_line)
             has_removed_milestone = true if /^\+milestone_removed:\s.+/.match?(mod_line)
@@ -135,7 +139,7 @@ module Tooling
 
       def prohibit_key_path_changes!
         modified_config_files.each do |filename|
-          helper.changed_lines(filename).each do |mod_line, _i|
+          helper.changed_lines(filename).each do |mod_line|
             next unless /^-\s*key_path:.*$/.match?(mod_line)
 
             add_suggestion(
@@ -289,7 +293,7 @@ module Tooling
 
       def metric_scope_affected
         select_models(helper.modified_files).each_with_object(Hash.new { |h, k| h[k] = [] }) do |file_name, matched_files|
-          helper.changed_lines(file_name).each do |mod_line, _i|
+          helper.changed_lines(file_name).each do |mod_line|
             next unless /^\+\s+scope :\w+/.match?(mod_line)
 
             affected_scope = mod_line.match(/:\w+/)
@@ -309,7 +313,7 @@ module Tooling
 
       def select_models(files)
         files.select do |f|
-          f.start_with?('app/models/', 'ee/app/models/')
+          f.match?(MODEL_FILES_REGEX)
         end
       end
 

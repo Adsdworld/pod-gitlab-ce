@@ -97,7 +97,7 @@ RSpec.describe Lfs::PushService, feature_category: :source_code_management do
       .and_return('transfer' => 'basic', 'objects' => objects.map { |o| object_spec(o, upload: upload, verify: verify) })
   end
 
-  def batch_spec(*objects, upload: true, verify: false)
+  def batch_spec(*objects, upload: true)
     { 'transfer' => 'basic', 'objects' => objects.map { |o| object_spec(o, upload: upload) } }
   end
 

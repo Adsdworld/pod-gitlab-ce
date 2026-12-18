@@ -30,13 +30,30 @@ const doFetch = ({ commit, state, fetchType }) => {
     });
 };
 
+const fetchArcadeOptions = async ({ commit, state }) => {
+  if (!gon.features?.arcade) return;
+
+  // Arcade is optional, so a failure (e.g. chunk load error) must not affect search results.
+  try {
+    const { getArcadeOptions } =
+      await import('ee_else_ce/super_sidebar/components/global_search/arcade_options');
+
+    commit(types.RECEIVE_AUTOCOMPLETE_SUCCESS, getArcadeOptions(state.search));
+  } catch {
+    // Intentionally ignored
+  }
+};
+
 export const requestAutocomplete = ({ commit }) => {
   commit(types.REQUEST_AUTOCOMPLETE);
 };
 
 export const fetchAutocompleteOptions = ({ commit, state }) => {
   commit(types.REQUEST_AUTOCOMPLETE);
-  const promises = FETCH_TYPES.map((fetchType) => doFetch({ commit, state, fetchType }));
+  const promises = [
+    ...FETCH_TYPES.map((fetchType) => doFetch({ commit, state, fetchType })),
+    fetchArcadeOptions({ commit, state }),
+  ];
 
   return Promise.all(promises).finally(() => {
     commit(types.RECEIVE_AUTOCOMPLETE_COMPLETE);

@@ -7,10 +7,10 @@ RSpec.describe 'Querying a Milestone', feature_category: :team_planning do
 
   let_it_be(:group) { create(:group, :public) }
   let_it_be(:project, freeze: false) { create(:project, group: group) }
-  let_it_be(:guest) { create(:user) }
-  let_it_be(:inherited_guest) { create(:user) }
-  let_it_be(:inherited_reporter) { create(:user) }
-  let_it_be(:inherited_developer) { create(:user) }
+  let_it_be(:guest) { create(:user, guest_of: project) }
+  let_it_be(:inherited_guest) { create(:user, guest_of: group) }
+  let_it_be(:inherited_reporter) { create(:user, reporter_of: group) }
+  let_it_be(:inherited_developer) { create(:user, developer_of: group) }
   let_it_be(:milestone, freeze: false) { create(:milestone, project: project) }
   let_it_be(:release_a, freeze: false) { create(:release, project: project) }
   let_it_be(:release_b, freeze: false) { create(:release, project: project) }
@@ -21,10 +21,6 @@ RSpec.describe 'Querying a Milestone', feature_category: :team_planning do
 
   before_all do
     milestone.releases << [release_a, release_b]
-    project.add_guest(guest)
-    group.add_guest(inherited_guest)
-    group.add_reporter(inherited_reporter)
-    group.add_developer(inherited_developer)
   end
 
   shared_examples 'returns the milestone successfully' do

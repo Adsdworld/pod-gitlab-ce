@@ -30,7 +30,7 @@ RSpec.describe 'Deleting a model', feature_category: :mlops do
     it 'destroys model' do
       expect(::Ml::DestroyModelService).to receive(:new).with(model, user).and_call_original
 
-      expect { mutation_request }.to change { ::Ml::Model.count }.by(-1)
+      expect { mutation_request }.to change { ::Ml::Model.not_deleted.count }.by(-1)
       expect(mutation_response['model']).to eq({ "id" => id })
     end
 
@@ -45,7 +45,7 @@ RSpec.describe 'Deleting a model', feature_category: :mlops do
 
       expect(mutation_response).to be_nil
       expect_graphql_errors_to_include("The resource that you are attempting to access does not exist or you don't " \
-                                       "have permission to perform this action")
+        "have permission to perform this action")
     end
 
     it_behaves_like 'returning response status', :success
@@ -94,6 +94,10 @@ RSpec.describe 'Deleting a model', feature_category: :mlops do
 
       context 'when deleting the experiment of the model' do
         let!(:experiment_id) { model.default_experiment.id }
+
+        before do
+          stub_feature_flags(ml_delete_models_in_batches: false)
+        end
 
         it 'hides the experiment without enqueuing a job' do
           expect(Ml::DestroyExperimentWorker).not_to receive(:perform_async)
@@ -146,7 +150,7 @@ RSpec.describe 'Deleting a model', feature_category: :mlops do
         it 'returns the errors and the model in the response' do
           allow_next_found_instance_of(::Ml::Model) do |model|
             errors = ActiveModel::Errors.new(model).tap { |e| e.add(:id, 'some error') }
-            allow(model).to receive_messages(destroy: nil, errors: errors)
+            allow(model).to receive_messages(destroy: nil, mark_for_deletion: false, errors: errors)
           end
 
           mutation_request

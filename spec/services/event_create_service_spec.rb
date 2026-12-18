@@ -91,6 +91,43 @@ RSpec.describe EventCreateService, :clean_gitlab_redis_cache, :clean_gitlab_redi
     end
   end
 
+  describe 'project of the event' do
+    let(:stale_project) { create(:project, last_activity_at: Event::RESET_PROJECT_ACTIVITY_INTERVAL.ago - 5.minutes) }
+    let(:issue) { create(:issue, project: stale_project) }
+
+    it 'does not load the project again to reset its activity' do
+      issue # the caller already holds the project the event is created for
+
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        service.open_issue(issue, user)
+      end
+
+      expect(recorder.log.grep(/FROM (?:"projects"|find_projects_by_id)/)).to be_empty
+    end
+
+    it 'still resets the project activity' do
+      event = service.open_issue(issue, user)
+
+      expect(stale_project.reload.last_activity_at).to eq(event.reload.created_at)
+    end
+  end
+
+  describe 'group of the event' do
+    let_it_be(:group) { create(:group) }
+
+    it 'creates a group event without a project', :aggregate_failures do
+      event = nil
+
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        event = service.transfer_group(group, user)
+      end
+
+      expect(event.group).to eq(group)
+      expect(event.project_id).to be_nil
+      expect(recorder.log.grep(/FROM (?:"projects"|find_projects_by_id)/)).to be_empty
+    end
+  end
+
   describe 'Issues' do
     describe '#open_issue' do
       let(:issue) { create(:issue) }
@@ -286,7 +323,8 @@ RSpec.describe EventCreateService, :clean_gitlab_redis_cache, :clean_gitlab_redi
     it 'publishes an activity event' do
       expect { subject }.to publish_event(Users::ActivityEvent).with({
         user_id: user.id,
-        namespace_id: project.root_ancestor.id
+        namespace_id: project.root_ancestor.id,
+        namespace_type: project.root_ancestor.type
       })
     end
 

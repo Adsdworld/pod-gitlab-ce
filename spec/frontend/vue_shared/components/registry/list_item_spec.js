@@ -13,7 +13,7 @@ describe('list item', () => {
   const findRightPrimarySlot = () => wrapper.findByTestId('right-primary');
   const findRightSecondarySlot = () => wrapper.findByTestId('right-secondary');
   const findRightActionSlot = () => wrapper.findByTestId('right-action');
-  const findDetailsSlot = (name) => wrapper.find(`[data-testid="${name}"]`);
+  const findDetailsSlot = (name) => wrapper.findByTestId(name);
   const findToggleDetailsButton = () => wrapper.findComponent(GlButton);
 
   const mountComponent = (propsData, slots) => {
@@ -43,16 +43,24 @@ describe('list item', () => {
     ${'left-action'}     | ${findLeftActionSlot}
     ${'right-action'}    | ${findRightActionSlot}
   `('$slotName slot', ({ finderFunction, slotName }) => {
-    it('exist when the slot is filled', () => {
-      mountComponent();
+    describe('when the slot is filled', () => {
+      beforeEach(() => {
+        mountComponent();
+      });
 
-      expect(finderFunction().exists()).toBe(true);
+      it('renders the slot', () => {
+        expect(finderFunction().exists()).toBe(true);
+      });
     });
 
-    it('does not exist when the slot is empty', () => {
-      mountComponent({}, { [slotName]: '' });
+    describe('when the slot is empty', () => {
+      beforeEach(() => {
+        mountComponent({}, { [slotName]: '' });
+      });
 
-      expect(finderFunction().exists()).toBe(false);
+      it('does not render the slot', () => {
+        expect(finderFunction().exists()).toBe(false);
+      });
     });
   });
 
@@ -67,28 +75,37 @@ describe('list item', () => {
       return acc;
     }, {});
 
-    it('are visible when details is shown', async () => {
-      mountComponent({}, slotMocks);
+    describe('when details is shown', () => {
+      beforeEach(async () => {
+        mountComponent({}, slotMocks);
 
-      await nextTick();
-      findToggleDetailsButton().vm.$emit('click');
+        await nextTick();
+        findToggleDetailsButton().vm.$emit('click');
 
-      await nextTick();
-      slotNames.forEach((name) => {
-        expect(findDetailsSlot(name).exists()).toBe(true);
+        await nextTick();
+      });
+
+      it('renders the details slots', () => {
+        slotNames.forEach((name) => {
+          expect(findDetailsSlot(name).exists()).toBe(true);
+        });
       });
     });
-    it('are not visible when details are not shown', () => {
-      mountComponent({}, slotMocks);
+    describe('when details are not shown', () => {
+      beforeEach(() => {
+        mountComponent({}, slotMocks);
+      });
 
-      slotNames.forEach((name) => {
-        expect(findDetailsSlot(name).exists()).toBe(false);
+      it('does not render the details slots', () => {
+        slotNames.forEach((name) => {
+          expect(findDetailsSlot(name).exists()).toBe(false);
+        });
       });
     });
   });
 
   describe('details toggle button', () => {
-    it('is visible when at least one details slot exists', async () => {
+    it('is visible with at least one details slot', async () => {
       mountComponent({}, { 'details-foo': '<span></span>' });
       await nextTick();
       expect(findToggleDetailsButton().exists()).toBe(true);
@@ -115,15 +132,19 @@ describe('list item', () => {
         });
       });
 
-      it('has correct attributes and props when clicked', async () => {
-        findToggleDetailsButton().vm.$emit('click');
-        await nextTick();
+      describe('when clicked', () => {
+        beforeEach(async () => {
+          findToggleDetailsButton().vm.$emit('click');
+          await nextTick();
+        });
 
-        expect(findToggleDetailsButton().attributes()).toMatchObject({
-          'aria-expanded': 'true',
-          'aria-label': 'Hide details',
-          icon: 'chevron-up',
-          title: 'Hide details',
+        it('has correct attributes and props', () => {
+          expect(findToggleDetailsButton().attributes()).toMatchObject({
+            'aria-expanded': 'true',
+            'aria-label': 'Hide details',
+            icon: 'chevron-up',
+            title: 'Hide details',
+          });
         });
       });
     });
@@ -135,7 +156,7 @@ describe('list item', () => {
   });
 
   describe('borders and selection', () => {
-    it.each`
+    describe.each`
       first    | selected | shouldHave                                 | shouldNotHave
       ${true}  | ${true}  | ${['gl-bg-blue-50', 'gl-border-blue-200']} | ${['gl-border-t-transparent', 'gl-border-t-default']}
       ${false} | ${true}  | ${['gl-bg-blue-50', 'gl-border-blue-200']} | ${['gl-border-t-transparent', 'gl-border-t-default']}
@@ -144,11 +165,15 @@ describe('list item', () => {
     `(
       'when first is $first and selected is $selected',
       ({ first, selected, shouldHave, shouldNotHave }) => {
-        mountComponent({ first, selected });
+        beforeEach(() => {
+          mountComponent({ first, selected });
+        });
 
-        expect(wrapper.classes()).toEqual(expect.arrayContaining(shouldHave));
+        it('adds and omits the border and selection classes', () => {
+          expect(wrapper.classes()).toEqual(expect.arrayContaining(shouldHave));
 
-        expect(wrapper.classes()).toEqual(expect.not.arrayContaining(shouldNotHave));
+          expect(wrapper.classes()).toEqual(expect.not.arrayContaining(shouldNotHave));
+        });
       },
     );
   });

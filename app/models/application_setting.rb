@@ -9,7 +9,7 @@ class ApplicationSetting < ApplicationRecord
   include Gitlab::EncryptedAttribute
   include SafelyChangeColumnDefault
 
-  columns_changing_default :tool_approval_for_session_enabled, :ai_gateway_timeout_seconds
+  columns_changing_default :tool_approval_for_session_enabled, :ai_gateway_timeout_seconds, :duo_auto_mode_enabled
 
   ignore_column :model_prompt_cache_enabled, remove_with: '18.5', remove_after: '2025-10-05'
   ignore_column :lock_model_prompt_cache_enabled, remove_with: '18.5', remove_after: '2025-10-05'
@@ -19,6 +19,7 @@ class ApplicationSetting < ApplicationRecord
   # Migrated into the diff_limits JSONB column, see https://gitlab.com/gitlab-org/gitlab/-/issues/596618
   ignore_columns %i[diff_max_patch_bytes diff_max_files diff_max_lines],
     remove_with: '19.8', remove_after: '2026-12-17'
+  ignore_column :push_rule_id, remove_with: '19.9', remove_after: '2027-01-21' # https://gitlab.com/gitlab-org/gitlab/-/work_items/601603
 
   INSTANCE_REVIEW_MIN_USERS = 50
 
@@ -78,6 +79,8 @@ class ApplicationSetting < ApplicationRecord
   CI_JOB_TRACE_UPDATE_INTERVAL_DEFAULT = 60
   CI_JOB_TRACE_UPDATE_INTERVAL_WHEN_BEING_WATCHED_DEFAULT = CI_JOB_TRACE_UPDATE_INTERVAL_MIN
 
+  ML_EXPERIMENT_TRACKING_RUN_RETENTION_DAYS_MAX = 36_500
+
   # OAuth Time (seconds)
   DEFAULT_OAUTH_ACCESS_TOKEN_EXPIRES_IN = 7200 # 2hrs
   MIN_OAUTH_ACCESS_TOKEN_EXPIRES_IN = 300 # 5 mins
@@ -95,7 +98,12 @@ class ApplicationSetting < ApplicationRecord
 
   # These tokens are kept without prefixes for backward compatibility.
   # We are tracking the prefixing/migration in the issues below.
-  add_authentication_token_field :health_check_access_token, insecure: true # rubocop:disable Gitlab/TokenWithoutPrefix -- https://gitlab.com/gitlab-org/gitlab/-/issues/376751
+  # rubocop:disable Gitlab/TokenWithoutPrefix -- https://gitlab.com/gitlab-org/gitlab/-/issues/376751
+  add_authentication_token_field :health_check_access_token,
+    insecure: true,
+    # `c` repeats the generator's default; declaring it satisfies the "c or o" routing key check.
+    routable_token: { payload: { c: ->(_) { Gitlab.config.cell.id } } }
+  # rubocop:enable Gitlab/TokenWithoutPrefix
   add_authentication_token_field :static_objects_external_storage_auth_token, encrypted: :required # rubocop:disable Gitlab/TokenWithoutPrefix -- https://gitlab.com/gitlab-org/gitlab/-/issues/439292
   add_authentication_token_field :error_tracking_access_token, encrypted: :required # rubocop:disable Gitlab/TokenWithoutPrefix -- https://gitlab.com/gitlab-org/gitlab/-/issues/439292
 
@@ -160,7 +168,6 @@ class ApplicationSetting < ApplicationRecord
   serialize :iframe_rendering_allowlist, type: Array # rubocop:disable Cop/ActiveRecordSerialize
 
   # See https://gitlab.com/gitlab-org/gitlab/-/issues/300916
-  serialize :asset_proxy_allowlist, type: Array # rubocop:disable Cop/ActiveRecordSerialize
   serialize :asset_proxy_whitelist, type: Array # rubocop:disable Cop/ActiveRecordSerialize
 
   cache_markdown_field :help_page_text
@@ -168,6 +175,9 @@ class ApplicationSetting < ApplicationRecord
   cache_markdown_field :after_sign_up_text
 
   attribute :id, default: 1
+  # Remove together with `:duo_auto_mode_enabled` in `columns_changing_default`:
+  # https://gitlab.com/gitlab-org/gitlab/-/issues/641009
+  attribute :duo_auto_mode_enabled, default: true
   attribute :repository_storages_weighted, default: -> { {} }
   attribute :kroki_formats, default: -> { {} }
   attribute :default_branch_protection_defaults, default: -> { {} }
@@ -637,6 +647,7 @@ class ApplicationSetting < ApplicationRecord
       ci_delete_pipelines_in_seconds_limit: [:integer, { default: ChronicDuration.parse('1 year') }],
       git_push_pipeline_limit: [:integer, { default: 4 }],
       ci_max_caches_per_job: [:integer, { default: 4 }],
+      ci_max_job_candidates_per_pipeline: [:integer, { default: 0 }],
       block_jwt_for_reclaimed_paths: [:boolean, { default: true }],
       # Provisional defaults, to be tuned after the log-only rollout: https://gitlab.com/gitlab-org/gitlab/-/work_items/638591
       ci_max_runner_managers_per_runner: [:integer, { default: 100_000 }],
@@ -678,6 +689,9 @@ class ApplicationSetting < ApplicationRecord
     numericality: { only_integer: true, greater_than_or_equal_to: 1.day }
   validates :ci_max_caches_per_job,
     numericality: { only_integer: true, greater_than: 0 },
+    presence: true
+  validates :ci_max_job_candidates_per_pipeline,
+    numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 10_000 },
     presence: true
   validates :ci_max_runner_managers_per_runner,
     :ci_runner_manager_creation_ceiling,
@@ -748,9 +762,17 @@ class ApplicationSetting < ApplicationRecord
   JIRA_FORGE_APP_ID_REGEX = %r{\Aari:cloud:ecosystem::app/[0-9a-fA-F-]{36}\z}
 
   validates :jira_forge_app_id,
-    length: { maximum: 255, message: N_('is too long (maximum is %{count} characters)') },
-    format: { with: JIRA_FORGE_APP_ID_REGEX, message: N_('must be a valid Forge app ID (ARI)') },
+    length: { maximum: 1000, message: N_('is too long (maximum is %{count} characters)') },
     allow_blank: true
+
+  validates_each :jira_forge_app_id do |record, attr, value|
+    next if value.blank?
+
+    ids = Atlassian::Forge::AppIds.parse(value)
+    next if ids.any? && ids.all? { |id| JIRA_FORGE_APP_ID_REGEX.match?(id) }
+
+    record.errors.add(attr, _('must be a valid Forge app ID (ARI)'))
+  end
 
   validates :integrations, json_schema: { filename: "application_setting_integrations" }
 
@@ -829,7 +851,8 @@ class ApplicationSetting < ApplicationRecord
   end
 
   with_options(numericality: { only_integer: true, greater_than_or_equal_to: 0 }) do
-    validates :bulk_import_max_download_file_size,
+    validates :bitbucket_server_import_limit,
+      :bulk_import_max_download_file_size,
       :ci_lint_limit_per_user,
       :ci_max_includes,
       :ci_max_total_yaml_size_bytes,
@@ -842,6 +865,7 @@ class ApplicationSetting < ApplicationRecord
       :environment_delete_rows_limit_per_user,
       :feature_flag_user_list_write_bytes_limit_per_user,
       :git_push_per_project_limit,
+      :gitea_import_limit,
       :github_gists_import_limit,
       :gitlab_shell_operation_limit,
       :gitlab_shell_operation_per_actor_limit,
@@ -878,15 +902,19 @@ class ApplicationSetting < ApplicationRecord
       :max_http_response_json_structural_chars,
       :max_http_response_xml_structural_chars,
       :max_http_response_csv_structural_chars,
+      :max_import_record_size,
       :max_import_remote_file_size,
       :max_import_size,
       :max_pages_custom_domains_per_project,
+      :max_refs_per_push,
       :max_terraform_state_size_bytes,
       :markdown_upload_limit_megabytes_per_day,
       :members_delete_limit,
+      :merge_requests_update_limit,
       :milestone_destroy_limit,
       :notes_create_limit,
       :create_organization_api_limit,
+      :delete_merged_branches_limit,
       :cross_reference_checks_limit,
       :package_registry_cleanup_policies_worker_capacity,
       :packages_cleanup_package_file_worker_capacity,
@@ -902,6 +930,7 @@ class ApplicationSetting < ApplicationRecord
       :project_api_limit,
       :project_create_limit,
       :project_deletion_jobs_concurrency_limit,
+      :project_export_limit_per_root_namespace,
       :project_invited_groups_api_limit,
       :project_relations_export_download_limit,
       :project_relations_export_limit,
@@ -911,6 +940,8 @@ class ApplicationSetting < ApplicationRecord
       :project_repositories_blame_unauthenticated_limit,
       :project_repositories_blobs_batch_limit,
       :project_repository_commits_api_limit,
+      :project_repositories_compare_limit,
+      :project_repositories_compare_unauthenticated_limit,
       :projects_api_limit,
       :projects_api_rate_limit_unauthenticated,
       :protected_branch_write_limit,
@@ -919,6 +950,9 @@ class ApplicationSetting < ApplicationRecord
       :release_evidence_collections_limit_per_user,
       :release_writes_limit_per_project,
       :release_writes_limit_per_user,
+      :repository_read_request_limit,
+      :repository_read_request_limit_unauthenticated,
+      :repository_read_request_limit_unauthenticated_per_namespace,
       :runner_jobs_request_api_limit,
       :runner_jobs_patch_trace_api_limit,
       :runner_jobs_endpoints_api_limit,
@@ -947,21 +981,34 @@ class ApplicationSetting < ApplicationRecord
       :work_item_hierarchy_add_children_limit,
       :work_item_move_limit,
       :work_item_update_limit,
+      :track_namespace_visits_limit,
       :git_push_pipeline_limit,
       :group_hooks_create_limit,
       :discussions_resolve_limit,
+      :merge_request_branches_autocomplete_request_limit,
+      :merge_request_branches_autocomplete_unauthenticated_request_limit,
+      :merge_request_closes_issues_request_limit,
+      :merge_request_diff_download_request_limit,
+      :merge_request_notes_index_unauthenticated_limit,
       :merge_requests_create_limit,
+      :merge_requests_merge_ref_limit,
       :merge_requests_rebase_limit,
       :draft_notes_create_limit,
+      :notes_update_limit,
       :pages_domain_create_limit,
       :pages_domain_verify_limit,
+      :merge_requests_read_diffs_limit,
       :project_hooks_create_limit,
       :system_hooks_create_limit,
       :web_hook_event_resend_limit,
       :web_hook_test_limit,
       :wiki_read_request_limit_unauthenticated,
       :merge_request_diffs_page_request_limit,
-      :merge_request_diff_resources_request_limit
+      :merge_request_diff_resources_request_limit,
+      :graphql_participant_fields_request_limit,
+      :participant_walk_seconds_limit,
+      :project_value_stream_analytics_limit,
+      :value_stream_stage_metrics_limit
   end
 
   # 48 is the largest normal end-site allocation. A shorter prefix would share one
@@ -1022,7 +1069,8 @@ class ApplicationSetting < ApplicationRecord
   validates :mcp_server_settings, json_schema: { filename: "application_setting_mcp_server_settings" }
 
   jsonb_accessor :dependency_management_settings,
-    security_update_scheduler_max_concurrency: [:integer, { default: 30 }]
+    security_update_scheduler_max_concurrency: [:integer, { default: 30 }],
+    security_update_scheduler_project_period_in_seconds: [:integer, { default: 300 }]
 
   validates :dependency_management_settings,
     json_schema: { filename: "application_setting_dependency_management_settings" }
@@ -1045,6 +1093,25 @@ class ApplicationSetting < ApplicationRecord
     if: -> { has_attribute?(:project_defaults) }
   validates :default_remove_source_branch_after_merge, inclusion: { in: [true, false] }
 
+  jsonb_accessor :ml_settings,
+    ml_experiment_tracking_run_retention_days: [:integer, { default: 0 }],
+    ml_experiment_tracking_run_retention_enabled_at: :datetime
+
+  validates :ml_settings, json_schema: { filename: 'application_setting_ml_settings', size_limit: 64.kilobytes }
+  validates :ml_experiment_tracking_run_retention_days,
+    numericality: {
+      only_integer: true,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: ML_EXPERIMENT_TRACKING_RUN_RETENTION_DAYS_MAX
+    }
+
+  jsonb_accessor :git_push_settings,
+    max_refs_per_push: [:integer, { default: 0 }]
+
+  validates :git_push_settings,
+    json_schema: { filename: 'application_setting_git_push_settings', size_limit: 64.kilobytes },
+    if: -> { has_attribute?(:git_push_settings) }
+
   jsonb_accessor :clickhouse,
     use_clickhouse_for_analytics: [:boolean, { default: false }]
 
@@ -1064,6 +1131,9 @@ class ApplicationSetting < ApplicationRecord
     json_schema: { filename: 'application_setting_o11y_provisioner_api_key', size_limit: 64.kilobytes },
     allow_nil: true
   validates :o11y_provisioner_api_key, length: { maximum: 510 }
+
+  # No validations: they would decrypt the value on every save, and fail updates when it can't be decrypted.
+  encrypts :instance_uuid
 
   jsonb_accessor :response_limits,
     max_http_response_size_limit: [:integer, { default: 100 }],
@@ -1101,7 +1171,8 @@ class ApplicationSetting < ApplicationRecord
     allow_s3_compatible_storage_for_offline_transfer: [:boolean, { default: false }],
     allow_application_default_credentials_for_offline_transfer: [:boolean, { default: false }],
     offline_transfer_exports_enabled: [:boolean, { default: false }],
-    offline_transfer_imports_enabled: [:boolean, { default: false }]
+    offline_transfer_imports_enabled: [:boolean, { default: false }],
+    max_import_record_size: [:integer, { default: 50 }]
 
   jsonb_accessor :sign_in_restrictions,
     disable_password_authentication_for_users_with_sso_identities: [:boolean, { default: false }],
@@ -1484,6 +1555,8 @@ class ApplicationSetting < ApplicationRecord
   before_save :ensure_runners_registration_token
   before_save :ensure_health_check_access_token
   before_save :ensure_error_tracking_access_token
+  before_save :set_ml_experiment_tracking_run_retention_enabled_at,
+    if: :ml_experiment_tracking_run_retention_days_changed?
 
   after_commit do
     reset_memoized_terms
@@ -1604,11 +1677,13 @@ class ApplicationSetting < ApplicationRecord
     {
       autocomplete_users_limit: [:integer, { default: 300 }],
       autocomplete_users_unauthenticated_limit: [:integer, { default: 100 }],
+      bitbucket_server_import_limit: [:integer, { default: 6 }],
       concurrent_bitbucket_import_jobs_limit: [:integer, { default: 100 }],
       concurrent_bitbucket_server_import_jobs_limit: [:integer, { default: 100 }],
       concurrent_pull_request_import_jobs_limit: [:integer, { default: 200 }],
       concurrent_github_import_jobs_limit: [:integer, { default: 1000 }],
       git_push_per_project_limit: [:integer, { default: 600 }],
+      gitea_import_limit: [:integer, { default: 6 }],
       github_gists_import_limit: [:integer, { default: 6 }],
       gitlab_shell_operation_per_actor_limit: [:integer, { default: 6000 }],
       ipv6_rate_limit_prefix_length: [:integer, { default: Gitlab::RateLimit::IpBucket::DEFAULT_IPV6_PREFIX_LENGTH }],
@@ -1631,11 +1706,13 @@ class ApplicationSetting < ApplicationRecord
       job_erase_limit_per_user_project: [:integer, { default: 400 }],
       job_play_limit_per_user_project: [:integer, { default: 200 }],
       job_retry_limit_per_user_project: [:integer, { default: 320 }],
-      label_delete_limit: [:integer, { default: 120 }],
+      label_delete_limit: [:integer, { default: 500 }],
       markdown_upload_limit_megabytes_per_day: [:integer, { default: 10_240 }],
       members_delete_limit: [:integer, { default: 60 }],
+      merge_requests_update_limit: [:integer, { default: 600 }],
       milestone_destroy_limit: [:integer, { default: 10 }],
       create_organization_api_limit: [:integer, { default: 10 }],
+      delete_merged_branches_limit: [:integer, { default: 0 }],
       pages_deployments_api_limit: [:integer, { default: 2000 }],
       cross_reference_checks_limit: [:integer, { default: 800 }],
       pipeline_cancel_limit_per_user_project: [:integer, { default: 120 }],
@@ -1649,6 +1726,7 @@ class ApplicationSetting < ApplicationRecord
       project_create_limit: [:integer, { default: 200 }],
       group_create_limit: [:integer, { default: 200 }],
       project_api_limit: [:integer, { default: 400 }],
+      project_export_limit_per_root_namespace: [:integer, { default: 0 }],
       group_archive_unarchive_api_limit: [:integer, { default: 60 }],
       project_invited_groups_api_limit: [:integer, { default: 60 }],
       project_repositories_archive_limit: [:integer, { default: 200 }],
@@ -1657,6 +1735,8 @@ class ApplicationSetting < ApplicationRecord
       project_repositories_blame_unauthenticated_limit: [:integer, { default: 400 }],
       project_repositories_blobs_batch_limit: [:integer, { default: 5 }],
       project_repository_commits_api_limit: [:integer, { default: 5000 }],
+      project_repositories_compare_limit: [:integer, { default: 0 }],
+      project_repositories_compare_unauthenticated_limit: [:integer, { default: 0 }],
       projects_api_limit: [:integer, { default: 2000 }],
       project_members_api_limit: [:integer, { default: 200 }],
       project_relations_export_download_limit: [:integer, { default: 100 }],
@@ -1697,15 +1777,26 @@ class ApplicationSetting < ApplicationRecord
       release_evidence_collections_limit_per_user: [:integer, { default: 10 }],
       release_writes_limit_per_project: [:integer, { default: 300 }],
       release_writes_limit_per_user: [:integer, { default: 600 }],
+      repository_read_request_limit: [:integer, { default: 0 }],
+      repository_read_request_limit_unauthenticated: [:integer, { default: 0 }],
+      repository_read_request_limit_unauthenticated_per_namespace: [:integer, { default: 0 }],
       group_hooks_create_limit: [:integer, { default: 10 }],
       discussions_resolve_limit: [:integer, { default: 0 }],
       merge_requests_create_limit: [:integer, { default: 0 }],
+      merge_request_branches_autocomplete_request_limit: [:integer, { default: 300 }],
+      merge_request_branches_autocomplete_unauthenticated_request_limit: [:integer, { default: 10 }],
+      merge_request_closes_issues_request_limit: [:integer, { default: 2_500 }],
+      merge_request_diff_download_request_limit: [:integer, { default: 120 }],
+      merge_request_notes_index_unauthenticated_limit: [:integer, { default: 60 }],
       environment_delete_rows_limit_per_user: [:integer, { default: 20_000 }],
       feature_flag_user_list_write_bytes_limit_per_user: [:integer, { default: 16.megabytes }],
+      merge_requests_merge_ref_limit: [:integer, { default: 0 }],
       merge_requests_rebase_limit: [:integer, { default: 30 }],
       draft_notes_create_limit: [:integer, { default: 0 }],
-      pages_domain_create_limit: [:integer, { default: 20 }],
+      notes_update_limit: [:integer, { default: 300 }],
+      pages_domain_create_limit: [:integer, { default: 50 }],
       pages_domain_verify_limit: [:integer, { default: 5 }],
+      merge_requests_read_diffs_limit: [:integer, { default: 300 }],
       project_hooks_create_limit: [:integer, { default: 5 }],
       system_hooks_create_limit: [:integer, { default: 5 }],
       web_hook_event_resend_limit: [:integer, { default: 5 }],
@@ -1713,9 +1804,15 @@ class ApplicationSetting < ApplicationRecord
       wiki_read_request_limit_unauthenticated: [:integer, { default: 500 }],
       merge_request_diffs_page_request_limit: [:integer, { default: 120 }],
       merge_request_diff_resources_request_limit: [:integer, { default: 360 }],
+      graphql_participant_fields_request_limit: [:integer, { default: 100 }],
+      participant_walk_seconds_limit: [:integer, { default: 120 }],
       work_item_hierarchy_add_children_limit: [:integer, { default: 300 }],
-      work_item_move_limit: [:integer, { default: 30 }],
-      work_item_update_limit: [:integer, { default: 1000 }]
+      work_item_move_limit: [:integer, { default: 100 }],
+      work_item_update_limit: [:integer, { default: 1200 }],
+      # Provisional default, to be tuned after the log-only rollout: https://gitlab.com/gitlab-org/gitlab/-/work_items/641109
+      track_namespace_visits_limit: [:integer, { default: 60 }],
+      project_value_stream_analytics_limit: [:integer, { default: 0 }],
+      value_stream_stage_metrics_limit: [:integer, { default: 0 }]
     }
   end
 
@@ -1776,6 +1873,14 @@ class ApplicationSetting < ApplicationRecord
 
   def granular_tokens_enforced?
     enforce_granular_tokens? && granular_tokens_enforced_after <= Date.current
+  end
+
+  # No run is deleted before this time. Reads the saved values, so an unsaved change does not move it.
+  def ml_experiment_tracking_run_first_deletion_at
+    enabled_at = ml_experiment_tracking_run_retention_enabled_at_in_database
+    return unless enabled_at
+
+    enabled_at + ml_experiment_tracking_run_retention_days_in_database.days
   end
 
   private
@@ -1916,6 +2021,15 @@ class ApplicationSetting < ApplicationRecord
   def should_reset_inactive_project_deletion_warning?
     saved_change_to_inactive_projects_delete_after_months? || saved_change_to_delete_inactive_projects?(from: true,
       to: false)
+  end
+
+  # Runs that exist when retention is turned on get the full period from that time.
+  def set_ml_experiment_tracking_run_retention_enabled_at
+    if ml_experiment_tracking_run_retention_days > 0
+      self.ml_experiment_tracking_run_retention_enabled_at ||= Time.current
+    else
+      self.ml_experiment_tracking_run_retention_enabled_at = nil
+    end
   end
 
   def validate_logging_field_dual_emit_target

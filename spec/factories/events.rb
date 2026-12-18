@@ -72,17 +72,17 @@ FactoryBot.define do
     end
 
     trait :for_issue do
-      target { association(:issue) }
+      target { association(:issue, project: project) }
       target_type { 'Issue' }
     end
 
     trait :for_work_item do
-      target { association(:work_item, :task) }
+      target { association(:work_item, :task, project: project) }
       target_type { 'WorkItem' }
     end
 
     trait :for_merge_request do
-      target { association(:merge_request) }
+      target { association(:merge_request, :unique_branches, source_project: project) }
       target_type { 'MergeRequest' }
     end
 
@@ -99,14 +99,14 @@ FactoryBot.define do
     factory :project_event, aliases: [:project_created_event] do
       project factory: :project
       action { :created }
-      target { association(:project) }
+      target { project }
       target_type { 'Project' }
     end
 
     factory :project_imported_event do
       association :project, :with_import_url
       action { :created }
-      target { association(:project) }
+      target { project }
       target_type { 'Project' }
     end
   end

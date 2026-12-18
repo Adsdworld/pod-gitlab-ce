@@ -13,10 +13,6 @@ RSpec.describe Gitlab::MarkdownCache::ExternalStorage::Extension, feature_catego
       version_class.find(created.id)
     end
 
-    before do
-      stub_feature_flags(markdown_cache_async_refresh: true)
-    end
-
     it 'persists the HTML inline without enqueueing the worker' do
       expect(Gitlab::MarkdownCache::RefreshWorker).not_to receive(:perform_async)
 

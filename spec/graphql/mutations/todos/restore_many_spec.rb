@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Mutations::Todos::RestoreMany do
+RSpec.describe Mutations::Todos::RestoreMany, feature_category: :notifications do
   include GraphqlHelpers
 
   let_it_be(:current_user) { create(:user) }

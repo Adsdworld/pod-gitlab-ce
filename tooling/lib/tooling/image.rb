@@ -44,9 +44,7 @@ module Tooling
       savings = File.size(file) - File.size(compressed_file)
       is_uncompressed = savings > TOLERANCE
 
-      if is_uncompressed && !keep_original
-        FileUtils.copy(compressed_file, file)
-      end
+      FileUtils.copy(compressed_file, file) if is_uncompressed && !keep_original
 
       FileUtils.remove(compressed_file)
 

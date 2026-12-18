@@ -6,7 +6,7 @@ module RuboCop
   module Cop
     module Gitlab
       module Ai
-        # This cop enforces the order of the ConfigFiles::Constants.
+        # Enforces the order of the ConfigFiles::Constants.
         #
         # @example
         #

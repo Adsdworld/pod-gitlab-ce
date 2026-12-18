@@ -5,7 +5,7 @@ module Mutations
     module Groups
       class BulkUpdate < BulkUpdateBase
         graphql_name 'GroupMemberBulkUpdate'
-        authorize :admin_group_member
+        authorize :update_group_member
         authorize_granular_token permissions: :update_member, boundary_argument: :group_id, boundary_type: :group
 
         field :group_members,

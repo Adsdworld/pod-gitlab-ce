@@ -11,10 +11,10 @@ RSpec.describe 'gitlab:seed:value_class_report', :silence_output, feature_catego
     Rake.application.rake_require 'tasks/gitlab/seed'
   end
 
-  def finding(table:, column:, seeded: true, missing: %w[glyphs])
+  def finding(table:, column:, seeded: true, missing: %w[empty])
     Quality::ValueClassCoverage::Finding.new(
       table: table, column: column, type: :string, seeded: seeded,
-      covered: %w[ascii], missing: missing
+      covered: %w[present], missing: missing
     )
   end
 
@@ -27,7 +27,7 @@ RSpec.describe 'gitlab:seed:value_class_report', :silence_output, feature_catego
     stub_findings([finding(table: 'projects', column: 'name')])
 
     expect { run_rake_task('gitlab:seed:value_class_report', 'projects') }
-      .to output(/Value class coverage for 1 table\(s\).*projects.*name \(string\): missing glyphs/m).to_stdout
+      .to output(/Value class coverage for 1 table\(s\).*projects.*name \(string\): missing empty/m).to_stdout
   end
 
   # Rake splits `[a,b]` into separate arguments, so a comma-separated list only arrives in full

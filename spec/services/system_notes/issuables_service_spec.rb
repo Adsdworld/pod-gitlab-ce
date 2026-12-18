@@ -438,6 +438,19 @@ RSpec.describe ::SystemNotes::IssuablesService, feature_category: :team_planning
       let(:action) { 'cross_reference' }
     end
 
+    context 'with note_author', :request_store do
+      let_it_be(:service_account) { create(:user, :ai_service_account, developer_of: project) }
+
+      before do
+        ::Gitlab::Auth::Identity.link_from_scoped_user(service_account, author, context: :authentication)
+      end
+
+      it 'authors the note as note_author without composite identity resolution', :aggregate_failures do
+        expect(service.cross_reference(mentioned_in).author).to eq(service_account)
+        expect(service.cross_reference(create(:issue, project: project), note_author: author).author).to eq(author)
+      end
+    end
+
     context 'when cross-reference disallowed' do
       before do
         expect_next_instance_of(described_class) do |instance|
@@ -747,7 +760,8 @@ RSpec.describe ::SystemNotes::IssuablesService, feature_category: :team_planning
           ['- [ ] <a href="https://example.com">@mentioneduser</a>', '\@mentioneduser'],
           ["- [ ] item\n\n  <pre>@mentioneduser</pre>", 'item&#10;\@mentioneduser'],
           ['- [ ] ask @mentioneduser to help', 'ask \@mentioneduser to help'],
-          ['- [ ] see %Backlog, $1 and ^alert#1', 'see \%Backlog, \$1 and \^alert\#1']
+          ['- [ ] see %Backlog, $1 and ^alert#1', 'see \%Backlog, \$1 and \^alert\#1'],
+          ['- [ ] 50%% off for @mentioneduser', '50\%\% off for \@mentioneduser']
         ]
       end
 
@@ -1225,7 +1239,9 @@ RSpec.describe ::SystemNotes::IssuablesService, feature_category: :team_planning
   end
 
   describe "#move_child_to_new_parent" do
-    let(:child) { create(:work_item, project: project) }
+    include I18nHelper
+
+    let(:child) { create(:work_item, :task, project: project) }
     let(:new_parent) { create(:work_item, project: project) }
 
     subject { service.move_child_to_new_parent(child, new_parent) }
@@ -1235,8 +1251,15 @@ RSpec.describe ::SystemNotes::IssuablesService, feature_category: :team_planning
     end
 
     it 'sets the moved text' do
-      child_type = child.issue_type.humanize(capitalize: false)
-      expect(subject.note).to eq "moved child #{child_type} ##{child.iid} to ##{new_parent.iid}"
+      expect(subject.note).to eq "moved child Task ##{child.iid} to ##{new_parent.iid}"
+    end
+
+    it 'keeps the note body in the default locale when the user locale is different' do
+      key = 'IssuableEvents|moved child %{child_type} %{child_ref} to %{new_parent_ref}'
+
+      with_stubbed_translations('es', { key => 'hijo %{child_type} %{child_ref} movido a %{new_parent_ref}' }) do
+        expect(subject.note).to eq "moved child Task ##{child.iid} to ##{new_parent.iid}"
+      end
     end
 
     context 'when child and parent are in different namespaces' do
@@ -1245,9 +1268,8 @@ RSpec.describe ::SystemNotes::IssuablesService, feature_category: :team_planning
       let(:new_parent) { create(:work_item, project: other_project) }
 
       it 'sets the moved text using full reference' do
-        child_type = child.issue_type.humanize(capitalize: false)
         expect(subject.note).to eq(
-          "moved child #{child_type} #{child.to_reference(full: true)} to #{new_parent.to_reference(full: true)}"
+          "moved child Task #{child.to_reference(full: true)} to #{new_parent.to_reference(full: true)}"
         )
       end
     end

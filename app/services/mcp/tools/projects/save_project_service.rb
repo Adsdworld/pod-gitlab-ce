@@ -8,8 +8,9 @@ module Mcp
 
         CREATE_PARAMS = ::API::Helpers::ProjectsHelpers.create_project_mcp_params.freeze
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'Create a new GitLab project.',
           description: <<~DESC.strip,
             Create a new GitLab project.
 

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe DiffLineEntity do
+RSpec.describe DiffLineEntity, feature_category: :code_review_workflow do
   include RepoHelpers
 
   let(:code) { 'hello world' }

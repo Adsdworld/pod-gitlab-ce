@@ -26,7 +26,7 @@ module Issuable
       logger.error(
         worker: self.class.name,
         message: "Failed to complete job (user_id:#{params[:user_id]}, issuable_id:#{params[:issuable_id]}, " \
-                 "issuable_class:#{params[:issuable_class]}): #{error.message}"
+          "issuable_class:#{params[:issuable_class]}): #{error.message}"
       )
     end
 

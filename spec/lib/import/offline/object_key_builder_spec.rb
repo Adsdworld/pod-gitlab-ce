@@ -93,6 +93,48 @@ RSpec.describe Import::Offline::ObjectKeyBuilder, feature_category: :importers d
     end
   end
 
+  describe '#upload_relation_metadata_object_key' do
+    it 'returns the relation metadata object key for a project' do
+      portable = build_stubbed(:project)
+
+      expect(builder.upload_relation_metadata_object_key(portable: portable, relation: 'issues')).to eq(
+        "#{configuration.export_prefix}/project_#{portable.id}/metadata/issues.json"
+      )
+    end
+
+    it 'returns the relation metadata object key for a group' do
+      portable = build_stubbed(:group)
+
+      expect(builder.upload_relation_metadata_object_key(portable: portable, relation: 'labels')).to eq(
+        "#{configuration.export_prefix}/group_#{portable.id}/metadata/labels.json"
+      )
+    end
+  end
+
+  describe '#download_relation_metadata_object_key' do
+    let(:entity_source_full_path) { 'group/subgroup/project' }
+
+    before do
+      configuration.entity_prefix_mapping = { entity_source_full_path => 'project_123' }
+    end
+
+    it 'returns the relation metadata object key' do
+      object_key = builder.download_relation_metadata_object_key(
+        relation: 'issues', entity_source_full_path: entity_source_full_path
+      )
+
+      expect(object_key).to eq("#{configuration.export_prefix}/project_123/metadata/issues.json")
+    end
+
+    context 'when no entity prefix exists for the full path' do
+      it 'raises an error' do
+        expect do
+          builder.download_relation_metadata_object_key(relation: 'issues', entity_source_full_path: 'not_found')
+        end.to raise_error(described_class::ObjectKeyError)
+      end
+    end
+  end
+
   describe '#batched_object_key_prefix' do
     let(:entity_prefix) { 'group_1' }
     let(:relation) { 'issues' }

@@ -551,7 +551,7 @@ globally or per-job in the [`variables`](../yaml/_index.md#variables) section.
 The three possible values are `none`, `normal`, and `recursive`:
 
 - `none` means that submodules are not included when fetching the project
-  code. This setting matches the default behavior in versions before 1.10.
+  code. This value is the default when `GIT_SUBMODULE_STRATEGY` is not set.
 
 - `normal` means that only the top-level submodules are included. It's
   equivalent to:
@@ -1291,7 +1291,7 @@ Then use any of the following environment variables.
 
 | Variable                        | Description |
 |---------------------------------|-------------|
-| `FASTZIP_ARCHIVER_CONCURRENCY`  | The number of files to be concurrently compressed. Default is the number of CPUs available. |
+| `FASTZIP_ARCHIVER_CONCURRENCY`  | The number of files to be concurrently compressed. Default is 1 for artifacts and the number of CPUs available for caches. In GitLab Runner 19.3 and earlier, 19.4.0 to 19.4.5, 19.5.0 to 19.5.4, and 19.6.0 to 19.6.1, the default is the number of CPUs available for both. |
 | `FASTZIP_ARCHIVER_BUFFER_SIZE`  | The buffer size allocated per concurrency for each file. Data exceeding this number moves to scratch space. Default is 2 MiB. |
 | `FASTZIP_EXTRACTOR_CONCURRENCY` | The number of files to be concurrently decompressed. Default is the number of CPUs available. |
 
@@ -1306,8 +1306,14 @@ Therefore, using no buffer, `FASTZIP_ARCHIVER_BUFFER_SIZE: 0`, and only scratch 
 
 `FASTZIP_ARCHIVER_CONCURRENCY` controls how many files are compressed concurrently. As previously mentioned, this setting
 therefore can increase how much memory is being used. It can also increase the temporary data written to the scratch space.
-The default is the number of CPUs available, but given the memory ramifications, this may not always be the best
-setting.
+
+For artifacts, the default is 1. With a higher value, each file is fully compressed to scratch space before it is written
+to the archive, so the artifact upload pauses while a large file compresses. If a proxy between the runner and GitLab
+closes idle connections, the upload can fail with `use of closed network connection`. Increase this value only if your
+artifacts contain many small files.
+
+For caches, the default is the number of CPUs available. Cache archives are written to a local file before they are
+uploaded, so they are not affected by idle connections.
 
 `FASTZIP_EXTRACTOR_CONCURRENCY` controls how many files are decompressed at once. Files from a zip archive can natively
 be read concurrently, so no additional memory is allocated in addition to what the extractor requires. This

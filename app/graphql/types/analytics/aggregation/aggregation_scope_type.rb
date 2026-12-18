@@ -6,7 +6,7 @@ module Types
       module AggregationScopeType
         class << self
           def build(engine, **graphql_context)
-            adapter = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            adapter = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
             types_prefix = adapter.types_prefix(graphql_context[:types_prefix])
             response_type = EngineResponseType.build(engine, **graphql_context)
             inner_resolver = Resolvers::Analytics::Aggregation::AggregationFieldResolver

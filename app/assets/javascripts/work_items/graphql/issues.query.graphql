@@ -11,7 +11,7 @@ query issueSuggestion($fullPath: ID!, $search: String) {
           confidential
           userNotesCount
           upvotes
-          webUrl
+          webPath
           state
           closedAt
           createdAt
@@ -21,7 +21,7 @@ query issueSuggestion($fullPath: ID!, $search: String) {
             name
             username
             avatarUrl
-            webUrl
+            webPath
           }
         }
       }

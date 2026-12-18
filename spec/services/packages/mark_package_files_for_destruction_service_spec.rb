@@ -9,18 +9,18 @@ RSpec.describe Packages::MarkPackageFilesForDestructionService, :aggregate_failu
   describe '#execute', :aggregate_failures do
     let(:batch_deadline) { nil }
 
-    subject { service.execute(batch_deadline: batch_deadline) }
+    subject(:response) { service.execute(batch_deadline: batch_deadline) }
 
     shared_examples 'executing successfully' do |marked_package_files_count: 0|
       it 'marks package files for destruction' do
-        expect { subject }
+        expect { response }
           .to change { ::Packages::PackageFile.pending_destruction.count }.by(package_files.size)
       end
 
       it 'executes successfully' do
-        expect(subject).to be_success
-        expect(subject.message).to eq('Package files are now pending destruction')
-        expect(subject.payload).to eq(marked_package_files_count: marked_package_files_count)
+        expect(response).to be_success
+        expect(response.message).to eq('Package files are now pending destruction')
+        expect(response.payload).to eq(marked_package_files_count: marked_package_files_count)
       end
     end
 
@@ -56,19 +56,25 @@ RSpec.describe Packages::MarkPackageFilesForDestructionService, :aggregate_failu
 
         context 'when the deadline is not hit' do
           before do
-            expect(Time.zone).to receive(:now).and_return(batch_deadline - 10.seconds)
+            allow(Time.zone).to receive(:now).and_return(batch_deadline - 10.seconds)
           end
 
           it_behaves_like 'executing successfully', marked_package_files_count: 3
+
+          it 'checks the deadline once' do
+            response
+
+            expect(Time.zone).to have_received(:now).once
+          end
         end
 
         context 'when the deadline is hit' do
           it 'does not execute the batch loop' do
             expect(Time.zone).to receive(:now).and_return(batch_deadline + 10.seconds)
-            expect { subject }.to not_change { ::Packages::PackageFile.pending_destruction.count }
-            expect(subject).to be_error
-            expect(subject.message).to eq('Timeout while marking package files as pending destruction')
-            expect(subject.payload).to eq(marked_package_files_count: 0)
+            expect { response }.to not_change { ::Packages::PackageFile.pending_destruction.count }
+            expect(response).to be_error
+            expect(response.message).to eq('Timeout while marking package files as pending destruction')
+            expect(response.payload).to eq(marked_package_files_count: 0)
           end
         end
       end
@@ -78,13 +84,19 @@ RSpec.describe Packages::MarkPackageFilesForDestructionService, :aggregate_failu
 
         let(:batch_size) { 2 }
 
-        subject { service.execute(batch_deadline: batch_deadline, batch_size: batch_size) }
+        subject(:response) { service.execute(batch_deadline: batch_deadline, batch_size: batch_size) }
 
         before do
-          expect(Time.zone).to receive(:now).twice.and_call_original
+          allow(Time.zone).to receive(:now).and_call_original
         end
 
         it_behaves_like 'executing successfully', marked_package_files_count: 3
+
+        it 'checks the deadline once per batch' do
+          response
+
+          expect(Time.zone).to have_received(:now).twice
+        end
       end
     end
 
@@ -95,13 +107,15 @@ RSpec.describe Packages::MarkPackageFilesForDestructionService, :aggregate_failu
       let_it_be(:package_files, freeze: false) { ::Packages::PackageFile.none }
 
       before do
-        expect(package_files).to receive(:each_batch).and_raise('error!')
+        allow(package_files).to receive(:each_batch).and_raise('error!')
       end
 
       it 'raises the error' do
-        expect { subject }
+        expect { response }
           .to raise_error('error!')
           .and not_change { ::Packages::PackageFile.pending_destruction.count }
+
+        expect(package_files).to have_received(:each_batch)
       end
     end
   end

@@ -2,15 +2,19 @@
 
 class LicenseTemplate
   PROJECT_TEMPLATE_REGEX =
-    %r{[\<\{\[]
+    %r{[<\{\[]
       (project|description|
       one\sline\s.+\swhat\sit\sdoes\.) # matching the start and end is enough here
-    [\>\}\]]}xi
+    [>\}\]]}xi
   YEAR_TEMPLATE_REGEX = /[<{\[](year|yyyy)[>}\]]/i
   FULLNAME_TEMPLATE_REGEX =
-    %r{[\<\{\[]
+    %r{[<\{\[]
       (fullname|name\sof\s(author|copyright\sowner))
-    [\>\}\]]}xi
+    [>\}\]]}xi
+  # GNU and Apache licenses include an instructional appendix after the terms.
+  # In the built-in templates the marker is indented, and END OF TERMS AND
+  # CONDITIONS always comes before APPENDIX:.
+  PLACEHOLDER_APPENDIX = /^[ \t]*END OF TERMS AND CONDITIONS/
 
   attr_reader :key, :name, :project, :category, :nickname, :url, :meta
 
@@ -47,12 +51,23 @@ class LicenseTemplate
   def resolve!(project_name: nil, fullname: nil, year: Time.current.year.to_s)
     # Ensure the string isn't shared with any other instance of LicenseTemplate
     new_content = content.dup
-    new_content.gsub!(YEAR_TEMPLATE_REGEX, year) if year.present?
-    new_content.gsub!(PROJECT_TEMPLATE_REGEX, project_name) if project_name.present?
-    new_content.gsub!(FULLNAME_TEMPLATE_REGEX, fullname) if fullname.present?
+    replaceable, remainder = split_placeholder_regions(new_content)
+    replaceable.gsub!(YEAR_TEMPLATE_REGEX, year) if year.present?
+    replaceable.gsub!(PROJECT_TEMPLATE_REGEX, project_name) if project_name.present?
+    replaceable.gsub!(FULLNAME_TEMPLATE_REGEX, fullname) if fullname.present?
 
-    @content = new_content
+    @content = "#{replaceable}#{remainder}"
 
     self
+  end
+
+  private
+
+  def split_placeholder_regions(text)
+    match = PLACEHOLDER_APPENDIX.match(text)
+    return [text, +''] unless match
+
+    index = match.begin(0)
+    [text[0...index], text[index..]]
   end
 end

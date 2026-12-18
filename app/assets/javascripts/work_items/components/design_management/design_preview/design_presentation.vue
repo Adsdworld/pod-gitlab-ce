@@ -91,7 +91,7 @@ export default {
       };
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     const { presentationViewport } = this.$refs;
     if (!presentationViewport) return;
 

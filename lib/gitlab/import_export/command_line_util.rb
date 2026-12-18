@@ -4,7 +4,7 @@ module Gitlab
   module ImportExport
     module CommandLineUtil
       UNTAR_MASK = 'u+rwX,go+rX,go-w'
-      DEFAULT_DIR_MODE = 0700
+      DEFAULT_DIR_MODE = 0o700
       CLEAN_DIR_IGNORE_FILE_NAMES = %w[. ..].freeze
 
       CommandLineUtilError = Class.new(StandardError)

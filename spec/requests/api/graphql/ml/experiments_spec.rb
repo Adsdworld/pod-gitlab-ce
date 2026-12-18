@@ -73,6 +73,45 @@ RSpec.describe 'Query.mlExperiment', feature_category: :mlops do
         expect { post_query }.not_to exceed_all_query_limit(control)
         expect(graphql_data_at(:project, :ml_experiments, :nodes).size).to eq(4)
       end
+
+      context 'with a page smaller than the experiment list' do
+        let_it_be(:experiment_with_runs) do
+          create(:ml_experiments, project: project, name: 'b-with-runs').tap do |record|
+            create_list(:ml_candidates, 3, project: project, experiment: record)
+          end
+        end
+
+        let_it_be(:experiment_without_runs) { create(:ml_experiments, project: project, name: 'C-without-runs') }
+
+        def post_first_page
+          post_graphql(query, current_user: current_user, variables: { fullPath: project.full_path, first: 2 })
+        end
+
+        it 'returns the experiment count and the candidate count of each experiment', :aggregate_failures do
+          post_first_page
+
+          expect(graphql_data_at(:project, :ml_experiments, :count)).to eq(3)
+          expect(graphql_data_at(:project, :ml_experiments, :nodes, :candidate_count)).to eq([0, 3])
+        end
+
+        it 'reads ml_candidates only in the page query' do
+          recorder = ActiveRecord::QueryRecorder.new { post_first_page }
+
+          expect(recorder.log.grep(/"ml_candidates"/).size).to eq(1)
+        end
+
+        it 'counts the candidates of a previous page sorted by name', :aggregate_failures do
+          variables = { fullPath: project.full_path, orderBy: 'NAME', sort: 'ASC' }
+          post_graphql(query, current_user: current_user, variables: variables.merge(first: 3))
+          last_cursor = graphql_data_at(:project, :ml_experiments, :page_info, :end_cursor)
+
+          post_graphql(query, current_user: current_user, variables: variables.merge(last: 2, before: last_cursor))
+
+          expect(graphql_data_at(:project, :ml_experiments, :count)).to eq(3)
+          expect(graphql_data_at(:project, :ml_experiments, :nodes, :name)).to eq(%w[b-with-runs C-without-runs])
+          expect(graphql_data_at(:project, :ml_experiments, :nodes, :candidate_count)).to eq([3, 0])
+        end
+      end
     end
 
     context 'when selecting the candidates of every experiment' do

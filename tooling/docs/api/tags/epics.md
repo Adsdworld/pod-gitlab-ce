@@ -11,7 +11,7 @@ external_docs: https://docs.gitlab.com/api/group_epic_boards/
 > This change is a breaking change.
 
 Use this API to manage [epics](../../../../doc/user/group/epics/_index.md), the issues assigned to
-them, their child and [related epics](../../../../doc/user/group/epics/linked_epics.md), and
+them, their child and [related epics](../../../../doc/user/work_items/linked_items.md), and
 [group epic boards](../../../../doc/user/group/epics/epic_boards.md).
 
 Every call to this API must be authenticated. If a user is not a member of a private group, a `GET`
@@ -19,3 +19,11 @@ request on that group results in a `404` status code.
 
 Epics are available only in GitLab [Premium and Ultimate](https://about.gitlab.com/pricing/). If the
 Epics or Related Epics feature is not available, a `403` status code is returned.
+
+The legacy epic ID is not the same as the work item ID. Only the `iid` matches. Epic responses include
+`work_item_id`, the ID of the corresponding work item. In the Work Items GraphQL API, a `work_item_id`
+of `123` is the Global ID `gid://gitlab/WorkItem/123`.
+
+In epic responses, `end_date` is deprecated in favor of `due_date`, `start_date_from_milestones` in
+favor of `start_date_from_inherited_source`, and `due_date_from_milestones` in favor of
+`due_date_from_inherited_source`.

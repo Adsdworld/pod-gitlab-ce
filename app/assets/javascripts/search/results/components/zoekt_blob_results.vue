@@ -78,7 +78,7 @@ export default {
     this.scrollHandler = debounce(this.saveScrollPosition, DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
     this.scrollingElement.addEventListener('scroll', this.scrollHandler);
   },
-  destroyed() {
+  unmounted() {
     removeListenerSystemColorSchemeChange(this.changeSystemColorScheme);
     this.scrollingElement.removeEventListener('scroll', this.scrollHandler);
   },

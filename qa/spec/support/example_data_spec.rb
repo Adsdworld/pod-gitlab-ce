@@ -5,7 +5,7 @@ RSpec.describe QA::Support::ExampleData do
 
   let(:run_result_file) { instance_double(File, path: "file_path") }
   let(:process_output_file) { instance_double(File, path: "output.log") }
-  let(:rspec_json) { { examples: [file_path: "spec.rb"] } }
+  let(:rspec_json) { { examples: [{ file_path: "spec.rb" }] } }
   let(:rspec_exit) { 0 }
 
   let(:tags) { [] }

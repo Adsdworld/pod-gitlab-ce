@@ -2,6 +2,7 @@ import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
 import { useMockLocationHelper } from 'helpers/mock_window_location_helper';
 import initMrNotes from 'ee_else_ce/mr_notes';
 import { createMergeRequestRapidDiffsApp } from 'ee_else_ce/rapid_diffs/merge_request_app';
+import { initAgentPresence } from '~/merge_requests/init_agent_presence';
 import { initMrPage } from '~/pages/projects/merge_requests/page';
 import diffsEventHub from '~/diffs/event_hub';
 import { EVT_MR_DIFF_GENERATED, EVT_MR_PREPARED } from '~/diffs/constants';
@@ -12,6 +13,9 @@ jest.mock('~/code_review/signals', () => ({ start: jest.fn() }));
 jest.mock('~/sidebar/sidebar_bundle', () => jest.fn());
 jest.mock('ee_else_ce/rapid_diffs/merge_request_app', () => ({
   createMergeRequestRapidDiffsApp: jest.fn(),
+}));
+jest.mock('~/merge_requests/init_agent_presence', () => ({
+  initAgentPresence: jest.fn(),
 }));
 
 describe('pages/projects/merge_requests/page', () => {
@@ -48,6 +52,21 @@ describe('pages/projects/merge_requests/page', () => {
 
       expect(createMergeRequestRapidDiffsApp).not.toHaveBeenCalled();
       expect(await factory()).toBe(app);
+    });
+  });
+
+  describe('agent presence', () => {
+    describe('when the notes app fails to start', () => {
+      beforeEach(() => {
+        initMrNotes.mockImplementationOnce(() => {
+          throw new Error('Notes app failed');
+        });
+      });
+
+      it('still starts the agent presence line', () => {
+        expect(() => initMrPage()).toThrow('Notes app failed');
+        expect(initAgentPresence).toHaveBeenCalled();
+      });
     });
   });
 

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::MobilePush::HeldSummary, :clean_gitlab_redis_shared_state, feature_category: :notifications do
+RSpec.describe Gitlab::MobilePush::HeldSummary, :clean_gitlab_redis_shared_state, feature_category: :mobile do
   let_it_be(:project) { create(:project) }
 
   let(:user) { create(:user) }
@@ -13,7 +13,12 @@ RSpec.describe Gitlab::MobilePush::HeldSummary, :clean_gitlab_redis_shared_state
   let(:now) { Time.utc(2026, 10, 7, 7, 0) }
   let(:hold) { ::Gitlab::MobilePush::WorkingHoursHold }
 
-  subject(:resume) { travel_to(now) { described_class.new(user, sender: sender).resume } }
+  # Every to-do created for the user, as the hold would have recorded them.
+  let(:held_todo_ids) { user.todos.ids }
+
+  subject(:resume) do
+    travel_to(now) { described_class.new(user, sender: sender, held_todo_ids: held_todo_ids).resume }
+  end
 
   before do
     allow(::Gitlab::MobilePush::ApnsClient).to receive(:new).and_return(client)
@@ -73,6 +78,57 @@ RSpec.describe Gitlab::MobilePush::HeldSummary, :clean_gitlab_redis_shared_state
     expect(hold.due_user_ids(now + 7.days, limit: 10)).to be_empty
   end
 
+  context 'when the hold was recorded without to-do ids' do
+    let(:held_todo_ids) { [] }
+
+    it 'falls back to the pending count and sends' do
+      register_phone_and_todo
+      allow(client).to receive(:push).and_return(:delivered)
+
+      expect(resume).to eq(:delivered)
+    end
+  end
+
+  context 'when the held to-do was dealt with overnight' do
+    let(:held_todo) { create(:todo, user: user, project: project) }
+    let(:held_todo_ids) { [held_todo.id] }
+
+    before do
+      create(:mobile_device_push_subscription, user: user)
+      # An older to-do the user already knows about stays pending.
+      create(:todo, user: user, project: project)
+    end
+
+    it 'skips the summary when it was marked done' do
+      held_todo.update!(state: :done)
+
+      expect(client).not_to receive(:push)
+
+      expect(resume).to eq(:skipped_nothing_pending)
+      expect(hold.due_user_ids(now + 7.days, limit: 10)).to be_empty
+    end
+
+    it 'skips the summary when it was snoozed' do
+      held_todo.update!(snoozed_until: now + 1.day)
+
+      expect(client).not_to receive(:push)
+
+      expect(resume).to eq(:skipped_nothing_pending)
+    end
+
+    context 'when another held to-do is still pending' do
+      let(:pending_held_todo) { create(:todo, user: user, project: project) }
+      let(:held_todo_ids) { [held_todo.id, pending_held_todo.id] }
+
+      it 'sends the summary' do
+        held_todo.update!(state: :done)
+        allow(client).to receive(:push).and_return(:delivered)
+
+        expect(resume).to eq(:delivered)
+      end
+    end
+  end
+
   it 'reschedules to the next opening instead of sending when the window is closed by now' do
     register_phone_and_todo
     # The user dropped Wednesday from their working days after the skip.
@@ -84,6 +140,7 @@ RSpec.describe Gitlab::MobilePush::HeldSummary, :clean_gitlab_redis_shared_state
     expect(hold.due_user_ids(now, limit: 10)).to be_empty
     # Thursday 09:00 in Berlin.
     expect(hold.due_user_ids(Time.utc(2026, 10, 8, 7, 0), limit: 10)).to eq([user.id])
+    expect(hold.claim(user.id)).to eq(held_todo_ids)
   end
 
   it 'drops the user when the window is closed and no next opening can be computed' do
@@ -105,6 +162,7 @@ RSpec.describe Gitlab::MobilePush::HeldSummary, :clean_gitlab_redis_shared_state
     expect(counter).to have_received(:increment).with(result: 'failed')
     expect(hold.due_user_ids(now + 14.minutes, limit: 10)).to be_empty
     expect(hold.due_user_ids(now + 15.minutes, limit: 10)).to eq([user.id])
+    expect(hold.claim(user.id)).to eq(held_todo_ids)
   end
 
   context 'when every push fails shortly before the window closes' do

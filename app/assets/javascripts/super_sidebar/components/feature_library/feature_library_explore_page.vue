@@ -1,6 +1,6 @@
 <script>
-import { GlButton } from '@gitlab/ui';
-import { s__ } from '~/locale';
+import { GlAlert, GlButton, GlLink, GlSprintf } from '@gitlab/ui';
+import { s__, n__, sprintf } from '~/locale';
 import { getScrollBehavior } from '~/lib/utils/scroll_utils';
 import ScrollScrim from '~/vue_shared/components/scroll_scrim/scroll_scrim.vue';
 import { ITEM_VARIANTS } from './constants';
@@ -15,7 +15,7 @@ const CHIP_UNLOCK_EVENTS = ['scrollend', 'wheel', 'touchstart', 'keydown', 'poin
 
 export default {
   name: 'FeatureLibraryExplorePage',
-  components: { GlButton, ScrollScrim, FeatureLibraryItem },
+  components: { GlAlert, GlButton, GlLink, GlSprintf, ScrollScrim, FeatureLibraryItem },
   props: {
     page: {
       type: Object,
@@ -31,6 +31,9 @@ export default {
   },
   computed: {
     sections() {
+      return [...this.panelSections, ...this.categorySections];
+    },
+    panelSections() {
       const {
         highlights,
         credits,
@@ -41,8 +44,13 @@ export default {
       return [
         { key: 'highlights', title: highlightsTitle, items: highlights },
         { key: 'credits', title: creditsTitle, items: credits },
-        ...this.categorySections,
       ].filter((section) => section.items.length > 0);
+    },
+    sectionGroups() {
+      return [
+        { key: 'panel', sections: this.panelSections },
+        { key: 'categories', sections: this.categorySections },
+      ].filter((group) => group.sections.length > 0);
     },
     categorySections() {
       return this.page.categories
@@ -55,10 +63,41 @@ export default {
         {
           id: ALL_SECTIONS,
           title: s__('FeatureLibrary|All'),
-          ariaLabel: s__('FeatureLibrary|All sections'),
+          ariaLabel: this.filtersByCategory ? null : s__('FeatureLibrary|All sections'),
         },
         ...this.categorySections.map(({ key, title }) => ({ id: key, title })),
       ];
+    },
+    filtersByCategory() {
+      return Boolean(this.page.filters_by_category);
+    },
+    chipsLabel() {
+      return this.filtersByCategory
+        ? s__('FeatureLibrary|Filter features by category')
+        : s__('FeatureLibrary|Jump to section');
+    },
+    selectedSection() {
+      if (!this.filtersByCategory || this.selectedChipId === ALL_SECTIONS) return null;
+
+      return this.categorySections.find(({ key }) => key === this.selectedChipId) || null;
+    },
+    visibleSectionGroups() {
+      return this.selectedSection
+        ? [{ key: 'categories', sections: [this.selectedSection] }]
+        : this.sectionGroups;
+    },
+    filterStatusMessage() {
+      if (!this.selectedSection) return '';
+
+      const count = this.selectedSection.items.length;
+      return sprintf(
+        n__(
+          'FeatureLibrary|Showing %{count} feature in %{category}',
+          'FeatureLibrary|Showing %{count} features in %{category}',
+          count,
+        ),
+        { count, category: this.selectedSection.title },
+      );
     },
   },
   mounted() {
@@ -69,7 +108,7 @@ export default {
       scrollArea.addEventListener(event, this.unlockChip, { passive: true }),
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     const scrollArea = this.scrollAreaElement();
 
     scrollArea.removeEventListener('scroll', this.onScroll);
@@ -93,6 +132,24 @@ export default {
     isChipSelected(chipId) {
       return this.selectedChipId === chipId;
     },
+    chipAriaAttributes(chipId) {
+      const selected = this.isChipSelected(chipId);
+
+      return this.filtersByCategory
+        ? { 'aria-pressed': selected ? 'true' : 'false' }
+        : { 'aria-current': selected ? 'location' : null };
+    },
+    onChipClick(chipId) {
+      if (this.filtersByCategory) {
+        this.filterByChip(chipId);
+      } else {
+        this.selectChip(chipId);
+      }
+    },
+    filterByChip(chipId) {
+      this.selectedChipId = this.isChipSelected(chipId) ? ALL_SECTIONS : chipId;
+      this.scrollAreaElement().scrollTo({ top: 0 });
+    },
     selectChip(chipId) {
       const scrollArea = this.scrollAreaElement();
       const isAll = chipId === ALL_SECTIONS;
@@ -111,7 +168,7 @@ export default {
       this.isChipLockedOnScroll = false;
     },
     onScroll() {
-      if (this.isChipLockedOnScroll) return;
+      if (this.filtersByCategory || this.isChipLockedOnScroll) return;
 
       this.selectedChipId = this.computeSelectedChipId();
     },
@@ -134,16 +191,38 @@ export default {
       return reached?.key || ALL_SECTIONS;
     },
   },
-  lockedVariant: ITEM_VARIANTS.LOCKED,
+  exploreVariant: ITEM_VARIANTS.EXPLORE,
+  panelClasses:
+    'gl-mb-3 gl-rounded-2xl gl-border-1 gl-border-solid gl-border-subtle gl-bg-subtle gl-p-3 gl-pb-2',
 };
 </script>
 
 <template>
   <div class="gl-flex gl-min-h-0 gl-grow gl-flex-col" data-testid="feature-library-explore-page">
+    <gl-alert
+      v-if="page.notice"
+      variant="info"
+      :dismissible="false"
+      class="gl-mb-5 gl-shrink-0"
+      data-testid="feature-library-migration-alert"
+    >
+      <gl-sprintf :message="page.notice.text">
+        <template #link="{ content }">
+          <gl-link
+            :href="page.notice.url"
+            target="_blank"
+            show-external-icon
+            :aria-label="page.notice.link_label"
+            data-testid="feature-library-migration-alert-link"
+            >{{ content }}</gl-link
+          >
+        </template>
+      </gl-sprintf>
+    </gl-alert>
     <div
       v-if="categorySections.length > 0"
       role="group"
-      :aria-label="s__('FeatureLibrary|Jump to section')"
+      :aria-label="chipsLabel"
       data-testid="feature-library-explore-chips"
       class="-gl-ml-2 gl-mb-4 gl-flex gl-shrink-0 gl-gap-2 gl-overflow-x-auto gl-p-2"
     >
@@ -155,45 +234,61 @@ export default {
         class="gl-shrink-0"
         :selected="isChipSelected(chip.id)"
         :aria-label="chip.ariaLabel"
-        :aria-current="isChipSelected(chip.id) ? 'location' : null"
+        v-bind="chipAriaAttributes(chip.id)"
         data-testid="feature-library-explore-chip"
-        @click="selectChip(chip.id)"
+        @click="onChipClick(chip.id)"
       >
         {{ chip.title }}
       </gl-button>
     </div>
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="feature-library-explore-filter-status"
+      class="gl-sr-only"
+    >
+      {{ filterStatusMessage }}
+    </div>
     <scroll-scrim
       ref="scrollArea"
       data-testid="feature-library-explore-scroll-area"
-      class="feature-library-scroll-area feature-library-scroll-bleed gl-min-h-0 gl-grow"
+      class="feature-library-scroll-area -gl-mx-5 gl-min-h-0 gl-grow"
     >
-      <div class="feature-library-scroll-inset">
-        <section
-          v-for="section in sections"
-          :key="section.key"
-          data-testid="feature-library-explore-section"
-          class="gl-mb-3"
+      <div class="gl-px-5">
+        <div
+          v-for="group in visibleSectionGroups"
+          :key="group.key"
+          :class="group.key === 'panel' ? $options.panelClasses : null"
+          :data-testid="group.key === 'panel' ? 'feature-library-explore-panel' : null"
         >
-          <h3
-            ref="headings"
-            :data-section-key="section.key"
-            tabindex="-1"
-            class="gl-m-0 gl-p-3 gl-text-base gl-font-semibold gl-text-subtle"
+          <section
+            v-for="section in group.sections"
+            :key="section.key"
+            data-testid="feature-library-explore-section"
+            class="gl-mb-3"
           >
-            {{ section.title }}
-          </h3>
-          <ul
-            class="gl-grid gl-list-none gl-grid-cols-1 gl-gap-3 gl-p-0 sm:gl-grid-cols-2 md:gl-grid-cols-3"
-          >
-            <feature-library-item
-              v-for="item in section.items"
-              :key="item.id"
-              :item="item"
-              :variant="$options.lockedVariant"
-              @learn-more="$emit('learn-more', $event)"
-            />
-          </ul>
-        </section>
+            <h3
+              ref="headings"
+              :data-section-key="section.key"
+              tabindex="-1"
+              class="gl-m-0 gl-p-3 gl-text-base gl-font-semibold gl-text-subtle"
+            >
+              {{ section.title }}
+            </h3>
+            <ul
+              class="gl-grid gl-list-none gl-grid-cols-1 gl-gap-3 gl-p-0 sm:gl-grid-cols-2 md:gl-grid-cols-3"
+            >
+              <feature-library-item
+                v-for="item in section.items"
+                :key="item.id"
+                :item="item"
+                :variant="$options.exploreVariant"
+                @learn-more="$emit('learn-more', $event)"
+              />
+            </ul>
+          </section>
+        </div>
       </div>
     </scroll-scrim>
   </div>

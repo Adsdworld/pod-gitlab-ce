@@ -3,6 +3,7 @@
 class Snippets::NotesController < ApplicationController
   include NotesActions
   include ToggleAwardEmoji
+  include Snippets::OrganizationParams
 
   skip_before_action :authenticate_user!, only: [:index]
   before_action :authorize_read_snippet!, only: [:show, :index]

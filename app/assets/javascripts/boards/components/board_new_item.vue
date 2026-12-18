@@ -4,9 +4,6 @@ import { __ } from '~/locale';
 
 export default {
   name: 'BoardNewItem',
-  i18n: {
-    cancel: __('Cancel'),
-  },
   components: {
     GlForm,
     GlFormInput,
@@ -88,7 +85,7 @@ export default {
             {{ submitButtonTitle }}
           </gl-button>
           <gl-button class="js-no-auto-disable gl-float-right" type="reset">
-            {{ $options.i18n.cancel }}
+            {{ __('Cancel') }}
           </gl-button>
         </div>
       </gl-form>

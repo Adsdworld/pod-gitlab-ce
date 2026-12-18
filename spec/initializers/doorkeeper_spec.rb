@@ -198,4 +198,33 @@ RSpec.describe Doorkeeper.configuration, feature_category: :system_access do
       end
     end
   end
+
+  describe 'AuthorizationCodeRequest' do
+    let_it_be(:user) { create(:user) }
+    let_it_be_with_reload(:grant) do
+      create(:oauth_access_grant, resource_owner: user, organization: create(:organization))
+    end
+
+    subject(:request) do
+      Doorkeeper::OAuth::AuthorizationCodeRequest.new(Doorkeeper.config, grant,
+        Doorkeeper::OAuth::Client.new(grant.application), redirect_uri: grant.redirect_uri)
+    end
+
+    it "gives the token the resource owner's organization instead of the grant's" do
+      request.authorize
+
+      expect(request.access_token.organization_id).to eq(user.organization_id)
+    end
+
+    context 'when the resource owner no longer exists' do
+      let(:grant) { create(:oauth_access_grant).tap { |access_grant| access_grant.resource_owner.delete }.reload }
+
+      it 'rejects the grant without creating a token', :aggregate_failures do
+        response = nil
+
+        expect { response = request.authorize }.not_to change { OauthAccessToken.count }
+        expect(response.name).to eq(:invalid_grant)
+      end
+    end
+  end
 end

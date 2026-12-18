@@ -29,6 +29,7 @@ class DropCiFinishedPipelinesAggregationShadowTables < ClickHouse::Migration
       )
       ENGINE = AggregatingMergeTree()
       ORDER BY (started_at_bucket, path, status, source, ref)
+      #{allow_dimensions_outside_sorting_key}
     SQL
 
     execute <<~SQL
@@ -45,6 +46,7 @@ class DropCiFinishedPipelinesAggregationShadowTables < ClickHouse::Migration
       )
       ENGINE = AggregatingMergeTree()
       ORDER BY (started_at_bucket, path, status, source, ref)
+      #{allow_dimensions_outside_sorting_key}
     SQL
   end
 end

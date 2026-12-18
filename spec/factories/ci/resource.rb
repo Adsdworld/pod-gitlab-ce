@@ -5,7 +5,7 @@ FactoryBot.define do
     resource_group factory: :ci_resource_group
 
     trait(:retained) do
-      processable factory: :ci_build
+      processable { association(:ci_build, project: resource_group.project) }
       partition_id { processable.partition_id }
     end
   end

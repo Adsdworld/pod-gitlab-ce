@@ -76,7 +76,7 @@ export default {
     <template #list-item>
       <div class="-gl-my-2 gl-flex gl-items-center gl-justify-between">
         <job-name-component
-          v-gl-tooltip.viewport.left
+          v-gl-tooltip.left
           :title="tooltipText"
           :name="job.name"
           :status="status"

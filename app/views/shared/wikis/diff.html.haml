@@ -2,26 +2,25 @@
 - commit = @diffs.diffable
 - add_page_specific_style 'page_bundles/commit_description'
 
+- content_for :static_panel_actions do
+  = render Pajamas::ButtonComponent.new(href: wiki_page_path(@wiki, @page, action: :history), category: :tertiary, size: :small, button_options: { data: { testid: 'page-history-button' } }) do
+    = @page.template? ? s_('Wiki|Template history') : s_('Wiki|Page history')
+
+  #js-vue-wiki-more-actions{ data: {
+    clone_ssh_url: ssh_clone_url_to_repo(@wiki),
+    clone_http_url: http_clone_url_to_repo(@wiki),
+    wiki_url: wiki_path(@wiki),
+    new_url: wiki_path(@wiki, action: :new),
+    templates_url: wiki_page_path(@wiki, Wiki::TEMPLATES_DIR),
+  } }
+
 = render 'shared/wikis/layout' do
   .wiki-page-header
     = render ::Layouts::PageHeadingComponent.new('') do |c|
       - c.with_heading do
         .gl-flex.gl-items-center.gl-gap-3
-          = wiki_sidebar_toggle_button
           %h1.gl-heading-1.gl-m-0{ data: { testid: 'page-heading' } }
             = _('Changes')
-      - c.with_actions do
-        = link_button_to wiki_page_path(@wiki, @page, action: :history), role: 'button', data: { testid: 'page-history-button' } do
-          = @page.template? ? s_('Wiki|Template history') : s_('Wiki|Page history')
-
-        #js-vue-wiki-more-actions{ data: {
-          clone_ssh_url: ssh_clone_url_to_repo(@wiki),
-          clone_http_url: http_clone_url_to_repo(@wiki),
-          wiki_url: wiki_path(@wiki),
-          new_url: wiki_path(@wiki, action: :new),
-          templates_url: wiki_page_path(@wiki, Wiki::TEMPLATES_DIR),
-        } }
-
       - c.with_description do
         .header-main-content
           %strong= markdown_field(commit, :title)

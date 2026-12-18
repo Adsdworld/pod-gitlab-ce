@@ -43,8 +43,8 @@ module Packages
 
       def current_user_can_do_action?
         case params[:action]
-        when :push then can?(current_user, :create_package, project)
-        when :delete then can?(current_user, :destroy_package, project)
+        when :push then Ability.allowed?(current_user, :create_package, project)
+        when :delete then Ability.allowed?(current_user, :delete_package, project)
         end
       end
 

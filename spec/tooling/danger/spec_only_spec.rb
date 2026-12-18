@@ -92,6 +92,24 @@ RSpec.describe Tooling::Danger::SpecOnly, feature_category: :tooling do
       it_behaves_like 'eligible for spec-only'
     end
 
+    context 'when changed files are spec files in a domain' do
+      before do
+        allow(fake_helper).to receive(:all_changed_files)
+          .and_return(%w[domains/cd/spec/models/foo_spec.rb domains/cd/ee/spec/services/bar_spec.rb])
+      end
+
+      it_behaves_like 'eligible for spec-only'
+    end
+
+    context 'when changed files include domain spec files and domain code files' do
+      before do
+        allow(fake_helper).to receive(:all_changed_files)
+          .and_return(%w[domains/cd/spec/models/foo_spec.rb domains/cd/app/models/foo.rb])
+      end
+
+      it_behaves_like 'not eligible for spec-only'
+    end
+
     context 'when changed files include spec files and doc files' do
       before do
         allow(fake_helper).to receive(:all_changed_files)

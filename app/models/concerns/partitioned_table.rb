@@ -12,7 +12,8 @@ module PartitionedTable
       monthly: Gitlab::Database::Partitioning::Time::MonthlyStrategy,
       sliding_list: Gitlab::Database::Partitioning::SlidingListStrategy,
       ci_sliding_list: Gitlab::Database::Partitioning::CiSlidingListStrategy,
-      int_range: Gitlab::Database::Partitioning::IntRangeStrategy
+      int_range: Gitlab::Database::Partitioning::IntRangeStrategy,
+      analyze_only: Gitlab::Database::Partitioning::AnalyzeOnlyStrategy
     }.freeze
 
     def partitioned_by(partitioning_key, strategy:, **kwargs)

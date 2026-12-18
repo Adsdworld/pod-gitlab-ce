@@ -1,19 +1,18 @@
 <!-- eslint-disable vue/multi-word-component-names -->
 <script>
-import { GlLoadingIcon, GlTableLite, GlTabs, GlTab, GlBadge, GlKeysetPagination } from '@gitlab/ui';
-import { __ } from '~/locale';
+import { GlButton, GlTableLite, GlKeysetPagination } from '@gitlab/ui';
+import { __, n__, sprintf, formatNumber } from '~/locale';
 import { localeDateFormat } from '~/lib/utils/datetime/locale_dateformat';
+import IndexLayout from '~/vue_shared/components/index_layout.vue';
 import DeleteItem from './delete_item.vue';
 
 export default {
   name: 'CustomEmojiList',
   components: {
+    GlButton,
     GlTableLite,
-    GlLoadingIcon,
-    GlTabs,
-    GlTab,
-    GlBadge,
     GlKeysetPagination,
+    IndexLayout,
     DeleteItem,
   },
   props: {
@@ -41,18 +40,11 @@ export default {
   },
   emits: ['input'],
   computed: {
-    primaryAction() {
-      if (!this.userPermissions.createCustomEmoji) return undefined;
-
-      return {
-        text: __('New custom emoji'),
-        attributes: {
-          variant: 'confirm',
-          to: {
-            name: 'new',
-          },
-        },
-      };
+    caption() {
+      return sprintf(
+        n__('CustomEmoji|%{count} custom emoji', 'CustomEmoji|%{count} custom emoji', this.count),
+        { count: formatNumber(this.count) },
+      );
     },
   },
   methods: {
@@ -102,57 +94,49 @@ export default {
 </script>
 
 <template>
-  <div>
-    <gl-loading-icon v-if="loading" size="lg" />
-    <template v-else>
-      <gl-tabs content-class="gl-pt-0" :action-primary="primaryAction">
-        <gl-tab>
-          <template #title>
-            {{ __('Emoji') }}
-            <gl-badge class="gl-tab-counter-badge">{{ count }}</gl-badge>
-          </template>
-          <gl-table-lite
-            :items="customEmojis"
-            :fields="$options.fields"
-            table-class="gl-table-fixed"
-          >
-            <template #table-colgroup="scope">
-              <col
-                v-for="field in scope.fields"
-                :key="field.key"
-                :style="{ width: field.columnWidth }"
-              />
-            </template>
-            <template #cell(emoji)="data">
-              <gl-emoji
-                :data-name="data.item.name"
-                :data-fallback-src="data.item.url"
-                data-unicode-version="custom"
-              />
-            </template>
-            <template #cell(action)="data">
-              <delete-item
-                v-if="data.item.userPermissions.deleteCustomEmoji"
-                :key="data.item.name"
-                :emoji="data.item"
-              />
-            </template>
-            <template #cell(created_at)="data">
-              {{ formatDate(data.item.createdAt) }}
-            </template>
-            <template #cell(name)="data">
-              <strong class="gl-str-truncated">:{{ data.item.name }}:</strong>
-            </template>
-          </gl-table-lite>
-          <gl-keyset-pagination
-            v-if="pageInfo.hasPreviousPage || pageInfo.hasNextPage"
-            v-bind="pageInfo"
-            class="gl-mt-4"
-            @prev="prevPage"
-            @next="nextPage"
-          />
-        </gl-tab>
-      </gl-tabs>
+  <index-layout
+    :heading="__('Custom emoji')"
+    :description="__('Custom emoji will be available to use in every project in the group.')"
+    :loading="loading"
+  >
+    <template v-if="userPermissions.createCustomEmoji" #actions>
+      <gl-button variant="confirm" :to="{ name: 'new' }" data-testid="new-custom-emoji-button">
+        {{ __('New custom emoji') }}
+      </gl-button>
     </template>
-  </div>
+
+    <gl-table-lite :items="customEmojis" :fields="$options.fields" table-class="gl-table-fixed">
+      <template #table-caption>{{ caption }}</template>
+      <template #table-colgroup="scope">
+        <col v-for="field in scope.fields" :key="field.key" :style="{ width: field.columnWidth }" />
+      </template>
+      <template #cell(emoji)="data">
+        <gl-emoji
+          :data-name="data.item.name"
+          :data-fallback-src="data.item.url"
+          data-unicode-version="custom"
+        />
+      </template>
+      <template #cell(action)="data">
+        <delete-item
+          v-if="data.item.userPermissions.deleteCustomEmoji"
+          :key="data.item.name"
+          :emoji="data.item"
+        />
+      </template>
+      <template #cell(created_at)="data">
+        {{ formatDate(data.item.createdAt) }}
+      </template>
+      <template #cell(name)="data">
+        <strong class="gl-str-truncated">:{{ data.item.name }}:</strong>
+      </template>
+    </gl-table-lite>
+    <gl-keyset-pagination
+      v-if="pageInfo.hasPreviousPage || pageInfo.hasNextPage"
+      v-bind="pageInfo"
+      class="gl-mt-4"
+      @prev="prevPage"
+      @next="nextPage"
+    />
+  </index-layout>
 </template>

@@ -25,6 +25,6 @@ RSpec.shared_examples 'editing merge request approval policy with invalid proper
 
     click_button _('Update via merge request')
 
-    expect(page).to have_content('Empty policy name')
+    expect(page).to have_text('Empty policy name')
   end
 end

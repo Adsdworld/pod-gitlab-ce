@@ -35,11 +35,11 @@ module Gitlab
           end
 
           def allowed_gitlab_schemas
-            self.context[:allowed_gitlab_schemas]
+            context[:allowed_gitlab_schemas]
           end
 
           def allowed_gitlab_schemas=(value)
-            self.context[:allowed_gitlab_schemas] = value
+            context[:allowed_gitlab_schemas] = value
           end
 
           def analyze(parsed)
@@ -47,65 +47,65 @@ module Gitlab
             return unless parsed.pg
 
             # If list of schemas is empty, we allow only DDL changes
-            if self.dml_mode?
-              self.restrict_to_dml_only(parsed)
+            if dml_mode?
+              restrict_to_dml_only(parsed)
             else
-              self.restrict_to_ddl_only(parsed)
+              restrict_to_ddl_only(parsed)
             end
           end
 
           def require_ddl_mode!(message = "")
-            return unless self.context
+            return unless context
 
-            self.raise_dml_not_allowed_error(message) if self.dml_mode?
+            raise_dml_not_allowed_error(message) if dml_mode?
           end
 
           def require_dml_mode!(message = "")
-            return unless self.context
+            return unless context
 
-            self.raise_ddl_not_allowed_error(message) if self.ddl_mode?
+            raise_ddl_not_allowed_error(message) if ddl_mode?
           end
 
           private
 
           def restrict_to_ddl_only(parsed)
-            tables = self.dml_tables(parsed)
-            schemas = self.dml_schemas(tables)
-            schemas = self.map_schemas(schemas)
+            tables = dml_tables(parsed)
+            schemas = dml_schemas(tables)
+            schemas = map_schemas(schemas)
 
             if schemas.any?
-              self.raise_dml_not_allowed_error("Modifying of '#{tables}' (#{schemas.to_a}) with '#{parsed.sql}'")
+              raise_dml_not_allowed_error("Modifying of '#{tables}' (#{schemas.to_a}) with '#{parsed.sql}'")
             end
           end
 
           def restrict_to_dml_only(parsed)
             if parsed.pg.ddl_tables.any?
-              self.raise_ddl_not_allowed_error("Modifying of '#{parsed.pg.ddl_tables}' with '#{parsed.sql}'")
+              raise_ddl_not_allowed_error("Modifying of '#{parsed.pg.ddl_tables}' with '#{parsed.sql}'")
             end
 
             if parsed.pg.ddl_functions.any?
-              self.raise_ddl_not_allowed_error("Modifying of '#{parsed.pg.ddl_functions}' with '#{parsed.sql}'")
+              raise_ddl_not_allowed_error("Modifying of '#{parsed.pg.ddl_functions}' with '#{parsed.sql}'")
             end
 
-            tables = self.dml_tables(parsed)
-            schemas = self.dml_schemas(tables)
-            schemas = self.map_schemas(schemas)
-            allowed_schemas = self.map_schemas(self.allowed_gitlab_schemas)
+            tables = dml_tables(parsed)
+            schemas = dml_schemas(tables)
+            schemas = map_schemas(schemas)
+            allowed_schemas = map_schemas(allowed_gitlab_schemas)
 
             if (schemas - allowed_schemas).any?
               raise DMLAccessDeniedError, \
                 "Select/DML queries (SELECT/UPDATE/DELETE) do access '#{tables}' (#{schemas.to_a}) " \
-                "which is outside of list of allowed schemas: '#{self.allowed_gitlab_schemas}'. " \
+                "which is outside of list of allowed schemas: '#{allowed_gitlab_schemas}'. " \
                 "#{documentation_url}"
             end
           end
 
           def dml_mode?
-            self.allowed_gitlab_schemas&.any?
+            allowed_gitlab_schemas&.any?
           end
 
           def ddl_mode?
-            !self.dml_mode?
+            !dml_mode?
           end
 
           # There is a special case where CREATE VIEW DDL statement can include DML statements.
@@ -114,7 +114,7 @@ module Gitlab
           # @example
           #          CREATE VIEW issues AS SELECT * FROM tickets
           def dml_tables(parsed)
-            select_tables = self.dml_from_create_view?(parsed) ? [] : parsed.pg.select_tables
+            select_tables = dml_from_create_view?(parsed) ? [] : parsed.pg.select_tables
 
             select_tables + parsed.pg.dml_tables
           end

@@ -58,7 +58,7 @@ AIGW -down-> Models : prompts
   - [Visual Studio 2022 for Windows](https://gitlab.com/gitlab-org/editor-extensions/gitlab-visual-studio-extension)
   - [Neovim](https://gitlab.com/gitlab-org/editor-extensions/gitlab.vim)
 
-### Difference between how GitLab.com and Self-Managed/Dedicated access AI Gateway
+### Difference between how GitLab.com, GitLab Self-Managed, and GitLab Dedicated access AI Gateway
 
 - GitLab.com
   - GitLab.com instances self-issue JWT Auth token signed with a private key.
@@ -110,7 +110,7 @@ The following models have been approved for use:
 
 ## Code Suggestions
 
-Code Suggestions is being integrated as part of the GitLab-Rails repository which will unify the architectures between Code Suggestions and AI features that use the abstraction layer, along with offering [GitLab Self-Managed support](#self-managed-support) for the other AI features.
+Code Suggestions is being integrated as part of the GitLab-Rails repository which will unify the architectures between Code Suggestions and AI features that use the abstraction layer, along with offering [GitLab Self-Managed support](#gitlab-self-managed-support) for the other AI features.
 
 The following table documents functionality that Code Suggestions offers today, and what those changes will look like as part of the unification:
 
@@ -135,7 +135,7 @@ The following table documents functionality that Code Suggestions offers today, 
 | Internal Models    |                                                                                                                                                                               |                                                                                                                                                                       |                                                              |
 |                    | Currently unmaintained, the ability to run models in our own instance, running them inside Triton, and routing requests to our own models                                     | AI Gateway                                                                                                                                                            | AI Gateway                                                   |
 
-### Self-managed support
+### GitLab Self-Managed support
 
 Code Suggestions for GitLab Self-Managed was introduced as part of the [Cloud Connector MVC](https://gitlab.com/groups/gitlab-org/-/work_items/10516).
 

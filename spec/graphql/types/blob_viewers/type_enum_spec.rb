@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Types::BlobViewers::TypeEnum do
+RSpec.describe Types::BlobViewers::TypeEnum, feature_category: :source_code_management do
   specify { expect(described_class.graphql_name).to eq('BlobViewersType') }
 
   it 'exposes all tree entry types' do

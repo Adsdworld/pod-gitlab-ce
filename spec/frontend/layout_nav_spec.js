@@ -28,26 +28,30 @@ describe('initScrollingTabs', () => {
     global.ResizeObserver = originalResizeObserver;
   });
 
-  it('scrolls left when clicking on the left button', () => {
-    initScrollingTabs();
-    const tabs = findTabs();
-    tabs.scrollBy = jest.fn();
-    const fadeLeft = findScrollLeftButton();
+  describe('when clicking on the left button', () => {
+    it('scrolls left', () => {
+      initScrollingTabs();
+      const tabs = findTabs();
+      tabs.scrollBy = jest.fn();
+      const fadeLeft = findScrollLeftButton();
 
-    fadeLeft.click();
+      fadeLeft.click();
 
-    expect(tabs.scrollBy).toHaveBeenCalledWith({ left: -200, behavior: 'smooth' });
+      expect(tabs.scrollBy).toHaveBeenCalledWith({ left: -200, behavior: 'smooth' });
+    });
   });
 
-  it('scrolls right when clicking on the right button', () => {
-    initScrollingTabs();
-    const tabs = findTabs();
-    tabs.scrollBy = jest.fn();
-    const fadeRight = findScrollRightButton();
+  describe('when clicking on the right button', () => {
+    it('scrolls right', () => {
+      initScrollingTabs();
+      const tabs = findTabs();
+      tabs.scrollBy = jest.fn();
+      const fadeRight = findScrollRightButton();
 
-    fadeRight.click();
+      fadeRight.click();
 
-    expect(tabs.scrollBy).toHaveBeenCalledWith({ left: 200, behavior: 'smooth' });
+      expect(tabs.scrollBy).toHaveBeenCalledWith({ left: 200, behavior: 'smooth' });
+    });
   });
 
   it('uses ResizeObserver to watch for size changes', () => {

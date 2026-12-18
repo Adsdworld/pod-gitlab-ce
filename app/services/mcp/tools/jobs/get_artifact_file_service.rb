@@ -9,6 +9,7 @@ module Mcp
         include ::Mcp::Tools::Concerns::UrlParser
 
         MAX_BYTE_LIMIT = 1.megabyte
+        DEFAULT_BYTE_LIMIT = 32.kilobytes
         MIN_BYTE_OFFSET = 0
         # Zip::File.open builds one Ruby object per entry, so a small archive stuffed
         # with a huge number of tiny files is a memory bomb independent of its byte size.
@@ -16,9 +17,7 @@ module Mcp
         # Zip::File.open_buffer still loads the whole central directory, and the entry
         # cap above only runs when the metadata file exists, so this bounds that load.
         MAX_ARCHIVE_BYTES = 20.megabytes
-        # Reaching an offset walks everything before it: inflating it for a compressed
-        # entry, or one 128 KB Range request per chunk for a stored one on object storage.
-        # A stored entry cannot exceed its archive, so the archive cap bounds both.
+        # Reaching an offset in a compressed entry inflates every byte before it.
         MAX_BYTE_OFFSET = MAX_ARCHIVE_BYTES
         # The furthest byte any window can reach. Counting past it inflates data for a
         # number no caller can use, so a gzip count stops there and reports a floor.
@@ -26,11 +25,14 @@ module Mcp
         # libgit2's binary sniff window: binary detection looks at the first 8000 bytes.
         SAMPLE_BYTES = 8000
         LISTED_PATHS_LIMIT = 20
+        REMOTE_CHUNK_SIZE = 1.megabyte
+        MAX_CHUNK_REQUESTS = 32
         NOT_FOUND = 'Job not found or inaccessible'
         ARCHIVE_TYPE = 'archive'
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :ci,
+          human_description: 'Read a file from the artifacts of a CI/CD job.',
           description: 'Read a file from the artifacts of a CI/CD job as text: a file inside the artifacts ' \
             'archive, or a report artifact such as junit or sast that is stored as its own file (set ' \
             'file_type). To discover what a job or pipeline produced, use get_job or get_pipeline with ' \
@@ -92,6 +94,13 @@ module Mcp
           NOT_FOUND
         end
 
+        def governed_containers(arguments)
+          tool_governed_containers(arguments) do |args|
+            @arguments = args || {}
+            [project]
+          end
+        end
+
         protected
 
         # Unlike read_build, this folds in the project's artifact-access settings,
@@ -130,9 +139,12 @@ module Mcp
 
         attr_reader :arguments
 
-        def job
-          project = find_project!(target[:project])
+        def project
+          find_project!(target[:project])
+        end
+        strong_memoize_attr :project
 
+        def job
           # Same lookup as `find_build!` in lib/api/helpers.rb, which backs the REST artifact routes.
           # rubocop:disable Database/AvoidUnpartitionedCiRelations -- no partition key available
           project.builds.find_by_id(target[:job_id])
@@ -220,6 +232,9 @@ module Mcp
           return artifact_too_large_error(artifact) if artifact.size.to_i > MAX_ARCHIVE_BYTES
 
           with_report_stream(artifact) { |stream, total_bytes| read_report(stream, total_bytes, path) }
+        rescue ::Gitlab::HttpIO::ChunkRequestLimitExceededError => e
+          ::Gitlab::ErrorTracking.log_exception(e, job_id: job.id)
+          artifact_unreadable_error
         rescue ::Gitlab::HttpIO::FailedToGetChunkError, Errno::ENOENT, Zlib::Error
           artifact_unreadable_error
         end
@@ -232,7 +247,7 @@ module Mcp
         # Not each_blob: it inflates the whole file in memory, so a small gzip can hit the 4 GB cap.
         # A gzip report's size cannot be read up front: the trailer describes the last member only.
         def with_report_stream(artifact)
-          io = artifact.file.open
+          io = artifact.file.open(**http_io_options)
           return artifact_unreadable_error unless io
 
           if artifact.gzip_file_format?
@@ -295,7 +310,7 @@ module Mcp
 
         def read_report(stream, total_bytes, path)
           byte_offset = arguments[:byte_offset] || MIN_BYTE_OFFSET
-          byte_limit = arguments[:byte_limit] || MAX_BYTE_LIMIT
+          byte_limit = arguments[:byte_limit] || DEFAULT_BYTE_LIMIT
           view_url = download_url(file_type)
 
           if total_bytes
@@ -369,9 +384,12 @@ module Mcp
             elsif entry.ftype != :file
               not_regular_file_error
             else
-              read_entry(entry)
+              read_entry(entry, io)
             end
           end
+        rescue ::Gitlab::HttpIO::ChunkRequestLimitExceededError => e
+          ::Gitlab::ErrorTracking.log_exception(e, job_id: job.id)
+          archive_unreadable_error
         rescue ::Gitlab::HttpIO::FailedToGetChunkError, Errno::EINVAL, Zip::Error, Zlib::Error
           archive_unreadable_error
         end
@@ -380,17 +398,21 @@ module Mcp
         # the one entry) instead of downloading the whole archive to a Tempfile;
         # local storage hands back a plain File, which rubyzip reads directly.
         def with_archive_io
-          io = job.artifacts_file.open
-          io = RangedZipIo.new(io) if io.is_a?(::Gitlab::HttpIO)
+          io = job.artifacts_file.open(**http_io_options)
+          io = ::Gitlab::Mcp::RangedZipIo.new(io) if io.is_a?(::Gitlab::HttpIO)
 
           yield io
         ensure
           io&.close
         end
 
-        def read_entry(entry)
+        def http_io_options
+          { chunk_size: REMOTE_CHUNK_SIZE, max_chunk_requests: MAX_CHUNK_REQUESTS }
+        end
+
+        def read_entry(entry, io)
           byte_offset = arguments[:byte_offset] || MIN_BYTE_OFFSET
-          byte_limit = arguments[:byte_limit] || MAX_BYTE_LIMIT
+          byte_limit = arguments[:byte_limit] || DEFAULT_BYTE_LIMIT
           total_bytes = metadata_entry_size || entry.size
 
           # Returning before get_input_stream means nothing is inflated.
@@ -399,6 +421,10 @@ module Mcp
           # A stored entry that over-declares its size would otherwise read neighboring
           # archive bytes into the window.
           byte_limit = [byte_limit, total_bytes - byte_offset].min
+
+          if entry.compression_method == ::Zip::Entry::STORED
+            return read_stream(::Gitlab::Mcp::StoredZipEntry.open(io, entry), byte_offset, byte_limit, total_bytes)
+          end
 
           entry.get_input_stream { |stream| read_stream(stream, byte_offset, byte_limit, total_bytes) }
         end
@@ -412,6 +438,7 @@ module Mcp
             binary_error(sample, total_bytes || consumed_bytes(stream), path: path, view_url: view_url)
           else
             content, more_data = window_from(stream, sample, byte_offset, byte_limit)
+            content = trim_to_char_boundary(content) if more_data
             exact = !total_bytes.nil?
             total_bytes ||= consumed_bytes(stream)
             exact ||= total_bytes < MAX_COUNTED_BYTES
@@ -422,9 +449,6 @@ module Mcp
           end
         end
 
-        # The zip stream cannot seek, so the window is the already-read binary sample plus
-        # sequential reads. "More data" is probed from the stream, not the declared size: a
-        # corrupt entry that under-delivers must not report truncated or the agent loops.
         def window_from(stream, sample, byte_offset, byte_limit)
           content = if byte_offset < sample.bytesize
                       head = sample.byteslice(byte_offset, byte_limit)
@@ -440,9 +464,31 @@ module Mcp
           [content, more_in_sample || !stream.read(1).to_s.empty?]
         end
 
-        # Skipped bytes are read in small chunks instead of one read, so a large
-        # byte_offset does not allocate the skipped part of the file in memory.
+        # @param content [String]
+        # @return [String]
+        def trim_to_char_boundary(content)
+          # Earlier invalid bytes must not prevent deferring an incomplete valid UTF-8 suffix.
+          tail = content.byteslice(-[3, content.bytesize].min, 3).b
+          incomplete = tail[
+            /(?:
+              [\xC2-\xDF] |
+              \xE0[\xA0-\xBF]? |
+              [\xE1-\xEC\xEE-\xEF][\x80-\xBF]? |
+              \xED[\x80-\x9F]? |
+              \xF0(?:[\x90-\xBF][\x80-\xBF]?)? |
+              [\xF1-\xF3][\x80-\xBF]{0,2} |
+              \xF4(?:[\x80-\x8F][\x80-\xBF]?)?
+            )\z/nx
+          ]
+          return content unless incomplete && incomplete.bytesize < content.bytesize
+
+          content.byteslice(0, content.bytesize - incomplete.bytesize)
+        end
+
+        # Reads in chunks so a large byte_offset never holds the skipped bytes in memory.
         def discard(stream, count)
+          return stream.skip(count) if stream.is_a?(::Gitlab::Mcp::StoredZipEntry)
+
           while count > 0
             chunk = stream.read([count, 128.kilobytes].min)
             break if chunk.nil? || chunk.empty?
@@ -495,8 +541,10 @@ module Mcp
             "Artifact file truncated. Remaining: #{remaining}, beyond the #{MAX_BYTE_OFFSET} bytes " \
               "this tool reads. Download it from #{view_url} instead."
           else
+            limit = ", \"byte_limit\": #{arguments[:byte_limit]}" if arguments[:byte_limit]
+
             "Artifact file truncated. Remaining: #{remaining}. " \
-              "Call again with {\"byte_offset\": #{returned_end}}."
+              "Call again with {\"byte_offset\": #{returned_end}#{limit}}."
           end
         end
 

@@ -24,14 +24,13 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
           desc 'Create a work item.' do
             detail 'This feature was introduced in GitLab 18.11. ' \
               'Create a work item in a namespace. Project and group namespaces are supported.'
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -40,7 +39,7 @@ module API
             use :work_items_create_params
             use :work_items_fields_param
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_work_item,
             boundary: -> { namespace_path_boundary },
@@ -63,7 +62,6 @@ module API
           desc 'Create a work item in a project.' do
             detail 'This feature was introduced in GitLab 18.11. ' \
               'Create a work item in a project.'
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -72,7 +70,7 @@ module API
             use :work_items_create_params
             use :work_items_fields_param
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_work_item,
             boundary_type: :project,
@@ -95,7 +93,6 @@ module API
           desc 'Create a work item in a group.' do
             detail 'This feature was introduced in GitLab 18.11. ' \
               'Create a work item in a group.'
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -104,7 +101,7 @@ module API
             use :work_items_create_params
             use :work_items_fields_param
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_work_item,
             boundary_type: :group,

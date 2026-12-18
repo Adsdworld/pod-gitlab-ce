@@ -66,6 +66,49 @@ to [capture service container logs](../../../../ci/services/_index.md#capturing-
 If necessary, you can [disable dependency resolution](_index.md#disable-dependency-resolution) and
 use a manually generated lockfile instead.
 
+## Warning: SBOM is marked as an incomplete dependency graph
+
+The `dependency-scanning` job succeeds, but the CI/CD job log contains a warning similar to:
+
+```plaintext
+gradle could not resolve ["commons-collections:commons-collections" "org.apache.logging.log4j:log4j-core"] in lib/gradle.graph.txt: the SBOM is missing these dependencies and is marked as an incomplete dependency graph
+```
+
+For a `gradle-html-dependency-report.js` file, the warning starts with `project has dependency resolution failures`.
+
+This warning means that Gradle could not resolve some dependencies when the dependency graph
+export was generated.
+Gradle exits successfully in this case, so the job that generated the export also succeeds.
+For the effect on the scan results, see
+[incomplete dependency graphs](_index.md#incomplete-dependency-graphs).
+
+Common causes are:
+
+- The repository that hosts the dependency is unreachable from the job, or requires credentials
+  that the job does not have.
+- The dependency, or the requested version, does not exist in the repositories configured for the project.
+
+To resolve this issue:
+
+1. Find the reason for the failure. The output of `gradle dependencies` does not include the reason.
+   To print the reason, run the `dependencyInsight` task in the same environment as the job
+   that generated the dependency graph export:
+
+   ```shell
+   gradle dependencyInsight --dependency <group>:<name> --configuration <configuration>
+   ```
+
+   The configuration is the section of the dependency graph export that lists the dependency as `FAILED`,
+   for example, `runtimeClasspath`.
+   For a subproject, run `gradle :<subproject>:dependencyInsight` with the same options.
+
+1. Fix the cause. For example, correct the dependency coordinates, or give the job access to
+   the repository and the credentials the repository requires.
+   If the [dependency resolution](_index.md#dependency-resolution) job cannot access the repository,
+   [generate `gradle.graph.txt` in your own build job](_index.md#gradle-dependencies-task) instead.
+1. Run a new pipeline.
+   When Gradle resolves all dependencies, the warning is not logged and the SBOM is not marked as incomplete.
+
 ## Dependency scanning job succeeds but produces no reports
 
 If the dependency scanning job completes successfully but does not produce any SBOM or dependency
@@ -126,6 +169,85 @@ dependency-scanning:
     - export SSL_CERT_FILE="/tmp/cacert.pem"
 ```
 
+## Error: image is not present on list of allowed images
+
+When runners enforce
+[`allowed_images`](https://docs.gitlab.com/runner/executors/kubernetes/#restrict-docker-images-and-services) to restrict
+which container images can run, the dependency scanning job fails at environment preparation with an
+error like:
+
+```plaintext
+ERROR: The "registry.gitlab.com/security-products/dependency-scanning:2" image is not present on list of allowed images:
+- my-registry.example.com/**/*:*
+Please check runner's allowed_images configuration: https://docs.gitlab.com/runner/configuration/advanced-configuration/
+ERROR: Job failed (system failure): prepare environment: setting up build pod: building build container: disallowed image.
+```
+
+This error occurs when the effective image used by the dependency scanning job does not match
+any pattern in the runner's `allowed_images` list. The effective image is the final resolved value
+after all CI/CD variable expansion and template overrides are applied.
+
+Common causes:
+
+- The v2 template's default image (`registry.gitlab.com/security-products/dependency-scanning:2`)
+  is used because the image override variable was not applied correctly. For more information, see
+  [variable precedence in the v2 template](_index.md#variable-precedence-in-the-v2-template).
+- The image override variable (for example, `SECURE_ANALYZERS_PREFIX` or `DS_ANALYZER_IMAGE`) is
+  [protected](_index.md#avoid-marking-image-variables-as-protected) and not available in merge request
+  pipelines from non-protected feature branches.
+- The `allowed_images` pattern does not match the mirrored image path.
+
+To resolve this issue:
+
+1. Check the job log for the line `Using Kubernetes executor with image ...`
+   (or `Using Docker executor with image ...`). This
+   shows the actual image the runner attempted to use. If it shows
+   `registry.gitlab.com/security-products/dependency-scanning:2` instead of your mirrored image,
+   the override is not being applied.
+
+1. Mirror the dependency scanning analyzer image to your internal registry. For the commands, see the
+   [reference configuration for mirrored registries](_index.md#reference-configuration-for-mirrored-registries-and-merge-request-policies).
+
+   If your project uses [dependency resolution](_index.md#dependency-resolution), you must also
+   mirror the resolution images (for example,
+   `registry.gitlab.com/security-products/dependency-resolution/ubi9/openjdk-21:1` for Maven).
+   Override these using the `maven_resolution_image`, `python_resolution_image`, or
+   `gradle_resolution_image` spec inputs.
+
+1. Use one of the approaches described in
+   [Override the analyzer image for mirrored registries](_index.md#override-the-analyzer-image-for-mirrored-registries)
+   to point the dependency scanning job to your mirrored image.
+
+1. Ensure the runner's `allowed_images` configuration matches the final resolved image path.
+   For example:
+
+   ```toml
+   # config.toml
+   [[runners]]
+     [runners.docker]
+       allowed_images = ["my-registry.example.com/**/*:*"]
+   ```
+
+   For Kubernetes executors, the configuration is similar:
+
+   ```toml
+   [[runners]]
+     [runners.kubernetes]
+       allowed_images = ["my-registry.example.com/**/*:*"]
+   ```
+
+   The pattern must match the fully resolved image path, not the CI/CD variable reference.
+   For example, if your image resolves to
+   `my-registry.example.com/gitlab/security-products/dependency-scanning:2`, the pattern
+   `my-registry.example.com/**/*:*` matches it.
+
+1. Run a merge request pipeline and verify that:
+   - The job log shows `Using Kubernetes executor with image my-registry.example.com/...`
+     (your mirrored image, not the GitLab registry default).
+   - The job passes environment preparation without `allowed_images` errors.
+   - The job produces the expected artifacts (`gl-sbom-*.cdx.json` and
+     `gl-dependency-scanning-report.json`).
+
 ## Only dependency scanning runs in merge request pipelines, other jobs appear skipped
 
 By default, the `Dependency-Scanning.v2.gitlab-ci.yml` template runs the dependency scanning job in
@@ -142,3 +264,15 @@ isolation by default, so the policy job doesn't receive that value. An unset var
 The workaround is to set `AST_ENABLE_MR_PIPELINES: "false"` directly in the policy CI/CD
 configuration. For more information, including how to use the project or group value instead, see
 [CI/CD variables](../../policies/pipeline_execution_policies.md#cicd-variables).
+
+## Findings show `Unknown` severity and no CVSS vector
+
+A finding might show a severity of `Unknown` and no Common Vulnerability Scoring System (CVSS)
+vector, even though the advisory for that vulnerability has a severity assigned.
+
+Severity and CVSS data come from the [GitLab advisory database](../../gitlab_advisory_database/_index.md)
+rather than from the analyzer. This data is written to the finding each time a scan creates or updates
+it. If the advisory data was incomplete when that happened, the finding keeps the `Unknown`
+severity until a later scan updates it.
+
+To update an affected finding, run a new dependency scanning job on the default branch.

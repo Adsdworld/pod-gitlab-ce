@@ -230,6 +230,22 @@ RSpec.describe Banzai::Filter::PlaceholdersPostFilter, feature_category: :markdo
     end
   end
 
+  context 'with repeated repository placeholders', :request_store do
+    let(:markdown) { Array.new(3) { '%{commit_sha} %{latest_tag}' }.join("\n\n") }
+
+    it 'calls each repository RPC once per request' do
+      rpcs = []
+      allow(Gitlab::GitalyClient).to receive(:call).and_wrap_original do |original, *args, **kwargs, &block|
+        rpcs << args[2]
+        original.call(*args, **kwargs, &block)
+      end
+
+      2.times { run_pipeline(markdown, project: Project.find(project.id), current_user: user) }
+
+      expect(rpcs.tally).to include(find_commit: 1, find_all_tags: 1)
+    end
+  end
+
   context 'when private group, private project' do
     let_it_be_with_reload(:project) { create(:project, :small_repo, group: private_group, create_tag: 'test') }
 

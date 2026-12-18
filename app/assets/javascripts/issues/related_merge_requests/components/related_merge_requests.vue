@@ -129,7 +129,7 @@ export default {
           :assignees="mr.assignees.nodes"
           :created-at="mr.createdAt"
           :merged-at="mr.mergedAt"
-          :path="mr.webUrl"
+          :path="mr.webPath"
           :state="mr.state"
           :pipeline-status="mr.headPipeline && mr.headPipeline.detailedStatus"
           path-id-separator="!"

@@ -30,6 +30,57 @@ func TestNewStopSignal_disabledWithoutRedis(t *testing.T) {
 	require.Nil(t, newStopSignal(nil, time.Second))
 }
 
+func TestStopSignal_clear(t *testing.T) {
+	ctx := context.Background()
+
+	newTestSession := func(workflowID string) *session {
+		sess := newSession(httptest.NewRequest(http.MethodPost, "/execute", nil))
+		sess.setWorkflowID(workflowID)
+		t.Cleanup(sess.Close)
+
+		return sess
+	}
+
+	t.Run("removes the signal of the session's workflow", func(t *testing.T) {
+		rdb := initRdb(t)
+		setStopSignal(t, rdb)
+
+		newOneShotStopSignal(rdb).clear(ctx, newTestSession(testWorkflowID))
+
+		n, err := rdb.Exists(ctx, stopSignalPrefix+testWorkflowID).Result()
+		require.NoError(t, err)
+		require.Zero(t, n)
+	})
+
+	t.Run("leaves the signal of another workflow", func(t *testing.T) {
+		rdb := initRdb(t)
+		setStopSignal(t, rdb)
+
+		newOneShotStopSignal(rdb).clear(ctx, newTestSession("other"))
+
+		n, err := rdb.Exists(ctx, stopSignalPrefix+testWorkflowID).Result()
+		require.NoError(t, err)
+		require.Equal(t, int64(1), n)
+	})
+
+	t.Run("does nothing before the workflow is known", func(t *testing.T) {
+		rdb := initRdb(t)
+		setStopSignal(t, rdb)
+
+		newOneShotStopSignal(rdb).clear(ctx, newTestSession(""))
+
+		n, err := rdb.Exists(ctx, stopSignalPrefix+testWorkflowID).Result()
+		require.NoError(t, err)
+		require.Equal(t, int64(1), n)
+	})
+
+	t.Run("carries on when Redis is unavailable", func(t *testing.T) {
+		require.NotPanics(t, func() {
+			newOneShotStopSignal(unreachableRedis(t)).clear(ctx, newTestSession(testWorkflowID))
+		})
+	})
+}
+
 func TestStopSignal_requested(t *testing.T) {
 	ctx := context.Background()
 
@@ -164,6 +215,20 @@ func TestBuildHTTP_Detached_StoppedBySignal(t *testing.T) {
 }
 
 func TestBuildHTTP_Detached_SignaledStopSkipsTheNextAction(t *testing.T) {
+	for _, action := range []*pb.Action{
+		{
+			RequestID: "req-http",
+			Action: &pb.Action_RunHTTPRequest{
+				RunHTTPRequest: &pb.RunHTTPRequest{Method: http.MethodPost, Path: "/api/v4/projects/1/merge_requests"},
+			},
+		},
+		pullAction(false),
+	} {
+		t.Run(actionName(action), func(t *testing.T) { requireSignaledStopSkipsAction(t, action) })
+	}
+}
+
+func requireSignaledStopSkipsAction(t *testing.T, action *pb.Action) {
 	responses := make(chan *pb.ActionResponse, 1)
 	stopReasons := make(chan string, 1)
 	rdb := initRdb(t)
@@ -182,12 +247,6 @@ func TestBuildHTTP_Detached_SignaledStopSkipsTheNextAction(t *testing.T) {
 			return err
 		}
 
-		action := &pb.Action{
-			RequestID: "req-http",
-			Action: &pb.Action_RunHTTPRequest{
-				RunHTTPRequest: &pb.RunHTTPRequest{Method: http.MethodPost, Path: "/api/v4/projects/1/merge_requests"},
-			},
-		}
 		if err := stream.Send(action); err != nil {
 			return err
 		}
@@ -218,7 +277,7 @@ func TestBuildHTTP_Detached_SignaledStopSkipsTheNextAction(t *testing.T) {
 
 	select {
 	case response := <-responses:
-		require.Equal(t, "req-http", response.RequestID)
+		require.Equal(t, action.GetRequestID(), response.RequestID)
 		require.Equal(t, errStopRequested.Error(), response.GetPlainTextResponse().GetError())
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for the action to be answered")

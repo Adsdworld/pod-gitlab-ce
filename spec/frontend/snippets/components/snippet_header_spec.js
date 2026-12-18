@@ -184,18 +184,27 @@ describe('Snippet header component', () => {
     expect(findTitle().find('[onclick]').exists()).toBe(false);
   });
 
-  it('does not render spam icon when author is not banned', () => {
-    createComponent();
+  describe('when author is not banned', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findSpamIcon().exists()).toBe(false);
+    it('does not render spam icon', () => {
+      expect(findSpamIcon().exists()).toBe(false);
+    });
   });
 
-  it('renders a message showing snippet creation date and author full name, without username when not available', () => {
-    createComponent();
+  describe('when the author has no username', () => {
+    beforeEach(() => {
+      snippet.author.username = null;
+      createComponent();
+    });
 
-    const text = findAuthoredMessage();
-    expect(text).toContain('Authored 1 month ago by');
-    expect(text).toContain('Thor Odinson');
+    it('renders a message showing snippet creation date and author full name', () => {
+      const text = findAuthoredMessage();
+      expect(text).toContain('Authored 1 month ago by');
+      expect(text).toContain('Thor Odinson');
+    });
   });
 
   it('renders a message showing snippet creation date and author full name', () => {
@@ -205,6 +214,13 @@ describe('Snippet header component', () => {
     const text = findAuthoredMessage();
     expect(text).toContain('Authored 1 month ago by');
     expect(text).toContain('Thor Odinson');
+  });
+
+  it('links the author name to the author webPath', () => {
+    snippet.author.webPath = '/todinson';
+    createComponent();
+
+    expect(wrapper.findByTestId('authored-message').find('a').attributes('href')).toBe('/todinson');
   });
 
   it('renders a message showing only snippet creation date if author is null', () => {
@@ -234,20 +250,28 @@ describe('Snippet header component', () => {
   });
 
   describe('imported badge', () => {
-    it('renders when snippet is imported', () => {
-      createComponent({
-        snippetProps: { imported: true },
+    describe('when snippet is imported', () => {
+      beforeEach(() => {
+        createComponent({
+          snippetProps: { imported: true },
+        });
       });
 
-      expect(findImportedBadge().exists()).toBe(true);
+      it('renders', () => {
+        expect(findImportedBadge().exists()).toBe(true);
+      });
     });
 
-    it('does not render when snippet is not imported', () => {
-      createComponent({
-        snippetProps: { imported: false },
+    describe('when snippet is not imported', () => {
+      beforeEach(() => {
+        createComponent({
+          snippetProps: { imported: false },
+        });
       });
 
-      expect(findImportedBadge().exists()).toBe(false);
+      it('does not render', () => {
+        expect(findImportedBadge().exists()).toBe(false);
+      });
     });
   });
 
@@ -358,18 +382,23 @@ describe('Snippet header component', () => {
     expect(wrapper.findComponent(GlModal).exists()).toBe(true);
   });
 
-  it.each`
+  describe.each`
     blobs                 | isDisabled | condition
     ${[Blob]}             | ${false}   | ${'no binary'}
     ${[Blob, BinaryBlob]} | ${true}    | ${'several blobs. incl. a binary'}
     ${[BinaryBlob]}       | ${true}    | ${'binary'}
-  `('renders Edit button when snippet contains $condition file', ({ blobs, isDisabled }) => {
-    createComponent({
-      snippetProps: {
-        blobs,
-      },
+  `('when snippet contains $condition file', ({ blobs, isDisabled }) => {
+    beforeEach(() => {
+      createComponent({
+        snippetProps: {
+          blobs,
+        },
+      });
     });
-    expect(wrapper.findComponent('[href*="edit"]').props('disabled')).toBe(isDisabled);
+
+    it(`${isDisabled ? 'disables' : 'enables'} the Edit button`, () => {
+      expect(wrapper.findComponent('[href*="edit"]').props('disabled')).toBe(isDisabled);
+    });
   });
 
   describe('Delete mutation', () => {
@@ -482,23 +511,28 @@ describe('Snippet header component', () => {
   });
 
   describe('Code button rendering', () => {
-    it.each`
+    describe.each`
       httpUrlToRepo   | sshUrlToRepo   | shouldRender    | isRendered
       ${null}         | ${null}        | ${'Should not'} | ${false}
       ${null}         | ${dummySSHUrl} | ${'Should'}     | ${true}
       ${dummyHTTPUrl} | ${null}        | ${'Should'}     | ${true}
       ${dummyHTTPUrl} | ${dummySSHUrl} | ${'Should'}     | ${true}
     `(
-      '$shouldRender render "Code" button when `httpUrlToRepo` is $httpUrlToRepo and `sshUrlToRepo` is $sshUrlToRepo',
-      ({ httpUrlToRepo, sshUrlToRepo, isRendered }) => {
-        createComponent({
-          snippetProps: {
-            sshUrlToRepo,
-            httpUrlToRepo,
-            webUrl,
-          },
+      'when `httpUrlToRepo` is $httpUrlToRepo and `sshUrlToRepo` is $sshUrlToRepo',
+      ({ httpUrlToRepo, sshUrlToRepo, shouldRender, isRendered }) => {
+        beforeEach(() => {
+          createComponent({
+            snippetProps: {
+              sshUrlToRepo,
+              httpUrlToRepo,
+              webUrl,
+            },
+          });
         });
-        expect(findCodeDropdown().exists()).toBe(isRendered);
+
+        it(`${shouldRender} render "Code" button`, () => {
+          expect(findCodeDropdown().exists()).toBe(isRendered);
+        });
       },
     );
 

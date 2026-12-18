@@ -64,33 +64,36 @@ describe('Policies selector component', () => {
         expect(findRadioGroup().exists()).toBe(true);
       });
 
-      it.each`
+      describe.each`
         name              | isDefaultPermissionsSelected
         ${'default'}      | ${true}
         ${'fine-grained'} | ${false}
       `(
-        'selects the $name option when the isDefaultPermissionsSelected prop is $isDefaultPermissionsSelected',
-        async ({ isDefaultPermissionsSelected }) => {
-          await wrapper.setProps({ isDefaultPermissionsSelected });
+        'when the isDefaultPermissionsSelected prop is $isDefaultPermissionsSelected',
+        ({ name, isDefaultPermissionsSelected }) => {
+          beforeEach(() => wrapper.setProps({ isDefaultPermissionsSelected }));
 
-          expect(findRadioGroup().props('checked')).toBe(isDefaultPermissionsSelected);
+          it(`selects the ${name} option`, () => {
+            expect(findRadioGroup().props('checked')).toBe(isDefaultPermissionsSelected);
+          });
         },
       );
 
-      it.each`
+      describe.each`
         name              | isDefaultPermissionsSelected
         ${'default'}      | ${true}
         ${'fine-grained'} | ${false}
-      `(
-        'emits update:is-default-permissions-selected event with $isDefaultPermissionsSelected when $name is selected',
-        ({ isDefaultPermissionsSelected }) => {
+      `('when the $name option is selected', ({ isDefaultPermissionsSelected }) => {
+        beforeEach(() => {
           findRadioGroup().vm.$emit('change', isDefaultPermissionsSelected);
+        });
 
+        it(`emits update:is-default-permissions-selected event with ${isDefaultPermissionsSelected}`, () => {
           expect(wrapper.emitted('update:is-default-permissions-selected')[0][0]).toEqual(
             isDefaultPermissionsSelected,
           );
-        },
-      );
+        });
+      });
     });
 
     it.each`
@@ -146,11 +149,16 @@ describe('Policies selector component', () => {
           expect(findPolicyDropdownAt(index).props('items')).toEqual(item.policies);
         });
 
-        it.each(item.policies)(`emits $value policy when it is selected`, (policy) => {
-          const expected = policy.value ? [policy.value] : [];
-          findPolicyDropdownAt(index).vm.$emit('select', policy.value);
+        describe.each(item.policies)('when the "$text" policy is selected', (policy) => {
+          beforeEach(() => {
+            findPolicyDropdownAt(index).vm.$emit('select', policy.value);
+          });
 
-          expect(wrapper.emitted('update:job-token-policies')[0][0]).toEqual(expected);
+          it('emits the selected policy', () => {
+            const expected = policy.value ? [policy.value] : [];
+
+            expect(wrapper.emitted('update:job-token-policies')[0][0]).toEqual(expected);
+          });
         });
       });
 
@@ -159,22 +167,30 @@ describe('Policies selector component', () => {
 
         beforeEach(() => wrapper.setProps({ jobTokenPolicies }));
 
-        it('adds the policy when there is no policy set for the resource', () => {
-          findPolicyDropdownAt(6).vm.$emit('select', 'READ_RELEASES');
+        describe('when there is no policy set for the resource', () => {
+          beforeEach(() => {
+            findPolicyDropdownAt(6).vm.$emit('select', 'READ_RELEASES');
+          });
 
-          expect(wrapper.emitted('update:job-token-policies')[0][0]).toEqual([
-            ...jobTokenPolicies,
-            'READ_RELEASES',
-          ]);
+          it('adds the policy', () => {
+            expect(wrapper.emitted('update:job-token-policies')[0][0]).toEqual([
+              ...jobTokenPolicies,
+              'READ_RELEASES',
+            ]);
+          });
         });
 
-        it('updates the policy when there is already a policy for the resource', () => {
-          findPolicyDropdownAt(3).vm.$emit('select', 'ADMIN_JOBS');
+        describe('when there is already a policy for the resource', () => {
+          beforeEach(() => {
+            findPolicyDropdownAt(3).vm.$emit('select', 'ADMIN_JOBS');
+          });
 
-          expect(wrapper.emitted('update:job-token-policies')[0][0]).toEqual([
-            'ADMIN_JOBS',
-            'ADMIN_PACKAGES',
-          ]);
+          it('updates the policy', () => {
+            expect(wrapper.emitted('update:job-token-policies')[0][0]).toEqual([
+              'ADMIN_JOBS',
+              'ADMIN_PACKAGES',
+            ]);
+          });
         });
       });
     });

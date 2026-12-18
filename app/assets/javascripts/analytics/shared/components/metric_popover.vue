@@ -55,7 +55,11 @@ export default {
       target="_blank"
       data-testid="metric-docs-link"
       >{{ __('Learn more') }}
-      <gl-icon name="external-link" class="gl-align-middle" />
+      <gl-icon
+        name="external-link"
+        class="gl-align-middle"
+        :aria-label="__('(opens in a new tab)')"
+      />
     </gl-link>
   </gl-popover>
 </template>

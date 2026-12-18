@@ -3,7 +3,7 @@
 module Types
   module Packages
     module Helm
-      # rubocop: disable Graphql/AuthorizeTypes
+      # rubocop: disable Graphql/AuthorizeTypes -- The type has no model of its own to authorize; the parent type is authorized
       class DependencyType < BaseObject
         graphql_name 'PackageHelmDependencyType'
         description 'Represents a Helm dependency'
@@ -28,6 +28,7 @@ module Types
           object['alias']
         end
       end
+      # rubocop: enable Graphql/AuthorizeTypes
     end
   end
 end

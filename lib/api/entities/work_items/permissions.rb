@@ -11,7 +11,8 @@ module API
           delete_work_item: 'Whether the current user can delete the work item.',
           admin_work_item: 'Whether the current user can manage the work item, for example set its weight, ' \
             'iteration, health status, or severity.',
-          admin_parent_link: 'Whether the current user can add or remove the parent and child items of the work item.',
+          update_work_item_hierarchy: 'Whether the current user can add, remove, or reorder the parent and child ' \
+            'items of the work item.',
           set_work_item_metadata: 'Whether the current user can set metadata on the work item, for example ' \
             'assignees, start and due dates, and status.',
           create_note: 'Whether the current user can comment on the work item.',

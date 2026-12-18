@@ -56,7 +56,12 @@ describe('Clusters', () => {
     pinia = createTestingPinia({ stubActions: false });
     store = useClustersList();
     store.setInitialState(entryData);
-    wrapper = mount(Clusters, { propsData, provide: provideData, pinia, stubs: { GlTableLite } });
+    wrapper = mount(Clusters, {
+      propsData,
+      provide: provideData,
+      global: { plugins: [pinia] },
+      stubs: { GlTableLite },
+    });
     return axios.waitForAll();
   };
 
@@ -134,7 +139,7 @@ describe('Clusters', () => {
   });
 
   describe('cluster status', () => {
-    it.each`
+    describe.each`
       statusName    | lineNumber | result
       ${'creating'} | ${0}       | ${true}
       ${null}       | ${1}       | ${false}
@@ -142,14 +147,13 @@ describe('Clusters', () => {
       ${'deleting'} | ${3}       | ${true}
       ${null}       | ${4}       | ${false}
       ${null}       | ${5}       | ${false}
-    `(
-      'renders $result when status=$statusName and lineNumber=$lineNumber',
-      ({ lineNumber, result }) => {
+    `('when status=$statusName and lineNumber=$lineNumber', ({ lineNumber, result }) => {
+      it(`${result ? 'renders' : 'does not render'} the loading icon`, () => {
         const statuses = findStatuses();
         const status = statuses.at(lineNumber);
         expect(status.findComponent(GlLoadingIcon).exists()).toBe(result);
-      },
-    );
+      });
+    });
   });
 
   describe('nodes present', () => {
@@ -279,7 +283,7 @@ describe('Clusters', () => {
         return axios.waitForAll();
       });
 
-      it('should change pagination when currentPage changes', () => {
+      it('should change pagination', () => {
         const buttons = findPaginatedButtons();
 
         expect(buttons.props('perPage')).toBe(perPage);

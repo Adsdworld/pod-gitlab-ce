@@ -3,12 +3,13 @@
 require 'spec_helper'
 
 RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
-  after do
+  before do
     described_class.reset!
+    stub_application_setting(iframe_rendering_allowlist: %w[youtube figma miro])
   end
 
-  before do
-    stub_application_setting(iframe_rendering_allowlist: %w[youtube figma])
+  after do
+    described_class.reset!
   end
 
   def match(url)
@@ -21,7 +22,7 @@ RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
       providers = described_class.known_providers
 
       expect(providers).to all(be_a(described_class::Provider))
-      expect(providers.map(&:id)).to eq(%w[youtube figma])
+      expect(providers.map(&:id)).to eq(%w[youtube figma miro])
     end
 
     it 'caches the loaded providers' do
@@ -71,6 +72,69 @@ RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
             Labkit::Fields::ERROR_MESSAGE => /iframe_providers\.yml: .*bad syntax/)
 
         described_class.known_providers
+      end
+    end
+
+    context 'with providers configured in gitlab.yml' do
+      let(:example_entry) do
+        {
+          'name' => 'Example',
+          'matches' => [{ 'host' => 'dashboards.example.com', 'path' => '/d/{id}' }],
+          'src' => 'https://dashboards.example.com/d/{id}',
+          'view' => 'https://dashboards.example.com/d/{id}',
+          'sandbox' => %w[allow-scripts]
+        }
+      end
+
+      it 'adds new providers after the shipped ones' do
+        stub_config_setting(iframe_providers: { 'example' => example_entry })
+
+        expect(described_class.known_providers.map(&:id)).to eq(%w[youtube figma miro example])
+      end
+
+      it 'replaces a shipped provider with the same ID in place', :aggregate_failures do
+        stub_config_setting(iframe_providers: { 'youtube' => example_entry })
+
+        providers = described_class.known_providers
+
+        expect(providers.map(&:id)).to eq(%w[youtube figma miro])
+        expect(providers.first).to have_attributes(name: 'Example', src: 'https://dashboards.example.com/d/{id}')
+      end
+
+      context 'when a provider is invalid' do
+        before do
+          stub_config_setting(iframe_providers: { 'example' => example_entry.merge('sandbox' => %w[allow-forms]) })
+        end
+
+        it 'returns no providers' do
+          expect(described_class.known_providers).to eq([])
+        end
+
+        it 'logs the error' do
+          expect(Gitlab::AppLogger).to receive(:error)
+            .with(message: 'Ignoring iframe provider configuration',
+              Labkit::Fields::ERROR_MESSAGE => "provider 'example': unpermitted sandbox flags: allow-forms")
+
+          described_class.known_providers
+        end
+      end
+
+      context 'when the value is not a mapping' do
+        before do
+          stub_config_setting(iframe_providers: [example_entry])
+        end
+
+        it 'returns no providers' do
+          expect(described_class.known_providers).to eq([])
+        end
+
+        it 'logs the error' do
+          expect(Gitlab::AppLogger).to receive(:error)
+            .with(message: 'Ignoring iframe provider configuration',
+              Labkit::Fields::ERROR_MESSAGE => 'gitlab.iframe_providers: expected a mapping of provider IDs')
+
+          described_class.known_providers
+        end
       end
     end
   end
@@ -217,12 +281,15 @@ RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
           'https://example.com\@youtu.be/dQw4w9WgXcQ',
           'https://example.com\@www.figma.com/design/abc123',
           'https://example.com:\@embed.figma.com/design/abc123',
+          'https://example.com\@miro.com/app/board/uXjVKabc123=',
           'https://www.youtube.com:8443/embed/dQw4w9WgXcQ',
           'https://www.figma.com:8443/design/abc123',
+          'https://miro.com:8443/app/board/uXjVKabc123=',
           'https://www.youtube.com./embed/dQw4w9WgXcQ',
           'https://www.youtube.com%2e/embed/dQw4w9WgXcQ',
           'https://www.youtube.com．/embed/dQw4w9WgXcQ',
-          'https://www.figma.com./design/abc123'
+          'https://www.figma.com./design/abc123',
+          'https://miro.com./app/board/uXjVKabc123='
         ]
       end
 
@@ -277,6 +344,39 @@ RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
       end
     end
 
+    context 'with Miro URLs' do
+      let(:embed_url) { 'https://miro.com/app/live-embed/uXjVKabc123%3D/?embedMode=view_only_without_ui&autoplay=true' }
+
+      it 'transforms a board URL to a view-only embed URL' do
+        expect(match('https://miro.com/app/board/uXjVKabc123=')).to eq([embed_url, 'miro'])
+      end
+
+      it 'discards the trailing slash and query parameters' do
+        expect(match('https://miro.com/app/board/uXjVKabc123=/?share_link_id=123456&moveToWidget=789'))
+          .to eq([embed_url, 'miro'])
+      end
+
+      it 'accepts a live embed URL, replacing its query' do
+        expect(match('https://miro.com/app/live-embed/uXjVKabc123=/?embedMode=edit'))
+          .to eq([embed_url, 'miro'])
+      end
+
+      it 'does not match other paths on the Miro host', :aggregate_failures do
+        expect(match('https://miro.com/app/dashboard/')).to be_nil
+        expect(match('https://miro.com/templates/kanban/')).to be_nil
+        expect(match('https://miro.com/')).to be_nil
+      end
+
+      it 'does not match a URL missing the board ID', :aggregate_failures do
+        expect(match('https://miro.com/app/board')).to be_nil
+        expect(match('https://miro.com/app/board/')).to be_nil
+      end
+
+      it 'does not match other Miro hosts' do
+        expect(match('https://www.miro.com/app/board/uXjVKabc123=')).to be_nil
+      end
+    end
+
     context 'with special characters in captures' do
       it 'percent-encodes reserved characters captured from a query parameter', :aggregate_failures do
         expect(match('https://www.youtube.com/watch?v=abc%26autoplay%3D1'))
@@ -306,7 +406,9 @@ RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
           'https://www.youtube.com/watch?v=..',
           'https://www.youtube.com/embed/..',
           'https://www.figma.com/design/..',
-          'https://embed.figma.com/design/.'
+          'https://embed.figma.com/design/.',
+          'https://miro.com/app/board/..',
+          'https://miro.com/app/live-embed/%2e%2e'
         ]
       end
 
@@ -323,7 +425,12 @@ RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
           ['https://www.youtube.com/embed/dQw4w9WgXcQ?start=30', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
           ['https://www.youtube.com/watch?v=abc%26autoplay%3D1', 'https://www.youtube.com/watch?v=abc%26autoplay%3D1'],
           ['https://www.figma.com/design/abc123/Title?node-id=1-2', 'https://www.figma.com/design/abc123'],
-          ['https://embed.figma.com/proto/abc123?embed-host=gitlab', 'https://www.figma.com/proto/abc123']
+          ['https://embed.figma.com/proto/abc123?embed-host=gitlab', 'https://www.figma.com/proto/abc123'],
+          [
+            'https://miro.com/app/board/uXjVKabc123=/?share_link_id=123456',
+            'https://miro.com/app/board/uXjVKabc123%3D/'
+          ],
+          ['https://miro.com/app/live-embed/uXjVKabc123=/', 'https://miro.com/app/board/uXjVKabc123%3D/']
         ]
       end
 
@@ -362,7 +469,7 @@ RSpec.describe Banzai::IframeProviders, feature_category: :markdown do
 
     context 'with requires that a rule cannot satisfy' do
       before do
-        allow(described_class).to receive(:load_config!).and_return(
+        stub_iframe_providers(
           'example' => {
             'name' => 'Example',
             'matches' => [

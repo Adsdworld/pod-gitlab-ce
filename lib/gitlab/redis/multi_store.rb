@@ -273,7 +273,7 @@ module Gitlab
       def is_a?(klass)
         return true if klass == default_store.class
 
-        super(klass)
+        super
       end
       alias_method :kind_of?, :is_a?
 

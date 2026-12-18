@@ -14,7 +14,12 @@ RSpec.describe Ci::PendingBuild, feature_category: :continuous_integration do
 
   describe 'associations' do
     it { is_expected.to belong_to :project }
-    it { is_expected.to belong_to :build }
+
+    it 'belongs to a build through composite keys' do
+      is_expected.to belong_to(:build).class_name('Ci::Build')
+        .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
     it { is_expected.to belong_to :namespace }
 
     describe '#plan' do
@@ -284,7 +289,7 @@ RSpec.describe Ci::PendingBuild, feature_category: :continuous_integration do
 
     describe 'runner_machine_id resolution' do
       let_it_be(:runner) { create(:ci_runner, :instance) }
-      let_it_be(:runner_manager) { create(:ci_runner_machine, runner: runner) }
+      let_it_be(:runner_manager) { create(:ci_runner_manager, runner: runner) }
       let_it_be(:runtime_environment) { create(:ci_runtime_environment, project: project) }
 
       context 'when the feature flag is disabled for the project' do

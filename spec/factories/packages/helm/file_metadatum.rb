@@ -6,8 +6,10 @@ FactoryBot.define do
       description { nil }
     end
 
-    project
-    package_file { association(:helm_package_file, without_loaded_metadatum: true) }
+    project { package_file.project }
+    package_file do
+      association(:helm_package_file, without_loaded_metadatum: true, **@overrides.slice(:project).compact)
+    end
     sequence(:channel) { |n| "#{FFaker::Lorem.word}-#{n}" }
     metadata do
       {

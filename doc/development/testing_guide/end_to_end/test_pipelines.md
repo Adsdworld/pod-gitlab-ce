@@ -31,9 +31,6 @@ This Rake task:
 
 The `e2e:perf-on-cng` child pipeline runs tests against a [Cloud Native GitLab](https://gitlab.com/gitlab-org/build/CNG) installation.
 
-Deployment is managed by the [`orchestrator`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/qa/gems/gitlab-orchestrator/README.md)
-CLI tool, which you can also use to locally recreate CI/CD deployments.
-
 The `e2e:perf-on-cng` child pipeline is executed in merge requests and is a non blocking job. If any test fails, it won't block your merge requests from being merged.
 
 ### Setup
@@ -61,8 +58,8 @@ The child pipeline consists of several stages that support E2E test execution.
 This job triggers a downstream multi-project pipeline in [Component Performance testing](https://gitlab.com/gitlab-org/quality/component-performance-testing) project. This pipeline performs the following actions
 
 1. Creates two gpc instances in the same region and zone.
-   1. server instance: where CNG instance of GitLab is created using `orchestrator`
-      1. local k8s cluster setup using [`kind`](https://github.com/kubernetes-sigs/kind)
+   1. server instance: where CNG instance of GitLab is created using [Caproni](https://gitlab.com/gitlab-org/gitlab/-/tree/master/qa/caproni)
+      1. local k8s cluster setup using [`k3d`](https://k3d.io)
       1. GitLab installation using official [`helm` chart](https://gitlab.com/gitlab-org/charts/gitlab)
    1. test runner instance: which runs the k6 tests download as an artifact from `dotenv-vars` job and runs it against the CNG GitLab instance created on the server instance.
 
@@ -326,7 +323,7 @@ Considering example above, perform the following steps to create a new job:
    ```yaml
    my-new-test-job:
      extends:
-       - .cng-test
+       - .caproni-test
      variables:
        QA_SCENARIO: Test::Integration::MyNewTestScenario
    ```

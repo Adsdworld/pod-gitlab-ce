@@ -16,6 +16,8 @@
 #     limit: integer
 #     include_subgroups: boolean
 #     include_ancestor_groups: boolean
+#     keyset_page: { size: integer, direction: :asc or :desc }
+#       When set, each branch of the union is filtered and limited to one page ordered by id.
 #   params:
 #     sort: string
 #     visibility_level: int
@@ -66,16 +68,28 @@ class GroupProjectsFinder < ProjectsFinder
       if only_shared?
         [shared_projects]
       elsif exclude_shared?
-        [projects_within_group]
+        within_group_branches
       else
-        [projects_within_group, shared_projects]
+        [*within_group_branches, shared_projects]
       end
 
     projects.map! do |project_relation|
-      filter_by_visibility(project_relation)
+      keyset_page(filter_by_visibility(project_relation))
     end
 
     union(projects)
+  end
+
+  # @note The union can't push ORDER BY and LIMIT into its branches, so without this each page builds
+  #   and sorts the whole list. Filters run first, so the outer query can't drop rows from the page.
+  def keyset_page(relation)
+    page = options[:keyset_page]
+    return relation unless page
+
+    relation = by_organization(filter_projects(relation))
+    relation = page[:direction] == :asc ? relation.order_id_asc : relation.order_id_desc
+
+    relation.with_limit(page[:size])
   end
 
   def by_feature_availability(projects)
@@ -104,6 +118,9 @@ class GroupProjectsFinder < ProjectsFinder
   def union(items)
     if items.one?
       items.first
+    elsif options[:keyset_page]
+      # The union drops ORDER BY from its branches by default, but each keyset branch needs it to pick the lowest ids.
+      Project.from_union(items, remove_order: false)
     else
       find_union(items, Project)
     end
@@ -131,14 +148,35 @@ class GroupProjectsFinder < ProjectsFinder
     options.fetch(:include_ancestor_groups, false)
   end
 
+  # @note Keyset pages limit each branch, so the subgroup and ancestor branches stay separate instead of being
+  #   unioned first, which would read the whole group before the limit.
+  def within_group_branches
+    options[:keyset_page] ? group_branches : [projects_within_group]
+  end
+
   def projects_within_group
     return group.projects unless include_subgroups? || include_ancestor_groups?
 
-    union_relations = []
-    union_relations << Project.for_group_and_its_subgroups(group) if include_subgroups?
-    union_relations << Project.for_group_and_its_ancestor_groups(group) if include_ancestor_groups?
+    Project.from_union(group_branches)
+  end
 
-    Project.from_union(union_relations)
+  def group_branches
+    return [group.projects] unless include_subgroups? || include_ancestor_groups?
+
+    branches = []
+    branches << group_and_subgroup_projects if include_subgroups?
+    branches << Project.for_group_and_its_ancestor_groups(group) if include_ancestor_groups?
+    branches
+  end
+
+  # @note Keyset pages use the descendants cache, because walking every subgroup to find the lowest project ids
+  #   takes minutes on very large groups.
+  def group_and_subgroup_projects
+    if options[:keyset_page] && Namespaces::Descendants.for_namespace(group).calculated.exists?
+      Project.for_group_and_its_subgroups_from_cache(group)
+    else
+      Project.for_group_and_its_subgroups(group)
+    end
   end
 
   def shared_projects

@@ -213,7 +213,7 @@ RSpec.describe Gitlab::WebHooks::RecursionDetection, :clean_gitlab_redis_shared_
       uuid = SecureRandom.uuid
       allow(uuid_class.instance).to receive(:uuid_for_hook).and_return(uuid)
       registered_web_hooks = create_list(:project_hook, 2)
-      registered_web_hooks.each { described_class.register!(_1) }
+      registered_web_hooks.each { |hook| described_class.register!(hook) }
 
       is_expected.to eq({ uuid: uuid, ids: registered_web_hooks.map(&:id) })
     end

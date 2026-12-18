@@ -3,14 +3,18 @@
 module Authz
   module ProjectAuthorizations
     # Drains authz_refresh_events one lease at a time. Namespace and share events are expanded. Other events are
-    # recalculated once their compute flag is on, then finished, or continued from where the runtime ran out.
-    # Until then they're dropped, or handed to the old Sidekiq workers while their group's Sidekiq flag is off.
+    # recalculated, then finished, or continued from where the runtime ran out.
     class RefreshService
       include Gitlab::Loggable
 
       # How long one lease may write for. A lease hides its events for twice this, so a crashed worker's
       # events come back on their own.
       LEASE_LIMIT = 1.minute
+      # The polling slot takes only events queued this recently. The other slots start more for events that waited
+      # longer. One slot at a time sizes the queue, at most once per interval: it reads every pending event.
+      SCALE_UP_LAG = 10.seconds
+      SCALE_UP_INTERVAL = 10.seconds
+      SCALE_UP_LEASE_KEY = 'authz_project_authorizations_refresh_scale_up'
       USER_TARGET_TYPES = %i[user_in_project user_in_group user].freeze
 
       # @param runtime_limiter [Gitlab::Metrics::RuntimeLimiter] the job's own limit
@@ -24,26 +28,35 @@ module Authz
         @counts = {
           finished: computed_types.index_with(0),
           continued: computed_types.index_with(0),
-          dropped: computed_types.index_with(0),
-          handed_off: computed_types.index_with(0),
           expanded: expansion_types.index_with(0),
           failed: RefreshEvent.target_types.keys.index_with(0)
         }
+        @scale_ups = 0
+        @capped_scale_ups = 0
+        @lease_lock_waits = 0
+        @lease_lock_wait_s = 0.0
+        @lease_lock_wait_max_s = 0.0
       end
 
       # @return [ServiceResponse] payload has :drained, and event counts by target type for each outcome:
-      #   :finished_counts, :continued_counts, :dropped_counts, :handed_off_counts, :expanded_counts and
-      #   :failed_counts
+      #   :finished_counts, :continued_counts, :expanded_counts and :failed_counts, plus :scale_ups and
+      #   :capped_scale_ups, how often it started slots and how often an unhealthy database capped that, and
+      #   :lease_lock_waits, :lease_lock_wait_s and :lease_lock_wait_max_s (lock waits)
       def execute
         while time_for_another_lease?
-          lease = RefreshEvent.lease(duration: LEASE_LIMIT * 2)
+          lease = RefreshEvent.lease(duration: LEASE_LIMIT * 2, on_lock_wait: method(:lease_lock_waited),
+            **lease_options)
 
           if lease
-            process(lease)
-          elsif poll_interval
-            sleep(poll_interval)
+            releasing_on_shutdown(lease) do
+              scale_up(lease)
+              process(lease)
+            end
           else
-            return response(drained: true)
+            scale_up(nil)
+            return response(drained: true) unless poll_interval
+
+            sleep(poll_interval)
           end
         end
 
@@ -53,6 +66,35 @@ module Authz
       private
 
       attr_reader :runtime_limiter, :poll_interval, :counts
+
+      # The polling slot keeps new events in scopes nobody is working on moving, however big the backlog.
+      def lease_options
+        poll_interval ? { idle_scopes_only: true, queued_within: SCALE_UP_LAG } : {}
+      end
+
+      # Starts as many slots as the waiting events can use; none for events in a scope at its cap, which they
+      # couldn't take. The polling slot doesn't wait for the lag: while it works a lease, nothing else is running.
+      def scale_up(lease)
+        return unless Gitlab::ExclusiveLease.new(SCALE_UP_LEASE_KEY, timeout: SCALE_UP_INTERVAL.to_i).try_obtain
+
+        workers = RefreshEvent.workers_wanted(waited: poll_interval ? 0.seconds : SCALE_UP_LAG,
+          up_to: RefreshWorker::SLOTS)
+        workers -= 1 if poll_interval && lease # its own lease, which isn't another slot's
+        return unless workers > 0
+
+        capped = RefreshWorker.scale_up(workers)
+        @scale_ups += 1
+        @capped_scale_ups += 1 if capped
+      rescue StandardError => e
+        # Scaling only speeds the queue up, so its failure mustn't cost this slot its lease.
+        Gitlab::ErrorTracking.track_exception(e)
+      end
+
+      def lease_lock_waited(seconds)
+        @lease_lock_waits += 1
+        @lease_lock_wait_s += seconds
+        @lease_lock_wait_max_s = [@lease_lock_wait_max_s, seconds].max
+      end
 
       # A lease must fit in what's left of the job, so a normal job end never leaves one behind.
       def time_for_another_lease?
@@ -67,6 +109,10 @@ module Authz
           # The lease expired and another worker took its events over, so it owns their work now.
           log_lease(lease, 'Lost project authorization refresh lease')
         end
+      end
+
+      def releasing_on_shutdown(lease)
+        yield
       rescue Sidekiq::Shutdown
         RefreshEvent.release(lease)
         raise
@@ -75,10 +121,8 @@ module Authz
       def process_or_retry(lease)
         if RefreshEvent::EXPANSION_TYPES.include?(lease.target_type)
           expand(lease)
-        elsif RefreshEvent.computed?(lease.target_type, lease.actor_id)
-          compute(lease)
         else
-          hand_off_or_drop(lease)
+          compute(lease)
         end
       rescue RefreshEvent::LeaseLostError
         raise
@@ -130,38 +174,6 @@ module Authz
         end.execute
       end
 
-      # While the group's Sidekiq flag is on, its producers queue their own Sidekiq refresh for every change, so the
-      # events are dropped. While it's off, some changes may have no Sidekiq job, so they go to the old workers.
-      # Enqueuing comes first, so a failed enqueue retries the events instead of losing them.
-      def hand_off_or_drop(lease)
-        return drop(lease) unless RefreshEvent.sidekiq_switched_off?(RefreshEvent.group_of(lease.target_type))
-
-        hand_off(lease)
-        RefreshEvent.finish(lease)
-        log_lease(lease, 'Handed off project authorization refresh events')
-        count(:handed_off, lease)
-      end
-
-      # The workers directly, not the producers' services, which may skip Sidekiq themselves.
-      def hand_off(lease)
-        case lease.target_type
-        when :project
-          AuthorizedProjectUpdate::ProjectRecalculateWorker.perform_async(lease.target_id)
-        when :user_in_project
-          AuthorizedProjectUpdate::ProjectRecalculatePerUserWorker.perform_async(lease.scope_id, lease.target_id)
-        when :user_in_group, :user
-          AuthorizedProjectsWorker.perform_async(lease.target_id)
-        else
-          raise ArgumentError, "no Sidekiq refresh for target type #{lease.target_type}"
-        end
-      end
-
-      def drop(lease)
-        RefreshEvent.finish(lease)
-        log_lease(lease, 'Dropped project authorization refresh events')
-        count(:dropped, lease)
-      end
-
       def count(outcome, lease)
         counts[outcome][lease.target_type.to_s] += lease.event_ids.size
       end
@@ -182,12 +194,14 @@ module Authz
       # Only what the lease's work unambiguously belongs to: a wrong attribution would mislead throttling
       # decisions more than a missing one. Attribution is best effort, so failing to find it doesn't fail the lease.
       def context_for(lease)
-        root_id = root_namespace_id(lease)
+        WriteBatchService.read_together do
+          root_id = root_namespace_id(lease)
 
-        {
-          user: (::User.find_by_id(lease.target_id) if USER_TARGET_TYPES.include?(lease.target_type)),
-          namespace: (::Namespace.with_route.find_by_id(root_id) if root_id)
-        }.compact
+          {
+            user: (::User.find_by_id(lease.target_id) if USER_TARGET_TYPES.include?(lease.target_type)),
+            namespace: (::Namespace.with_route.find_by_id(root_id) if root_id)
+          }.compact
+        end
       rescue StandardError => e
         Gitlab::ErrorTracking.track_exception(e, target_type: lease.target_type, target_id: lease.target_id)
         {}
@@ -210,7 +224,10 @@ module Authz
 
       def response(drained:)
         ServiceResponse.success(payload: counts.transform_keys { |outcome| :"#{outcome}_counts" }
-          .merge(drained: drained))
+          .merge(drained: drained, scale_ups: @scale_ups, capped_scale_ups: @capped_scale_ups,
+            lease_lock_waits: @lease_lock_waits,
+            lease_lock_wait_s: @lease_lock_wait_s.round(6),
+            lease_lock_wait_max_s: @lease_lock_wait_max_s.round(6)))
       end
     end
   end

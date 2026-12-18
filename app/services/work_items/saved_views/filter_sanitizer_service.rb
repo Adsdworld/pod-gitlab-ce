@@ -136,17 +136,23 @@ module WorkItems
         validate_id_to_attribute(id_key: :label_ids, model: Label, attribute: :title, output_key: :label_name,
           warning_label: 'label(s)', unique: true)
 
-        merge_label_wildcards(filters, sanitized_filters, :label_name)
+        wildcards = applicable_label_wildcards(filters, :label_name)
+        return if wildcards.empty?
+
+        merge_label_wildcards(wildcards, sanitized_filters, :label_name)
       end
 
       def validate_not_labels
         validate_negated_id_to_attribute(id_key: :label_ids, model: Label, attribute: :title, output_key: :label_name,
           warning_label: 'label(s)', unique: true)
 
-        return if filters[:not].blank? || label_wildcards(filters[:not]).empty?
+        return if filters[:not].blank?
+
+        wildcards = applicable_label_wildcards(filters[:not], :not_label_name)
+        return if wildcards.empty?
 
         sanitized_filters[:not] ||= {}
-        merge_label_wildcards(filters[:not], sanitized_filters[:not], :label_name)
+        merge_label_wildcards(wildcards, sanitized_filters[:not], :label_name)
       end
 
       def validate_or_labels
@@ -155,10 +161,11 @@ module WorkItems
 
         resolve_or_label_ids(or_filters)
 
-        return if label_wildcards(or_filters).empty?
+        wildcards = applicable_label_wildcards(or_filters, :or_label_names)
+        return if wildcards.empty?
 
         sanitized_filters[:or] ||= {}
-        merge_label_wildcards(or_filters, sanitized_filters[:or], :label_names)
+        merge_label_wildcards(wildcards, sanitized_filters[:or], :label_names)
       end
 
       def resolve_or_label_ids(or_filters)
@@ -181,10 +188,20 @@ module WorkItems
         Array.wrap(context[:label_wildcard_ids]) + Array.wrap(context[:label_wildcard_id])
       end
 
-      def merge_label_wildcards(source, target, output_key)
-        wildcards = label_wildcards(source)
-        return if wildcards.empty?
+      # A stored wildcard can become unreadable, so warn rather than filter by something we cannot apply
+      def applicable_label_wildcards(context, warning_key)
+        wildcards = label_wildcards(context)
+        return wildcards if wildcards.empty?
 
+        reject_unreadable_label_wildcards(wildcards, warning_key)
+      end
+
+      # Overridden in EE, where scoped label wildcards need a licence to be read back
+      def reject_unreadable_label_wildcards(wildcards, _warning_key)
+        wildcards
+      end
+
+      def merge_label_wildcards(wildcards, target, output_key)
         target[output_key] = wildcards + Array.wrap(target[output_key])
       end
 
@@ -237,7 +254,7 @@ module WorkItems
       def validate_crm_contact_id
         return unless filters[:crm_contact_id]
 
-        if CustomerRelations::IssueContact.exists?(contact_id: filters[:crm_contact_id]) # rubocop:disable CodeReuse/ActiveRecord -- TODO: Model scope?
+        if CustomerRelations::Contact.id_in(filters[:crm_contact_id]).exists?
           sanitized_filters[:crm_contact_id] = filters[:crm_contact_id]
         else
           add_warning(:crm_contact_id, "CRM contact not found")
@@ -247,7 +264,7 @@ module WorkItems
       def validate_crm_organization_id
         return unless filters[:crm_organization_id]
 
-        if CustomerRelations::Contact.exists?(organization_id: filters[:crm_organization_id]) # rubocop:disable CodeReuse/ActiveRecord -- TODO: Model scope?
+        if CustomerRelations::Organization.id_in(filters[:crm_organization_id]).exists?
           sanitized_filters[:crm_organization_id] = filters[:crm_organization_id]
         else
           add_warning(:crm_organization_id, "CRM organization not found")

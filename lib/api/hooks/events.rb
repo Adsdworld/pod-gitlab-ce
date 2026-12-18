@@ -9,7 +9,7 @@ module API
       desc 'List all events' do
         detail 'Lists all events from the past seven days for a specified webhook. ' \
           'This feature was introduced in GitLab 17.3.'
-        success code: 200
+        success code: 200, model: Entities::WebHookLog, is_array: true
         failure [
           { code: 400, message: 'Bad request' },
           { code: 404, message: 'Not found' },

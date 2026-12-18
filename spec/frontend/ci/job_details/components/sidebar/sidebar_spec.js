@@ -9,6 +9,7 @@ import ExternalLinksBlock from '~/ci/job_details/components/sidebar/external_lin
 import JobRetryForwardDeploymentModal from '~/ci/job_details/components/sidebar/job_retry_forward_deployment_modal.vue';
 import JobsContainer from '~/ci/job_details/components/sidebar/jobs_container.vue';
 import Sidebar from '~/ci/job_details/components/sidebar/sidebar.vue';
+import JobSidebarDetailsContainer from '~/ci/job_details/components/sidebar/sidebar_job_details_container.vue';
 import StagesDropdown from '~/ci/job_details/components/sidebar/stages_dropdown.vue';
 import createStore from '~/ci/job_details/store';
 import job, { jobsInStage } from 'jest/ci/jobs_mock_data';
@@ -24,6 +25,7 @@ describe('Sidebar details block', () => {
   const findExternalLinksBlock = () => wrapper.findComponent(ExternalLinksBlock);
   const findJobStagesDropdown = () => wrapper.findComponent(StagesDropdown);
   const findJobsContainer = () => wrapper.findComponent(JobsContainer);
+  const findDetailsContainer = () => wrapper.findComponent(JobSidebarDetailsContainer);
 
   const createWrapper = (props) => {
     store = createStore();
@@ -48,27 +50,37 @@ describe('Sidebar details block', () => {
     });
   });
 
+  describe('details container', () => {
+    it('passes the job description to the details container', () => {
+      createWrapper({ jobDescription: 'Unit tests for the application' });
+
+      expect(findDetailsContainer().props('jobDescription')).toBe('Unit tests for the application');
+    });
+  });
+
   describe('forward deployment failure', () => {
-    describe('when the relevant data is missing', () => {
-      it.each`
+    describe('with missing relevant data', () => {
+      describe.each`
         retryPath         | failureReason
         ${null}           | ${null}
         ${''}             | ${''}
         ${job.retry_path} | ${''}
         ${''}             | ${forwardDeploymentFailure}
         ${job.retry_path} | ${'unmet_prerequisites'}
-      `(
-        'should not render the modal when path and failure are $retryPath, $failureReason',
-        async ({ retryPath, failureReason }) => {
+      `('when path and failure are $retryPath, $failureReason', ({ retryPath, failureReason }) => {
+        beforeEach(async () => {
           createWrapper();
           await store.dispatch('receiveJobSuccess', {
             ...job,
             failure_reason: failureReason,
             retry_path: retryPath,
           });
+        });
+
+        it('should not render the modal', () => {
           expect(findModal().exists()).toBe(false);
-        },
-      );
+        });
+      });
     });
 
     describe('when there is the relevant error', () => {
@@ -129,10 +141,14 @@ describe('Sidebar details block', () => {
         jest.spyOn(store, 'dispatch').mockImplementation();
       });
 
-      it('refetches the jobs for the selected stage when requested', () => {
-        findJobsContainer().vm.$emit('refetch-jobs');
+      describe('when the jobs container requests a refetch', () => {
+        beforeEach(() => {
+          findJobsContainer().vm.$emit('refetch-jobs');
+        });
 
-        expect(store.dispatch).toHaveBeenCalledWith('fetchJobsForStage', stageArg);
+        it('refetches the jobs for the selected stage', () => {
+          expect(store.dispatch).toHaveBeenCalledWith('fetchJobsForStage', stageArg);
+        });
       });
     });
   });

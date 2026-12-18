@@ -6,7 +6,6 @@ module Gitlab
       module Chain
         class Build
           class Associations < Chain::Base
-            include Gitlab::Allowable
             include Chain::Helpers
             include ::Gitlab::Utils::StrongMemoize
 
@@ -119,24 +118,26 @@ module Gitlab
               return variables if @command.creates_child_pipeline?
 
               # If the trigger token belongs to a user that has permissions to set pipeline variables,
-              # we allow all other variables in the variables[]= REST API param, including TRIGGER_PAYLOAD if exists.
+              # we allow all other variables in the variables[]= REST API param, including the variables
+              # that PipelineTriggerService generates (TRIGGER_PAYLOAD, and TRIGGER_REQUEST_BODY when its flag is on).
               # If the trigger token belongs to a user that does NOT have permissions to set pipeline variables:
-              #   - if variables other than TRIGGER_PAYLOAD are specified, we return an error.
-              #   - if only TRIGGER_PAYLOAD is specified, we allow it.
+              #   - if variables other than the generated ones are specified, we return an error.
+              #   - if only the generated variables are specified, we allow them.
               # See https://gitlab.com/gitlab-org/gitlab/-/issues/557381
               # The trigger_api_request flag is explicitly set by PipelineTriggerService to identify
               # requests from the trigger API where CI_JOB_TOKEN is used (to support source: :pipeline).
               source = @command.source.to_sym
               trigger_api_source = source == :trigger || (source == :pipeline && @command.trigger_api_request)
               user_defined_variables = if trigger_api_source
-                                         # This variable is defined by GitLab when triggering via the API,
-                                         # so it should be allowlisted.
-                                         variables.reject { |v| v[:key] == 'TRIGGER_PAYLOAD' }
+                                         # These variables are defined by GitLab when triggering via the API,
+                                         # so they should be allowlisted.
+                                         keys = ::Ci::PipelineTriggerService.generated_variable_keys(project)
+                                         variables.reject { |v| keys.include?(v[:key]) }
                                        else
                                          variables
                                        end
 
-              if user_defined_variables.present? && !can?(@command.current_user, :set_pipeline_variables,
+              if user_defined_variables.present? && !Ability.allowed?(@command.current_user, :set_pipeline_variables,
                 @command.project)
                 error("Insufficient permissions to set pipeline variables")
                 variables = []

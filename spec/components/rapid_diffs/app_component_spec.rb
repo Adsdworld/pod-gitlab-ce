@@ -77,7 +77,7 @@ RSpec.describe RapidDiffs::AppComponent, feature_category: :code_review_workflow
     data = Gitlab::Json.parse(app['data-app-data'])
     expect(data['diffs_stream_url']).to eq(diffs_stream_url)
     expect(data['reload_stream_url']).to eq(reload_stream_url)
-    expect(data['diffs_stats_endpoint']).to eq(diffs_stats_endpoint)
+    expect(data).not_to have_key('diffs_stats_endpoint')
     expect(data['diff_files_endpoint']).to eq(diff_files_endpoint)
     expect(data['diff_file_endpoint']).to eq(diff_file_endpoint)
     expect(data['update_user_endpoint']).to eq(update_user_endpoint)
@@ -240,8 +240,8 @@ RSpec.describe RapidDiffs::AppComponent, feature_category: :code_review_workflow
 
   it 'preloads' do
     render_component
-    expect(component.helpers.page_startup_api_calls).to include(diffs_stats_endpoint)
     expect(component.helpers.page_startup_api_calls).to include(diff_files_endpoint)
+    expect(component.helpers.page_startup_api_calls).not_to include(diffs_stats_endpoint)
     expect(vc_test_controller.view_context.content_for?(:startup_js)).not_to be_nil
   end
 
@@ -250,7 +250,6 @@ RSpec.describe RapidDiffs::AppComponent, feature_category: :code_review_workflow
 
     it 'includes extra prefetch endpoints in preloads' do
       render_component
-      expect(component.helpers.page_startup_api_calls).to include(diffs_stats_endpoint)
       expect(component.helpers.page_startup_api_calls).to include(diff_files_endpoint)
       expect(component.helpers.page_startup_api_calls).to include('/custom_endpoint_1')
       expect(component.helpers.page_startup_api_calls).to include('/custom_endpoint_2')

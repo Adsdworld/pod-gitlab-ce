@@ -1,6 +1,5 @@
 <script>
 import { GlAnimatedChevronLgDownUpIcon, GlButton, GlTooltipDirective } from '@gitlab/ui';
-import { __, sprintf } from '~/locale';
 
 export default {
   name: 'ExpandCollapseButton',
@@ -28,8 +27,7 @@ export default {
     },
     accessibleLabel: {
       type: String,
-      required: false,
-      default: '',
+      required: true,
     },
     loading: {
       type: Boolean,
@@ -39,11 +37,6 @@ export default {
   },
   emits: ['click'],
   computed: {
-    toggleLabel() {
-      return this.isCollapsed
-        ? sprintf(__('Expand %{accessibleLabel}'), { accessibleLabel: this.accessibleLabel })
-        : sprintf(__('Collapse %{accessibleLabel}'), { accessibleLabel: this.accessibleLabel });
-    },
     ariaExpandedAttr() {
       return this.isCollapsed ? 'false' : 'true';
     },
@@ -54,7 +47,7 @@ export default {
 <template>
   <gl-button
     v-gl-tooltip
-    :aria-label="toggleLabel"
+    :aria-label="accessibleLabel"
     :aria-expanded="ariaExpandedAttr"
     :aria-controls="anchorId"
     :loading="loading"

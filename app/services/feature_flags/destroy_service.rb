@@ -37,7 +37,7 @@ module FeatureFlags
     end
 
     def can_destroy?(feature_flag)
-      Ability.allowed?(current_user, :destroy_feature_flag, feature_flag)
+      Ability.allowed?(current_user, :delete_feature_flag, feature_flag)
     end
   end
 end

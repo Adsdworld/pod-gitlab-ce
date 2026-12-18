@@ -84,10 +84,13 @@ To use the hosted models, set the following environment variables on your AI Gat
    AIGW_LOGGING__ENABLE_LITELLM_LOGGING=true
    ```
 
-1. In the `GDK_ROOT/env.runit` file, set the following variables:
+1. In the `env` section of the
+   [`GDK_ROOT/gdk.yml`](https://gitlab-org.gitlab.io/gitlab-development-kit/configuration/#environment-variables) file,
+   set the following variables:
 
-   ```plaintext
-   export GITLAB_SIMULATE_SAAS=0
+   ```yaml
+   env:
+     GITLAB_SIMULATE_SAAS: "0"
    ```
 
 1. Restart your GDK for the changes to take effect using `gdk restart`.

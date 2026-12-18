@@ -115,8 +115,8 @@ To disable all markdownlint rules, add a `<!-- markdownlint-disable -->` tag bef
 `<!-- markdownlint-enable -->` tag after the text.
 
 To disable only a [specific rule](https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md#rules),
-add the rule number to the tag, for example `<!-- markdownlint-disable MD044 -->`
-and `<!-- markdownlint-enable MD044 -->`.
+add the rule number to the tag, for example `<!-- markdownlint-disable MD013 -->`
+and `<!-- markdownlint-enable MD013 -->`.
 
 Whenever possible, exclude only the problematic lines.
 
@@ -124,28 +124,15 @@ Whenever possible, exclude only the problematic lines.
 
 ### Markdown rule `MD044/proper-names` (capitalization)
 
-A rule that can cause confusion is `MD044/proper-names`. The failure, or
-how to correct it, might not be immediately clear.
-This rule checks a list of known words, listed in the `.markdownlint.yml`
-file in each project, to verify proper use of capitalization and backticks.
-Words in backticks are ignored by markdownlint.
+In the `gitlab` project, markdownlint no longer runs `MD044/proper-names`.
+The Vale [capitalization test](vale.md#capitalization-test) checks capitalization instead,
+for both the English and the translated documentation.
 
-In general, product names should follow the exact capitalization of the official
-names of the products, protocols, and so on.
+To disable the capitalization check for part of a page in the `gitlab` project, use
+`<!-- vale gitlab_docs.Capitalization = NO -->` and `<!-- vale gitlab_docs.Capitalization = YES -->`,
+not `<!-- markdownlint-disable MD044 -->`.
 
-Some examples fail if incorrect capitalization is used:
-
-- MinIO (needs capital `IO`)
-- NGINX (needs all capitals)
-- runit (needs lowercase `r`)
-
-Additionally, commands, parameters, values, filenames, and so on must be
-included in backticks. For example:
-
-- "Change the `needs` keyword in your `.gitlab-ci.yml`..."
-  - `needs` is a parameter, and `.gitlab-ci.yml` is a file, so both need backticks.
-    Additionally, `.gitlab-ci.yml` without backticks fails markdownlint because it
-    does not have capital G or L.
-- "Run `git clone` to clone a Git repository..."
-  - `git clone` is a command, so it must be lowercase, while Git is the product,
-    so it must have a capital G.
+Other projects might still use `MD044/proper-names`. In those projects, the rule
+checks a list of known words in the project's markdownlint configuration file.
+Words in backticks are ignored. For the capitalization guidelines, see the
+[capitalization test](vale.md#capitalization-test).

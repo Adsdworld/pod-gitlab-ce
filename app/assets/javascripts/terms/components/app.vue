@@ -3,18 +3,12 @@ import { GlButton, GlIntersectionObserver } from '@gitlab/ui';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 
 import { isLoggedIn } from '~/lib/utils/common_utils';
-import { __ } from '~/locale';
 import csrf from '~/lib/utils/csrf';
 import { trackTrialAcceptTerms } from 'ee_else_ce/google_tag_manager';
 import { renderGFM } from '~/behaviors/markdown/render_gfm';
 
 export default {
   name: 'TermsApp',
-  i18n: {
-    accept: __('Accept terms'),
-    continue: __('Continue'),
-    decline: __('Decline and sign out'),
-  },
   flashElements: [],
   csrf,
   directives: {
@@ -38,7 +32,7 @@ export default {
     this.setScrollableViewportHeight();
     this.observer.observe(document.body, { childList: true, subtree: true });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.observer.disconnect();
   },
   methods: {
@@ -83,7 +77,7 @@ export default {
     </div>
     <div v-if="isLoggedIn" class="gl-flex gl-justify-end gl-p-5">
       <form v-if="permissions.canDecline" method="post" :action="paths.decline">
-        <gl-button type="submit">{{ $options.i18n.decline }}</gl-button>
+        <gl-button type="submit">{{ __('Decline and sign out') }}</gl-button>
         <input :value="$options.csrf.token" type="hidden" name="authenticity_token" />
       </form>
       <form
@@ -98,12 +92,12 @@ export default {
           variant="confirm"
           :disabled="acceptDisabled"
           data-testid="accept-terms-button"
-          >{{ $options.i18n.accept }}</gl-button
+          >{{ __('Accept terms') }}</gl-button
         >
         <input :value="$options.csrf.token" type="hidden" name="authenticity_token" />
       </form>
       <gl-button v-else class="gl-ml-3" :href="paths.root" variant="confirm">{{
-        $options.i18n.continue
+        __('Continue')
       }}</gl-button>
     </div>
   </div>

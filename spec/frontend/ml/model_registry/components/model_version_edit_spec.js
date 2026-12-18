@@ -151,13 +151,15 @@ describe('ModelVersionEdit', () => {
         await submitForm();
       });
 
-      it('shows an alert when the mutation fails', () => {
-        expect(findGlAlert().exists()).toBe(true);
-        expect(findGlAlert().text()).toBe('Unable to update model version');
-      });
+      describe('when the mutation fails', () => {
+        it('shows an alert', () => {
+          expect(findGlAlert().exists()).toBe(true);
+          expect(findGlAlert().text()).toBe('Unable to update model version');
+        });
 
-      it('does not navigate away when the mutation fails', () => {
-        expect(visitUrl).not.toHaveBeenCalled();
+        it('does not navigate away', () => {
+          expect(visitUrl).not.toHaveBeenCalled();
+        });
       });
     });
     describe('when the network fails', () => {
@@ -173,7 +175,7 @@ describe('ModelVersionEdit', () => {
         await submitForm();
       });
 
-      it('shows an alert when the mutation fails', () => {
+      it('shows an alert', () => {
         expect(findGlAlert().exists()).toBe(true);
         expect(findGlAlert().text()).toContain(MOCKED_ERROR_MESSAGE);
         expect(Sentry.captureException).toHaveBeenCalled();

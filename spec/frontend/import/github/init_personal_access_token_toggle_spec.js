@@ -35,7 +35,7 @@ describe('initPersonalAccessTokenToggle', () => {
     expect(panel.classList.contains('gl-hidden')).toBe(false);
   });
 
-  it('swaps the chevron icon when expanded and back when collapsed', () => {
+  it('swaps the chevron icon on expand and back on collapse', () => {
     toggle.click();
 
     expect(icon.getAttribute('href')).toBe('/assets/icons.svg#chevron-lg-down');
@@ -47,10 +47,14 @@ describe('initPersonalAccessTokenToggle', () => {
     expect(icon.getAttribute('href')).toBe('/assets/icons.svg#chevron-lg-right');
   });
 
-  it('does nothing when the toggle or panel is missing', () => {
-    resetHTMLFixture();
-    setHTMLFixture('<div></div>');
+  describe('when the toggle or panel is missing', () => {
+    beforeEach(() => {
+      resetHTMLFixture();
+      setHTMLFixture('<div></div>');
+    });
 
-    expect(() => initPersonalAccessTokenToggle()).not.toThrow();
+    it('does nothing', () => {
+      expect(() => initPersonalAccessTokenToggle()).not.toThrow();
+    });
   });
 });

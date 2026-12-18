@@ -8,6 +8,7 @@
     when: always
 
 retrieve-tests-metadata:
+  description: "Downloads timing, flaky and quarantine data that RSpec jobs use for sharding and retries"
   extends:
     - .tests-metadata-state
     - .fast-no-clone-job
@@ -33,6 +34,7 @@ retrieve-tests-metadata:
       dotenv: $BALANCING_ENV
 
 update-tests-metadata:
+  description: "Merges test timing, flaky and mapping reports that later pipelines use to shard tests"
   extends:
     - .tests-metadata-state
     - .test-metadata:rules:update-tests-metadata
@@ -65,6 +67,7 @@ update-tests-metadata:
       update_tests_mapping
 
 verify-tests-metadata:
+  description: "Blocks malformed knapsack, flaky or quarantine files that later pipelines cannot parse"
   extends:
     - .default-retry
     - .test-metadata:rules:update-tests-metadata
@@ -79,6 +82,7 @@ verify-tests-metadata:
     - scripts/setup/tests-metadata.rb verify
 
 export-predictive-test-metrics:
+  description: "Measures how well predictive selection finds the specs that fail in the full run"
   stage: post-test
   when: always
   extends:
@@ -104,7 +108,7 @@ export-predictive-test-metrics:
   before_script:
     - source ./scripts/utils.sh
     - source ./scripts/rspec_helpers.sh
-    - yarn_install_script
+    - otel_span --kind dependency_install -- yarn_install_script
     - retrieve_failed_tests "${GLCI_PREDICTIVE_TEST_METRICS_OUTPUT_DIR}" "oneline" "latest"
   script:
     - |
@@ -122,6 +126,7 @@ export-predictive-test-metrics:
   allow_failure: true
 
 export-diff-stats:
+  description: "Records per-MR diff stats in ClickHouse for analytics on MR size and changed files"
   stage: post-test
   extends:
     - .default-retry

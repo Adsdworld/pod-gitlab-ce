@@ -1,7 +1,6 @@
 <script>
 import { GlButton, GlDrawer, GlForm, GlFormGroup, GlFormRadioGroup } from '@gitlab/ui';
 import { getContentWrapperHeight } from '~/lib/utils/dom_utils';
-import { s__, __ } from '~/locale';
 import csrf from '~/lib/utils/csrf';
 import { CATEGORY_OPTIONS } from '~/abuse_reports/components/constants';
 import { DRAWER_Z_INDEX } from '~/lib/utils/constants';
@@ -37,12 +36,6 @@ export default {
     },
   },
   emits: ['close-drawer'],
-  i18n: {
-    title: __('Report abuse to administrator'),
-    close: __('Close'),
-    label: s__('ReportAbuse|Why are you reporting this user?'),
-    next: __('Next'),
-  },
   CATEGORY_OPTIONS,
   data() {
     return {
@@ -80,7 +73,7 @@ export default {
   >
     <template #title>
       <h2 class="gl-mb-0 gl-mt-0 gl-text-size-h2 gl-leading-24" data-testid="category-drawer-title">
-        {{ $options.i18n.title }}
+        {{ __('Report abuse to administrator') }}
       </h2>
     </template>
     <template #default>
@@ -96,7 +89,7 @@ export default {
         />
 
         <gl-form-group
-          :label="$options.i18n.label"
+          :label="s__('ReportAbuse|Why are you reporting this user?')"
           label-for="abuse-report-category"
           label-class="gl-text-default"
         >
@@ -110,7 +103,7 @@ export default {
         </gl-form-group>
 
         <gl-button type="submit" variant="confirm" data-testid="submit-form-button">
-          {{ $options.i18n.next }}
+          {{ __('Next') }}
         </gl-button>
       </gl-form>
     </template>

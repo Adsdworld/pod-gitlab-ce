@@ -58,6 +58,13 @@
     flex: 1;
     min-height: 0;
   }
+
+  // stylelint-disable-next-line gitlab/no-has -- scoped to the portal's own content
+  &:has(> .vue-portal-target > .contextual-panel-narrow) {
+    @apply sm:gl-w-2/5;
+    @apply @xl/content-panels:gl-w-1/4;
+    @apply @xl/content-panels:gl-flex-none;
+  }
 }
 
 // Single-surface treatment: the content panels render as one card, with
@@ -118,6 +125,53 @@
   }
 }
 
+// Panel sidebar, see PageLayoutHelper#panel_sidebar. It spans the panel's full height,
+// with the header and content stacked next to it.
+.paneled-view--with-sidebar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+
+  > .panel-sidebar {
+    @apply gl-absolute;
+    @apply gl-bottom-0;
+    @apply gl-left-0;
+    @apply gl-top-0;
+    @apply gl-flex;
+    @apply gl-flex-col;
+    @apply gl-min-h-0;
+    grid-row: 1 / -1;
+    contain: layout;
+    z-index: $panel-header-inner-z-index + 1;
+  }
+
+  > .panel-header,
+  > .panel-content {
+    grid-column: 2;
+  }
+
+  > .panel-header {
+    grid-row: 1;
+  }
+
+  > .panel-content {
+    grid-row: 2;
+  }
+
+  // Below `lg` the sidebar overlays the content, from `lg` it takes room next to it
+  @include gl-container-width-up(lg, content-panels) {
+    > .panel-sidebar {
+      @apply gl-relative;
+    }
+  }
+
+  @media print {
+    > .panel-sidebar {
+      @apply gl-hidden;
+    }
+  }
+}
+
 // Panel header
 .panel-header-inner {
   @apply gl-relative;
@@ -125,20 +179,11 @@
   @apply gl-items-center;
   @apply gl-justify-start;
   @apply gl-gap-3;
-  @apply gl-bg-default;
   @apply gl-pl-[--container-padding-x];
-  padding-right: 0.4375rem; // Optical alignment fix -> [(40 - 26) / 2] ((header height - panel controls) / 2)
+  padding-right: $panel-header-inner-padding-x;
   @apply gl-rounded-t-lg;
   z-index: $panel-header-inner-z-index;
   min-height: $panel-header-inner-height;
-
-  // Override the size change of the button
-  // stylelint-disable-next-line gitlab/no-gl-class
-  .gl-button.button-ellipsis-horizontal.btn-sm {
-    @apply gl-px-0;
-    min-height: $gl-button-small-size;
-    min-width: $gl-button-small-size;
-  }
 }
 
 .panel-header-inner-text {
@@ -154,6 +199,14 @@
   @apply gl-flex;
   @apply gl-gap-3;
   @apply gl-items-center;
+
+  // Override the size change of the button
+  // stylelint-disable-next-line gitlab/no-gl-class
+  .gl-button.button-ellipsis-horizontal.btn-sm {
+    @apply gl-px-0;
+    min-height: $gl-button-small-size;
+    min-width: $gl-button-small-size;
+  }
 }
 
 .panel-header-controls {
@@ -246,8 +299,8 @@ html[data-axe-check] :is(.contextual-panel, .panel-content) {
   }
 }
 
-// Only display breadcrumb-free panel-header when it has action buttons or feedback badges
-// See `page_breadcrumbs_in_top_bar` feature flag
+// Only display breadcrumb-free panel-header when it has action buttons, feedback badges or the
+// panel sidebar's open toggle. See `page_breadcrumbs_in_top_bar` feature flag
 // Match direct children (e.g. classification badge) and anything in the actions container
 // (including the portal target), but not buttons inside the breadcrumbs. GlBreadcrumb renders
 // an overflow toggle while measuring, which would otherwise toggle the header in a loop.
@@ -255,9 +308,14 @@ html[data-axe-check] :is(.contextual-panel, .panel-content) {
   display: none;
 
   /* stylelint-disable-next-line gitlab/no-gl-class, gitlab/no-has -- scoped to a specific panel-header-inner element */
-  &:has(> :is(.gl-badge, .gl-button), .panel-header-inner-actions :is(.gl-badge, .gl-button)) {
+  &:has(> :is(.gl-badge, .gl-button), .panel-header-inner-actions :is(.gl-badge, .gl-button), > .panel-sidebar-toggle) {
     display: flex;
     justify-content: flex-end;
+  }
+
+  // Keeps the open toggle at the start, next to the sidebar
+  > .panel-sidebar-toggle {
+    margin-inline-end: auto;
   }
 }
 

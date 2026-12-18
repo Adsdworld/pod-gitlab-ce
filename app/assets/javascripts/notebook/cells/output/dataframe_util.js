@@ -86,6 +86,8 @@ export function convertHtmlTableToJson(input, domParser) {
 
   const tableRows = [...htmlDoc.querySelectorAll('table > tbody > tr')];
 
+  if (tableRows.length === 0) return { fields: [], items: [] };
+
   const itemColumns = tableRows.map((row) =>
     [...row.querySelectorAll('td')].map((item) => item.innerText),
   );

@@ -86,7 +86,6 @@
   .nav,
   .btn,
   ul.notes-form,
-  .issuable-gutter-toggle,
   .gutter-toggle,
   .edit-link,
   .note-action-button,
@@ -164,10 +163,12 @@
   // (and the SSR placeholder #js-file-browser, before Vue replaces it on
   // mount) rather than relying on #tree-holder structure, so it is hidden on
   // both the blob and the soft-navigated tree-page scaffolds.
+  // `.project-last-commit` is the last commit, code owners, and auxiliary
+  // viewer container on both the legacy and the single repository app layouts.
   /* stylelint-disable gitlab/no-js-class */
   #js-file-browser,
   .file-tree-browser,
-  .info-well {
+  .project-last-commit {
     display: none !important;
   }
   /* stylelint-enable gitlab/no-js-class */

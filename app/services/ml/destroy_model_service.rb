@@ -5,6 +5,7 @@ module Ml
     include Gitlab::Utils::StrongMemoize
 
     VERSIONS_BATCH_SIZE = 1_000
+    UNAUTHORIZED_RESPONSE = ::Packages::MarkPackagesForDestructionService::UNAUTHORIZED_RESPONSE
 
     def initialize(model, user)
       @model = model
@@ -12,6 +13,7 @@ module Ml
     end
 
     def execute
+      return mark_for_deletion if delete_models_in_batches?
       return error if batched_deletion? && !prepare_experiment_deletion
 
       package_deletion_result = ::Packages::MarkPackagesForDestructionService.new(
@@ -34,9 +36,36 @@ module Ml
     private
 
     def batched_deletion?
-      Feature.enabled?(:ml_delete_experiments_in_batches, @model.project)
+      !delete_models_in_batches? && Feature.enabled?(:ml_delete_experiments_in_batches, @model.project)
     end
     strong_memoize_attr :batched_deletion?
+
+    # @note The runs of a marked model are hidden only under the experiments flag.
+    def delete_models_in_batches?
+      Feature.enabled?(:ml_delete_models_in_batches, @model.project) &&
+        Feature.enabled?(:ml_delete_experiments_in_batches, @model.project)
+    end
+    strong_memoize_attr :delete_models_in_batches?
+
+    # @note Ml::DestroyModelWorker marks the version packages for destruction and deletes the versions.
+    def mark_for_deletion
+      return packages_not_deleted(UNAUTHORIZED_RESPONSE.message) unless can_destroy_packages?
+
+      name = @model.name
+      marked = @model.mark_for_deletion
+      # The payload shows the name that the user deleted, not the placeholder, also after the lock reloads the model.
+      @model.name = name
+      return error unless marked
+
+      audit_destroy_event(@model, name)
+      success
+    end
+
+    # @note The worker has no user, so this is the check that Packages::MarkPackagesForDestructionService
+    #   does for each package.
+    def can_destroy_packages?
+      !@model.packages? || Ability.allowed?(@user, :delete_package, @model.project.packages_policy_subject)
+    end
 
     # Validated before the packages are marked for destruction, which the transaction cannot undo.
     def prepare_experiment_deletion
@@ -87,13 +116,14 @@ module Ml
       { model: @model }
     end
 
-    def audit_destroy_event(model)
+    def audit_destroy_event(model, name = model.name)
       audit_context = {
         name: 'ml_model_destroyed',
         author: @user,
         scope: model.project,
         target: model,
-        message: "MlModel #{model.name} destroyed"
+        target_details: name,
+        message: "MlModel #{name} destroyed"
       }
 
       ::Gitlab::Audit::Auditor.audit(audit_context)

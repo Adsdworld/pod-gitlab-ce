@@ -79,5 +79,9 @@ describe('MetricPopover', () => {
       );
       expect(findMetricDocsLinkIcon().attributes('name')).toBe('external-link');
     });
+
+    it(`announces that the metric's docs link opens in a new tab`, () => {
+      expect(findMetricDocsLinkIcon().props('ariaLabel')).toBe('(opens in a new tab)');
+    });
   });
 });

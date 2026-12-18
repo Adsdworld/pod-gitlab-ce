@@ -39,7 +39,7 @@ describe('work items graphql resolvers', () => {
     const query = async (widgetName = null) => {
       const queryResult = await mockApolloClient.query({
         query: workItemByIidQuery,
-        variables: { fullPath: fullPathWithId, iid, useWorkItemFeatures: true },
+        variables: { fullPath: fullPathWithId, iid },
       });
 
       if (widgetName == null) return queryResult.data.namespace.workItem;
@@ -58,7 +58,7 @@ describe('work items graphql resolvers', () => {
 
       mockApollo.clients.defaultClient.cache.writeQuery({
         query: workItemByIidQuery,
-        variables: { fullPath: fullPathWithId, iid, useWorkItemFeatures: true },
+        variables: { fullPath: fullPathWithId, iid },
         data: createWorkItemQueryResponseWithFeatures().data,
       });
 

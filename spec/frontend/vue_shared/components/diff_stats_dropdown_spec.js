@@ -69,11 +69,11 @@ describe('Diff Stats Dropdown', () => {
       createComponent({ files: mockFiles });
     });
 
-    it('when no file name provided', () => {
+    it('shows the no file name label for a file without a name', () => {
       expect(findChangedFiles().at(0).text()).toContain(i18n.noFileNameAvailable);
     });
 
-    it('when all file data is available', () => {
+    it('shows the name, path, icon and link of a file with all data', () => {
       const fileData = findChangedFiles().at(1);
       const fileText = findChangedFiles().at(1).text();
       expect(fileText).toContain(mockFiles[1].name);
@@ -83,9 +83,14 @@ describe('Diff Stats Dropdown', () => {
       expect(fileData.find('a').attributes('href')).toEqual(mockFiles[1].href);
     });
 
-    it('when no files changed', () => {
-      createComponent({ files: [] });
-      expect(findChanged().text()).toContain(i18n.noFilesFound);
+    describe('when no files changed', () => {
+      beforeEach(() => {
+        createComponent({ files: [] });
+      });
+
+      it('shows the no files found message', () => {
+        expect(findChanged().text()).toContain(i18n.noFilesFound);
+      });
     });
   });
 
@@ -120,18 +125,28 @@ describe('Diff Stats Dropdown', () => {
       createComponent({ files: mockFiles });
     });
 
-    it('should call `fuzzaldrinPlus.filter` to search for files when the search query is NOT empty', async () => {
+    describe('when the search query is NOT empty', () => {
       const searchStr = 'file name';
-      findSearchBox().vm.$emit('input', searchStr);
-      await nextTick();
-      expect(fuzzaldrinPlus.filter).toHaveBeenCalledWith(mockFiles, searchStr, { key: 'name' });
+
+      beforeEach(async () => {
+        findSearchBox().vm.$emit('input', searchStr);
+        await nextTick();
+      });
+
+      it('should call `fuzzaldrinPlus.filter` to search for files', () => {
+        expect(fuzzaldrinPlus.filter).toHaveBeenCalledWith(mockFiles, searchStr, { key: 'name' });
+      });
     });
 
-    it('should NOT call `fuzzaldrinPlus.filter` to search for files when the search query is empty', async () => {
-      const searchStr = '';
-      findSearchBox().vm.$emit('input', searchStr);
-      await nextTick();
-      expect(fuzzaldrinPlus.filter).not.toHaveBeenCalled();
+    describe('when the search query is empty', () => {
+      beforeEach(async () => {
+        findSearchBox().vm.$emit('input', '');
+        await nextTick();
+      });
+
+      it('should NOT call `fuzzaldrinPlus.filter` to search for files', () => {
+        expect(fuzzaldrinPlus.filter).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -151,12 +166,18 @@ describe('Diff Stats Dropdown', () => {
       createComponent({ files: mockFiles });
     });
 
-    it('focuses the first item when pressing the down key within the search box', () => {
-      const { element } = wrapper.find('.gl-new-dropdown-item');
-      const spy = jest.spyOn(element, 'focus');
-      findSearchBox().vm.$emit('keydown', new KeyboardEvent('keydown', { key: ARROW_DOWN_KEY }));
+    describe('when pressing the down key within the search box', () => {
+      let spy;
 
-      expect(spy).toHaveBeenCalled();
+      beforeEach(() => {
+        const { element } = wrapper.find('.gl-new-dropdown-item');
+        spy = jest.spyOn(element, 'focus');
+        findSearchBox().vm.$emit('keydown', new KeyboardEvent('keydown', { key: ARROW_DOWN_KEY }));
+      });
+
+      it('focuses the first item', () => {
+        expect(spy).toHaveBeenCalled();
+      });
     });
   });
 });

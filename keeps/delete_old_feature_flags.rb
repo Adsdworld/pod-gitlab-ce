@@ -273,7 +273,7 @@ module Keeps
         '--break',
         pattern,
         '--',
-        *(GREP_IGNORE.map { |path| ":^#{path}" })
+        *GREP_IGNORE.map { |path| ":^#{path}" }
       )
     rescue ::Gitlab::Housekeeper::Shell::Error
       # git grep returns error status if nothing is found
@@ -479,7 +479,8 @@ module Keeps
 
       # rubocop:disable Gitlab/HttpV2 -- Not running inside rails application
       response = Gitlab::HTTP_V2.try_get(
-        format(API_ISSUE_URL, project_path: CGI.escape(matches[:project_path]), issue_iid: matches[:issue_iid])
+        format(API_ISSUE_URL, project_path: CGI.escape(matches[:project_path]), issue_iid: matches[:issue_iid]),
+        headers: rollout_issue_request_headers
       )
       # rubocop:enable Gitlab/HttpV2
 
@@ -491,6 +492,15 @@ module Keeps
       end
 
       Gitlab::Json.safe_parse(response.body, symbolize_names: true)
+    end
+
+    # Many rollout issues are confidential, and an anonymous request gets a 404 for them,
+    # so the flag is skipped. Send the token when one is set.
+    def rollout_issue_request_headers
+      token = ENV['FEATURE_FLAG_REMOVAL_API_TOKEN'] || ENV['HOUSEKEEPER_GITLAB_API_TOKEN']
+      return {} if token.blank?
+
+      { 'PRIVATE-TOKEN' => token }
     end
 
     def has_ready_for_removal_label?(rollout_issue)
@@ -642,7 +652,7 @@ module Keeps
         '--name-only',
         pattern,
         '--',
-        *(GREP_IGNORE.map { |path| ":^#{path}" })
+        *GREP_IGNORE.map { |path| ":^#{path}" }
       )
 
       return [] if result.blank?

@@ -174,9 +174,6 @@ When you paste a permalink to lines of a file in a comment or description, GitLa
 
 {{< /history >}}
 
-> [!flag]
-> The availability of this feature is controlled by a feature flag. For more information, see the history.
-
 When viewing a repository file, GitLab shows a badge with the number of open merge requests that target
 the current branch and modify the file. This helps you identify files that have pending changes.
 

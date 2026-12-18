@@ -61,11 +61,12 @@ RSpec.shared_context 'GroupPolicy context' do
         admin_issue_board
         admin_issue_board_list
         admin_label
-        admin_milestone
         admin_work_item
         create_label
+        create_milestone
         delete_label
-        destroy_issue
+        delete_milestone
+        delete_issue
         promote_label
         promote_milestone
         read_confidential_issues
@@ -74,6 +75,7 @@ RSpec.shared_context 'GroupPolicy context' do
         read_internal_note
         update_issue
         update_label
+        update_milestone
       ]
     ).uniq
   end
@@ -85,10 +87,11 @@ RSpec.shared_context 'GroupPolicy context' do
         admin_issue_board
         admin_issue_board_list
         admin_label
-        admin_milestone
         admin_work_item
         create_label
+        create_milestone
         delete_label
+        delete_milestone
         promote_label
         promote_milestone
         read_ci_cd_analytics
@@ -101,6 +104,7 @@ RSpec.shared_context 'GroupPolicy context' do
         read_prometheus
         update_issue
         update_label
+        update_milestone
       ]
     ).uniq
   end
@@ -129,15 +133,15 @@ RSpec.shared_context 'GroupPolicy context' do
       developer_permissions + %i[
         add_cluster
         admin_cluster
-        admin_push_rules
         admin_upload
         award_achievement
         create_achievement
         create_cluster
         create_projects
+        create_timelog_category
         delete_achievement
-        destroy_package
-        destroy_upload
+        delete_package
+        delete_upload
         read_group_all_available_runners
         read_runners
         revoke_achievement
@@ -154,19 +158,21 @@ RSpec.shared_context 'GroupPolicy context' do
         admin_cicd_variables
         admin_group
         admin_group_member
-        admin_integrations
         admin_member_access_request
         admin_namespace
         admin_package
         archive_group
         _archive_subgroup
         change_visibility_level
+        create_group_member
         create_subgroup
-        destroy_issue
+        delete_issue
         _delete_subgroup
         edit_billing
-        manage_merge_request_settings
-        read_billing
+        update_merge_request_setting
+        read_gitlab_subscription
+        read_group_member_invite
+        read_integration
         read_statistics
         register_group_runners
         remove_group
@@ -176,6 +182,8 @@ RSpec.shared_context 'GroupPolicy context' do
         update_default_branch_protection
         update_git_access_protocol
         update_group
+        update_group_member
+        update_integration
         view_edit_page
       ]
     ).uniq

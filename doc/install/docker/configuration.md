@@ -150,7 +150,7 @@ port `2424`:
    > [!note]
    > The format to publish ports is `hostPort:containerPort`. Read more in the
    > Docker documentation about
-   > [exposing incoming ports](https://docs.docker.com/network/#published-ports).
+   > [exposing incoming ports](https://docs.docker.com/engine/network/#published-ports).
 
 1. Enter the running container:
 
@@ -164,10 +164,8 @@ port `2424`:
    # For HTTP
    external_url "http://gitlab.example.com:8929"
 
-   or
-
-   # For HTTPS (notice the https)
-   external_url "https://gitlab.example.com:8929"
+   # Or, for HTTPS (notice the https)
+   # external_url "https://gitlab.example.com:8929"
    ```
 
    The port specified in this URL must match the port published to the host by Docker.

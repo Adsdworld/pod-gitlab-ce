@@ -28,7 +28,7 @@ describe('UploadButton', () => {
   });
 
   it('displays an upload button', () => {
-    expect(wrapper.findComponent(GlButton).exists()).toBe(true);
+    expect(wrapper.findComponent(GlButton).text()).toBe('Upload file');
   });
 
   it('contains a modal', () => {

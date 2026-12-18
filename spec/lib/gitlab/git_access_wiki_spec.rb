@@ -18,6 +18,12 @@ RSpec.describe Gitlab::GitAccessWiki do
       redirected_path: redirected_path)
   end
 
+  describe '#pending_repository_creation?' do
+    it 'defaults to false' do
+      expect(access.pending_repository_creation?).to be(false)
+    end
+  end
+
   RSpec.shared_examples 'download wiki access by level' do
     where(:project_visibility, :project_member?, :wiki_access_level, :wiki_repo?, :expected_behavior) do
       [
@@ -61,13 +67,15 @@ RSpec.describe Gitlab::GitAccessWiki do
       end
 
       it 'provides access by level' do
+        subject_call = expect { subject }
+
         case expected_behavior
         when :no_error
-          expect { subject }.not_to raise_error
+          subject_call.not_to raise_error
         when :forbidden_wiki
-          expect { subject }.to raise_wiki_forbidden
+          subject_call.to raise_wiki_forbidden
         when :not_found_wiki
-          expect { subject }.to raise_wiki_not_found
+          subject_call.to raise_wiki_not_found
         end
       end
     end
@@ -292,7 +300,7 @@ RSpec.describe Gitlab::GitAccessWiki do
   end
 
   RSpec::Matchers.define :raise_wiki_forbidden do
-    match do |actual|
+    match do |_actual|
       expect { subject }.to raise_error(Gitlab::GitAccess::ForbiddenError, include('wiki'))
     end
     def supports_block_expectations?

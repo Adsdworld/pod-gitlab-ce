@@ -59,7 +59,9 @@ module API
           project = find_project(params[:id])
           not_found! unless project
 
-          result = ::Ci::PipelineTriggerService.new(project, nil, params).execute
+          result = ::Ci::PipelineTriggerService
+            .new(project, nil, params, request_body: env[Grape::Env::API_REQUEST_BODY])
+            .execute
           not_found! unless result
 
           if result.error?
@@ -139,7 +141,7 @@ module API
         route_setting :authorization, permissions: :create_trigger, boundary_type: :project
         post ':id/triggers' do
           authenticate!
-          authorize! :manage_trigger, user_project
+          authorize! :create_trigger, user_project
 
           response =
             ::Ci::PipelineTriggers::CreateService.new(
@@ -220,7 +222,7 @@ module API
         route_setting :authorization, permissions: :delete_trigger, boundary_type: :project
         delete ':id/triggers/:trigger_id' do
           authenticate!
-          authorize! :manage_trigger, user_project
+          authorize! :delete_trigger, user_project
 
           trigger = user_project.triggers.find(params.delete(:trigger_id))
           break not_found!('Trigger') unless trigger

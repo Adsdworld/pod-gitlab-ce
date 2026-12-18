@@ -30,6 +30,12 @@ module BulkImports
           return if Gitlab::Utils::FileInfo.linked?(bundle_path)
 
           portable.repository.create_from_bundle(bundle_path)
+
+          default_branch = portable.import_data&.data&.dig('default_branch')
+          return if default_branch.blank?
+
+          portable.importing = true
+          portable.default_branch = default_branch
         end
 
         def after_run(_)

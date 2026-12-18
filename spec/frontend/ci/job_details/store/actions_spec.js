@@ -24,7 +24,6 @@ import {
   receiveJobsForStageError,
   hideSidebar,
   showSidebar,
-  toggleSidebar,
   receiveTestSummarySuccess,
   requestTestSummary,
   enterFullscreenSuccess,
@@ -86,22 +85,6 @@ describe('Job State actions', () => {
   describe('showSidebar', () => {
     it('should commit SHOW_SIDEBAR mutation', () => {
       return testAction(showSidebar, null, mockedState, [{ type: types.SHOW_SIDEBAR }], []);
-    });
-  });
-
-  describe('toggleSidebar', () => {
-    describe('when isSidebarOpen is true', () => {
-      it('should dispatch hideSidebar', () => {
-        return testAction(toggleSidebar, null, mockedState, [], [{ type: 'hideSidebar' }]);
-      });
-    });
-
-    describe('when isSidebarOpen is false', () => {
-      it('should dispatch showSidebar', () => {
-        mockedState.isSidebarOpen = false;
-
-        return testAction(toggleSidebar, null, mockedState, [], [{ type: 'showSidebar' }]);
-      });
     });
   });
 
@@ -268,6 +251,34 @@ describe('Job State actions', () => {
         });
       });
 
+      describe('when job log is archived', () => {
+        beforeEach(() => {
+          jobLogPayload = {
+            html: 'I, [2018-08-17T22:57:45.707325 #1841]  INFO -- :',
+            complete: true,
+            archived: true,
+          };
+
+          mock.onGet(mockLogEndpoint).replyOnce(HTTP_STATUS_OK, jobLogPayload);
+        });
+
+        it('commits RECEIVE_ARCHIVED_JOB_LOG', () => {
+          return testAction(
+            fetchJobLog,
+            null,
+            mockedState,
+            [
+              {
+                type: types.RECEIVE_JOB_LOG_SUCCESS,
+                payload: jobLogPayload,
+              },
+              { type: types.RECEIVE_ARCHIVED_JOB_LOG },
+            ],
+            [{ type: 'stopPollingJobLog' }, { type: 'requestTestSummary' }],
+          );
+        });
+      });
+
       describe('when job is incomplete', () => {
         beforeEach(() => {
           jobLogPayload = {
@@ -293,21 +304,25 @@ describe('Job State actions', () => {
           );
         });
 
-        it('does not dispatch startPollingJobLog when timeout is non-empty', () => {
-          mockedState.jobLogTimeout = 1;
+        describe('when timeout is non-empty', () => {
+          beforeEach(() => {
+            mockedState.jobLogTimeout = 1;
+          });
 
-          return testAction(
-            fetchJobLog,
-            null,
-            mockedState,
-            [
-              {
-                type: types.RECEIVE_JOB_LOG_SUCCESS,
-                payload: jobLogPayload,
-              },
-            ],
-            [],
-          );
+          it('does not dispatch startPollingJobLog', () => {
+            return testAction(
+              fetchJobLog,
+              null,
+              mockedState,
+              [
+                {
+                  type: types.RECEIVE_JOB_LOG_SUCCESS,
+                  payload: jobLogPayload,
+                },
+              ],
+              [],
+            );
+          });
         });
       });
 
@@ -377,21 +392,25 @@ describe('Job State actions', () => {
           );
         });
 
-        it('does not auto scroll when deep-linking to a line via the URL hash', () => {
-          setWindowLocation('https://gitlab.test/job#L10');
+        describe('when deep-linking to a line via the URL hash', () => {
+          beforeEach(() => {
+            setWindowLocation('https://gitlab.test/job#L10');
+          });
 
-          return testAction(
-            fetchJobLog,
-            null,
-            mockedState,
-            [
-              {
-                type: types.RECEIVE_JOB_LOG_SUCCESS,
-                payload: jobLogPayload,
-              },
-            ],
-            [{ type: 'stopPollingJobLog' }, { type: 'requestTestSummary' }],
-          );
+          it('does not auto scroll', () => {
+            return testAction(
+              fetchJobLog,
+              null,
+              mockedState,
+              [
+                {
+                  type: types.RECEIVE_JOB_LOG_SUCCESS,
+                  payload: jobLogPayload,
+                },
+              ],
+              [{ type: 'stopPollingJobLog' }, { type: 'requestTestSummary' }],
+            );
+          });
         });
       });
     });

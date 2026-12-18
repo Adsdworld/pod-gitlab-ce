@@ -58,7 +58,7 @@ module Gitlab
           def build_stack(function_expressions)
             function_expressions.each_with_index.filter_map do |function_expression, index|
               matching_function = FUNCTIONS.find do |function|
-                function.matches?(function_expression) && available?(function)
+                function.matches?(function_expression)
               end
 
               if matching_function.present?
@@ -75,11 +75,6 @@ module Gitlab
                 errors << message
               end
             end
-          end
-
-          def available?(function)
-            function != Functions::Default ||
-              Gitlab::Ci::Config::FeatureFlags.enabled?(:ci_interpolation_default_function)
           end
         end
       end

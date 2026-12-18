@@ -7,30 +7,44 @@ the samples up so you can see what the database was busy with in the past.
 ## Provenance
 
 - **Upstream:** <https://github.com/NikolayS/pg_ash>
-- **Pinned commit:** `083e9c163965c5c8175a16c6d172609898c7291c` (2026-07-29)
-- **Version:** 2.0 beta 1
+- **Pinned tag:** `v2.0`, commit `c0cee3eeff0fd838d08fe955c571846ac8aae98c` (2026-12-07)
+- **Version:** 2.0
 - **License:** Apache-2.0 (see `LICENSE`)
 
 `ash-install.sql` is a verbatim copy of upstream `sql/ash-install.sql`. Do not
 edit it here.
 
-To refresh to a new upstream version:
+To refresh to a new upstream release, run the vendoring script with its tag:
 
-1. Copy `sql/ash-install.sql` and `LICENSE` from upstream at your chosen commit
-   into this directory.
-2. Update the pinned commit, its date, and version in the Provenance list above.
-3. Update `Gitlab::Database::PgAsh::VENDORED_VERSION` to match. The version
-   string is the default value of the `version` column in the `ash.config` table
-   definition inside `ash-install.sql`.
-4. Run `gitlab:db:pg_ash:uninstall` and `gitlab:db:pg_ash:install` locally, then
-   call the three `admin/database_diagnostics/active_session_history*.json`
-   endpoints (the queries one needs `?wait_event_type=IO`). Their specs stub
-   pg_ash, so a reader that changed its arguments or columns only fails against
-   a real install.
+```shell
+scripts/vendor-pg-ash v2.0-rc3
+```
 
-Automated license checks do not cover files copied into the tree by hand, so any
-refresh needs a manual license check as well. See
-[the licensing guide](../../doc/development/licensing.md).
+The script clones upstream (or reads `--upstream PATH`), resolves the tag to a
+commit, and checks before it writes anything:
+
+- `sql/ash-install.sql` matches the SHA-256 that the release notes publish.
+- The tag matches the version the script stamps into `ash.config`.
+- `Gitlab::Database::PgAsh::PsqlScript` can turn every line of the script that
+  starts with a backslash into SQL. If it cannot, teach it the new line in its
+  own change.
+- The files it writes have no uncommitted changes.
+
+It then copies `sql/ash-install.sql` and `LICENSE` from that commit, updates the
+Provenance list above and `Gitlab::Database::PgAsh::VENDORED_VERSION`, and
+leaves the result uncommitted. After you commit it, running the script again for
+the same tag changes nothing. For a release whose notes publish no SHA-256,
+compare the checksum by hand and pass `--without-published-checksum`.
+
+Then check the release by hand:
+
+1. Run `gitlab:db:pg_ash:uninstall` and `gitlab:db:pg_ash:install` locally.
+   Call the three `admin/database_diagnostics/active_session_history*.json`
+   endpoints (the queries endpoint requires `?wait_event_type=IO`), then run
+   `gitlab:db:pg_ash:report`. Their specs stub `pg_ash`, so a reader that changed
+   its arguments or columns only fails against a real install.
+1. Check the license. Automated license checks do not cover files copied into
+   the tree by hand. See [the licensing guide](../../doc/development/licensing.md).
 
 ## How it is installed
 
@@ -49,9 +63,9 @@ The script is pure SQL and PL/pgSQL. It needs no C extension, no
 ## Re-running install, and why it is not an upgrade
 
 Running `install` again with the same vendored version is a no-op. Tables use
-`create ... if not exists`; functions are dropped and recreated (existing
-EXECUTE grants are snapshotted and re-applied), leaving the collected samples,
-the `ash.config` settings and `installed_at` untouched. It runs inside a single
+`create ... if not exists`; functions are replaced (existing EXECUTE grants
+are snapshotted and re-applied), leaving the collected samples, the `ash.config`
+settings and `installed_at` untouched. It runs inside a single
 transaction, so a failure part-way rolls back and re-running after one is safe.
 
 ## How sampling is driven

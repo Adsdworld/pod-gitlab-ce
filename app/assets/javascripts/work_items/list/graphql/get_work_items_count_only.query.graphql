@@ -82,7 +82,7 @@ query getWorkItemsCountOnly(
       first: $firstPageSize
       last: $lastPageSize
     ) {
-      count(limit: $countLimit)
+      timeLimitedCount(limit: $countLimit)
     }
   }
 }

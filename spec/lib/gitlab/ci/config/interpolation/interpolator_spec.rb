@@ -178,6 +178,93 @@ RSpec.describe Gitlab::Ci::Config::Interpolation::Interpolator, feature_category
     end
   end
 
+  context 'when inputs read other inputs' do
+    let(:external_context) do
+      Gitlab::Ci::Config::External::Context.new(project: project, pipeline: build(:ci_pipeline, project: project))
+    end
+
+    let(:arguments) { {} }
+
+    around do |example|
+      Gitlab::Ci::Config::FeatureFlags.with_actor(project) { example.run }
+    end
+
+    context 'when a rule reads an input declared after it' do
+      let(:header) do
+        {
+          spec: {
+            inputs: {
+              region: {
+                rules: [
+                  { if: '$[[ inputs.env ]] == "prod"', options: %w[us-east-1], default: 'us-east-1' },
+                  { options: %w[eu-west-1], default: 'eu-west-1' }
+                ]
+              },
+              env: { default: 'prod' }
+            }
+          }
+        }
+      end
+
+      let(:content) { { 'my-job' => { script: 'echo "Deploying to $[[ inputs.region ]]"' } } }
+
+      it 'evaluates the rule against the input value' do
+        subject.interpolate!
+
+        expect(subject).to be_valid
+        expect(subject.to_hash).to eq({ 'my-job': { script: 'echo "Deploying to us-east-1"' } })
+      end
+
+      context 'when the ci_inputs_default_interpolation flag is disabled' do
+        before do
+          stub_feature_flags(ci_inputs_default_interpolation: false)
+        end
+
+        it 'evaluates the rule before the input is resolved' do
+          subject.interpolate!
+
+          expect(subject).to be_valid
+          expect(subject.to_hash).to eq({ 'my-job': { script: 'echo "Deploying to eu-west-1"' } })
+        end
+      end
+
+      context 'when there is no pipeline project to check the flag against' do
+        let(:external_context) { nil }
+
+        it 'evaluates the rule before the input is resolved' do
+          subject.interpolate!
+
+          expect(subject).to be_valid
+          expect(subject.to_hash).to eq({ 'my-job': { script: 'echo "Deploying to eu-west-1"' } })
+        end
+      end
+    end
+
+    context 'when defaults reference each other in a loop' do
+      let(:header) do
+        {
+          spec: {
+            inputs: {
+              stage: { default: '$[[ inputs.job ]]-stage' },
+              job: { default: '$[[ inputs.stage ]]-job' }
+            }
+          }
+        }
+      end
+
+      let(:content) { { 'my-job' => { script: 'echo "Running $[[ inputs.job ]]"' } } }
+
+      it 'returns an error' do
+        subject.interpolate!
+
+        expect(subject).not_to be_valid
+        expect(subject.errors).to contain_exactly(
+          'circular dependency detected between inputs: topological sort failed: ["stage", "job"]'
+        )
+      end
+    end
+  end
+
   context 'when config has a syntax error' do
     let(:result) { ::Gitlab::Ci::Config::Yaml::Result.new(error: 'Invalid configuration format') }
 

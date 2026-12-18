@@ -5,58 +5,77 @@ info: Any user with at least the Maintainer role can merge updates to this conte
 title: Vue 3 Testing
 ---
 
-As we transition to using Vue 3, it's important that our tests pass in Vue 3 mode.
-We're adding progressively stricter checks to our pipelines to enforce proper Vue 3 testing.
-
-Right now, we fail pipelines if:
-
-1. A new test file is added that fails in Vue 3 mode.
-1. An existing test file fails under Vue 3 that was previously passing.
-
-## Running unit tests locally with Vue 3
-
-To run unit tests using Vue 3, set the `VUE_VERSION` environment variable to `3` when executing jest.
+Jest specs and feature specs (`spec/features`) run every component on Vue 3 with `@vue/compat`.
+You do not have to set an environment variable or change your GDK configuration to run them on Vue 3:
 
 ```shell
-VUE_VERSION=3 yarn jest #[file-path]
-```
-
-Templates compile with the Vue 3 compiler, the same as in pipelines.
-To compile templates with the Vue 2 compiler instead, also set `VUE_COMPILER_VERSION` to `2`:
-
-```shell
-VUE_VERSION=3 VUE_COMPILER_VERSION=2 yarn jest #[file-path]
-```
-
-Pipelines run the unit tests suite as well.
-
-## Running system tests (spec/features) locally with Vue 3
-
-To run system tests using Vue 3, [GDK must be running with Vue 3 enabled](../fe_guide/vue3_migration.md#switching-between-vue-versions). You may enable it with these commands:
-
-```shell
-gdk config set rspack.vue_version 3 # or 2, to return to vue 2
-gdk reconfigure
-gdk restart
-```
-
-Run your test with `rspec` as usual.
-
-```shell
+yarn jest <file-path>
 bundle exec rspec spec/features/abuse_report_spec.rb
 ```
 
-> [!note]
-> When you visit your local instance on your browser, it is also running Vue 3 (`@vue/compat`).
-> This allows you to test your feature in Vue 3 manually.
+When you visit your local instance in a browser, it also runs Vue 3 with `@vue/compat`.
 
-### Running the system test suite with Vue 3 for your MR
+## Vue 2 compatibility features in Jest
 
-To ensure your merge request changes are Vue 3 compatible, run the system
-tests suite in your pipeline by adding the label `~pipeline:run-rspec-vue3`.
+`@vue/compat` still supports most Vue 2 features, such as `$listeners` or the `beforeDestroy` hook.
+To stop new code from using these features, Jest fails a spec when one of our components uses an enforced feature.
 
-RSpec jobs with the names `rspec system pg17 vue3` and `rspec-ee system pg17 vue3` are added and run
-in parallel to the usual `rspec system` jobs, except they use the Vue 3 build!
+The enforced features are the keys set to `true` in `jestCompatConfig`,
+in `app/assets/javascripts/lib/utils/vue3compat/compat_config.js`.
+Jest checks only components in the `app/assets/javascripts`, `ee/app/assets/javascripts`, and `jh/app/assets/javascripts` directories.
+Warnings from dependencies, such as GitLab UI or vendored libraries, do not fail specs.
+
+Jest does not check:
+
+- Code that no spec runs
+- Code in a dependency, even when it acts on our component, such as a GitLab UI directive
+- Code in a `.js` file, because only a `.vue` file can take a marker
+
+### Fix a spec that fails on a compatibility feature
+
+A spec that uses an enforced feature fails with a message like this one:
+
+```plaintext
+Unexpected calls to console (1) with:
+
+[1] warn: [Vue warn]: (deprecation INSTANCE_CHILDREN) in app/assets/javascripts/import_entities/import_groups/components/import_table.vue: vm.$children has been removed. Consider refactoring your logic to avoid relying on direct access to child components.
+Migrate it, or add `compatConfig: { INSTANCE_CHILDREN: 'suppress-warning' }` to the component.
+```
+
+To fix the failure, change the component so that it no longer uses the feature.
+For the changes most often required, see [compatibility changes](../fe_guide/vue3_migration.md#compatibility-changes).
+
+Do not add a marker to new code.
+Sometimes you cannot migrate existing code in the same merge request.
+In that case, declare the feature in the options of the component:
+
+```javascript
+export default {
+  name: 'ImportTable',
+  compatConfig: {
+    INSTANCE_CHILDREN: 'suppress-warning',
+  },
+};
+```
+
+The marker keeps the current behavior and lists the component as one that still has to migrate.
+
+### Enforce another compatibility feature
+
+To enforce a feature that our components still use:
+
+1. In a merge request, set the key to `true` in `jestCompatConfig`.
+   The key must be `'suppress-warning'` in `compatConfig`, or the Jest setup fails.
+1. Add the `pipeline:run-all-jest` label, so the pipeline runs every Jest spec.
+1. For each failing spec, migrate the component or add the `compatConfig` marker to it.
+
+When no component has a marker for a key anymore, you can turn the feature off:
+
+1. Search the code for the feature, for example for `$children`.
+   Jest checks only code that specs run, so a feature can have users with no marker.
+1. Migrate each remaining user.
+1. Set the key to `false` in `compatConfig` and remove it from `jestCompatConfig`.
+   Every component then runs with the Vue 3 behavior for that feature.
 
 ## Unit testing Caveats
 
@@ -285,7 +304,7 @@ export default {
 
 ### Testing Vue router
 
-When testing a full non-mocked `vue-router@4` there are a few caveats to keep in consideration for compatibility with Vue 2.
+When testing a full non-mocked `vue-router@4`, keep the following caveats in mind.
 
 #### Window location
 

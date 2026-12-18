@@ -8,7 +8,7 @@ title: Install and set up the GitLab for Visual Studio extension
 
 To get the extension, use any of these methods:
 
-- Inside Visual Studio, select **Extensions** from the activity bar, and search for `GitLab for Visual Studio`.
+- Inside Visual Studio, select {{< external-ui text="Extensions" >}} from the activity bar, and search for `GitLab for Visual Studio`.
 - From the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=GitLab.GitLabExtensionForVisualStudio).
 - From GitLab, either from the
   [list of releases](https://gitlab.com/gitlab-org/editor-extensions/gitlab-visual-studio-extension/-/releases), or by
@@ -35,30 +35,30 @@ After you install the extension, connect it to your GitLab account by creating a
 If you are on GitLab Self-Managed, create a personal access token.
 
 1. In the upper-right corner, select your avatar.
-1. Select **Edit profile**.
-1. In the left sidebar, select **Access** > **Personal access tokens**.
-1. Select **Add new token**.
+1. Select {{< ui text="CurrentUser|Edit profile" >}}.
+1. In the left sidebar, select {{< ui text="Access" >}} > {{< ui text="AccessTokens|Personal access tokens" >}}.
+1. From the {{< ui text="AccessTokens|Generate token" >}} dropdown list, select {{< ui text="AccessTokens|Legacy token" >}}.
 1. Enter a name, description, and expiration date.
 1. Select the `api` and `read_user` scopes.
-1. Select **Create personal access token**.
+1. Select {{< ui text="AccessTokens|Generate token" >}}.
 
 ### Authenticate with GitLab
 
 To authenticate with GitLab:
 
-1. In Visual Studio, in the top bar, go to **Tools** > **Options** > **GitLab**.
-1. In the **Access Token** text box, paste your token. The token is not displayed, nor is it accessible to others.
-1. In the **GitLab URL** text box, enter the URL of your GitLab instance. For GitLab.com, use `https://gitlab.com`.
+1. In Visual Studio, in the top bar, go to {{< external-ui text="Tools" >}} > {{< external-ui text="Options" >}} > {{< external-ui text="GitLab" >}}.
+1. In the {{< external-ui text="Access Token" >}} text box, paste your token. The token is not displayed, nor is it accessible to others.
+1. In the {{< external-ui text="GitLab URL" >}} text box, enter the URL of your GitLab instance. For GitLab.com, use `https://gitlab.com`.
 
 ## Enable telemetry
 
 The GitLab extension uses the telemetry settings in Visual Studio to send usage and error
 information to GitLab. To enable telemetry in GitLab for Visual Studio:
 
-1. In Visual Studio, in the top bar, go to **Tools** > **Options**.
-1. In the left sidebar, expand **GitLab** and select **General**.
-1. In the **Enable telemetry** dropdown list, select **True**.
-1. Select **OK**.
+1. In Visual Studio, in the top bar, go to {{< external-ui text="Tools" >}} > {{< external-ui text="Options" >}}.
+1. In the left sidebar, expand {{< external-ui text="GitLab" >}} and select {{< external-ui text="General" >}}.
+1. In the {{< external-ui text="Enable telemetry" >}} dropdown list, select {{< external-ui text="True" >}}.
+1. Select {{< external-ui text="OK" >}}.
 
 ## Configure the extension
 
@@ -79,8 +79,8 @@ default keyboard shortcuts to avoid conflicts with your existing Visual Studio c
 
 You can access the extension's custom commands with keyboard shortcuts, which you can customize:
 
-1. In the top bar, go to **Tools** > **Options**.
-1. Go to **Environment** > **Keyboard**. Search for `GitLab.`.
+1. In the top bar, go to {{< external-ui text="Tools" >}} > {{< external-ui text="Options" >}}.
+1. Go to {{< external-ui text="Environment" >}} > {{< external-ui text="Keyboard" >}}. Search for `GitLab.`.
 1. Select a command, and assign it a keyboard shortcut.
 
 ### Configure GitLab Duo
@@ -102,7 +102,7 @@ Code Suggestions is on by default.
 
 To turn Code Suggestions on or off in Visual Studio, either:
 
-- In the top bar, select **Extensions** > **GitLab** > **Toggle Code Suggestions**.
+- In the top bar, select {{< external-ui text="Extensions" >}} > {{< external-ui text="GitLab" >}} > {{< external-ui text="Toggle Code Suggestions" >}}.
 - [Assign a keyboard shortcut](#configure-the-extension) to the `GitLab.ToggleCodeSuggestions`
   command, then use that shortcut.
 

@@ -370,7 +370,7 @@ type = DuoWorkflow`;
       expect(query).toContain('descendantsScope: {groupFullPaths: ["gitlab-org", "gitlab-com"]}');
     });
 
-    it('throws when a binding names a field the compiler does not know', async () => {
+    it('rejects a binding that names a field the compiler does not know', async () => {
       await expect(
         parse(analyticsQuery, null, {
           bindings: [
@@ -380,7 +380,7 @@ type = DuoWorkflow`;
             },
           ],
         }),
-      ).rejects.toThrow('Ignoring a binding for unknown field `creatd`.');
+      ).rejects.toThrow('creatd is not a recognized field.');
     });
 
     it('carries groups and projects together in one scope', async () => {
@@ -467,6 +467,18 @@ describe('parseYAML', () => {
     ['the frontmatter', '---\n<<: {display: table}\n---\ntype = Issue'],
   ])('merges a `<<` key in %s', (_, text) => {
     expect(parseYAML(text)).toEqual({ query: 'type = Issue', config: { display: 'table' } });
+  });
+
+  it('reads a query that YAML parses as a map as the query, not as a config', () => {
+    const text = 'type = Issue and label = "priority: high"';
+
+    expect(parseYAML(text)).toEqual({ query: text, config: { display: 'list' } });
+  });
+
+  it('reads a bare query that is not valid YAML as the query, not as a config', () => {
+    const text = 'type = Issue and label = "priority: high" and milestone = "Sprint: 1"';
+
+    expect(parseYAML(text)).toEqual({ query: text, config: { display: 'list' } });
   });
 });
 

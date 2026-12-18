@@ -3,7 +3,8 @@
 module Gitlab
   module Email
     # Counts outbound emails per root namespace against two ApplicationRateLimiter
-    # windows and suppresses a batch all-or-none once either is exhausted. Each
+    # windows. rate_limit_batch! suppresses a batch all-or-none once either is
+    # exhausted; allowed_recipients! cuts the batch to what still fits. Each
     # feature passes its own bucket keys, so exhausting one feature's quota never
     # throttles another; the numeric threshold is shared.
     #
@@ -39,9 +40,13 @@ module Gitlab
       # limiter instance for its suppression notice, so it builds the instance
       # directly.
       #
-      def self.rate_limit_batch_for_project!(
+      def self.rate_limit_batch_for_project!(count:, **options)
+        for_project(**options).rate_limit_batch!(count)
+      end
+
+      def self.for_project(
         project:, class_name:, hourly_bucket:, daily_bucket:,
-        log_message:, count:, feature_flag: nil, overshoot: :soft_cap)
+        log_message:, feature_flag: nil, overshoot: :soft_cap)
         log_context = {
           Labkit::Fields::CLASS_NAME => class_name,
           Labkit::Fields::GL_NAMESPACE_ID => project.namespace_id,
@@ -56,19 +61,16 @@ module Gitlab
           log_message: log_message,
           log_context: log_context,
           overshoot: overshoot
-        ).rate_limit_batch!(count)
+        )
       end
 
       # hourly_bucket/daily_bucket must be rules registered in
       # Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits;
       # an unregistered key raises when first charged, not at boot.
       #
-      # plan_limits is an optional callable returning the PlanLimits to read
-      # thresholds from. It is only called once limiting is enabled.
-      #
       def initialize(
         root_namespace:, hourly_bucket:, daily_bucket:, log_message:,
-        feature_flag: nil, log_context: {}, overshoot: :soft_cap, plan_limits: nil)
+        feature_flag: nil, log_context: {}, overshoot: :soft_cap)
         raise ArgumentError, "unknown overshoot mode: #{overshoot}" unless OVERSHOOT_MODES.include?(overshoot)
 
         @root_namespace = root_namespace
@@ -78,7 +80,6 @@ module Gitlab
         @log_message = log_message
         @log_context = log_context
         @overshoot = overshoot
-        @plan_limits = plan_limits || -> { root_namespace.actual_limits }
       end
 
       # Returns true if sending should be suppressed (all-or-none).
@@ -95,10 +96,74 @@ module Gitlab
         end
       end
 
+      # @note Another push can charge between the peek and the charge, so the totals
+      #   returned by the charge make the final cut.
+      def allowed_recipients!(recipients)
+        return recipients if recipients.empty? || no_limit?
+
+        hourly_room_left = room_left(hourly_bucket, hourly_limit)
+        daily_room_left = room_left(daily_bucket, daily_limit)
+
+        allowed_count = [hourly_room_left, daily_room_left, recipients.size].compact.min
+        if allowed_count == 0
+          log_rate_limited(
+            recipients.size,
+            exceeded_hourly: hourly_room_left == 0, exceeded_daily: daily_room_left == 0, sent_count: 0
+          )
+          return []
+        end
+
+        hourly_total = total_after_charge(hourly_bucket, hourly_limit, allowed_count)
+        allowed_count = sendable(hourly_limit, hourly_total, allowed_count)
+
+        daily_total = total_after_charge(daily_bucket, daily_limit, allowed_count)
+        allowed_count = sendable(daily_limit, daily_total, allowed_count)
+
+        if allowed_count < recipients.size
+          log_rate_limited(
+            recipients.size - allowed_count,
+            exceeded_hourly: full?(hourly_limit, hourly_total), exceeded_daily: full?(daily_limit, daily_total),
+            sent_count: allowed_count
+          )
+        end
+
+        recipients.first(allowed_count)
+      end
+
       private
 
-      attr_reader :root_namespace, :hourly_bucket, :daily_bucket, :feature_flag, :log_message, :log_context,
-        :plan_limits
+      attr_reader :root_namespace, :hourly_bucket, :daily_bucket, :feature_flag, :log_message, :log_context
+
+      # @note When Redis fails, return the full limit so the push is still capped.
+      def room_left(limit_name, limit)
+        return if limit == NO_LIMIT
+
+        count = ::Gitlab::ApplicationRateLimiter.peek_count(
+          limit_name, scope: { namespace: root_namespace }, threshold: limit
+        )
+        return limit if count.nil?
+
+        (limit - count.to_i).clamp(0, limit)
+      end
+
+      def total_after_charge(limit_name, limit, count)
+        return if limit == NO_LIMIT
+
+        ::Gitlab::ApplicationRateLimiter.charge_and_count(
+          limit_name, scope: { namespace: root_namespace }, threshold: limit, cost: count
+        )
+      end
+
+      def sendable(limit, total, count)
+        return count if total.nil?
+
+        over_limit = [total.to_i - limit, 0].max
+        [count - over_limit, 0].max
+      end
+
+      def full?(limit, total)
+        !total.nil? && total.to_i >= limit
+      end
 
       # Suppress only when a window is ALREADY exhausted, then send and charge
       # the batch. A batch larger than the window therefore goes through once
@@ -172,10 +237,14 @@ module Gitlab
       # namespace id because the Prometheus counters have no namespace label, so
       # only the log identifies who hit the limit.
       #
-      def log_rate_limited(count, exceeded_hourly:, exceeded_daily:)
+      def log_rate_limited(count, exceeded_hourly:, exceeded_daily:, sent_count: nil)
         windows = []
         windows << 'hourly' if exceeded_hourly
         windows << 'daily' if exceeded_daily
+
+        details = "exceeded_windows: '#{windows.join(',')}', suppressed_email_count: #{count}, "
+        details += "sent_email_count: #{sent_count}, " if sent_count
+        details += "hourly_limit: #{hourly_limit}, daily_limit: #{daily_limit}"
 
         logger.warn(
           build_structured_payload_labkit(
@@ -185,9 +254,7 @@ module Gitlab
             # Folded into one string: these have no dedicated standard fields and
             # carry no user input to sanitize.
             #
-            Labkit::Fields::ADDITIONAL_DETAILS =>
-              "exceeded_windows: '#{windows.join(',')}', suppressed_email_count: #{count}, " \
-              "hourly_limit: #{hourly_limit}, daily_limit: #{daily_limit}"
+            Labkit::Fields::ADDITIONAL_DETAILS => details
           )
         )
       end
@@ -208,19 +275,14 @@ module Gitlab
       end
 
       def hourly_limit
-        threshold_limits.limit_for(HOURLY_THRESHOLD_LIMIT_NAME) || NO_LIMIT
+        root_namespace.actual_limits.limit_for(HOURLY_THRESHOLD_LIMIT_NAME) || NO_LIMIT
       end
       strong_memoize_attr :hourly_limit
 
       def daily_limit
-        threshold_limits.limit_for(DAILY_THRESHOLD_LIMIT_NAME) || NO_LIMIT
+        root_namespace.actual_limits.limit_for(DAILY_THRESHOLD_LIMIT_NAME) || NO_LIMIT
       end
       strong_memoize_attr :daily_limit
-
-      def threshold_limits
-        plan_limits.call
-      end
-      strong_memoize_attr :threshold_limits
     end
   end
 end

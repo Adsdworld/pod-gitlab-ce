@@ -103,7 +103,7 @@ module Ci
       foreign_key: [:runner_id, :runner_type], primary_key: [:id, :runner_type]
     has_many :builds
     has_many :running_builds, inverse_of: :runner
-    has_many :runner_projects, inverse_of: :runner, autosave: true, dependent: :destroy # rubocop:disable Cop/ActiveRecordDependent
+    has_many :runner_projects, inverse_of: :runner, autosave: true, dependent: :destroy # rubocop:disable Cop/ActiveRecordDependent -- legacy usage
     has_many :projects, through: :runner_projects, disable_joins: true
     has_many :runner_namespaces, inverse_of: :runner, autosave: true
     has_many :groups, through: :runner_namespaces, disable_joins: true
@@ -467,7 +467,7 @@ module Ci
     def owner
       case runner_type
       when 'instance_type'
-        memoize_owner { ::User.find_by_id(creator_id) }
+        memoize_owner { creator }
       when 'group_type'
         persisted? ? memoize_owner { owner_runner_namespace&.namespace } : runner_namespaces.first&.namespace
       when 'project_type'
@@ -505,7 +505,7 @@ module Ci
 
       start_index += legacy_partition_prefix.length if token[start_index..].start_with?(legacy_partition_prefix)
 
-      token[start_index..start_index + RUNNER_SHORT_SHA_LENGTH - 1]
+      token[start_index..(start_index + RUNNER_SHORT_SHA_LENGTH - 1)]
     end
 
     def has_tags?
@@ -649,7 +649,8 @@ module Ci
     end
 
     def compute_token_expiration_instance
-      return unless expiration_interval = Gitlab::CurrentSettings.runner_token_expiration_interval
+      expiration_interval = Gitlab::CurrentSettings.runner_token_expiration_interval
+      return unless expiration_interval
 
       expiration_interval.seconds.from_now
     end

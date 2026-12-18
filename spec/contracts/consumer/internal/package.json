@@ -25,5 +25,10 @@
   },
   "config": {
     "pact_do_not_track": true
+  },
+  "dependenciesMeta": {
+    "@pact-foundation/pact-node": {
+      "built": true
+    }
   }
 }

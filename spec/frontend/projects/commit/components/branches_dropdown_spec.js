@@ -21,7 +21,7 @@ describe('BranchesDropdown', () => {
 
     wrapper = extendedWrapper(
       shallowMount(BranchesDropdown, {
-        pinia,
+        global: { plugins: [pinia] },
         provide: {
           modalStore: store,
         },

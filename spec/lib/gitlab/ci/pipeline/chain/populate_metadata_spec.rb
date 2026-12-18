@@ -229,23 +229,8 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::PopulateMetadata, feature_category: 
         run_chain
 
         expect(pipeline.pipeline_metadata.name.length).to eq(Ci::PipelineMetadata::NAME_MAX_LENGTH)
+        expect(pipeline.pipeline_metadata.name).to end_with('...')
         expect(pipeline.pipeline_metadata).to be_valid
-      end
-
-      context 'when ci_truncate_workflow_name feature flag is disabled' do
-        before do
-          stub_feature_flags(ci_truncate_workflow_name: false)
-        end
-
-        it 'returns error and breaks chain' do
-          ret = run_chain
-
-          expect(ret)
-            .to match_array(["Failed to build pipeline metadata! Name is too long (maximum is 255 characters)"])
-          expect(pipeline.pipeline_metadata.errors.full_messages)
-            .to match_array(['Name is too long (maximum is 255 characters)'])
-          expect(step.break?).to be true
-        end
       end
     end
   end

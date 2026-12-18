@@ -41,6 +41,7 @@ module API
           context[:project] = project
         else
           context[:skip_project_check] = true
+          context[:organization] = Current.organization
         end
 
         # Disable comments in markdown for IE browsers because comments in IE

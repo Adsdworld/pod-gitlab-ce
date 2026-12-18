@@ -2,7 +2,7 @@
 
 module Packages
   module Rubygems
-    class ExtractionWorker # rubocop:disable Scalability/IdempotentWorker
+    class ExtractionWorker # rubocop:disable Scalability/IdempotentWorker -- Idempotency of the extraction has not been assessed
       include ApplicationWorker
       include ::Packages::ErrorHandling
 

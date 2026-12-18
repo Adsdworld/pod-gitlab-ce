@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Integrations::ExecuteWorker, '#perform', feature_category: :integrations do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be(:integration) { create(:jira_integration) }
 
   let(:worker) { described_class.new }
@@ -127,6 +129,107 @@ RSpec.describe Integrations::ExecuteWorker, '#perform', feature_category: :integ
       end
 
       worker.perform(integration.id, data)
+    end
+  end
+
+  context 'when a filter was persisted through the API' do
+    let_it_be(:project) { create(:project) }
+    let_it_be_with_reload(:slack_integration) { create(:integrations_slack, project: project) }
+
+    let(:filter) do
+      {
+        'merge_request' => {
+          'type' => 'group',
+          'match' => 'all',
+          'rules' => [
+            { 'field' => 'object_attributes.action', 'operator' => 'in', 'value' => %w[approved merge] },
+            { 'field' => 'user.username', 'operator' => 'eq', 'value' => 'alice' }
+          ]
+        }
+      }
+    end
+
+    let(:base_data) do
+      { 'object_kind' => 'merge_request', 'user' => { 'username' => 'alice' } }
+    end
+
+    before do
+      ::Integrations::UpdateService.new(
+        current_user: project.owner, integration: slack_integration, attributes: { filter: filter }
+      ).execute
+    end
+
+    shared_examples 'a filtered execution' do
+      it 'only executes the integration when the filter matches' do
+        expect_next_found_instance_of(slack_integration.class) do |found|
+          expect(found).to receive(:execute).exactly(expected_executions).times
+        end
+
+        worker.perform(slack_integration.id, data)
+      end
+
+      it 'logs filtered_out only when the filter drops the event' do
+        allow_next_found_instance_of(slack_integration.class) { |found| allow(found).to receive(:execute) }
+
+        worker.perform(slack_integration.id, data)
+
+        expect(worker.logging_extras.key?('extra.integrations_execute_worker.filtered_out'))
+          .to eq(expected_executions.zero?)
+      end
+    end
+
+    context 'when the event matches every rule' do
+      let(:data) { base_data.merge('object_attributes' => { 'action' => 'merge' }) }
+      let(:expected_executions) { 1 }
+
+      it_behaves_like 'a filtered execution'
+    end
+
+    context 'when the action is not in the allowed list' do
+      let(:data) { base_data.merge('object_attributes' => { 'action' => 'open' }) }
+      let(:expected_executions) { 0 }
+
+      it_behaves_like 'a filtered execution'
+    end
+
+    context 'when the user does not match' do
+      let(:data) { base_data.merge('user' => { 'username' => 'bob' }, 'object_attributes' => { 'action' => 'merge' }) }
+      let(:expected_executions) { 0 }
+
+      it_behaves_like 'a filtered execution'
+    end
+
+    context 'when the payload omits a filtered field' do
+      let(:data) { { 'object_kind' => 'merge_request' } }
+      let(:expected_executions) { 0 }
+
+      it_behaves_like 'a filtered execution'
+    end
+
+    context 'when the event is in an unfiltered scope' do
+      let(:data) { { 'object_kind' => 'push' } }
+      let(:expected_executions) { 1 }
+
+      it_behaves_like 'a filtered execution'
+    end
+
+    context 'with an issue filter' do
+      let(:filter) do
+        { 'issue' => { 'rules' => [{ 'field' => 'user.username', 'operator' => 'eq', 'value' => 'alice' }] } }
+      end
+
+      where(:object_kind, :username, :expected_executions) do
+        'issue'     | 'alice' | 1
+        'issue'     | 'bob'   | 0
+        'work_item' | 'alice' | 1
+        'work_item' | 'bob'   | 0
+      end
+
+      with_them do
+        let(:data) { { 'object_kind' => object_kind, 'user' => { 'username' => username } } }
+
+        it_behaves_like 'a filtered execution'
+      end
     end
   end
 

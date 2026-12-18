@@ -22,6 +22,10 @@ query getBlameData(
               commit {
                 id
                 authorName
+                authorEmail
+                committerName
+                committerEmail
+                committedDate
                 title
                 message
                 authoredDate

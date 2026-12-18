@@ -36,8 +36,8 @@ describe('Job setup item', () => {
 
   describe('tags form group accessibility', () => {
     it('passes label-for to the tags form group', () => {
-      const tagsFormGroup = wrapper.find('#job-tags-input');
-      expect(tagsFormGroup.attributes('label-for')).toBe('job-tags-input-field');
+      const tagsFormGroup = wrapper.findComponent('#job-tags-input');
+      expect(tagsFormGroup.props('labelFor')).toBe('job-tags-input-field');
     });
 
     it('passes text-input-attrs with correct id to the token selector', () => {
@@ -49,27 +49,33 @@ describe('Job setup item', () => {
     });
   });
 
-  it('should emit update job event when filling inputs', () => {
+  it('does not emit update job event initially', () => {
     expect(wrapper.emitted('update-job')).toBeUndefined();
+  });
 
-    findJobNameInput().vm.$emit('input', dummyJobName);
+  describe('when filling inputs', () => {
+    beforeEach(() => {
+      findJobNameInput().vm.$emit('input', dummyJobName);
+    });
 
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toEqual(['name', dummyJobName]);
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toEqual(['name', dummyJobName]);
 
-    findJobScriptInput().vm.$emit('input', dummyJobScript);
+      findJobScriptInput().vm.$emit('input', dummyJobScript);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(2);
-    expect(wrapper.emitted('update-job')[1]).toEqual(['script', dummyJobScript]);
+      expect(wrapper.emitted('update-job')).toHaveLength(2);
+      expect(wrapper.emitted('update-job')[1]).toEqual(['script', dummyJobScript]);
 
-    findJobStageInput().vm.$emit('input', dummyJobStage);
+      findJobStageInput().vm.$emit('input', dummyJobStage);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(3);
-    expect(wrapper.emitted('update-job')[2]).toEqual(['stage', dummyJobStage]);
+      expect(wrapper.emitted('update-job')).toHaveLength(3);
+      expect(wrapper.emitted('update-job')[2]).toEqual(['stage', dummyJobStage]);
 
-    findJobTagsInput().vm.$emit('input', dummyJobTags);
+      findJobTagsInput().vm.$emit('input', dummyJobTags);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(4);
-    expect(wrapper.emitted('update-job')[3]).toEqual(['tags', dummyJobTags]);
+      expect(wrapper.emitted('update-job')).toHaveLength(4);
+      expect(wrapper.emitted('update-job')[3]).toEqual(['tags', dummyJobTags]);
+    });
   });
 });

@@ -52,7 +52,7 @@ module Boards
 
     def move_single_issuable(issuable, issuable_modification_params)
       ability_name = :"admin_#{issuable.to_ability_name}"
-      return unless can?(current_user, ability_name, issuable)
+      return unless Ability.allowed?(current_user, ability_name, issuable)
 
       update(issuable, issuable_modification_params)
     end

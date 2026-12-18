@@ -25,18 +25,18 @@ RSpec.describe 'Projects > Snippets > User comments on a snippet', :js, feature_
 
     wait_for_requests
 
-    expect(page).to have_content('Good snippet!')
+    expect(page).to have_text('Good snippet!')
   end
 
   it 'has autocomplete' do
     fill_in 'note[note]', with: '@'
 
-    expect(page).to have_selector('.atwho-view')
+    expect(page).to have_css('.atwho-view')
   end
 
   it 'has zen mode' do
     click_button 'Go full screen'
 
-    expect(page).to have_selector('.fullscreen')
+    expect(page).to have_css('.fullscreen')
   end
 end

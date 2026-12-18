@@ -1,6 +1,6 @@
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
-import { GlLoadingIcon, GlTabs, GlFormCheckbox, GlSegmentedControl } from '@gitlab/ui';
+import { GlTabs, GlFormCheckbox, GlSegmentedControl } from '@gitlab/ui';
 import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { ignoreConsoleMessages } from 'helpers/console_watcher';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -8,6 +8,7 @@ import waitForPromises from 'helpers/wait_for_promises';
 import setWindowLocation from 'helpers/set_window_location_helper';
 import { RENDER_ALL_SLOTS_TEMPLATE, stubComponent } from 'helpers/stub_component';
 import TodosApp from '~/todos/components/todos_app.vue';
+import BaseLayoutSkeleton from '~/vue_shared/components/base_layout_skeleton.vue';
 import TodoItem from '~/todos/components/todo_item.vue';
 import TodosFilterBar from '~/todos/components/todos_filter_bar.vue';
 import TodosBulkBar from '~/todos/components/todos_bulk_bar.vue';
@@ -88,7 +89,20 @@ describe('TodosApp', () => {
     createComponent();
 
     expect(findTodoItems()).toHaveLength(0);
-    expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+    expect(wrapper.findComponent(BaseLayoutSkeleton).exists()).toBe(true);
+  });
+
+  it('shows a select all skeleton while fetching todos', () => {
+    createComponent();
+
+    expect(wrapper.findByTestId('todos-select-all-skeleton').exists()).toBe(true);
+  });
+
+  it('does not show a select all skeleton while fetching todos on the "All" tab', () => {
+    setWindowLocation('?state=all');
+    createComponent();
+
+    expect(wrapper.findByTestId('todos-select-all-skeleton').exists()).toBe(false);
   });
 
   it('renders todo items once the query has resolved', async () => {
@@ -96,7 +110,7 @@ describe('TodosApp', () => {
     await waitForPromises();
 
     expect(findTodoItems()).toHaveLength(todosResponse.data.currentUser.todos.nodes.length);
-    expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(false);
+    expect(wrapper.findComponent(BaseLayoutSkeleton).exists()).toBe(false);
   });
 
   it('shows pagination for the todos', async () => {

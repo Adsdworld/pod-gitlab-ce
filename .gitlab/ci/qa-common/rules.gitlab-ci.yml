@@ -123,8 +123,6 @@
           - workhorse/internal/ai_assist/duoworkflow/**/*
         compare_to: $CI_MERGE_REQUEST_DIFF_BASE_SHA
     - if: $CI_MERGE_REQUEST_LABELS =~ /pipeline:run-all-e2e/
-    - <<: *if-schedule-pipeline
-      when: never
     - *default-branch
 
 # upgrade job related rules used by omnibus pipeline

@@ -32,26 +32,24 @@ RSpec.describe Mcp::Tools::Projects::ListProjectsTool, feature_category: :mcp_se
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'reads the projects root field by default' do
-      expect(tool.operation_name).to eq('projects')
+    it 'relies on root-field inference instead of an explicit operation name' do
+      expect(tool.operation_name).to be_nil
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by nothing when no group is named' do
+      expect(tool.governed_containers.compact).to be_empty
     end
 
-    context 'when group_id alone is given' do
+    context 'with a group_id' do
       let(:params) { { group_id: group.full_path } }
 
-      it 'reads the group root field' do
-        expect(tool.operation_name).to eq('group')
-      end
-    end
-
-    context 'when group_id and min_access_level are both given' do
-      let(:params) { { group_id: group.full_path, min_access_level: 'guest' } }
-
-      it 'falls back to the projects root field' do
-        expect(tool.operation_name).to eq('projects')
+      it 'governs by the group' do
+        expect(tool.governed_containers).to contain_exactly(group)
       end
     end
   end
@@ -165,22 +163,6 @@ RSpec.describe Mcp::Tools::Projects::ListProjectsTool, feature_category: :mcp_se
 
           expect(variables[:useGroupBranch]).to be(true)
           expect(variables).not_to have_key(:minAccessLevel)
-        end
-      end
-
-      context 'when group_id and min_access_level are both given' do
-        let(:params) { { group_id: group.full_path, min_access_level: 'owner' } }
-
-        it 'falls back to the non-recursive root field' do
-          expect(tool.build_variables[:useGroupBranch]).to be(false)
-        end
-      end
-
-      context 'when group_id and visibility are both given' do
-        let(:params) { { group_id: group.full_path, visibility: 'public' } }
-
-        it 'falls back to the non-recursive root field' do
-          expect(tool.build_variables[:useGroupBranch]).to be(false)
         end
       end
 

@@ -1,9 +1,9 @@
 <script>
 import { GlModal, GlFormGroup, GlFormSelect, GlAlert, GlSprintf } from '@gitlab/ui';
+import { refreshCurrentPageWithAlerts } from '@gitlab/frontend-utils';
 import { n__, s__, sprintf } from '~/locale';
 import { memberName } from '~/invite_members/utils/member_utils';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import { refreshCurrentPageWithAlerts } from '~/lib/utils/url_utility';
 import organizationUserCreateMutation from '../graphql/mutations/organization_user_create.mutation.graphql';
 import { ORGANIZATION_USER_TYPE_DEFAULT, ORGANIZATION_USER_TYPE_OPTIONS } from '../constants';
 import OrganizationUsersTokenSelect from './organization_users_token_select.vue';

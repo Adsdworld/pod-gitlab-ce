@@ -41,16 +41,19 @@ module QA
         page.refresh
         verify_changes_in_ui
 
-        Page::Dashboard::Snippet::Show.perform(&:click_edit_button)
-
-        Page::Dashboard::Snippet::Edit.perform do |snippet|
-          snippet.add_to_file_content(added_content)
-          snippet.save_changes
-        end
-
         Git::Repository.perform do |repository|
-          repository.init_repository
-          repository.pull(repository_uri_http, branch_name)
+          # Snippet repositories are always SHA-1, so clone instead of a local init
+          repository.uri = repository_uri_http
+          repository.clone
+
+          Page::Dashboard::Snippet::Show.perform(&:click_edit_button)
+
+          Page::Dashboard::Snippet::Edit.perform do |snippet|
+            snippet.add_to_file_content(added_content)
+            snippet.save_changes
+          end
+
+          repository.pull
 
           expect(repository.commits.size).to eq(3), "Expected 3 commits, got: #{repository.commits.size}"
           expect(repository.commits.first).to include 'Update snippet'

@@ -33,18 +33,15 @@ Instead, comments should explain why certain decisions were made or why specific
 For example:
 
 - Working around system limitations
-- Dealing with edge cases that might not be immediately obvious
 - Implementing complex business logic that requires deep domain knowledge
 - Handling legacy system constraints
 
 Example of a good comment:
 
 ```ruby
-# Note: We need to handle nil values separately here because the external
-# payment API treats empty strings and null values differently.
-# See: https://api-docs.example.com/edge-cases
-def process_payment_amount(amount)
-  # Implementation
+def fetch_issues
+  # The external API ignores page sizes above 100.
+  client.issues(per_page: 100)
 end
 ```
 
@@ -70,6 +67,13 @@ or as comments above classes and modules, and we see a mix of these approaches t
 In either case, we believe the value of the documentation increases with how widely the library is used and decreases
 with the frequency of change to the implementation and interface of the library.
 
+When you document a Ruby library's options, put them in one of these places:
+
+- A Markdown page
+- The comment above the class or module
+
+Do not use `@param` or `@option` tags for them, except in the code listed under class and method documentation.
+
 ## Keep comments short
 
 Limit a comment to three lines of prose.
@@ -77,10 +81,12 @@ Put longer rationale in the merge request description or the issue, which reader
 
 The `Gitlab/CommentLength` RuboCop cop enforces this limit. It doesn't count:
 
-- The YARD `@param`, `@option`, `@return`, `@raise`, `@see`, `@yield`, `@yieldparam`, and `@yieldreturn` tag lines
+- YARD tag lines, such as `@note`, `@see`, `@todo`, and `@!attribute`
 - YARD `@example` tags and the indented code below them
-- Blank lines, magic comments, and RuboCop directives
+- Blank lines, magic comments, RuboCop directives, and `# noinspection` comments
 - The comment directly above a class or module
+
+A tag description that wraps onto indented lines counts those lines as prose.
 
 ## Comments for follow-up actions
 
@@ -89,52 +95,68 @@ in the future, create a technical debt issue. Then put a link to it
 to the code comment you've created. This allows other developers to quickly
 check if a comment is still relevant and what needs to be done to address it.
 
-Examples:
+Above a Ruby method or scope, use a YARD `@todo` tag with the issue URL instead of a `# TODO:` comment:
 
 ```ruby
-# Deprecated scope until code_owner column has been migrated to rule_type.
-# To be removed with https://gitlab.com/gitlab-org/gitlab/-/issues/11834.
+# @todo Remove after code_owner is migrated to rule_type: https://gitlab.com/gitlab-org/gitlab/-/issues/11834
 scope :code_owner, -> { where(code_owner: true).or(where(rule_type: :code_owner)) }
 ```
 
 ## Class and method documentation
 
-Document the parameters and return value of every new or updated method with [YARD](https://yardoc.org/) tags:
+In Go, give each top-level exported name outside `_test.go` files a doc comment, as [Go Code Review Comments](https://github.com/golang/go/wiki/CodeReviewComments#doc-comments) describes.
+In JavaScript, follow the [type hinting](fe_guide/type_hinting.md) guidelines.
 
-- Document `@param` for each argument, and `@return` for methods with an explicit return value.
-- A one-line description is optional. Add one only when the method name and signature don't say what the method does.
-- If you add a description, separate it from the YARD tags with a blank line.
-- When referring to other methods or classes, use a linkable reference (for example, `{Order#order_ids_by_email}`) and consider the `@see` tag.
+Do not document the parameters and return values of Ruby methods with YARD `@param`, `@option`, and `@return` tags.
+When you change a Ruby method that has these tags, remove them.
+Do not describe an argument in a `@note` tag either.
+If a tag explains something the name doesn't, such as a library option, move the explanation to one of these places:
+
+- A Markdown page
+- The comment above the class or module
+- The merge request description
+
+The `Gitlab/MethodCommentYardOnly` RuboCop cop flags these tags above a method, except in this code, which keeps them:
+
+- Lookbook previews in `spec/components/previews/`, where Lookbook builds preview controls from `@param`
+- Code that uses YARD types for RubyMine type checks: the [`remote_development`](https://gitlab.com/gitlab-org/gitlab/-/tree/master/ee/lib/remote_development#type-safety) domain, `lib/gitlab/fp/`, and `tooling/ai_harness/`
+- Vendored gems in `vendor/`, which keep their upstream documentation
+
+Do not add a prose description above a Ruby method.
+If the name and signature don't say what the method does, rename the method.
+
+When a comment above a Ruby method explains why the method works the way it does, write it as [YARD](https://yardoc.org/) tags:
+
+- Put the why in a `@note` tag.
+- Put a follow-up in a `@todo` tag with the issue URL.
+- Link to related code or documentation with a `@see` tag.
+  Refer to other methods or classes with a linkable reference, for example `{#find_payment}`.
+
+The `Gitlab/MethodCommentYardOnly` RuboCop cop flags prose above a method.
 
 Example:
 
 ```ruby
-class Order
-  # @param email [String, Array<String>] User's email address
-  # @return [Array<Integer>]
-  def order_ids_by_email(email)
-    # ...
-  end
+# @note Reads from the primary database, because a replica can lag behind the payment write.
+# @see https://docs.gitlab.com/development/database/load_balancing/
+def find_payment(id)
+  # ...
 end
 ```
 
-If a method's return value is not used, the YARD `@return` type should be annotated
-as `void`, and the method should explicitly return `nil`. This pattern clarifies that
-the return value shouldn't be used and prevents accidental usage in chains or assignments.
-For example:
+## Comments in tests
+
+Tests rarely need comments.
+Test names say what a test checks: RSpec `describe`, `context`, and `it` descriptions, Go `t.Run` names, and Jest `describe` and `it` descriptions.
+
+Cover an edge case in the code's own behavior with a test that has a descriptive name, instead of a code comment.
+For example, instead of a comment that says a blank amount is sent as `nil`, add this RSpec example:
 
 ```ruby
-class SomeModel < ApplicationRecord
-  # @return [void]
-  def validate_some_field
-    return unless field_is_invalid
-
-    errors.add(:some_field, format(_("some message")))
-
-    # Explicitly return nil for void methods
-    nil
-  end
+it 'sends a blank amount as nil' do
+  # ...
 end
 ```
 
-For more context and information, see [the merge request comment](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/182979#note_2376631108).
+When you change a test, remove comments that describe what the test does or checks.
+Keep magic comments, linter directives, and follow-up comments with an issue URL.

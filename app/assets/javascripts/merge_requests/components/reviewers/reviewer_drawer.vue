@@ -17,6 +17,9 @@ export default {
         };
       },
       update: (data) => data.namespace?.issuable?.reviewers?.nodes || [],
+      result({ data }) {
+        this.duoCodeReviewDefaultLevel = data?.namespace?.duoCodeReviewDefaultLevel ?? null;
+      },
       skip() {
         return !this.open;
       },
@@ -42,6 +45,7 @@ export default {
   data() {
     return {
       reviewers: [],
+      duoCodeReviewDefaultLevel: null,
     };
   },
   computed: {
@@ -69,6 +73,7 @@ export default {
     </template>
     <approval-rules-wrapper
       :reviewers="reviewers"
+      :duo-code-review-default-level="duoCodeReviewDefaultLevel"
       @request-review="(data) => $emit('request-review', data)"
       @remove-reviewer="(data) => $emit('remove-reviewer', data)"
     />

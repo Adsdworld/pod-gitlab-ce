@@ -96,7 +96,10 @@ module RuboCop
 
         def self.factories
           @factories ||= Dir.glob(FACTORIES_GLOB).map do |factory|
-            factory.gsub(%r{^(domains/[^/]+/)?(ee/|jh/|)spec/factories/}, '').delete_suffix('.rb').tr('/', '_')
+            factory
+              .gsub(%r{^#{Tooling::Domains::PATH_PREFIX}(ee/|jh/|)spec/factories/}, '')
+              .delete_suffix('.rb')
+              .tr('/', '_')
           end
         end
 

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::ZoomUrlValidator do
+RSpec.describe Gitlab::ZoomUrlValidator, feature_category: :team_planning do
   let(:zoom_meeting) { build(:zoom_meeting) }
 
   describe 'validations' do

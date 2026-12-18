@@ -16,4 +16,4 @@ tiers:
 - ultimate
 additional_properties:
   label:
-    description: The plan the entry card leads to (premium or ultimate).
+    description: The Explore page the entry card leads to.

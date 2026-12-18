@@ -108,11 +108,9 @@ setup_script:
     bundle check || bundle install \
       || echo "WARNING: bundle install failed; bundle exec commands will not work" >&2
 
-    # Skip the install when the baked node_modules already match yarn.lock (like `bundle check`):
-    # --ignore-scripts relinks a normal install, which drops our patch-package patches.
-    # --ignore-scripts itself: setup is UNSANDBOXED, so skip dependency install scripts.
-    yarn check --integrity 2>/dev/null \
-      || yarn install --frozen-lockfile --ignore-scripts \
+    # Setup is UNSANDBOXED, so --mode=skip-build skips install scripts; the agent can
+    # re-run yarn under the sandbox if needed.
+    yarn install --immutable --mode=skip-build \
       || echo "WARNING: yarn install failed; JS specs and frontend work will be degraded" >&2
 
     # Load schema only if the test DB is empty (schema:load purges) — mirrors

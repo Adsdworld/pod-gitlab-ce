@@ -9,10 +9,11 @@ module Mcp
 
         PARENT_PARAMS = %i[url project_id].freeze
 
-        container_arguments record: { pipeline_id: ->(id) { ::Ci::Pipeline.find_by_id(id)&.project } }
+        container_arguments record: { pipeline_id: ->(id) { governed_pipeline(id)&.project } }
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :ci,
+          human_description: 'Run, retry, cancel, or rename a CI/CD pipeline.',
           description: 'Run, retry, cancel, or rename a CI/CD pipeline in a GitLab project. ' \
             'Omit pipeline_id and pass ref to run a new pipeline, or pass merge_request_iid to ' \
             'create a pipeline linked to a merge request. Identify the project with exactly one ' \
@@ -110,11 +111,6 @@ module Mcp
           execute_graphql_tool(arguments)
         end
 
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
-        end
-
         private
 
         def perform_create_for_merge_request(arguments)
@@ -181,7 +177,7 @@ module Mcp
           raise ArgumentError, 'Provide pipeline_id to rename a pipeline' if arguments[:pipeline_id].blank?
           raise ArgumentError, 'Provide name to rename the pipeline' if arguments[:name].blank?
 
-          pipeline = ::Ci::Pipeline.find_by_id(arguments[:pipeline_id])
+          pipeline = governed_pipeline(arguments[:pipeline_id])
           message = 'Pipeline not found or inaccessible.'
 
           unless pipeline
@@ -216,6 +212,10 @@ module Mcp
             Array(response.payload).join(', ').presence || response.message,
             reason: ::Mcp::Tools::Base::Response::Reason::BAD_REQUEST
           )
+        end
+
+        def governed_pipeline(id)
+          governed_record(::Ci::Pipeline, id) { ::Ci::Pipeline.find_by_id(id) }
         end
 
         def pipeline_response(pipeline, action:)

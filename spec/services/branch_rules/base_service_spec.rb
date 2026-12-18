@@ -26,7 +26,7 @@ RSpec.describe BranchRules::BaseService, feature_category: :source_code_manageme
 
       before do
         allow_next_instance_of(described_class) do |service|
-          allow(service).to receive_messages(authorized?: false, action: 'update', object_name: 'branch rule')
+          allow(service).to receive_messages(authorized?: false, access_denied_message: 'Failed to update branch rule')
         end
       end
 
@@ -61,7 +61,7 @@ RSpec.describe BranchRules::BaseService, feature_category: :source_code_manageme
 
       before do
         allow_next_instance_of(described_class) do |service|
-          allow(service).to receive_messages(action: 'delete', object_name: 'branch rule')
+          allow(service).to receive_messages(access_denied_message: 'Failed to delete branch rule')
           allow(service).to receive(:execute_on_branch_rule_type).and_raise(Gitlab::Access::AccessDeniedError)
         end
       end
@@ -78,6 +78,18 @@ RSpec.describe BranchRules::BaseService, feature_category: :source_code_manageme
       let(:skip_authorization) { false }
 
       it_behaves_like 'missing_method_error', 'authorized?'
+    end
+
+    context 'when access_denied_message is not defined' do
+      let(:skip_authorization) { false }
+
+      before do
+        allow_next_instance_of(described_class) do |service|
+          allow(service).to receive(:authorized?).and_return(false)
+        end
+      end
+
+      it_behaves_like 'missing_method_error', 'access_denied_message'
     end
 
     context 'when authorized' do

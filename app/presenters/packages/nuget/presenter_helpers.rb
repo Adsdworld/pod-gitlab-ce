@@ -106,10 +106,6 @@ module Packages
                  .compact
       end
 
-      def base_path_for(package)
-        api_v4_projects_packages_nuget_path(id: package.project_id)
-      end
-
       def tags_for(package)
         package.tag_names.join(::Packages::Tag::NUGET_TAGS_SEPARATOR)
       end

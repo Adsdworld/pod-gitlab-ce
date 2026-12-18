@@ -21,7 +21,7 @@ describe('IntegrationSectionTrigger', () => {
       customState: { ...mockIntegrationProps },
     });
     wrapper = shallowMount(IntegrationSectionTrigger, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

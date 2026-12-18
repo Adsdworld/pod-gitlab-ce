@@ -3,6 +3,7 @@
   image: ${REGISTRY_HOST}/${REGISTRY_GROUP}/technical-writing/docs-gitlab-com/lint-markdown:alpine-3.24-vale-3.21.0-markdownlint2-0.23.2-lychee-0.24.2-rumdl-0.2.69
 
 docs-lint markdown:
+  description: "Catches style guide and Markdown violations in docs, and file names the docs site mis-serves. Team: tw-docops"
   extends:
     - .docs:rules:docs-lint
     - .docs-markdown-lint-image
@@ -59,6 +60,7 @@ docs-lint release-note-categories:
       ruby scripts/lint/validate_release_categories.rb --release-notes $changed_files
 
 docs-lint mermaid:
+  description: "Catches invalid Mermaid diagrams that would render broken on the docs site. Team: tw-docops"
   extends:
     - .docs:rules:docs-lint
     - .docs-markdown-lint-image
@@ -71,6 +73,7 @@ docs-lint mermaid:
     - scripts/lint/check_mermaid.mjs
 
 docs code_quality:
+  description: "Shows Vale style warnings as annotations in the MR diff. Team: tw-docops"
   extends:
     - .reports:rules:docs_code_quality
     - .docs-markdown-lint-image
@@ -88,6 +91,7 @@ docs code_quality:
     when: always
 
 docs hugo_build:
+  description: "Catches docs content the site cannot build, such as bad shortcodes or front matter. Team: tw-docops"
   image: ${REGISTRY_HOST}/${REGISTRY_GROUP}/technical-writing/docs-gitlab-com/docs-gitlab-com-builder:alpine-3.24-hugo-0.166.0
   extends:
     - .docs:rules:docs-all-lint
@@ -131,13 +135,14 @@ docs hugo_build:
     - make add-latest-icons
   script:
     # Test that Hugo will build
-    - hugo --gc --printPathWarnings --environment test
+    - hugo --gc --printPathWarnings --panicOnWarning --environment test
     # Test for invalid index pages
     # See https://gitlab.com/gitlab-org/technical-writing/docs-gitlab-com/-/blob/main/scripts/check-index-filenames.sh
     - make check-index-pages SEARCH_DIR="../doc" SEARCH_PROJECT="gitlab"
     - make check-index-pages SEARCH_DIR="../doc-locale" SEARCH_PROJECT="gitlab"
 
 docs-lint links:
+  description: "Catches broken relative links and anchors in docs after page moves or heading renames. Team: tw-docops"
   extends:
     - .docs:rules:docs-lint
     - .docs-markdown-lint-image
@@ -168,6 +173,7 @@ docs-lint generated-content:
     - bundle exec rake gitlab:organizations:release:check_docs
 
 ai-principles-manifest:
+  description: "Catches doc renames or deletes that orphan AI principles manifest paths and break the sync. Team: AI Harness"
   # Intentionally lightweight: the validator is Rails-free and its only runtime
   # dependency is the `rainbow` gem, so this runs on a bare Ruby image with a
   # single `gem install rainbow` instead of the full bundle/Rails-gems setup.
@@ -244,12 +250,14 @@ docs-lint ai-spelling:
     - scripts/lint-duo-review-instructions.sh
 
 ai-duo-review-instructions:
+  description: "Catches Duo review instructions that drift from the distilled AI principles. Team: AI Harness"
   extends:
     - .ai-duo-review-instructions-base
     - .default-retry
     - .docs:rules:ai-duo-review-instructions-strict
 
 ai-duo-review-instructions-warn:
+  description: "Catches malformed or orphaned Duo review instruction fences before they reach master. Team: AI Harness"
   extends:
     - .ai-duo-review-instructions-base
     - .default-retry
@@ -259,6 +267,7 @@ ai-duo-review-instructions-warn:
     WARN_STALE: '1'
 
 docs-lint redirects:
+  description: "Catches renamed or deleted doc pages without redirects that leave docs site links at 404. Team: tw-docops"
   image: ${GITLAB_DEPENDENCY_PROXY_ADDRESS}ruby:${RUBY_VERSION}-alpine
   stage: lint
   extends:
@@ -269,6 +278,7 @@ docs-lint redirects:
   script: ./scripts/lint-docs-redirects.rb
 
 docs-lint ui-text:
+  description: "Catches doc UI labels that no longer match UI strings, and malformed ui shortcodes. Team: tw-docops"
   # Rails-free, so this runs on a bare Ruby image with a plain `gem install`
   # instead of the full bundle. `simple_po_parser` is pure Ruby with no
   # dependencies of its own, and keeping the job cheap is what makes the broad
@@ -364,19 +374,6 @@ docs-i18n-lint french-vale:
     - source ./scripts/utils.sh
     - install_gitlab_gem
     - scripts/i18n_lint_language_vale.sh
-
-# Verify localized documentation files have corresponding English versions
-docs-i18n-lint paths:
-  extends:
-    - .docs:rules:docs-i18n-lint
-    - .docs-markdown-lint-image
-    - .lint-base
-  allow_failure: true
-  stage: lint
-  script:
-    - source ./scripts/utils.sh
-    - install_gitlab_gem
-    - scripts/i18n_verify_paths.sh
 
 # Auto-fix GLFM alert-box callouts (e.g. [!note], [!warning]) in localized
 # markdown files. Runs on files changed in the MR; commits fixes back as

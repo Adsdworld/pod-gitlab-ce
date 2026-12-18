@@ -232,7 +232,7 @@ export function parseGraphQLIssueLinksToRelatedIssues(issueLinks) {
   return issueLinks.map(({ issue }) => ({
     ...issue,
     id: getIdFromGraphQLId(issue.id),
-    path: issue.webUrl,
+    path: issue.webPath,
     type: TYPE_ISSUE,
     milestone: parseGraphQLObject(issue.milestone),
     assignees: issue.assignees.nodes.map(parseGraphQLObject),

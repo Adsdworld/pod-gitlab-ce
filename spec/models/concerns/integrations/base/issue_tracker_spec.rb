@@ -77,4 +77,30 @@ RSpec.describe Integrations::Base::IssueTracker, feature_category: :team_plannin
       it { is_expected.to be_nil }
     end
   end
+
+  describe '#test' do
+    let(:project_url) { 'http://tracker.example.com' }
+
+    subject(:test_result) { integration.test({ object_kind: 'push' }) }
+
+    before do
+      integration.project_url = project_url
+    end
+
+    context 'when the tracker responds' do
+      before do
+        stub_request(:head, project_url)
+      end
+
+      it { is_expected.to eq(success: true, result: true) }
+    end
+
+    context 'when the connection to the tracker fails' do
+      before do
+        stub_request(:head, project_url).to_raise(Gitlab::HTTP::Error)
+      end
+
+      it { is_expected.to eq(success: false, result: false) }
+    end
+  end
 end

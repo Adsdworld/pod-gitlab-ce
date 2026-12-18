@@ -5,21 +5,24 @@ require 'spec_helper'
 RSpec.describe Packages::Rubygems::CreateGemspecService, feature_category: :package_registry do
   include RubygemsHelpers
 
-  let_it_be(:package_file, freeze: false) { create(:package_file, :gem) }
+  let_it_be(:package_file) { create(:package_file, :gem) }
+  # `freeze: false` is required: some `let_it_be` subjects can't be frozen by default.
+  # Don't drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
+  # (see gitlab-org/gitlab#602925).
   let_it_be(:gem, freeze: false) { gem_from_file(package_file.file) }
   let_it_be(:gemspec, freeze: false) { gem.spec }
-  let_it_be(:package, freeze: false) { package_file.package }
+  let_it_be_with_reload(:package) { package_file.package }
 
   let(:service) { described_class.new(package, gemspec) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:create_gemspec) { service.execute }
 
     let(:expected_file_name) { "#{gemspec.name}-#{gemspec.version}.gemspec.rz" }
     let(:gemspec_file) { package.package_files.find_by(file_name: expected_file_name) }
 
     it 'creates a new package file with .rz extension', :aggregate_failures do
-      expect { subject }.to change { package.package_files.count }.by(1)
+      expect { create_gemspec }.to change { package.package_files.count }.by(1)
 
       expect(gemspec_file).to have_attributes(
         file: be_present,
@@ -33,7 +36,7 @@ RSpec.describe Packages::Rubygems::CreateGemspecService, feature_category: :pack
     end
 
     it 'creates a valid compressed Marshal format' do
-      subject
+      create_gemspec
 
       gemspec_file.file.use_file do |file_path|
         content = File.binread(file_path)
@@ -48,7 +51,7 @@ RSpec.describe Packages::Rubygems::CreateGemspecService, feature_category: :pack
 
     context 'with FIPS mode', :fips_mode do
       it 'does not generate file_md5' do
-        expect { subject }.to change { package.package_files.count }.by(1)
+        expect { create_gemspec }.to change { package.package_files.count }.by(1)
 
         expect(gemspec_file).to have_attributes(
           file: be_present,

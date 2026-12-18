@@ -228,16 +228,24 @@ describe('Job actions cell', () => {
   });
 
   describe('Retry button title', () => {
-    it('displays retry title when job has failed and is retryable', () => {
-      createComponent(failedJob);
+    describe('when job has failed and is retryable', () => {
+      beforeEach(() => {
+        createComponent(failedJob);
+      });
 
-      expect(findRetryButton().attributes('title')).toBe('Retry');
+      it('displays retry title', () => {
+        expect(findRetryButton().attributes('title')).toBe('Retry');
+      });
     });
 
-    it('displays run again title when job has passed and is retryable', () => {
-      createComponent(retryableJob);
+    describe('when job has passed and is retryable', () => {
+      beforeEach(() => {
+        createComponent(retryableJob);
+      });
 
-      expect(findRetryButton().attributes('title')).toBe('Run again');
+      it('displays run again title', () => {
+        expect(findRetryButton().attributes('title')).toBe('Run again');
+      });
     });
   });
 

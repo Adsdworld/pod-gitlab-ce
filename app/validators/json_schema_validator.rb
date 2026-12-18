@@ -10,6 +10,8 @@
 #     validates :data, json_schema: { filename: "file", size_limit: 64.kilobytes }
 #   end
 #
+# With detail_errors, error_messages: { 'pattern' => { '/tags/*' => N_('...') } } replaces matching messages on :base.
+#
 class JsonSchemaValidator < ActiveModel::EachValidator
   FILENAME_ALLOWED = /\A[a-z0-9_-]*\Z/
   FilenameError = Class.new(StandardError)
@@ -21,8 +23,9 @@ class JsonSchemaValidator < ActiveModel::EachValidator
 
     @base_directory = options.delete(:base_directory) || BASE_DIRECTORY
     @size_limit = options.delete(:size_limit)
+    @error_messages = options.delete(:error_messages) || {}
 
-    super(options)
+    super
   end
 
   def validate_each(record, attribute, value)
@@ -36,9 +39,16 @@ class JsonSchemaValidator < ActiveModel::EachValidator
     end
 
     if options[:detail_errors]
-      schema.validate(value).each do |error|
-        message = format_error_message(error)
-        record.errors.add(attribute, message)
+      errors = schema.validate(value)
+      errors = errors.first(options[:max_detail_errors]) if options[:max_detail_errors]
+      Array(errors).each do |error|
+        custom_message = custom_error_message(error)
+
+        if custom_message
+          record.errors.add(:base, custom_message)
+        else
+          record.errors.add(attribute, format_error_message(error))
+        end
       end
     else
       record.errors.add(attribute, error_message) unless valid_schema?(value)
@@ -51,7 +61,7 @@ class JsonSchemaValidator < ActiveModel::EachValidator
 
   private
 
-  attr_reader :base_directory, :size_limit
+  attr_reader :base_directory, :size_limit, :error_messages
 
   def valid_size?(value, size_limit)
     json_size(value) <= size_limit
@@ -77,6 +87,18 @@ class JsonSchemaValidator < ActiveModel::EachValidator
     else
       error['error']
     end
+  end
+
+  def custom_error_message(error)
+    _path, message = error_messages.fetch(error['type'], {}).find do |path, _message|
+      File.fnmatch?(path, error['data_pointer'], File::FNM_PATHNAME)
+    end
+    return unless message
+
+    limit = error['schema'][error['type']]
+    text = message.respond_to?(:call) ? message.call(limit) : s_(message)
+
+    format(text, value: error['data'].to_s.truncate(50), limit: limit)
   end
 
   def format_one_of_error(error)

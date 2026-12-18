@@ -100,6 +100,19 @@ RSpec.describe Pages::DeploymentUploader, feature_category: :pages do
           .to eq(described_class::AWS_CREDENTIALS_REFRESH_THRESHOLD_SECONDS)
       end
 
+      context 'when FIPS mode is enabled' do
+        before do
+          allow(::Gitlab::FIPS).to receive(:enabled?).and_return(true)
+        end
+
+        it 'disables Content-MD5 validation' do
+          expect(credentials).to include(
+            disable_content_md5_validation: true,
+            aws_credentials_refresh_threshold_seconds: described_class::AWS_CREDENTIALS_REFRESH_THRESHOLD_SECONDS
+          )
+        end
+      end
+
       context 'when use_iam_profile is a string' do
         let(:connection) { { provider: 'AWS', use_iam_profile: 'true', region: 'eu-central-1' } }
 

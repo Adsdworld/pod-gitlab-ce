@@ -6,13 +6,17 @@ RSpec.describe 'User comments on a merge request', :js, feature_category: :code_
   include RepoHelpers
   include RichTextEditorHelpers
 
-  let(:project) { create(:project, :repository) }
+  let_it_be(:project) { create(:project, :repository) }
+  let_it_be(:user) { create(:user) }
+
   let(:diagramsnet_url) { 'https://embed.diagrams.net' }
   let(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
-  let(:user) { create(:user) }
+
+  before_all do
+    project.add_maintainer(user)
+  end
 
   before do
-    project.add_maintainer(user)
     sign_in(user)
     allow(Gitlab::CurrentSettings).to receive_messages(diagramsnet_enabled: true, diagramsnet_url: diagramsnet_url)
 
@@ -69,8 +73,7 @@ RSpec.describe 'User comments on a merge request', :js, feature_category: :code_
 
   array = [':', '@', '#', '%', '!', '~', '$', '[contact:']
   array.each do |x|
-    it 'handles esc key correctly when atwho is active',
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/5867' do
+    it "handles esc key correctly when atwho is active for #{x}" do
       page.within('.js-main-target-form') do
         fill_in('note[note]', with: 'comment 1')
         click_button('Comment')
@@ -81,11 +84,12 @@ RSpec.describe 'User comments on a merge request', :js, feature_category: :code_
       page.within('.note') do
         click_button('Reply to comment')
         fill_in('note[note]', with: x)
+        expect(page).to have_field('note[note]', class: 'at-who-active')
         send_keys :escape
+        expect(page).to have_field('note[note]', with: x)
       end
 
-      wait_for_requests
-      expect(page.html).not_to include('Are you sure you want to cancel creating this comment?')
+      expect(page).to have_no_text('Are you sure you want to cancel creating this comment?')
     end
   end
 

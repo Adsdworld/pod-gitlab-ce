@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe Gitlab::APIAuthentication::TokenTypeBuilder do
+RSpec.describe Gitlab::APIAuthentication::TokenTypeBuilder, feature_category: :system_access do
   describe '#token_types' do
     it 'passes strategies and resolvers to SentThroughBuilder' do
       strategies = double

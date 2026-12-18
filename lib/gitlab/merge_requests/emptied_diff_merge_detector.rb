@@ -10,6 +10,8 @@ module Gitlab
 
       # The newest commits come first, so a walk that hits the limit misses the head's merge commit.
       MAX_TARGET_COMMITS = 1_000
+      # Larger merge requests stay open, as before this detection.
+      MAX_MERGE_REQUEST_COMMITS = 100
 
       def initialize(merge_request:, previous_diff:)
         @merge_request = merge_request
@@ -20,7 +22,7 @@ module Gitlab
       # Callers check the detect_manual_merge_by_emptied_diff feature flag.
       def execute
         return unless emptied_by_landed_head?
-        return unless rebased_from_previous_head?
+        return unless rebased_from_previous_commits?
 
         merge_commit_sha
       end
@@ -47,14 +49,24 @@ module Gitlab
           new_diff.head_commit_sha.present? && new_diff.start_commit_sha.present?
       end
 
-      # A rebase keeps each commit's author and authored date. This rules out a source branch
-      # reset onto the target branch, which also empties the diff without merging anything.
-      def rebased_from_previous_head?
-        previous_head = heads_by_sha[previous_diff.head_commit_sha]
+      # A rebase keeps each commit's author and authored date, so every previous commit must be among the
+      # new head's newest first-parent commits. This rules out landing only some of them, like a cherry-pick
+      # of the head, and a source branch reset onto the target branch.
+      def rebased_from_previous_commits?
+        return false unless previous_diff.commits_count.to_i.between?(1, MAX_MERGE_REQUEST_COMMITS)
 
-        previous_head && new_head &&
-          previous_head.author_email == new_head.author_email &&
-          previous_head.authored_date == new_head.authored_date
+        identities(previous_commits) == identities(new_commits)
+      end
+
+      def identities(commits)
+        commits.map { |commit| [commit.author_email, commit.authored_date.to_i] }.tally
+      end
+
+      # Not MergeRequestDiff#commits: it reads previous_diff.merge_request, whose inverse association
+      # points the merge request's diff back at previous_diff.
+      def previous_commits
+        previous_diff.merge_request_diff_commits
+          .with_users(read_new_commits_table: previous_diff.read_new_commits_table?)
       end
 
       def merge_commit_sha
@@ -69,15 +81,13 @@ module Gitlab
       end
 
       def new_head
-        heads_by_sha[new_diff.head_commit_sha]
+        new_commits.first
       end
 
-      def heads_by_sha
-        repository
-          .commits_by(oids: [previous_diff.head_commit_sha, new_diff.head_commit_sha].compact.uniq)
-          .index_by(&:id)
+      def new_commits
+        repository.commits(new_diff.head_commit_sha, limit: previous_diff.commits_count, first_parent: true)
       end
-      strong_memoize_attr :heads_by_sha
+      strong_memoize_attr :new_commits
     end
   end
 end

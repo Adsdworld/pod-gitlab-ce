@@ -33,7 +33,7 @@ RSpec.shared_examples 'store ActiveRecord info in RequestStore' do |db_role, inc
   end
 
   def transform_hash(hash, another_hash)
-    another_hash.each do |key, value|
+    another_hash.each_key do |key|
       raise "Unexpected key: #{key}" unless hash[key]
     end
 
@@ -117,6 +117,12 @@ RSpec.shared_examples 'store ActiveRecord info in RequestStore' do |db_role, inc
 
         expected = transform_hash(expected_payload_defaults, subscriber_hash)
 
+        if record_write_query && db_role != :replica
+          write_bytes = event.payload[:sql].sub(%r{\A/\*.*?\*/ }, '').bytesize
+          expected[:"db_#{db_config_name}_write_payload_bytes"] = write_bytes
+          expected[:db_write_payload_bytes] = write_bytes if include_aggregated
+        end
+
         expect(described_class.db_counter_payload).to eq(expected)
       end
     end
@@ -133,10 +139,16 @@ RSpec.shared_examples 'record ActiveRecord metrics in a metrics transaction' do 
   it 'increments only db counters' do
     if record_query
       expect(transaction).to receive(:increment).with(:gitlab_transaction_db_count_total, 1, { db_config_name: db_config_name })
-      expect(transaction).to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_count_total", 1, { db_config_name: db_config_name }) if db_role
+
+      if db_role
+        expect(transaction).to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_count_total", 1, { db_config_name: db_config_name })
+      end
     else
       expect(transaction).not_to receive(:increment).with(:gitlab_transaction_db_count_total, 1, { db_config_name: db_config_name })
-      expect(transaction).not_to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_count_total", 1, { db_config_name: db_config_name }) if db_role
+
+      if db_role
+        expect(transaction).not_to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_count_total", 1, { db_config_name: db_config_name })
+      end
     end
 
     if record_write_query && db_role != :replica
@@ -147,16 +159,25 @@ RSpec.shared_examples 'record ActiveRecord metrics in a metrics transaction' do 
 
     if record_cached_query
       expect(transaction).to receive(:increment).with(:gitlab_transaction_db_cached_count_total, 1, { db_config_name: db_config_name })
-      expect(transaction).to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_cached_count_total", 1, { db_config_name: db_config_name }) if db_role
+
+      if db_role
+        expect(transaction).to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_cached_count_total", 1, { db_config_name: db_config_name })
+      end
     else
       expect(transaction).not_to receive(:increment).with(:gitlab_transaction_db_cached_count_total, 1, { db_config_name: db_config_name })
-      expect(transaction).not_to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_cached_count_total", 1, { db_config_name: db_config_name }) if db_role
+
+      if db_role
+        expect(transaction).not_to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_cached_count_total", 1, { db_config_name: db_config_name })
+      end
     end
 
     if record_wal_query
       if db_role
         expect(transaction).to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_wal_count_total", 1, { db_config_name: db_config_name })
-        expect(transaction).to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_wal_cached_count_total", 1, { db_config_name: db_config_name }) if record_cached_query
+
+        if record_cached_query
+          expect(transaction).to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_wal_cached_count_total", 1, { db_config_name: db_config_name })
+        end
       end
     elsif db_role
       expect(transaction).not_to receive(:increment).with(:"gitlab_transaction_db_#{db_role}_wal_count_total", 1, { db_config_name: db_config_name })
@@ -168,7 +189,10 @@ RSpec.shared_examples 'record ActiveRecord metrics in a metrics transaction' do 
   it 'observes sql_duration metric' do
     if record_query
       expect(transaction).to receive(:observe).with(:gitlab_sql_duration_seconds, 0.002, { db_config_name: db_config_name })
-      expect(transaction).to receive(:observe).with(:"gitlab_sql_#{db_role}_duration_seconds", 0.002, { db_config_name: db_config_name }) if db_role
+
+      if db_role
+        expect(transaction).to receive(:observe).with(:"gitlab_sql_#{db_role}_duration_seconds", 0.002, { db_config_name: db_config_name })
+      end
     else
       expect(transaction).not_to receive(:observe)
     end

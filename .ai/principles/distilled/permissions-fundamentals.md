@@ -1,6 +1,6 @@
 ---
-source_checksum: c6aef15643213b36
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: 83e38a926eee6342
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -44,6 +44,8 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Match the permission to the action: use a read permission for read-only fields and endpoints, and a mutating permission for mutations. DO NOT check a permission whose action implies a state change (such as `start_` or `update_`) on a read-only field, and DO NOT guard a write with a read permission.
 - Check the permission for the action the code performs, on the resource it changes; the service, mutation, or endpoint name usually names that action. DO NOT check a different permission just because the same roles happen to hold it.
 - DO NOT reuse one permission for different meanings.
+- Propose the permission that should exist when no existing permission fits the resource; DO NOT borrow the closest one from a different resource.
+- Block review on permissions borrowed from another resource, mismatches between user and granular token checks, or different permissions at entry points for the same resource. For a new or changed check, compare other entry points for that resource, including permissions named by REST `route_setting :authorization` and GraphQL `authorize_granular_token`.
 - Describe what the permission gates in its description; DO NOT mention which roles have it, because roles can change.
 - Create a complete permission definition file for every new permission; DO NOT add entries to the legacy to-do lists `config/authz/permissions/definitions_todo.txt` and `config/authz/graphql/authorization_todo.txt`.
 
@@ -152,12 +154,12 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Test both admin mode enabled (`:enable_admin_mode`) and admin mode disabled contexts for permissions that apply to admins.
 - Test both feature flag disabled and licensed feature disabled contexts for every permission that is gated by either.
 - Use `expect_allowed` and `expect_disallowed` in policy specs, not `be_allowed` and `be_disallowed` (enforced by `Gitlab/Authz/UsePolicyHelpers`); pass several permissions to one call when an example checks several, because the helpers report every failing permission.
-- Use real memberships and settings; DO NOT stub `can?` or `Ability.allowed?`. Exception: when a rule checks another permission on the same policy (such as `rule { can?(:read_code) }`), use `stub_permissions(read_code: false)` instead of building the setup that permission needs; it does not stub checks on other subjects (such as `@user.can?(:read_code, project)`), and DO NOT stub the permission under test.
+- Use real memberships and settings; DO NOT stub `can?` or `Ability.allowed?`. Exception: when a rule checks another permission on the same policy (such as `rule { can?(:read_code) }`), use `stub_permissions(read_code: false)` instead of building the setup that permission needs; it does not stub checks on other subjects (such as `@user.can?(:read_code, project)`), and DO NOT stub the permission under test. Exception: outside policy specs (controller, service, and helper specs), when no real role produces the state under test, use `stub_ability(user, project, read_code: false)` instead of stubbing `Ability.allowed?` by hand; it stubs only the given user, subject, and permissions, runs the real policy for every other check, and raises when the subject's policy does not define the permission.
 
 ### Automated Authorization Checks
 
-- DO NOT disable the `Gitlab/Authz/` RuboCop cops (`RoleCheckInRule`, `AvoidHighestRoleUsage`, `DisallowAbilityAllowed`, `EnableInBasePolicy`, `ConditionScope`, `PermissionCheck`, `UsePolicyHelpers`), either inline with `# rubocop:disable` or via an exclusion under `.rubocop_todo/gitlab/authz/`; obtain Authorization team approval when a disable is unavoidable (Danger asks for an `~authorization` review on non-draft MRs that add one).
-- DO NOT justify a cop disable with "the same permission is used elsewhere"; add a granular permission for the code you are changing and check it, and open a follow-up issue to move the other call sites to granular permissions.
+- DO NOT disable `Gitlab/Authz/*` cops inline or through `.rubocop_todo/gitlab/authz/`. Use a granular permission for the code being changed. Exceptions: keep an existing disable when moving an unchanged permission check, or add a new cop's to-do file in the MR that introduces the cop. Require Authorization team approval for a disable that has no fix.
+- Comment on every new disable or exclusion and check its `-- reason`, even if review has already been requested. Reject reasons that cite existing code. Suggest a granular permission, or suggest adding one and filing a follow-up to migrate the other call sites. Danger requests an authorization review on non-draft MRs that add a disable or exclusion.
 
 ## Authoritative sources
 

@@ -54,13 +54,9 @@ namespace :gitlab do
 
         write_yaml(Gitlab::SidekiqConfig::FOSS_QUEUE_CONFIG_PATH, banner, foss_workers)
 
-        if Gitlab.ee?
-          write_yaml(Gitlab::SidekiqConfig::EE_QUEUE_CONFIG_PATH, banner, ee_workers)
-        end
+        write_yaml(Gitlab::SidekiqConfig::EE_QUEUE_CONFIG_PATH, banner, ee_workers) if Gitlab.ee?
 
-        if Gitlab.jh?
-          write_yaml(Gitlab::SidekiqConfig::JH_QUEUE_CONFIG_PATH, banner, jh_workers)
-        end
+        write_yaml(Gitlab::SidekiqConfig::JH_QUEUE_CONFIG_PATH, banner, jh_workers) if Gitlab.jh?
       end
 
       desc 'GitLab | Sidekiq | Validate that all_queues.yml matches worker definitions'

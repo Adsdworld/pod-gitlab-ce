@@ -20,7 +20,7 @@ RSpec.shared_examples 'issuable supports timelog creation service' do
 
       expect(timelog).to be_persisted
       expect(timelog.time_spent).to eq(time_spent)
-      expect(timelog.spent_at).to eq(spent_at)
+      expect(timelog.spent_at).to be_like_time(spent_at)
       expect(timelog.summary).to eq(summary)
       expect(timelog.issuable).to eq(issuable)
     end

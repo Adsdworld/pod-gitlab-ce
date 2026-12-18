@@ -24,8 +24,8 @@ module Gitlab
 
         class_methods do
           # Override in worker classes that must restrict who can enqueue them.
-          def allowed_enqueuer
-            nil
+          def allowed_enqueuers
+            []
           end
 
           # rubocop:disable Metrics/ParameterLists -- needed for better readability
@@ -82,11 +82,12 @@ module Gitlab
           private
 
           def validate_enqueue_source!(enqueued_by)
-            return unless allowed_enqueuer.present? && enqueued_by != allowed_enqueuer
+            return if allowed_enqueuers.empty? || allowed_enqueuers.include?(enqueued_by)
 
             raise(
               EnqueueNotAllowedError,
-              "#{name} can only be enqueued from #{allowed_enqueuer}"
+              "#{name} can only be enqueued from " \
+                "#{allowed_enqueuers.to_sentence(two_words_connector: ' or ', last_word_connector: ', or ')}"
             )
           end
 

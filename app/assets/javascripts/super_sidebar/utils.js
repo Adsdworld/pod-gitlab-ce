@@ -8,8 +8,12 @@ import {
 } from '~/super_sidebar/constants';
 import axios from '~/lib/utils/axios_utils';
 import { numberToMetricPrefix } from '~/lib/utils/number_utils';
-import { HTTP_STATUS_UNPROCESSABLE_ENTITY } from '~/lib/utils/http_status';
+import {
+  HTTP_STATUS_TOO_MANY_REQUESTS,
+  HTTP_STATUS_UNPROCESSABLE_ENTITY,
+} from '~/lib/utils/http_status';
 import { trackNamespaceVisitsPath } from '~/lib/utils/path_helpers/routes';
+import { sidebarMenuState } from './state';
 
 /**
  * This takes an array of project or groups that were stored in the local storage, to be shown in
@@ -76,10 +80,14 @@ const updateItemAccess = (contextItem, { lastAccessedOn, frequency = 0 } = {}, n
         id: contextItem.id,
       },
     }).catch((e) => {
-      // A 422 response from the track visits endpoint is expected (e.g. when
-      // the CSRF token is stale) and non-actionable from the frontend. Swallow
-      // it silently to avoid polluting Sentry with noise.
-      if (e?.response?.status === HTTP_STATUS_UNPROCESSABLE_ENTITY) {
+      // 422 (stale CSRF token) and 429 (server-side rate limit) are expected
+      // and non-actionable from the frontend. Swallow them silently to avoid
+      // polluting Sentry with noise.
+      if (
+        [HTTP_STATUS_UNPROCESSABLE_ENTITY, HTTP_STATUS_TOO_MANY_REQUESTS].includes(
+          e?.response?.status,
+        )
+      ) {
         return;
       }
       // Override gon.feature_category as this code loads on all pages
@@ -165,3 +173,28 @@ export const formatAsyncCount = (count) => {
 
 export const isNavItemHidden = (item) =>
   Boolean(item.link_classes?.includes(HIDDEN_NAV_ITEM_CLASS));
+
+const containsNavItem = (item, itemId) =>
+  item.id === itemId || Boolean(item.items?.some((child) => containsNavItem(child, itemId)));
+
+/**
+ * Marks the nav item as the current page, and its section as active, like the
+ * backend does on a full page load. For client-side routers that move between
+ * pages with different nav items. Does nothing if the sidebar has no such item.
+ *
+ * @param {String} itemId The id of the nav item, for example `files`
+ */
+export const setActiveNavItem = (itemId) => {
+  const { items } = sidebarMenuState;
+  if (!items.some((item) => containsNavItem(item, itemId))) return;
+
+  // Mutates the items in place, as the sidebar renders these reactive objects.
+  const updateActive = (list) => {
+    for (const item of list) {
+      if (item.items) updateActive(item.items);
+      item.is_active = containsNavItem(item, itemId);
+    }
+  };
+
+  updateActive(items);
+};

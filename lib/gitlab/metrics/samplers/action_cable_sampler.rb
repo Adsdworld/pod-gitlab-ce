@@ -51,6 +51,14 @@ module Gitlab
           metrics[:pool_largest_size].set({}, pool.largest_length)
           metrics[:pool_completed_tasks].set({}, pool.completed_task_count)
           metrics[:pool_pending_tasks].set({}, pool.queue_length)
+          record_graphql_coalescer_keys
+        end
+
+        private
+
+        def record_graphql_coalescer_keys
+          return unless Rails.application.initialized?
+
           metrics[:graphql_coalescer_keys].set({}, @subscriptions.call.coalescer_size)
         end
       end

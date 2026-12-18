@@ -7,6 +7,8 @@ module Types
       graphql_name 'PushEventCommit'
       description 'Commit details associated with a push event.'
 
+      authorize_granular_token parent_authorizes: :read_event
+
       field :count, GraphQL::Types::Int,
         null: false,
         method: :commit_count,

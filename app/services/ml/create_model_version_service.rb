@@ -26,6 +26,8 @@ module Ml
 
         error(@model_version.errors.full_messages) unless @model_version.persisted?
 
+        ::Packages::MlModel::Package.mark_for_deleted_model_version(@model.project, @model.name, @version)
+
         candidate = find_or_create_candidate
         package = candidate.package || find_or_create_package(@model.name, @version)
 
@@ -68,6 +70,7 @@ module Ml
         error(_("Run has already a model version")) if candidate.model_version_id
 
         candidate.update! model_version: @model_version, experiment: @model.default_experiment
+        ::Ml::CandidateLatestMetric.sync_experiment(candidate)
 
         package = candidate.package
         package.update!(name: @model_version.name, version: @model_version.version) if package

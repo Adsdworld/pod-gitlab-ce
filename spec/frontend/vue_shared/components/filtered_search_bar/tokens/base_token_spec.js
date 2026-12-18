@@ -124,55 +124,71 @@ describe('BaseToken', () => {
     JSON.parse(findMockSuggestionList().attributes('data-suggestions'));
 
   describe('data', () => {
-    it('calls `getRecentlyUsedSuggestions` to populate `recentSuggestions` when `recentSuggestionsStorageKey` is defined', () => {
-      wrapper = createComponent();
+    describe('when `recentSuggestionsStorageKey` is defined', () => {
+      beforeEach(() => {
+        wrapper = createComponent();
+      });
 
-      expect(getRecentlyUsedSuggestions).toHaveBeenCalledWith(
-        mockStorageKey,
-        expect.anything(),
-        expect.anything(),
-      );
+      it('calls `getRecentlyUsedSuggestions` to populate `recentSuggestions`', () => {
+        expect(getRecentlyUsedSuggestions).toHaveBeenCalledWith(
+          mockStorageKey,
+          expect.anything(),
+          expect.anything(),
+        );
+      });
     });
   });
 
   describe('computed', () => {
     describe('activeTokenValue', () => {
-      it('calls `getActiveTokenValue` when it is provided', () => {
-        const mockGetActiveTokenValue = jest.fn();
+      describe('when `getActiveTokenValue` is provided', () => {
+        let mockGetActiveTokenValue;
 
-        wrapper = createComponent({
-          props: {
-            value: { data: `"${mockRegularLabel.title}"` },
-            suggestions: mockLabels,
-            getActiveTokenValue: mockGetActiveTokenValue,
-          },
+        beforeEach(() => {
+          mockGetActiveTokenValue = jest.fn();
+
+          wrapper = createComponent({
+            props: {
+              value: { data: `"${mockRegularLabel.title}"` },
+              suggestions: mockLabels,
+              getActiveTokenValue: mockGetActiveTokenValue,
+            },
+          });
         });
 
-        expect(mockGetActiveTokenValue).toHaveBeenCalledTimes(1);
-        expect(mockGetActiveTokenValue).toHaveBeenCalledWith(
-          mockLabels,
-          `"${mockRegularLabel.title}"`,
-        );
+        it('calls `getActiveTokenValue`', () => {
+          expect(mockGetActiveTokenValue).toHaveBeenCalledTimes(1);
+          expect(mockGetActiveTokenValue).toHaveBeenCalledWith(
+            mockLabels,
+            `"${mockRegularLabel.title}"`,
+          );
+        });
       });
 
-      it('uses last item in list when value is an array', () => {
-        const mockGetActiveTokenValue = jest.fn();
+      describe('when value is an array', () => {
+        let mockGetActiveTokenValue;
 
-        const config = { ...mockConfig, multiSelect: true };
+        beforeEach(() => {
+          mockGetActiveTokenValue = jest.fn();
 
-        wrapper = createComponent({
-          props: {
-            config,
-            value: { data: mockLabels.map((l) => l.title), operator: '||' },
-            suggestions: mockLabels,
-            getActiveTokenValue: mockGetActiveTokenValue,
-          },
+          const config = { ...mockConfig, multiSelect: true };
+
+          wrapper = createComponent({
+            props: {
+              config,
+              value: { data: mockLabels.map((l) => l.title), operator: '||' },
+              suggestions: mockLabels,
+              getActiveTokenValue: mockGetActiveTokenValue,
+            },
+          });
         });
 
-        const lastTitle = mockLabels[mockLabels.length - 1].title;
+        it('uses last item in list', () => {
+          const lastTitle = mockLabels[mockLabels.length - 1].title;
 
-        expect(mockGetActiveTokenValue).toHaveBeenCalledTimes(1);
-        expect(mockGetActiveTokenValue).toHaveBeenCalledWith(mockLabels, lastTitle);
+          expect(mockGetActiveTokenValue).toHaveBeenCalledTimes(1);
+          expect(mockGetActiveTokenValue).toHaveBeenCalledWith(mockLabels, lastTitle);
+        });
       });
     });
   });
@@ -188,10 +204,14 @@ describe('BaseToken', () => {
         });
       });
 
-      it('emits `fetch-suggestions` event on the component when value of this prop is changed to false and `suggestions` array is empty', async () => {
-        await wrapper.setProps({ active: false });
+      describe('when value of this prop is changed to false and `suggestions` array is empty', () => {
+        beforeEach(async () => {
+          await wrapper.setProps({ active: false });
+        });
 
-        expect(wrapper.emitted('fetch-suggestions')).toEqual([[`"${mockRegularLabel.title}"`]]);
+        it('emits `fetch-suggestions` event on the component', () => {
+          expect(wrapper.emitted('fetch-suggestions')).toEqual([[`"${mockRegularLabel.title}"`]]);
+        });
       });
     });
   });
@@ -493,12 +513,16 @@ describe('BaseToken', () => {
     describe('handleTokenValueSelected', () => {
       const mockTokenValue = mockLabels[0];
 
-      it('calls `setTokenValueToRecentlyUsed` when `recentSuggestionsStorageKey` is defined', () => {
-        wrapper = createComponent({ props: { suggestions: mockLabels } });
+      describe('when `recentSuggestionsStorageKey` is defined', () => {
+        beforeEach(() => {
+          wrapper = createComponent({ props: { suggestions: mockLabels } });
 
-        wrapper.vm.handleTokenValueSelected(mockTokenValue.title);
+          wrapper.vm.handleTokenValueSelected(mockTokenValue.title);
+        });
 
-        expect(setTokenValueToRecentlyUsed).toHaveBeenCalledWith(mockStorageKey, mockTokenValue);
+        it('calls `setTokenValueToRecentlyUsed`', () => {
+          expect(setTokenValueToRecentlyUsed).toHaveBeenCalledWith(mockStorageKey, mockTokenValue);
+        });
       });
 
       it('does not add token from preloadedSuggestions', () => {
@@ -518,35 +542,45 @@ describe('BaseToken', () => {
       expect(findGlFilteredSearchToken().props('config')).toEqual(mockProps.config);
     });
 
-    it('renders `view-token` slot when present', () => {
-      wrapper = createComponent();
-
-      expect(wrapper.find('.js-view-token').exists()).toBe(true);
-    });
-
-    it('renders `view` slot when present', () => {
-      wrapper = createComponent();
-
-      expect(wrapper.find('.js-view').exists()).toBe(true);
-    });
-
-    it('renders loading spinner when loading', () => {
-      wrapper = createComponent({
-        props: {
-          active: true,
-          config: mockLabelToken,
-          suggestionsLoading: true,
-        },
-        stubs: { Portal: true },
+    describe('when the `view-token` and `view` slots are present', () => {
+      beforeEach(() => {
+        wrapper = createComponent();
       });
 
-      expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+      it('renders `view-token` slot', () => {
+        expect(wrapper.find('.js-view-token').exists()).toBe(true);
+      });
+
+      it('renders `view` slot', () => {
+        expect(wrapper.find('.js-view').exists()).toBe(true);
+      });
     });
 
-    it('renders  `footer` slot when present', () => {
-      wrapper = createComponent({ slots: { footer: "<div class='custom-footer' />" } });
+    describe('when loading', () => {
+      beforeEach(() => {
+        wrapper = createComponent({
+          props: {
+            active: true,
+            config: mockLabelToken,
+            suggestionsLoading: true,
+          },
+          stubs: { Portal: true },
+        });
+      });
 
-      expect(wrapper.find('.custom-footer').exists()).toBe(true);
+      it('renders loading spinner', () => {
+        expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+      });
+    });
+
+    describe('when the `footer` slot is present', () => {
+      beforeEach(() => {
+        wrapper = createComponent({ slots: { footer: "<div class='custom-footer' />" } });
+      });
+
+      it('renders `footer` slot', () => {
+        expect(wrapper.find('.custom-footer').exists()).toBe(true);
+      });
     });
 
     describe('events', () => {
@@ -558,13 +592,17 @@ describe('BaseToken', () => {
           });
         });
 
-        it('does not emit `fetch-suggestions` event on component after a delay when component emits `input` event', async () => {
-          findGlFilteredSearchToken().vm.$emit('input', { data: 'foo' });
-          await nextTick();
+        describe('when component emits `input` event', () => {
+          beforeEach(async () => {
+            findGlFilteredSearchToken().vm.$emit('input', { data: 'foo' });
+            await nextTick();
 
-          jest.runAllTimers();
+            jest.runAllTimers();
+          });
 
-          expect(wrapper.emitted('fetch-suggestions')).toEqual([['']]);
+          it('does not emit `fetch-suggestions` event on component after a delay', () => {
+            expect(wrapper.emitted('fetch-suggestions')).toEqual([['']]);
+          });
         });
       });
 
@@ -575,37 +613,51 @@ describe('BaseToken', () => {
           });
         });
 
-        it('emits `fetch-suggestions` event on component after a delay when component emits `input` event', async () => {
-          findGlFilteredSearchToken().vm.$emit('input', { data: 'foo' });
-          await nextTick();
+        describe('when component emits `input` event', () => {
+          beforeEach(async () => {
+            findGlFilteredSearchToken().vm.$emit('input', { data: 'foo' });
+            await nextTick();
 
-          jest.runAllTimers();
+            jest.runAllTimers();
+          });
 
-          expect(wrapper.emitted('fetch-suggestions')[2]).toEqual(['foo']);
+          it('emits `fetch-suggestions` event on component after a delay', () => {
+            expect(wrapper.emitted('fetch-suggestions')[2]).toEqual(['foo']);
+          });
         });
 
         describe('when search is started with a quote', () => {
-          it('emits `fetch-suggestions` with filtered value', () => {
+          beforeEach(() => {
             findGlFilteredSearchToken().vm.$emit('input', { data: '"foo' });
+          });
 
+          it('emits `fetch-suggestions` with filtered value', () => {
             expect(wrapper.emitted('fetch-suggestions')[2]).toEqual(['foo']);
           });
         });
 
         describe('when search starts and ends with a quote', () => {
-          it('emits `fetch-suggestions` with filtered value', () => {
+          beforeEach(() => {
             findGlFilteredSearchToken().vm.$emit('input', { data: '"foo"' });
+          });
 
+          it('emits `fetch-suggestions` with filtered value', () => {
             expect(wrapper.emitted('fetch-suggestions')[2]).toEqual(['foo']);
           });
         });
 
-        it('does not emit `fetch-suggestions` when value is array', () => {
+        it('emits `fetch-suggestions` on creation', () => {
           expect(wrapper.emitted('fetch-suggestions')).toEqual([[''], ['']]);
+        });
 
-          findGlFilteredSearchToken().vm.$emit('input', { data: ['first item'] });
+        describe('when value is array', () => {
+          beforeEach(() => {
+            findGlFilteredSearchToken().vm.$emit('input', { data: ['first item'] });
+          });
 
-          expect(wrapper.emitted('fetch-suggestions')).toEqual([[''], ['']]);
+          it('does not emit `fetch-suggestions`', () => {
+            expect(wrapper.emitted('fetch-suggestions')).toEqual([[''], ['']]);
+          });
         });
       });
     });

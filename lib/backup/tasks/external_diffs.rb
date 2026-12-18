@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class ExternalDiffs < Task
-      def self.id = 'external_diffs'
+      def self.id
+        'external_diffs'
+      end
 
       def human_name
         _('external diffs')

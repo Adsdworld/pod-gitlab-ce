@@ -33,27 +33,31 @@ describe('~/lib/utils/ignore_while_pending', () => {
       expect(spy).toHaveBeenCalledWith(...TEST_ARGS);
     });
 
-    it.each`
+    describe.each`
       desc               | act
       ${'when resolved'} | ${() => spyResolve()}
       ${'when rejected'} | ${() => spyReject(new Error('foo'))}
-    `('$desc, can be triggered again', async ({ act }) => {
-      // We need the empty catch(), since we are testing rejecting the promise,
-      // which would otherwise cause the test to fail.
-      subject(...TEST_ARGS).catch(() => {});
-      subject();
-      subject();
-      subject();
+    `('$desc', ({ act }) => {
+      beforeEach(async () => {
+        // We need the empty catch(), since we are testing rejecting the promise,
+        // which would otherwise cause the test to fail.
+        subject(...TEST_ARGS).catch(() => {});
+        subject();
+        subject();
+        subject();
 
-      act();
-      // We need waitForPromises, so that the underlying finally() runs.
-      await waitForPromises();
+        act();
+        // We need waitForPromises, so that the underlying finally() runs.
+        await waitForPromises();
+      });
 
-      subject({ again: 'foo' });
+      it('can be triggered again', () => {
+        subject({ again: 'foo' });
 
-      expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy).toHaveBeenCalledWith(...TEST_ARGS);
-      expect(spy).toHaveBeenCalledWith({ again: 'foo' });
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(spy).toHaveBeenCalledWith(...TEST_ARGS);
+        expect(spy).toHaveBeenCalledWith({ again: 'foo' });
+      });
     });
 
     it('while pending, returns empty resolutions for ignored calls', async () => {
@@ -63,7 +67,7 @@ describe('~/lib/utils/ignore_while_pending', () => {
       await expect(subject(...TEST_ARGS)).resolves.toBeUndefined();
     });
 
-    it('when resolved, returns resolution for origin call', async () => {
+    it('returns the resolution for the original call after it resolves', async () => {
       const resolveValue = { original: 1 };
       const result = subject(...TEST_ARGS);
 
@@ -72,7 +76,7 @@ describe('~/lib/utils/ignore_while_pending', () => {
       await expect(result).resolves.toEqual(resolveValue);
     });
 
-    it('when rejected, returns rejection for original call', async () => {
+    it('returns the rejection for the original call after it rejects', async () => {
       const rejectedErr = new Error('original');
       const result = subject(...TEST_ARGS);
 

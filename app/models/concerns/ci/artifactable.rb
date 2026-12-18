@@ -25,7 +25,12 @@ module Ci
       raw: Gitlab::Ci::Build::Artifacts::Adapters::RawStream
     }.freeze
 
-    JUNIT_MAX_BYTES = 100.megabytes
+    CODEQUALITY_MAX_BYTES = 50.megabytes
+
+    # A gzip file type without an entry is limited to DecompressedArtifactSizeValidator::DEFAULT_MAX_BYTES.
+    MAX_DECOMPRESSED_BYTES_BY_FILE_TYPE = {
+      'junit' => 100.megabytes
+    }.freeze
 
     included do
       enum :file_format, {
@@ -40,9 +45,9 @@ module Ci
     end
 
     def each_blob(&blk)
-      unless file_format_adapter_class
-        raise NotSupportedAdapterError, 'This file format requires a dedicated adapter'
-      end
+      raise NotSupportedAdapterError, 'This file format requires a dedicated adapter' unless file_format_adapter_class
+
+      validate_raw_size!
 
       if parse_remote_artifact_from_local_copy?
         each_blob_from_local_copy(&blk)
@@ -76,6 +81,17 @@ module Ci
         file.object_store == ObjectStorage::Store::REMOTE
     end
 
+    # A raw artifact is read whole into memory, so its stored size is the parsed
+    # size. Only Code Quality reports are limited; other raw types are unchanged.
+    def validate_raw_size!
+      return unless raw_file_format? && defined?(file_type) && file_type == 'codequality'
+      return if size.nil? || size <= CODEQUALITY_MAX_BYTES
+      return unless codequality_size_limit_enabled?
+
+      raise ::Ci::JobArtifact::FileTooLargeError,
+        "#{file_type} artifact of #{size} bytes exceeds the #{CODEQUALITY_MAX_BYTES} bytes limit"
+    end
+
     def validate_decompressed_size!(local_archive_path: nil)
       ::Gitlab::Ci::Artifacts::DecompressedArtifactSizeValidator.new(
         file: file,
@@ -89,12 +105,14 @@ module Ci
       FILE_FORMAT_ADAPTERS[file_format.to_sym]
     end
 
+    # @return [Integer] the decompressed size limit in bytes
     def max_size_for_file_type
-      if defined?(file_type) && file_type == 'junit'
-        JUNIT_MAX_BYTES
-      else
+      (defined?(file_type) && MAX_DECOMPRESSED_BYTES_BY_FILE_TYPE[file_type]) ||
         Gitlab::Ci::Artifacts::DecompressedArtifactSizeValidator::DEFAULT_MAX_BYTES
-      end
+    end
+
+    def codequality_size_limit_enabled?
+      Feature.enabled?(:codequality_report_size_limit, Project.actor_from_id(project_id))
     end
   end
 end

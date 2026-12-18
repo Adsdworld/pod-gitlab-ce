@@ -29,7 +29,7 @@ module Resolvers
       private
 
       def calculate_job_count_per_runner(runner_ids, statuses)
-        # rubocop: disable CodeReuse/ActiveRecord
+        # rubocop: disable CodeReuse/ActiveRecord -- LATERAL join count query used only by this resolver
         builds_tbl = ::Ci::Build.arel_table
         runners_tbl = ::Ci::Runner.arel_table
         lateral_query = ::Ci::Build.select(1).where(builds_tbl['runner_id'].eq(runners_tbl['id']))

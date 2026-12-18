@@ -55,13 +55,9 @@ describe('searchInItemsProperties', () => {
     },
   );
 
-  it('throws an error if property does not exist on source objects when searched', () => {
-    try {
-      searchInItemsProperties({ items, properties: ['name', 'text1'], searchQuery: 'text 1' });
-    } catch (error) {
-      expect(error).toEqual(
-        new Error('text1 does not exist on object. Please provide valid property list.'),
-      );
-    }
+  it('throws an error if a property does not exist on the source objects', () => {
+    expect(() =>
+      searchInItemsProperties({ items, properties: ['name', 'text1'], searchQuery: 'text 1' }),
+    ).toThrow(new Error('text1 does not exist on object. Please provide valid property list.'));
   });
 });

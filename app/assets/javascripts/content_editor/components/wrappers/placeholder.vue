@@ -45,7 +45,6 @@ export default {
       :target="() => $el"
       :show="selected"
       placement="top"
-      boundary="viewport"
       triggers="hover"
       >{{ tooltip }}</gl-tooltip
     ><span

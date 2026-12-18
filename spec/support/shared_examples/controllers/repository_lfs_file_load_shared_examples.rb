@@ -90,7 +90,7 @@ RSpec.shared_examples 'a controller that can serve LFS files' do |options = {}|
 
     context 'when the project is part of a fork network' do
       shared_examples 'a controller that correctly serves lfs files within a fork network' do
-        it do
+        it 'uses a fork network member that is not the root project' do
           expect(fork_network_member).not_to eq(fork_network.root_project)
         end
 

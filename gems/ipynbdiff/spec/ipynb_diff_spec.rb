@@ -15,7 +15,9 @@ describe IpynbDiff do
     let(:include_frontmatter) { false }
     let(:hide_images) { false }
 
-    subject { described_class.diff(from, to, include_frontmatter: include_frontmatter, hide_images: hide_images) }
+    subject(:diff) do
+      described_class.diff(from, to, include_frontmatter: include_frontmatter, hide_images: hide_images)
+    end
 
     context 'if preprocessing is active' do
       it { is_expected.not_to include('<td>') }
@@ -26,7 +28,7 @@ describe IpynbDiff do
       let(:from_path) { test_case_input_path('only_md') }
 
       it 'all lines are removals' do
-        expect(diff_signs(subject)).to eq('-----')
+        expect(diff_signs(diff)).to eq('-----')
       end
     end
 
@@ -35,7 +37,7 @@ describe IpynbDiff do
       let(:to_path) { test_case_input_path('only_md') }
 
       it 'all lines are additions' do
-        expect(diff_signs(subject)).to eq('+++++')
+        expect(diff_signs(diff)).to eq('+++++')
       end
     end
 
@@ -43,7 +45,7 @@ describe IpynbDiff do
       let(:include_frontmatter) { true }
 
       it 'shows changes metadata in the metadata' do
-        expect(subject.to_s(:text)).to include('+    display_name: New Python 3 (ipykernel)')
+        expect(diff.to_s(:text)).to include('+    display_name: New Python 3 (ipykernel)')
       end
     end
 
@@ -51,13 +53,13 @@ describe IpynbDiff do
       let(:hide_images) { true }
 
       it 'hides images' do
-        expect(subject.to_s(:text)).to include('     [Hidden Image Output]')
+        expect(diff.to_s(:text)).to include('     [Hidden Image Output]')
       end
     end
 
     context 'when include_frontmatter is false' do
       it 'drops metadata from the diff' do
-        expect(subject.to_s(:text)).not_to include('+    display_name: New Python 3 (ipykernel)')
+        expect(diff.to_s(:text)).not_to include('+    display_name: New Python 3 (ipykernel)')
       end
     end
 
@@ -74,7 +76,7 @@ describe IpynbDiff do
 
       it 'diffs notebooks within the limits' do
         expect(described_class.diff(from, to, limits: { max_lines: 10_000, max_bytes: 1_000_000 }).to_s(:text))
-          .to eq(subject.to_s(:text))
+          .to eq(diff.to_s(:text))
       end
     end
 
@@ -104,12 +106,12 @@ describe IpynbDiff do
       let(:to) { %({"cells":[],#{notebook_metadata}}) }
 
       it 'does not raise' do
-        expect { subject }.not_to raise_error
+        expect { diff }.not_to raise_error
       end
 
       it 'preserves the supplementary-plane character in the diff output' do
         expected_char = [0x1F4DA].pack('U')
-        diff_text = subject.to_s(:text)
+        diff_text = diff.to_s(:text)
 
         expect(diff_text).to include(expected_char)
         expect(diff_text.encoding).to eq(Encoding::UTF_8)
@@ -138,7 +140,7 @@ describe IpynbDiff do
     let(:include_frontmatter) { false }
     let(:hide_images) { false }
 
-    subject do
+    subject(:transformed) do
       described_class.transform(notebook,
         include_frontmatter: include_frontmatter,
         hide_images: hide_images)

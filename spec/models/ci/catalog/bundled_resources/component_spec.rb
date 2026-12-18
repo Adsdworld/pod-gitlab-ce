@@ -33,4 +33,43 @@ RSpec.describe Ci::Catalog::BundledResources::Component, feature_category: :pipe
       expect(component).not_to be_valid
     end
   end
+
+  describe '.supported_keyset_orderings' do
+    it 'supports only ascending id order' do
+      expect(described_class.supported_keyset_orderings).to eq(id: [:asc])
+    end
+  end
+
+  describe '#include_path' do
+    let(:resource) do
+      build(:ci_catalog_bundled_resource, server_fqdn: 'gitlab.com', full_path: 'components/sast')
+    end
+
+    let(:version) { build(:ci_catalog_bundled_resource_version, bundled_resource: resource, semver: 'v1.2.0') }
+    let(:component) { build(:ci_catalog_bundled_resource_component, version: version, name: 'sast') }
+
+    it 'returns the path used in `include: component:`' do
+      expect(component.include_path).to eq('gitlab.com/components/sast/sast@v1.2.0')
+    end
+  end
+
+  describe '#ordered_inputs' do
+    let(:component) { build(:ci_catalog_bundled_resource_component, spec: spec) }
+
+    context 'when the spec records the input order' do
+      let(:spec) { { 'inputs' => { 'stage' => {}, 'job_name' => {} }, 'inputs_order' => %w[job_name stage] } }
+
+      it 'returns the inputs in the recorded order' do
+        expect(component.ordered_inputs.keys).to eq(%w[job_name stage])
+      end
+    end
+
+    context 'when the spec has no inputs' do
+      let(:spec) { {} }
+
+      it 'returns no inputs' do
+        expect(component.ordered_inputs).to eq({})
+      end
+    end
+  end
 end

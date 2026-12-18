@@ -28,38 +28,11 @@
   }
 }
 
-.calendar-help {
-  // Match width of calendar
-  max-width: 864px;
-}
-
 .user-profile-activity {
   &:not(:last-child)::before {
     @include vertical-line(16px, 10px);
     height: 100%;
     @apply gl-bg-strong;
-  }
-}
-
-.user-calendar-activities {
-  direction: ltr;
-
-  .str-truncated {
-    max-width: 70%;
-  }
-}
-
-.user-contrib-text {
-  font-size: 11px;
-  fill: var(--gl-text-color-subtle);
-}
-
-.user-profile {
-  .activities-block {
-    // stylelint-disable-next-line gitlab/no-gl-class
-    .gl-label-scoped {
-      --label-inset-border: inset 0 0 0 1px currentColor;
-    }
   }
 }
 
@@ -109,7 +82,7 @@
   @apply gl-bg-subtle;
 }
 
-.user-activity-content, .user-calendar-activities {
+.user-activity-content {
   position: relative;
 
   .system-note-image {

@@ -19,32 +19,32 @@ class GroupMemberPolicy < BasePolicy
 
   rule { anonymous }.policy do
     prevent :update_group_member
-    prevent :destroy_group_member
+    prevent :delete_group_member
   end
 
   rule { last_owner }.policy do
     prevent :update_group_member
-    prevent :destroy_group_member
+    prevent :delete_group_member
   end
 
   # Not gated on admin_group_member, which read-only (archived or pending deletion) groups
   # prevent: they block adding members, but removing them must keep working.
   condition(:can_remove_group_members) do
-    can?(:destroy_group_member, @subject.group)
+    can?(:delete_group_member, @subject.group)
   end
 
-  rule { project_bot & can_remove_group_members }.enable :destroy_project_bot_member
+  rule { project_bot & can_remove_group_members }.enable :delete_project_bot_member
 
-  # Project bot members must be managed via :destroy_project_bot_member and
+  # Project bot members must be managed via :delete_project_bot_member and
   # the access-token revoke flow, not via the regular member update/destroy
   # abilities, since their role is bound to the access-token scope.
   rule { project_bot }.policy do
     prevent :update_group_member
-    prevent :destroy_group_member
+    prevent :delete_group_member
   end
 
   rule { target_is_self }.policy do
-    enable :destroy_group_member
+    enable :delete_group_member
   end
 
   rule { access_request_of_self }.policy do

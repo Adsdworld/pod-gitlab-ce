@@ -5,7 +5,7 @@ module Gitlab
     class RefreshWorker # rubocop:disable Sidekiq/EnforceDatabaseHealthSignalDeferral -- picks up work that would otherwise be done synchronously
       # Deferring increases load on web instance CPU (since they have to re-render affected rows on
       # every load until the job gets to run), for almost no benefit: these jobs are ~0.2% of the
-      # primary's writes, and disabling the FF means they're run *in* the web requests instead.
+      # primary's writes.
 
       include ApplicationWorker
 
@@ -26,10 +26,12 @@ module Gitlab
 
         failures = []
 
-        klass.primary_key_in(Array(ids)).each do |record|
-          record.refresh_markdown_cache! unless record.markdown_cache_current?
-        rescue StandardError => e
-          failures << [e, record.id]
+        ::Gitlab::Database::LoadBalancing::SessionMap.without_sticky_writes do
+          klass.primary_key_in(Array(ids)).each do |record|
+            record.refresh_markdown_cache! unless record.markdown_cache_current?
+          rescue StandardError => e
+            failures << [e, record.id]
+          end
         end
 
         return if failures.empty?

@@ -9,7 +9,7 @@ RSpec.describe UserPreference, feature_category: :user_profile do
   let(:user_preference) { create(:user_preference, user: user) }
 
   describe 'validations' do
-    it do
+    it 'validates that tab_width is an integer in the allowed range' do
       is_expected.to validate_numericality_of(:tab_width)
                        .only_integer
                        .is_greater_than_or_equal_to(Gitlab::TabWidth::MIN)
@@ -77,7 +77,7 @@ RSpec.describe UserPreference, feature_category: :user_profile do
         expect(pref.emoji_skin_tone).to eq('default')
       end
 
-      it do
+      it 'defines the emoji_skin_tone enum' do
         is_expected.to define_enum_for(:emoji_skin_tone)
           .with_values(default: 0, light: 1, medium_light: 2, medium: 3, medium_dark: 4, dark: 5)
           .with_prefix
@@ -85,6 +85,11 @@ RSpec.describe UserPreference, feature_category: :user_profile do
       end
 
       it { is_expected.not_to allow_value(nil).for(:emoji_skin_tone) }
+    end
+
+    describe 'markdown_shift_enter_line_break' do
+      it { is_expected.to validate_inclusion_of(:markdown_shift_enter_line_break).in_array([true, false]) }
+      it { is_expected.not_to allow_value(nil).for(:markdown_shift_enter_line_break) }
     end
 
     describe 'visibility_pipeline_id_type' do
@@ -111,7 +116,7 @@ RSpec.describe UserPreference, feature_category: :user_profile do
         expect(pref.sidebar_navigation_mode).to eq('all_categories')
       end
 
-      it do
+      it 'defines the sidebar_navigation_mode enum' do
         is_expected.to define_enum_for(:sidebar_navigation_mode)
           .with_values(compact: 0, all_categories: 1)
           .without_scopes
@@ -126,7 +131,7 @@ RSpec.describe UserPreference, feature_category: :user_profile do
         expect(pref.extensions_marketplace_opt_in_status).to eq('unset')
       end
 
-      it do
+      it 'defines the extensions_marketplace_opt_in_status enum' do
         is_expected
           .to define_enum_for(:extensions_marketplace_opt_in_status).with_values(unset: 0, enabled: 1, disabled: 2)
       end
@@ -169,7 +174,7 @@ RSpec.describe UserPreference, feature_category: :user_profile do
       end
 
       context 'when timezone is valid' do
-        it do
+        it 'is valid' do
           user_preference.timezone = 'Hawaii'
 
           is_expected.to be_valid
@@ -313,6 +318,20 @@ RSpec.describe UserPreference, feature_category: :user_profile do
       pref = described_class.new(emoji_autocomplete_enabled: false)
 
       expect(pref.emoji_autocomplete_enabled).to be(false)
+    end
+  end
+
+  describe '#markdown_shift_enter_line_break' do
+    it 'is set to false by default' do
+      pref = described_class.new
+
+      expect(pref.markdown_shift_enter_line_break).to be(false)
+    end
+
+    it 'returns assigned value' do
+      pref = described_class.new(markdown_shift_enter_line_break: true)
+
+      expect(pref.markdown_shift_enter_line_break).to be(true)
     end
   end
 

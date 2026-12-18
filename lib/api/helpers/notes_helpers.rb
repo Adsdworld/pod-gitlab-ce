@@ -189,6 +189,22 @@ module API
         end
       end
 
+      # @note The API exposes the raw note text, so only system notes need the Markdown
+      #   render: Note#system_note_visible_for? uses it to redact cross-references.
+      def prepare_and_filter_notes_for_api(notes, noteable)
+        notes = notes.to_a
+
+        ActiveRecord::Associations::Preloader.new(
+          records: notes,
+          associations: [{ project: :group }, :author, :namespace],
+          available_records: [noteable_parent(noteable)]
+        ).call
+        preload_noteable_for_regular_notes(notes)
+        ::Notes::RenderService.new(current_user).execute(notes.select(&:system?))
+
+        notes.select { |note| note.readable_by?(current_user) }
+      end
+
       def present_note_collection(notes, _noteable, _noteable_class)
         present notes, with: Entities::Note, current_user: current_user
       end

@@ -53,11 +53,11 @@ describe('stripWhitespaceFromQuery', () => {
     expect(params.variables).toBe(variables);
   });
 
-  it('works when there are no query params', () => {
+  it('returns a path without query params unchanged', () => {
     expect(stripWhitespaceFromQuery(defaultPath, defaultPath)).toEqual(defaultPath);
   });
 
-  it('works when the params do not include a query', () => {
+  it('returns params without a query unchanged', () => {
     const paramsWithoutQuery = `${defaultPath}&variables=${encodedVariables}`;
     expect(stripWhitespaceFromQuery(paramsWithoutQuery, defaultPath)).toEqual(paramsWithoutQuery);
   });
@@ -93,28 +93,40 @@ describe('typePolicies', () => {
     expect(typePolicies.Blob).toEqual(expect.objectContaining({ keyFields: ['webPath'] }));
   });
 
-  it('uses the same combined key even when id is present', () => {
-    const cacheKey = typePolicies.SecurityPolicyType.keyFields({
-      id: 'gid://gitlab/Security::Policy/123',
-      type: 'approval_policy',
-      policyConfigurationId: 'gid://gitlab/Security::OrchestrationPolicyConfiguration/321',
-      name: 'my-policy',
+  describe('when id is present', () => {
+    let cacheKey;
+
+    beforeEach(() => {
+      cacheKey = typePolicies.SecurityPolicyType.keyFields({
+        id: 'gid://gitlab/Security::Policy/123',
+        type: 'approval_policy',
+        policyConfigurationId: 'gid://gitlab/Security::OrchestrationPolicyConfiguration/321',
+        name: 'my-policy',
+      });
     });
 
-    expect(cacheKey).toBe(
-      'SecurityPolicyType:gid://gitlab/Security::OrchestrationPolicyConfiguration/321:approval_policy:my-policy',
-    );
+    it('uses the same combined key', () => {
+      expect(cacheKey).toBe(
+        'SecurityPolicyType:gid://gitlab/Security::OrchestrationPolicyConfiguration/321:approval_policy:my-policy',
+      );
+    });
   });
 
-  it('does not normalize SecurityPolicyType when key parts are missing', () => {
-    const cacheKey = typePolicies.SecurityPolicyType.keyFields({
-      id: null,
-      type: 'approval_policy',
-      policyConfigurationId: null,
-      name: 'my-policy',
+  describe('when key parts are missing', () => {
+    let cacheKey;
+
+    beforeEach(() => {
+      cacheKey = typePolicies.SecurityPolicyType.keyFields({
+        id: null,
+        type: 'approval_policy',
+        policyConfigurationId: null,
+        name: 'my-policy',
+      });
     });
 
-    expect(cacheKey).toBe(false);
+    it('does not normalize SecurityPolicyType', () => {
+      expect(cacheKey).toBe(false);
+    });
   });
 });
 
@@ -126,17 +138,23 @@ describe('createCache', () => {
     return InMemoryCache.mock.calls[0][0];
   };
 
-  it('applies the global type policies when called with no config', () => {
+  it('applies the global type policies for a call with no config', () => {
     expect(cacheConfigFor().typePolicies.Blob).toEqual(
       expect.objectContaining({ keyFields: ['webPath'] }),
     );
   });
 
-  it('keeps the global type policies when the caller adds its own', () => {
-    const merged = cacheConfigFor({ typePolicies: { Widget: { merge: true } } }).typePolicies;
+  describe('when the caller adds type policies', () => {
+    let merged;
 
-    expect(merged.Blob).toEqual(expect.objectContaining({ keyFields: ['webPath'] }));
-    expect(merged.Widget).toEqual({ merge: true });
+    beforeEach(() => {
+      merged = cacheConfigFor({ typePolicies: { Widget: { merge: true } } }).typePolicies;
+    });
+
+    it('keeps the global type policies', () => {
+      expect(merged.Blob).toEqual(expect.objectContaining({ keyFields: ['webPath'] }));
+      expect(merged.Widget).toEqual({ merge: true });
+    });
   });
 
   it('lets the caller win on a key collision', () => {
@@ -216,20 +234,30 @@ describe('createDefaultClient', () => {
     // countable in the logs tags it via `context.requestTag` instead.
     const getRequestUri = () => HttpLink.mock.calls.at(-1)[0].uri;
 
-    it('uses the plain endpoint when the operation has no requestTag', () => {
-      createDefaultClient();
-
-      expect(getRequestUri()({ getContext: () => ({}) })).toBe('/api/graphql');
-    });
-
-    it('appends the requestTag as a query string when the operation sets one', () => {
-      createDefaultClient();
-
-      const uri = getRequestUri()({
-        getContext: () => ({ requestTag: { wi_realtime: 'match' } }),
+    describe('when the operation has no requestTag', () => {
+      beforeEach(() => {
+        createDefaultClient();
       });
 
-      expect(uri).toBe('/api/graphql?wi_realtime=match');
+      it('uses the plain endpoint', () => {
+        expect(getRequestUri()({ getContext: () => ({}) })).toBe('/api/graphql');
+      });
+    });
+
+    describe('when the operation sets a requestTag', () => {
+      let uri;
+
+      beforeEach(() => {
+        createDefaultClient();
+
+        uri = getRequestUri()({
+          getContext: () => ({ requestTag: { wi_realtime: 'match' } }),
+        });
+      });
+
+      it('appends the requestTag as a query string', () => {
+        expect(uri).toBe('/api/graphql?wi_realtime=match');
+      });
     });
   });
 });

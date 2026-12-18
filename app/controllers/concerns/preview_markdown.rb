@@ -55,7 +55,8 @@ module PreviewMarkdown
   def snippets_filter_params
     {
       skip_project_check: true,
-      user: current_user
+      user: current_user,
+      organization: Current.organization
     }
   end
 

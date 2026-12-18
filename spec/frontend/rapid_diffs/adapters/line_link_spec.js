@@ -1,6 +1,4 @@
-import { createTestingPinia } from '@pinia/testing';
 import { DiffFile } from '~/rapid_diffs/web_components/diff_file';
-import { useDiffsView } from '~/rapid_diffs/stores/diffs_view';
 import { EXPANDED_LINES, INVISIBLE, VISIBLE } from '~/rapid_diffs/adapter_events';
 import { lineLinkAdapter } from '~/rapid_diffs/adapters/line_link';
 import { preventScrollToFragment } from '~/lib/utils/scroll_utils';
@@ -52,7 +50,6 @@ describe('lineLinkAdapter', () => {
       appData,
       observe: jest.fn(),
       unobserve: jest.fn(),
-      setCurrentFile: jest.fn(),
     });
   };
 
@@ -66,17 +63,6 @@ describe('lineLinkAdapter', () => {
 
   beforeAll(() => {
     customElements.define('diff-file', DiffFile);
-  });
-
-  it.each`
-    target                  | calls
-    ${'[data-line-number]'} | ${[['abc']]}
-    ${'#wrapper'}           | ${[]}
-  `('sets the current file on click only for line numbers ($target)', ({ target, calls }) => {
-    createTestingPinia();
-    mount();
-    getComponent().onClick({ target: document.querySelector(target) });
-    expect(useDiffsView().setCurrentFile.mock.calls).toEqual(calls);
   });
 
   it('disables scroll to a target element', () => {

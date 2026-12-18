@@ -13,8 +13,13 @@ module Gitlab
 
     def self.validate_project_settings!(project, user: nil, configuration_check: true)
       if user
-        raise Projects::ImportService::Error, _('Cannot import because issues are not available in this project.') unless project.feature_available?(:issues, user)
-        raise Projects::ImportService::Error, _('You do not have permissions to run the import.') unless Ability.allowed?(user, :admin_project, project)
+        unless project.feature_available?(:issues, user)
+          raise Projects::ImportService::Error, _('Cannot import because issues are not available in this project.')
+        end
+
+        unless Ability.allowed?(user, :admin_project, project)
+          raise Projects::ImportService::Error, _('You do not have permissions to run the import.')
+        end
       end
 
       return unless configuration_check
@@ -22,39 +27,42 @@ module Gitlab
       jira_integration = project.jira_integration
 
       raise Projects::ImportService::Error, _('Jira integration not configured.') unless jira_integration&.active?
-      raise Projects::ImportService::Error, _('Unable to connect to the Jira instance. Please check your Jira integration configuration.') unless jira_integration&.valid_connection?
+
+      return if jira_integration&.valid_connection?
+
+      raise Projects::ImportService::Error, _('Unable to connect to the Jira instance. Please check your Jira integration configuration.')
     end
 
     def self.jira_item_cache_key(project_id, jira_item_id, collection_type)
-      ITEMS_MAPPER_CACHE_KEY % { project_id: project_id, collection_type: collection_type, jira_item_id: jira_item_id }
+      format(ITEMS_MAPPER_CACHE_KEY, project_id: project_id, collection_type: collection_type, jira_item_id: jira_item_id)
     end
 
     def self.jira_user_key_prefix(project_id)
-      USERS_MAPPER_KEY_PREFIX % { project_id: project_id }
+      format(USERS_MAPPER_KEY_PREFIX, project_id: project_id)
     end
 
     def self.already_imported_cache_key(collection_type, project_id)
-      ALREADY_IMPORTED_ITEMS_CACHE_KEY % { collection_type: collection_type, project: project_id }
+      format(ALREADY_IMPORTED_ITEMS_CACHE_KEY, collection_type: collection_type, project: project_id)
     end
 
     def self.jira_issues_next_page_cache_key(project_id)
-      NEXT_ITEMS_START_AT_KEY % { project_id: project_id, collection_type: :issues }
+      format(NEXT_ITEMS_START_AT_KEY, project_id: project_id, collection_type: :issues)
     end
 
     def self.failed_issues_counter_cache_key(project_id)
-      FAILED_ISSUES_COUNTER_KEY % { project_id: project_id, collection_type: :issues }
+      format(FAILED_ISSUES_COUNTER_KEY, project_id: project_id, collection_type: :issues)
     end
 
     def self.import_label_cache_key(project_id)
-      JIRA_IMPORT_LABEL % { project_id: project_id }
+      format(JIRA_IMPORT_LABEL, project_id: project_id)
     end
 
     def self.increment_issue_failures(project_id)
-      cache_class.increment(self.failed_issues_counter_cache_key(project_id))
+      cache_class.increment(failed_issues_counter_cache_key(project_id))
     end
 
     def self.issue_failures(project_id)
-      cache_class.read(self.failed_issues_counter_cache_key(project_id)).to_i
+      cache_class.read(failed_issues_counter_cache_key(project_id)).to_i
     end
 
     def self.get_import_label_id(project_id)
@@ -66,11 +74,11 @@ module Gitlab
     end
 
     def self.cache_cleanup(project_id)
-      cache_class.expire(self.import_label_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
-      cache_class.expire(self.failed_issues_counter_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
-      cache_class.expire(self.jira_issues_next_page_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
-      cache_class.expire(self.jira_issues_pagination_state_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
-      cache_class.expire(self.already_imported_cache_key(:issues, project_id), JIRA_IMPORT_CACHE_TIMEOUT)
+      cache_class.expire(import_label_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
+      cache_class.expire(failed_issues_counter_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
+      cache_class.expire(jira_issues_next_page_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
+      cache_class.expire(jira_issues_pagination_state_cache_key(project_id), JIRA_IMPORT_CACHE_TIMEOUT)
+      cache_class.expire(already_imported_cache_key(:issues, project_id), JIRA_IMPORT_CACHE_TIMEOUT)
     end
 
     # Caches the mapping of jira_account_id -> gitlab user id

@@ -24,6 +24,16 @@ RSpec.describe Ci::PipelineSchedules::DeactivateSchedulesWorker, feature_categor
       end
     end
 
+    context 'when the event has project_ids' do
+      let(:data) { { project_ids: [create(:project).id, project.id], user_ids: [user.id] } }
+
+      it 'deactivates the schedule' do
+        consume_event(subscriber: described_class, event: event)
+
+        expect(schedule.reload).not_to be_active
+      end
+    end
+
     context 'when a different project access is removed' do
       let_it_be(:different_project) { create(:project) }
       let(:data) { { project_id: different_project.id, user_ids: [user.id] } }

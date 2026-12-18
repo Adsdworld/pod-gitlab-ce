@@ -1,5 +1,5 @@
 import produce from 'immer';
-import { isPlainObject, unionBy } from 'lodash-es';
+import { isPlainObject } from 'lodash-es';
 import { concatPagination } from '@apollo/client/utilities';
 import errorQuery from '~/boards/graphql/client/error.query.graphql';
 import isShowingLabelsQuery from '~/graphql_shared/client/is_showing_labels.query.graphql';
@@ -7,15 +7,7 @@ import getIssueStateQuery from '~/issues/show/queries/get_issue_state.query.grap
 import createDefaultClient from '~/lib/graphql';
 import { pageSingleton } from '~/lib/utils/page_singleton';
 import typeDefs from '~/work_items/graphql/typedefs.graphql';
-import {
-  WIDGET_TYPE_NOTES,
-  WIDGET_TYPE_AWARD_EMOJI,
-  WIDGET_TYPE_HIERARCHY,
-  WIDGET_TYPE_LINKED_ITEMS,
-  WIDGET_TYPE_ASSIGNEES,
-  WIDGET_TYPE_LABELS,
-  WIDGET_TYPE_STATUS,
-} from '~/work_items/constants';
+import { WIDGET_TYPE_STATUS } from '~/work_items/constants';
 
 import isExpandedHierarchyTreeChildQuery from '~/work_items/graphql/client/is_expanded_hierarchy_tree_child.query.graphql';
 import { getRealtimeRequestTagLink } from '~/work_items/list/graphql/realtime_request_tag';
@@ -32,8 +24,7 @@ import {
   supportedConversionTypes,
 } from './issuable_client_state';
 
-// Populates the `currentAssignees` reactive var from an assignees widget/feature object
-// (`widgets[].assignees` or `features.assignees`), which share the same `assignees.nodes` shape.
+// Populates the `currentAssignees` reactive var from `features.assignees`.
 const updateCurrentAssignees = (assigneesWidget, context) => {
   if (!assigneesWidget || !context.variables.id) {
     return;
@@ -66,8 +57,7 @@ const updateCurrentAssignees = (assigneesWidget, context) => {
   });
 };
 
-// Populates the `appliedLabels` reactive var from a labels widget/feature object
-// (`widgets[].labels` or `features.labels`), which share the same `labels.nodes` shape.
+// Populates the `appliedLabels` reactive var from `features.labels`.
 const updateAppliedLabels = (labelsWidget, context) => {
   if (!labelsWidget || !context.variables.id) {
     return;
@@ -85,8 +75,7 @@ const updateAppliedLabels = (labelsWidget, context) => {
   });
 };
 
-// Populates the `linkedItems` reactive var from a linked-items widget/feature object
-// (`widgets[].linkedItems` or `features.linkedItems`), which share the same `linkedItems.nodes` shape.
+// Populates the `linkedItems` reactive var from `features.linkedItems`.
 const updateLinkedItems = (linkedItemsWidget, context) => {
   if (!linkedItemsWidget?.linkedItems || !context.variables.iid) {
     return;
@@ -193,6 +182,10 @@ export const config = {
       WorkItemPermissions: {
         merge: true,
       },
+      // The send mutation returns only `inFactory`, so keep the `canSend` that the query read.
+      WorkItemSoftwareFactory: {
+        merge: true,
+      },
       NamespacePermissions: {
         merge: true,
       },
@@ -296,10 +289,7 @@ export const config = {
           // kills any possibility to handle it on the widget level without hardcoding a string.
           children: {
             keyArgs: false,
-            // Handles paginated children for both;
-            // - `widgets[].hierarchy.children`
-            // - `features.hierarchy.children`
-            // By writing to the same WorkItemWidgetHierarchy type.
+            // Handles paginated `features.hierarchy.children`.
             merge(existing, incoming, { variables }) {
               if (existing && incoming && variables.endCursor) {
                 return {
@@ -325,9 +315,7 @@ export const config = {
           relatedVulnerabilities: {
             keyArgs: false,
             // we want to concat next page of related vulnerabilities to the existing ones
-            // handled here so it applies to both `widgets[].relatedVulnerabilities` and
-            // `features.vulnerabilities.relatedVulnerabilities` by writing to the same
-            // WorkItemWidgetVulnerabilities type.
+            // handled here so it applies to `features.vulnerabilities.relatedVulnerabilities`.
             merge(existing, incoming, { variables }) {
               if (existing && incoming && variables.after) {
                 return {
@@ -362,128 +350,12 @@ export const config = {
                     : incomingWidget;
               });
 
-              // Extract data into reactive vars, mirroring the `widgets[]` merge below,
-              // so consumers relying on these vars keep working when the
-              // `work_item_features_field` flag is enabled and data arrives via `features`.
+              // Extract data into reactive vars for consumers that read them.
               updateCurrentAssignees(merged.assignees, context);
               updateAppliedLabels(merged.labels, context);
               updateLinkedItems(merged.linkedItems, context);
 
               return merged;
-            },
-          },
-          // widgets policy because otherwise the subscriptions invalidate the cache
-          widgets: {
-            keyArgs: false,
-            merge(existing = [], incoming, context) {
-              if (existing.length === 0) {
-                return incoming;
-              }
-
-              const mergedWidgets = unionBy(existing, incoming, '__typename');
-
-              return mergedWidgets.map((existingWidget) => {
-                const incomingWidget = incoming.find(
-                  (w) => w.type && w.type === existingWidget.type,
-                );
-
-                // we want to concat next page of awardEmoji to the existing ones
-                if (incomingWidget?.type === WIDGET_TYPE_AWARD_EMOJI && context.variables.after) {
-                  // concatPagination won't work because we were placing new widget here so we have to do this manually
-                  return {
-                    ...incomingWidget,
-                    awardEmoji: {
-                      ...incomingWidget.awardEmoji,
-                      nodes: [
-                        ...existingWidget.awardEmoji.nodes,
-                        ...incomingWidget.awardEmoji.nodes,
-                      ],
-                    },
-                  };
-                }
-
-                // we want to concat next page of discussions to the existing ones
-                // kept for the legacy `widgets[]` path; `features.notes.discussions` is handled
-                // by the field-level merge on `WorkItemWidgetNotes.discussions` above.
-                if (incomingWidget?.type === WIDGET_TYPE_NOTES && context.variables.after) {
-                  // concatPagination won't work because we were placing new widget here so we have to do this manually
-                  return {
-                    ...incomingWidget,
-                    discussions: {
-                      ...incomingWidget.discussions,
-                      nodes: [
-                        ...existingWidget.discussions.nodes,
-                        ...incomingWidget.discussions.nodes,
-                      ],
-                    },
-                  };
-                }
-
-                // this ensures that we don’t override linkedItems.workItem when updating parent
-                if (incomingWidget?.type === WIDGET_TYPE_LINKED_ITEMS) {
-                  if (!incomingWidget.linkedItems) {
-                    return { ...existingWidget, ...incomingWidget };
-                  }
-
-                  const incomingNodes = incomingWidget.linkedItems?.nodes || [];
-                  const existingNodes = existingWidget.linkedItems?.nodes || [];
-
-                  const resultNodes = incomingNodes.map((incomingNode) => {
-                    const existingNode =
-                      existingNodes.find((n) => n.linkId === incomingNode.linkId) ?? {};
-                    return { ...existingNode, ...incomingNode };
-                  });
-
-                  const mergedLinkedItemsWidget = {
-                    ...existingWidget,
-                    ...incomingWidget,
-                    linkedItems: {
-                      ...incomingWidget.linkedItems,
-                      nodes: resultNodes,
-                    },
-                  };
-
-                  updateLinkedItems(mergedLinkedItemsWidget, context);
-
-                  return mergedLinkedItemsWidget;
-                }
-
-                // concat next page of hierarchy children onto the existing ones.
-                // Without this, the generic shallow merge below replaces the
-                // accumulated children with just the incoming page, making the
-                // child items widget appear to lose its items on "Load more".
-                // This is FF-agnostic: when `work_item_features_field` is on,
-                // children arrive via `features.hierarchy` (handled by the
-                // `WorkItem.features` merge) and there is no hierarchy widget in
-                // `widgets[]`, so this branch is skipped.
-                if (
-                  incomingWidget?.type === WIDGET_TYPE_HIERARCHY &&
-                  context.variables.endCursor &&
-                  existingWidget?.children?.nodes &&
-                  incomingWidget?.children?.nodes
-                ) {
-                  return {
-                    ...incomingWidget,
-                    children: {
-                      ...incomingWidget.children,
-                      nodes: [...existingWidget.children.nodes, ...incomingWidget.children.nodes],
-                    },
-                  };
-                }
-
-                const mergedWidget = { ...existingWidget, ...incomingWidget };
-
-                if (mergedWidget?.type === WIDGET_TYPE_ASSIGNEES && context.variables.id) {
-                  updateCurrentAssignees(mergedWidget, context);
-                }
-
-                // Extract currently applied labels into `appliedLabels` reactive prop
-                if (mergedWidget?.type === WIDGET_TYPE_LABELS && context.variables.id) {
-                  updateAppliedLabels(mergedWidget, context);
-                }
-
-                return mergedWidget;
-              });
             },
           },
         },
@@ -611,13 +483,9 @@ export const config = {
   },
 };
 
-const restWorkItemsResolvers = window.gon?.features?.workItemRestApiFrontendUsers
-  ? { restWorkItems: restWorkItemsResolver }
-  : {};
-
 export const resolvers = {
   Query: {
-    ...restWorkItemsResolvers,
+    restWorkItems: restWorkItemsResolver,
   },
   Mutation: {
     updateIssueState: (_, { issueType = undefined, isDirty = false }, { cache }) => {

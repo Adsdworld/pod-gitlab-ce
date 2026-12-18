@@ -19,7 +19,7 @@ module QA
           Page::Project::Tag::Show.perform do |show|
             expect(show).to have_tag_name(tag_name)
             expect(show).to have_tag_message(tag_message)
-            expect(show).not_to have_element('create-tag-button')
+            expect(show).to have_no_element('data-testid': 'create-tag-button')
           end
         end
       end
@@ -31,7 +31,7 @@ module QA
           create_tag_for_project(project, tag_name, tag_message)
 
           Page::Project::Tag::New.perform do |new_tag|
-            expect(new_tag).to have_content('You are not allowed to create this tag as it is protected.')
+            expect(new_tag).to have_text('You are not allowed to create this tag as it is protected.')
             expect(new_tag).to have_element('data-testid': 'create-tag-button')
           end
         end
@@ -65,7 +65,10 @@ module QA
         project.visit!
 
         Page::Project::Menu.perform(&:go_to_repository_tags)
-        Page::Project::Tag::Index.perform(&:click_new_tag_button)
+        Page::Project::Tag::Index.perform do |index|
+          index.wait_for_new_tag_button
+          index.click_new_tag_button
+        end
 
         Page::Project::Tag::New.perform do |new_tag|
           new_tag.fill_tag_name(name)

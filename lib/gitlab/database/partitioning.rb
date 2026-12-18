@@ -5,6 +5,10 @@ module Gitlab
     module Partitioning
       PARTITION_EXCLUDED_DATABASES = %w[embedding jh geo].freeze
 
+      # ANALYZE recurses into every partition inside one transaction, 12 to 48 minutes on GitLab.com for the
+      # live ones until PostgreSQL 18's ANALYZE ONLY; nothing reads the statistics of the legacy audit_events.
+      TABLES_WITHOUT_SCHEDULED_ANALYZE = %w[audit_events issue_search_data p_ci_pipeline_iids].freeze
+
       class TableWithoutModel < Gitlab::Database::SharedModel
         include PartitionedTable
       end
@@ -79,6 +83,11 @@ module Gitlab
                 )
               end
             end
+          end
+
+          # Last, so a long ANALYZE here never delays the partition creation of another database
+          if analyze && analyze_tables_with_default_interval
+            database_names(only_on).each { |database_name| analyze_unregistered_tables(database_name, models_to_sync) }
           end
 
           Gitlab::AppLogger.info(message: 'Finished sync of dynamic postgres partitions')
@@ -162,6 +171,40 @@ module Gitlab
           end
         end
 
+        # @note Autovacuum never analyzes a partitioned table and only the registered ones go through the
+        #   manager, so the rest get its analyze pass with the default interval, on the database that owns them.
+        # @param database_name [String]
+        # @param models [Array<Class>] the models this sync covers, which the pass leaves alone
+        def analyze_unregistered_tables(database_name, models)
+          return if blocking_feature_flag(database_name)
+
+          Gitlab::Database::EachDatabase.each_connection(only: database_name, include_shared: false) do |connection|
+            unregistered_partitioned_tables(connection, models).each do |table_name|
+              table = table_without_model(table_name: table_name, partitioned_column: nil, strategy: :analyze_only)
+
+              PartitionManager.new(table, connection: connection)
+                .analyze_partitions([], analyze_tables_with_default_interval: true)
+            end
+          end
+        end
+
+        # @param connection [ActiveRecord::ConnectionAdapters::AbstractAdapter]
+        # @param models [Array<Class>] the models this sync covers
+        # @return [Array<String>] the partitioned tables of that database nothing else analyzes
+        def unregistered_partitioned_tables(connection, models)
+          known = (registered_for_sync + models).to_set { |model| model.table_name.to_s }
+          schemas = Gitlab::Database.gitlab_schemas_for_connection(connection)
+          names = Gitlab::Database::SharedModel.using_connection(connection) do
+            PostgresPartitionedTable.where(schema: connection.current_schema).pluck(:name)
+          end
+
+          names.reject do |name|
+            known.include?(name) ||
+              TABLES_WITHOUT_SCHEDULED_ANALYZE.include?(name) ||
+              schemas.exclude?(GitlabSchema.table_schema(name))
+          end
+        end
+
         def sync_models_under_lease(database_name, models, lease)
           synced = []
 
@@ -224,6 +267,7 @@ module Gitlab
             when 'main' then Feature.disabled?(:partition_manager_sync_partitions_main, type: :ops)
             when 'ci' then Feature.disabled?(:partition_manager_sync_partitions_ci, type: :ops)
             when 'sec' then Feature.disabled?(:partition_manager_sync_partitions_sec, type: :ops)
+            when 'pm' then Feature.disabled?(:partition_manager_sync_partitions_pm, type: :ops)
             end
 
           :"partition_manager_sync_partitions_#{database_name}" if disabled

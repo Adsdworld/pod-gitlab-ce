@@ -38,18 +38,18 @@ const loadViewer = (viewerParam) => {
   const viewer = viewerParam;
   const { url } = viewer.dataset;
 
-  if (!url || viewer.dataset.loaded || viewer.dataset.loading) {
+  if (!url || viewer.dataset.loaded || viewer.classList.contains('is-loading')) {
     return Promise.resolve(viewer);
   }
 
-  viewer.dataset.loading = 'true';
+  viewer.classList.add('is-loading');
 
   return axios.get(url).then(({ data }) => {
     const unsafeHtml = data.html;
     viewer.innerHTML = sanitize(unsafeHtml);
 
     window.requestIdleCallback(() => {
-      delete viewer.dataset.loading;
+      viewer.classList.remove('is-loading');
     });
 
     return viewer;

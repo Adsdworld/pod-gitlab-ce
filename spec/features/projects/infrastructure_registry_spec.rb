@@ -29,28 +29,36 @@ RSpec.describe 'Infrastructure Registry', feature_category: :package_registry do
     end
 
     context 'when there are modules' do
-      let_it_be(:terraform_module) { create(:terraform_module_package, project: project, created_at: 1.day.ago, version: '1.0.0') }
-      let_it_be(:terraform_module2) { create(:terraform_module_package, project: project, created_at: 2.days.ago, version: '2.0.0') }
+      let_it_be(:terraform_module) do
+        create(:terraform_module_package, project: project, created_at: 1.day.ago, version: '1.0.0')
+      end
+
+      let_it_be(:terraform_module2) do
+        create(:terraform_module_package, project: project, created_at: 2.days.ago, version: '2.0.0')
+      end
+
       let_it_be(:packages) { [terraform_module, terraform_module2] }
 
       it_behaves_like 'packages list'
 
-      context 'details link' do
+      context 'when clicking the details link' do
         it 'navigates to the correct url' do
           page.within(packages_table_selector) do
             click_link terraform_module.name
           end
 
-          expect(page).to have_current_path(project_infrastructure_registry_path(terraform_module.project, terraform_module))
+          expect(page).to have_current_path(
+            project_infrastructure_registry_path(terraform_module.project, terraform_module)
+          )
 
           expect(page).to have_css('.packages-app h1[data-testid="page-heading"]', text: terraform_module.name)
 
-          expect(page).to have_content('Provision instructions')
-          expect(page).to have_content('Registry setup')
+          expect(page).to have_text('Provision instructions')
+          expect(page).to have_text('Registry setup')
         end
       end
 
-      context 'deleting a package' do
+      context 'when deleting a package' do
         let_it_be(:project) { create(:project) }
         let_it_be(:terraform_module) { create(:terraform_module_package, project: project) }
 
@@ -59,14 +67,14 @@ RSpec.describe 'Infrastructure Registry', feature_category: :package_registry do
           click_button('Remove package')
           click_button('Permanently delete')
 
-          expect(page).to have_content 'Package deleted successfully'
-          expect(page).not_to have_content(terraform_module.name)
+          expect(page).to have_text 'Package deleted successfully'
+          expect(page).to have_no_text(terraform_module.name)
         end
       end
     end
 
     it 'displays the empty message' do
-      expect(page).to have_content('You have no Terraform modules in your project')
+      expect(page).to have_text('You have no Terraform modules in your project')
     end
   end
 

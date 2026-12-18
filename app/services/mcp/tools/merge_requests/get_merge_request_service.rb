@@ -4,8 +4,9 @@ module Mcp
   module Tools
     module MergeRequests
       class GetMergeRequestService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :merge_requests,
+          human_description: 'Get a merge request.',
           description: 'Get a merge request and optionally its diffs, commits, notes, pipelines, discussions, ' \
             'approvals, or conflicts. Without `include`, only the base merge request metadata is returned; request ' \
             'associated data through the `include` parameter so nothing extra is fetched unless asked for.',
@@ -33,8 +34,9 @@ module Mcp
                   'diffs returns aggregate change ' \
                   'stats and a per-file breakdown; set detail=full_patch for raw per-file patch ' \
                   'text or detail=none for summary counts only. detail=full_patch must be requested with ' \
-                  'diffs alone. conflicts returns raw conflict file content ' \
-                  '(Git conflict markers), only when the merge request cannot be merged and the caller can ' \
+                  'diffs alone. When the stored diff exceeds the diff size limits, diffsOverflow is true and ' \
+                  'system_instruction explains how to read the left-out files. conflicts returns raw conflict file ' \
+                  'content (Git conflict markers), only when the merge request cannot be merged and the caller can ' \
                   'push to the source branch. diffs, notes, commits, and pipelines support pagination ' \
                   '(diffs_*, notes_*, commits_*, pipelines_*); for the newest notes, use notes_last ' \
                   'without notes_first or notes_after. ' \
@@ -52,7 +54,9 @@ module Mcp
                 description: 'Level of diff detail, applies only when diffs is in include. ' \
                   'none: summary counts only; stats: per-file additions and deletions; ' \
                   'full_patch: per-file patch text (raw diff), plus the per-file stats; ' \
-                  'it must be requested with diffs alone, not with other include facets.',
+                  'it must be requested with diffs alone, not with other include facets. When the stored diff ' \
+                  'exceeds the diff size limits, diffsOverflow is true and system_instruction explains how to read ' \
+                  'the left-out files.',
                 enum: %w[none stats full_patch]
               },
               **Mcp::Tools::Concerns::CursorPagination.input_schema_params(
@@ -94,11 +98,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

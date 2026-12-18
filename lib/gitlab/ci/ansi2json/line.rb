@@ -11,11 +11,12 @@ module Gitlab
         class Segment
           include EncodingHelper
 
-          attr_accessor :text, :style
+          attr_accessor :text, :style, :url
 
-          def initialize(style:)
+          def initialize(style:, url: nil)
             @text = +''
             @style = style
+            @url = url
           end
 
           def empty?
@@ -30,6 +31,7 @@ module Gitlab
             #   "\xE2" from ASCII-8BIT to UTF-8
             { text: encode_utf8_no_detect(text) }.tap do |result|
               result[:style] = style.to_s if style.set?
+              result[:url] = url if url
             end
           end
         end
@@ -47,7 +49,8 @@ module Gitlab
           @timestamps = timestamps
           @duration = nil
           @at_line_start = true
-          @current_segment = Segment.new(style: style)
+          @hyperlink_url = nil
+          @current_segment = Segment.new(style: style, url: @hyperlink_url)
         end
 
         def <<(data)
@@ -58,6 +61,7 @@ module Gitlab
         def clear!
           @at_line_start = true
           @segments.clear
+          @hyperlink_url = nil
           @current_segment = Segment.new(style: style)
         end
 
@@ -113,11 +117,23 @@ module Gitlab
           @section_duration = [hours, minutes, seconds].compact.join(':')
         end
 
+        def set_hyperlink_url(url)
+          flush_current_segment!
+          @hyperlink_url = url
+          @current_segment.url = url
+        end
+
+        def clear_hyperlink_url
+          flush_current_segment!
+          @hyperlink_url = nil
+          @current_segment.url = nil
+        end
+
         def flush_current_segment!
           return if @current_segment.empty?
 
           @segments << @current_segment.to_h
-          @current_segment = Segment.new(style: @current_segment.style)
+          @current_segment = Segment.new(style: @current_segment.style, url: @hyperlink_url)
         end
 
         def to_h

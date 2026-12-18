@@ -66,7 +66,10 @@ class Suggestion < ApplicationRecord
       next oversized_reason if oversized?
       next outdated_reason if outdated?(cached: cached) || !note.active?
       next _("This suggestion already matches its content.") unless different_content?
-      next _("This file was modified for readability, and can't accept suggestions. Edit it directly.") if file_path.end_with? "ipynb"
+
+      if file_path.end_with? "ipynb"
+        next _("This file was modified for readability, and can't accept suggestions. Edit it directly.")
+      end
     end
   end
 

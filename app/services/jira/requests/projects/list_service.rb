@@ -7,7 +7,7 @@ module Jira
         extend ::Gitlab::Utils::Override
 
         def initialize(jira_integration, params = {})
-          super(jira_integration, params)
+          super
 
           @query = params[:query]
         end

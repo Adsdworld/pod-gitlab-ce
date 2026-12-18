@@ -5,7 +5,9 @@ module API
     class Children < ::API::Base
       include APIGuard
 
-      allow_access_with_scope :ai_workflows, if: ->(request) { request.get? || request.head? }
+      # Unlike API::Concerns::AiWorkflowsAccess, this includes DELETE: the scope can already detach a child
+      # by clearing its parent through API::WorkItems::Update or the workItemUpdate GraphQL mutation.
+      allow_access_with_scope :ai_workflows
 
       before { authenticate! }
       before { check_work_item_rest_api_feature_flag! }
@@ -21,7 +23,7 @@ module API
       helpers ::API::Helpers::WorkItems::HierarchyActions
       helpers ::API::Helpers::WorkItems::HierarchyFinders
 
-      # Shared by the namespace, project, and group routes. The membership rules come from :admin_parent_link
+      # Shared by the namespace, project, and group routes. The membership rules come from :update_work_item_hierarchy
       # (WorkItemPolicy), which ParentLinks services check on the parent and child. Without it, the child is
       # reported as not found.
       LIST_CHILDREN_DETAIL = "Opened child work items are listed before closed child work items, each in the order " \
@@ -101,7 +103,7 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -110,7 +112,6 @@ module API
               'Get a paginated list of child work items for a work item in a namespace. ' \
               'Project and group namespaces are supported. ' \
               "#{LIST_CHILDREN_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             is_array true
@@ -119,7 +120,7 @@ module API
           params do
             use :list_children_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -134,7 +135,6 @@ module API
               'Attach an existing work item as a child work item of a work item in a namespace. ' \
               'Project and group namespaces are supported. ' \
               "#{ATTACH_CHILD_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure ATTACH_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -142,9 +142,9 @@ module API
           params do
             use :attach_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary: -> { namespace_path_boundary },
             boundaries: [{ boundary_type: :group }, { boundary_type: :project }]
           post ':work_item_iid/children/:child_id' do
@@ -158,7 +158,6 @@ module API
               'Remove a child work item from its parent work item in a namespace. ' \
               'Project and group namespaces are supported. ' \
               "#{DETACH_CHILD_DETAIL}"
-            hidden true
             success code: 204
             failure DETACH_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -166,9 +165,9 @@ module API
           params do
             use :detach_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary: -> { namespace_path_boundary },
             boundaries: [{ boundary_type: :group }, { boundary_type: :project }]
           delete ':work_item_iid/children/:child_id' do
@@ -182,7 +181,6 @@ module API
               'Reorder a child work item in the list of child work items of its parent work item in a namespace. ' \
               'Project and group namespaces are supported. ' \
               "#{REORDER_CHILD_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure REORDER_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -190,9 +188,9 @@ module API
           params do
             use :reorder_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary: -> { namespace_path_boundary },
             boundaries: [{ boundary_type: :group }, { boundary_type: :project }]
           put ':work_item_iid/children/:child_id' do
@@ -219,7 +217,6 @@ module API
             detail 'This feature was introduced in GitLab 19.1. ' \
               'Get a paginated list of child work items for a work item in a project. ' \
               "#{LIST_CHILDREN_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             is_array true
@@ -228,7 +225,7 @@ module API
           params do
             use :list_children_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -242,7 +239,6 @@ module API
             detail 'This feature was introduced in GitLab 19.3. ' \
               'Attach an existing work item as a child work item of a work item in a project. ' \
               "#{ATTACH_CHILD_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure ATTACH_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -250,9 +246,9 @@ module API
           params do
             use :attach_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary_type: :project,
             boundary_param: :id
           post ':work_item_iid/children/:child_id' do
@@ -265,7 +261,6 @@ module API
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Remove a child work item from its parent work item in a project. ' \
               "#{DETACH_CHILD_DETAIL}"
-            hidden true
             success code: 204
             failure DETACH_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -273,9 +268,9 @@ module API
           params do
             use :detach_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary_type: :project,
             boundary_param: :id
           delete ':work_item_iid/children/:child_id' do
@@ -288,7 +283,6 @@ module API
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Reorder a child work item in the list of child work items of its parent work item in a project. ' \
               "#{REORDER_CHILD_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure REORDER_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -296,9 +290,9 @@ module API
           params do
             use :reorder_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary_type: :project,
             boundary_param: :id
           put ':work_item_iid/children/:child_id' do
@@ -325,7 +319,6 @@ module API
             detail 'This feature was introduced in GitLab 19.1. ' \
               'Get a paginated list of child work items for a work item in a group. ' \
               "#{LIST_CHILDREN_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure FAILURE_RESPONSES
             is_array true
@@ -334,7 +327,7 @@ module API
           params do
             use :list_children_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,
@@ -348,7 +341,6 @@ module API
             detail 'This feature was introduced in GitLab 19.3. ' \
               'Attach an existing work item as a child work item of a work item in a group. ' \
               "#{ATTACH_CHILD_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure ATTACH_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -356,9 +348,9 @@ module API
           params do
             use :attach_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary_type: :group,
             boundary_param: :id
           post ':work_item_iid/children/:child_id' do
@@ -371,7 +363,6 @@ module API
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Remove a child work item from its parent work item in a group. ' \
               "#{DETACH_CHILD_DETAIL}"
-            hidden true
             success code: 204
             failure DETACH_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -379,9 +370,9 @@ module API
           params do
             use :detach_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary_type: :group,
             boundary_param: :id
           delete ':work_item_iid/children/:child_id' do
@@ -394,7 +385,6 @@ module API
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Reorder a child work item in the list of child work items of its parent work item in a group. ' \
               "#{REORDER_CHILD_DETAIL}"
-            hidden true
             success Entities::WorkItemBasic
             failure REORDER_CHILD_FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -402,9 +392,9 @@ module API
           params do
             use :reorder_child_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
-            permissions: :update_work_item,
+            permissions: :update_work_item_hierarchy,
             boundary_type: :group,
             boundary_param: :id
           put ':work_item_iid/children/:child_id' do

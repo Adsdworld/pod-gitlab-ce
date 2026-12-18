@@ -1154,6 +1154,61 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
           end
         end
       end
+
+      context 'when the merge request is closed' do
+        before do
+          merge_request.close!
+        end
+
+        it_behaves_like 'failed command', 'Could not apply rebase command.' do
+          let(:issuable) { merge_request }
+        end
+      end
+
+      context 'when the current user cannot push to the source branch' do
+        let(:service) do
+          described_class.new(container: repository_project, current_user: create(:user, guest_of: repository_project))
+        end
+
+        it_behaves_like 'failed command', 'Could not apply rebase command.' do
+          let(:issuable) { merge_request }
+        end
+      end
+
+      context 'when the source branch is protected from force push', :clean_gitlab_redis_cache do
+        before do
+          create(:protected_branch, :developers_can_push,
+            project: Project.find(repository_project.id), name: merge_request.source_branch, allow_force_push: false)
+          # The shared project caches its protected branches, so load a fresh one
+          merge_request.reload
+        end
+
+        it_behaves_like 'failed command', Gitlab::QuickActions::MergeRequestActions::REBASE_FAILURE_PROTECTED_BRANCH do
+          let(:issuable) { merge_request }
+        end
+      end
+
+      context 'when the merge request cannot be merged' do
+        let(:merge_request) do
+          create(:merge_request, source_project: repository_project, merge_status: :cannot_be_merged)
+        end
+
+        it_behaves_like 'failed command', Gitlab::QuickActions::MergeRequestActions::REBASE_FAILURE_UNMERGEABLE do
+          let(:issuable) { merge_request }
+        end
+      end
+
+      context 'when a rebase is in progress', :clean_gitlab_redis_queues_metadata do
+        before do
+          jid = SecureRandom.hex
+          merge_request.update!(rebase_jid: jid)
+          Gitlab::SidekiqStatus.set(jid)
+        end
+
+        it_behaves_like 'failed command', Gitlab::QuickActions::MergeRequestActions::REBASE_FAILURE_REBASE_IN_PROGRESS do
+          let(:issuable) { merge_request }
+        end
+      end
     end
 
     context 'merge command' do
@@ -1184,7 +1239,20 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
       end
 
       context 'can not be merged when logged user does not have permissions' do
-        let(:service) { described_class.new(container: project, current_user: create(:user)) }
+        let(:service) do
+          described_class.new(container: project, current_user: create(:user, guest_of: repository_project))
+        end
+
+        it_behaves_like 'failed command', 'Could not apply merge command.' do
+          let(:content) { "/merge" }
+          let(:issuable) { merge_request }
+        end
+      end
+
+      context 'when the source branch does not exist' do
+        before do
+          merge_request.update!(source_branch: 'missing-branch')
+        end
 
         it_behaves_like 'failed command', 'Could not apply merge command.' do
           let(:content) { "/merge" }
@@ -1773,6 +1841,28 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
       let(:issuable) { merge_request }
     end
 
+    context 'when merge request is not persisted' do
+      let(:merge_request) { build(:merge_request, source_project: project) }
+
+      it 'populates remove_label_ids if content contains /unlabel' do
+        _, updates, _ = service.execute(%(/unlabel ~"#{inprogress.title}"), merge_request)
+
+        expect(updates).to eq(remove_label_ids: [inprogress.id])
+      end
+
+      it 'populates label_ids: [] if content contains /unlabel with no arguments' do
+        _, updates, _ = service.execute('/unlabel', merge_request)
+
+        expect(updates).to eq(label_ids: [])
+      end
+
+      it 'populates label_ids if content contains /relabel' do
+        _, updates, _ = service.execute(%(/relabel ~"#{inprogress.title}"), merge_request)
+
+        expect(updates).to eq(label_ids: [inprogress.id])
+      end
+    end
+
     it_behaves_like 'done command' do
       let(:content) { '/done' }
       let(:issuable) { issue }
@@ -2013,6 +2103,11 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
       it_behaves_like 'confidential command' do
         let(:content) { '/confidential' }
         let(:issuable) { create(:incident, project: project) }
+      end
+
+      it_behaves_like 'confidential command' do
+        let(:content) { '/confidential' }
+        let(:issuable) { create(:work_item, :ticket, project: project) }
       end
 
       context 'when non-member is creating a new issue' do
@@ -2805,7 +2900,7 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
       end
     end
 
-    context 'submit_review command' do
+    shared_examples 'submit_review command' do |approval_service_args|
       using RSpec::Parameterized::TableSyntax
 
       where(:note) do
@@ -2848,7 +2943,8 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
         context 'with approve parameter' do
           it 'calls MergeRequests::ApprovalService service' do
             expect_next_instance_of(
-              MergeRequests::ApprovalService, project: merge_request.project, current_user: current_user
+              MergeRequests::ApprovalService,
+              project: merge_request.project, current_user: current_user, **approval_service_args
             ) do |service|
               expect(service).to receive(:execute).with(merge_request).and_return(ServiceResponse.success)
             end
@@ -2860,7 +2956,8 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
 
           it 'adds error message when approval service fails' do
             expect_next_instance_of(
-              MergeRequests::ApprovalService, project: merge_request.project, current_user: current_user
+              MergeRequests::ApprovalService,
+              project: merge_request.project, current_user: current_user, **approval_service_args
             ) do |service|
               expect(service).to receive(:execute).with(merge_request)
                 .and_return(ServiceResponse.error(message: 'Nope', reason: :not_eligible))
@@ -3035,6 +3132,18 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
       end
     end
 
+    context 'submit_review command' do
+      it_behaves_like 'submit_review command', { params: {} }
+
+      context 'with ordered_review_decisions disabled' do
+        before do
+          stub_feature_flags(ordered_review_decisions: false)
+        end
+
+        it_behaves_like 'submit_review command', {}
+      end
+    end
+
     context 'request_changes command' do
       let(:merge_request) { create(:merge_request, source_project: project) }
       let(:content) { '/request_changes' }
@@ -3160,6 +3269,10 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
 
     describe 'add_email command' do
       let_it_be(:issuable, freeze: false) { issue }
+
+      before do
+        allow(::ServiceDesk).to receive(:enabled?).with(project).and_return(true)
+      end
 
       shared_examples 'command available' do
         it 'is not part of the available commands' do
@@ -3301,6 +3414,14 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
 
       context 'with non-persisted issue' do
         let(:issuable) { build(:issue) }
+
+        it_behaves_like 'command not available'
+      end
+
+      context 'when Service Desk is disabled for the project' do
+        before do
+          allow(::ServiceDesk).to receive(:enabled?).with(project).and_return(false)
+        end
 
         it_behaves_like 'command not available'
       end
@@ -4030,6 +4151,54 @@ RSpec.describe QuickActions::InterpretService, feature_category: :text_editors d
     end
 
     it_behaves_like 'quick actions that change work item type'
+
+    context 'when a planner changes the type of an incident' do
+      let_it_be(:incident_project) { create(:project, :private) }
+      let_it_be(:planner) { create(:user, planner_of: incident_project) }
+      let_it_be(:incident) { create(:work_item, :incident, :confidential, project: incident_project) }
+
+      let(:current_user) { planner }
+      let(:container) { incident_project }
+
+      it 'does not change the type', :aggregate_failures do
+        _, updates, message = service.execute('/type Issue', incident)
+
+        expect(updates).to be_empty
+        expect(message).to eq(_('Could not apply type command.'))
+      end
+    end
+
+    context 'when a reporter changes the type of an incident' do
+      let_it_be(:incident_project) { create(:project, :private) }
+      let_it_be(:reporter) { create(:user, reporter_of: incident_project) }
+      let_it_be(:incident) { create(:work_item, :incident, :confidential, project: incident_project) }
+
+      let(:current_user) { reporter }
+      let(:container) { incident_project }
+
+      it 'changes the type', :aggregate_failures do
+        _, updates, message = service.execute('/type Issue', incident)
+
+        expect(updates).to eq(work_item_type: build(:work_item_system_defined_type, :issue))
+        expect(message).to eq(_('Type changed successfully.'))
+      end
+    end
+
+    context 'when a guest who is not the author or an assignee changes the type of an issue' do
+      let_it_be(:guest_project) { create(:project, :private) }
+      let_it_be(:guest) { create(:user, guest_of: guest_project) }
+      let_it_be(:guest_issue) { create(:work_item, :issue, project: guest_project) }
+
+      let(:current_user) { guest }
+      let(:container) { guest_project }
+
+      it 'does not change the type', :aggregate_failures do
+        _, updates, message = service.execute('/type Task', guest_issue)
+
+        expect(updates).to be_empty
+        expect(message).to eq(_('Could not apply type command.'))
+      end
+    end
 
     context '/set_parent command' do
       let_it_be(:parent) { create(:work_item, :issue, project: project) }

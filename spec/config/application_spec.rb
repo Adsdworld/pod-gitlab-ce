@@ -45,6 +45,31 @@ RSpec.describe Gitlab::Application, feature_category: :scalability do # rubocop:
     end
   end
 
+  describe 'open redirect protection' do
+    let(:location) { 'https://storage.example.com/bucket/object?X-Goog-Signature=secret' }
+    let(:log) { StringIO.new }
+
+    let(:controller_class) do
+      redirect_location = location
+
+      Class.new(ActionController::Base) do # rubocop:disable Rails/ApplicationController -- tests the Rails redirect behaviour without GitLab's controller filters
+        define_method(:index) { redirect_to redirect_location }
+      end
+    end
+
+    before do
+      controller_class.logger = Logger.new(log)
+    end
+
+    it 'redirects to other hosts without logging the location' do
+      status, headers, _body = controller_class.action(:index).call(Rack::MockRequest.env_for('http://localhost/'))
+
+      expect(status).to eq(302)
+      expect(headers['Location']).to eq(location)
+      expect(log.string).not_to include('secret')
+    end
+  end
+
   describe 'clear_active_connections_again initializer' do
     subject(:clear_active_connections_again) do
       described_class.initializers.find { |i| i.name == :clear_active_connections_again }
@@ -66,6 +91,22 @@ RSpec.describe Gitlab::Application, feature_category: :scalability do # rubocop:
 
         expect(ActiveRecord::Base.connection_handler.active_connections?).to be(false)
       end
+    end
+  end
+
+  describe 'to_time timezone preservation' do
+    it 'preserves the named timezone across a DST transition' do
+      timezone = Time.find_zone!('America/New_York')
+      time_with_zone = timezone.local(2026, 3, 7, 12, 0, 0)
+
+      converted_time = time_with_zone.to_time
+      time_after_dst = converted_time + 172_800
+
+      expect(time_after_dst.utc_offset).to eq(-14_400)
+    end
+
+    it 'enables full timezone preservation on Rails 8.0', if: Rails.gem_version < Gem::Version.new('8.1') do
+      expect(ActiveSupport.to_time_preserves_timezone).to eq(:zone)
     end
   end
 end

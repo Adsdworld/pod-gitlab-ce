@@ -32,8 +32,13 @@ The following users count as billable:
   - Owner
   - [Custom role](../user/custom_roles/_index.md), except custom Guest member role with only the `read_code` permission
 - [Auditor users](../administration/auditor_users.md)
-- Administrators (on GitLab Self-Managed on the Premium and Ultimate tiers)
 - Users without namespace access (on GitLab Self-Managed on the Premium tier)
+
+> [!note]
+> On GitLab Self-Managed and GitLab Dedicated, administrator access alone does not make a user billable.
+> In the Ultimate tier, an administrator is billable only if they have a role above Guest in at least one group or project,
+> or a Guest custom role that occupies a seat.
+> In the Premium tier, an administrator is billable like any other user, unless their highest role is Minimal Access.
 
 The number of billable users changes when you block, deactivate, or add users to your instance or group during your current subscription period.
 If a user is in multiple groups or projects that belong to the same top-level group that holds the subscription, they are counted only once.
@@ -187,7 +192,10 @@ Users who don't need access to projects or groups, such as those authenticating 
 You can set restricted access [for a top-level group](../user/group/manage.md#turn-on-restricted-access)
 and [for an instance](../administration/settings/sign_up_restrictions.md#turn-on-restricted-access).
 
-Restricted access is incompatible with external group sharing. When you turn on restricted access on GitLab .com, the setting to [prevent inviting groups outside the group hierarchy](../user/project/members/sharing_projects_groups.md#prevent-inviting-groups-outside-the-group-hierarchy) is automatically turned on.
+On GitLab.com, you can't select {{< ui text="Restricted access" >}} while the top-level group, or any of its subgroups or projects, is shared with a group outside the top-level group hierarchy.
+Remove these shares first.
+You can share with groups in the same hierarchy.
+When you turn on restricted access on GitLab.com, the setting to [prevent inviting groups outside the group hierarchy](../user/project/members/sharing_projects_groups.md#prevent-inviting-groups-outside-the-group-hierarchy) is automatically turned on.
 This setting prevents overage fees caused by unintended billable users.
 
 You can still independently configure [project sharing for the group and its subgroups](../user/project/members/sharing_projects_groups.md#prevent-a-project-from-being-shared-with-groups) as needed.
@@ -287,6 +295,10 @@ After you turn on restricted access, it governs whether a pending user approval 
 
 {{< /details >}}
 
+> [!note]
+> If you have GitLab Flex, you do not buy seats.
+> Instead, you [add users to your Flex subscription](gitlab_flex.md#add-users-to-your-flex-subscription).
+
 Your subscription cost is based on the maximum number of seats you use during the billing period.
 
 If restricted access is:
@@ -316,10 +328,13 @@ You can also access the receipt in the Customers Portal under [**Invoices**](htt
 
 ## Reduce seats
 
-You can reduce seats only during subscription renewal.
-If you want to reduce the number of seats in your subscription, you can [renew for fewer seats](manage_subscription.md#renew-for-fewer-seats).
+For standard subscriptions, you can reduce seats only during renewal.
+To reduce the number of seats in your subscription, [renew for fewer seats](manage_subscription.md#renew-for-fewer-seats).
 
-## Self-Managed billing and usage
+If you have GitLab Flex, you can lower your seat reservation for the next month instead.
+For more information, see [monthly reservation changes](gitlab_flex.md#monthly-reservation-changes).
+
+## GitLab Self-Managed billing and usage
 
 {{< details >}}
 
@@ -445,6 +460,19 @@ the search string `ami` results in a match, but `amr` does not.
 
 ### Export seat usage data
 
+{{< history >}}
+
+- Rate limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269383) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `enforce_billed_users_scan_rate_limits`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of the rate limit is controlled by a feature flag. For more information, see the history.
+
+By default, each user can export seat usage data 10 times every hour for each top-level group.
+Exports also count toward the [billable users rate limit](../rate_limits/_index.md#api-and-rails-console).
+After you reach either limit, the export fails until the limit resets.
+
 To export seat usage data as a CSV file:
 
 1. In the top bar, select **Search or go to** and find your group.
@@ -455,7 +483,7 @@ To export seat usage data as a CSV file:
 
 Prerequisites:
 
-- You must have the Owner role for the group.
+- The Owner role for the group.
 
 To export seat usage history as a CSV file:
 

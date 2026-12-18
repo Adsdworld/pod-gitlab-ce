@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe MilestoneRelease do
+RSpec.describe MilestoneRelease, feature_category: :release_orchestration do
   let(:project) { create(:project) }
   let(:release) { create(:release, project: project) }
   let(:milestone) { create(:milestone, project: project) }

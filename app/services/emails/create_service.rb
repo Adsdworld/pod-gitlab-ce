@@ -7,7 +7,10 @@ module Emails
 
       user.emails.create(params.merge(extra_params)).tap do |email|
         email.confirm if skip_confirmation && current_user.can_admin_all_resources?
-        notification_service.new_email_address_added(user, email.email) if email.persisted? && !email.user_primary_email?
+
+        if email.persisted? && !email.user_primary_email?
+          notification_service.new_email_address_added(user, email.email)
+        end
       end
     end
   end

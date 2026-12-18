@@ -18,6 +18,8 @@ RSpec.describe Ci::PipelineVariableItem, feature_category: :continuous_integrati
     stub_feature_flags(ci_pipeline_variable_limits_override: false)
   end
 
+  it { is_expected.to delegate_method(:project).to(:pipeline) }
+
   describe 'validations' do
     it { is_expected.to validate_inclusion_of(:variable_type).in_array(%w[env_var file]) }
     it { is_expected.to validate_inclusion_of(:raw).in_array([true, false]) }

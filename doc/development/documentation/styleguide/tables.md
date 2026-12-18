@@ -19,26 +19,31 @@ Otherwise, if no meaningful value for a cell exists, use **None**.
 To make tables easier to maintain:
 
 - If the table has a `Description` column, make it the right-most column if possible.
-- Add additional spaces to make the column widths consistent. For example:
+- Except for the right-most column, pad every cell in a column with spaces to the width of the widest content in that column.
+  For example:
 
   ```markdown
   | Parameter | Default      | Requirements |
-  |-----------|--------------|--------------|
+  |:----------|:-------------|:-------------|
   | `param1`  | `true`       | A and B.     |
   | `param2`  | `gitlab.com` | None         |
   ```
 
-- Skip the additional spaces in the rightmost column for tables that are very wide.
+- For the right-most column, pad cells to the width of the heading.
+  If a cell is wider than the heading, leave it as wide as its content.
+  Do not pad the other cells to match it.
   For example:
 
   ```markdown
   | Setting   | Default | Description |
-  |-----------|---------|-------------|
+  |:----------|:--------|:------------|
   | Setting 1 | `1000`  | A short description. |
   | Setting 2 | `2000`  | A long description that would make the table too wide and add too much whitespace if every cell in this column was aligned. |
   | Setting 3 | `0`     | Another short description. |
   ```
 
+- Start every cell in the delimiter (second) row with a colon (`:`) to left-align the column.
+  Fill the rest of the cell with hyphens, like `|:-----|:-----|`.
 - The header (first) row and the delimiter (second) row of the table should be the same length.
   Do not use shortened delimiter rows like `|-|-|-|` or `|--|--|`.
 - If a large table does not auto-format well, you can skip the auto-format but:
@@ -58,7 +63,7 @@ Otherwise, Hugo ignores the attribute. For example:
 
 ```markdown
 | Parameter | Default      | Requirements |
-|-----------|--------------|--------------|
+|:----------|:-------------|:-------------|
 | `param1`  | `true`       | A and B.     |
 | `param2`  | `gitlab.com` | None         |
 {.condensed}
@@ -188,7 +193,7 @@ available to each role on the [Permissions](../../../user/permissions.md#project
 page), use these shortcodes:
 
 | Option | Markdown          | Renders     | Notes |
-|--------|-------------------|-------------|-------|
+|:-------|:------------------|:------------|:------|
 | No     | `{{</* no */>}}`  | {{< no >}}  | Renders a hidden `span` for screen readers: `<span class="gl-sr-only">no</span>` |
 | Yes    | `{{</* yes */>}}` | {{< yes >}} | Renders a visible checkmark icon and a hidden `span` for screen readers: `<span class="gl-sr-only">yes</span>` |
 

@@ -44,7 +44,7 @@ RSpec.describe ::Gitlab::Ci::Pipeline::Metrics do
         .with(
           :gitlab_ci_component_bundle_resolutions_total,
           'Count of GitLab-maintained component includes by how they resolved against the bundle',
-          { result: nil }
+          { result: nil, ref_kind: nil }
         )
 
       described_class.component_bundle_resolutions_counter

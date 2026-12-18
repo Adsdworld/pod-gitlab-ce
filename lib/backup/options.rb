@@ -226,16 +226,16 @@ module Backup
 
     def update_from_backup_information!(backup_information)
       self.repositories_storages += backup_information[:repositories_storages]&.split(',') || []
-      self.repositories_storages.uniq!
-      self.repositories_storages.compact!
+      repositories_storages.uniq!
+      repositories_storages.compact!
 
       self.repositories_paths += backup_information[:repositories_paths]&.split(',') || []
-      self.repositories_paths.uniq!
-      self.repositories_paths.compact!
+      repositories_paths.uniq!
+      repositories_paths.compact!
 
       self.skip_repositories_paths += backup_information[:skip_repositories_paths]&.split(',') || []
-      self.skip_repositories_paths.uniq!
-      self.skip_repositories_paths.compact!
+      skip_repositories_paths.uniq!
+      skip_repositories_paths.compact!
 
       extract_skippables!(backup_information[:skipped]) if backup_information[:skipped]
     end

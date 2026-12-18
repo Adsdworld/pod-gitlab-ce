@@ -331,13 +331,13 @@ RSpec.describe Gitlab::ImportExport::CommandLineUtil, feature_category: :importe
     it 'has the right mask for project.json' do
       subject.untar_zxf(archive: tar_archive_fixture, dir: target_dir)
 
-      expect(file_permissions("#{target_dir}/project.json")).to eq(0755) # originally 777
+      expect(file_permissions("#{target_dir}/project.json")).to eq(0o755) # originally 777
     end
 
     it 'has the right mask for uploads' do
       subject.untar_zxf(archive: tar_archive_fixture, dir: target_dir)
 
-      expect(file_permissions("#{target_dir}/uploads")).to eq(0755) # originally 555
+      expect(file_permissions("#{target_dir}/uploads")).to eq(0o755) # originally 555
     end
   end
 

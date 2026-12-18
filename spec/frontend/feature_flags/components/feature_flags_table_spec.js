@@ -130,6 +130,17 @@ describe('Feature flag table', () => {
       expect(trimText(wrapper.find('.feature-flag-name').text())).toEqual('flag name');
     });
 
+    it('exposes each feature flag name as a row header', () => {
+      const rowHeaders = wrapper.findAllByRole('rowheader').wrappers;
+
+      expect(rowHeaders.map((header) => trimText(header.text()))).toEqual([
+        'flag name',
+        'flag without description',
+        'flag with invalid strategy',
+      ]);
+      expect(rowHeaders.map((header) => header.attributes('scope'))).toEqual(['row', 'row', 'row']);
+    });
+
     it('should render an environments specs label', () => {
       const strategyLabel = wrapper.findByTestId('strategy-label');
 

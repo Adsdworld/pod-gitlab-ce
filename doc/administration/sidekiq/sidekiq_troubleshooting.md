@@ -79,7 +79,7 @@ Gather data on the state of the Sidekiq workers with the following Ruby script.
 
 1. Create the script:
 
-   ```ruby
+   ```shell
    cat > /var/opt/gitlab/sidekiqcheck.rb <<EOF
    require 'sidekiq/monitor'
    Sidekiq::Monitor::Status.new.display('overview')

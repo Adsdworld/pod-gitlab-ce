@@ -86,3 +86,4 @@ module UnnestedInFilters
     end
   end
 end
+# rubocop:enable Gitlab/ModuleWithInstanceVariables

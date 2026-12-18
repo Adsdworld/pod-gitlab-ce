@@ -62,6 +62,56 @@ RSpec.describe API::Suggestions, feature_category: :code_review_workflow do
       let(:request) { put api(url, personal_access_token: pat) }
     end
 
+    describe 'mcp route setting' do
+      subject { put api(url, user) }
+
+      before do
+        project.add_maintainer(user)
+      end
+
+      it_behaves_like 'an endpoint with mcp route setting', :apply_suggestion,
+        expected_params: [:id, :commit_message]
+
+      describe 'governance container' do
+        include ProjectForksHelper
+
+        let_it_be(:other_project) { create(:project) }
+
+        let(:tool) { Mcp::Tools::Manager.new.list_tools['apply_suggestion'] }
+
+        it 'governs the call by the suggestion project' do
+          resolved = tool.governed_containers({ id: suggestion.id }.with_indifferent_access)
+
+          expect(resolved.containers).to contain_exactly(project)
+        end
+
+        it 'does not govern the call by a project whose id equals the suggestion id' do
+          colliding = create(:suggestion, id: other_project.id, note: diff_note)
+
+          resolved = tool.governed_containers({ id: colliding.id }.with_indifferent_access)
+
+          expect(resolved.containers).to contain_exactly(project)
+        end
+
+        it 'governs the call by no project when the suggestion does not exist' do
+          resolved = tool.governed_containers({ id: non_existing_record_id }.with_indifferent_access)
+
+          expect(resolved.containers).to be_empty
+        end
+
+        it 'also governs the call by the fork the merge request comes from' do
+          fork = fork_project(project, user, repository: true)
+          fork_merge_request = create(:merge_request, source_project: fork, target_project: project)
+          fork_note = create(:diff_note_on_merge_request, noteable: fork_merge_request, project: project)
+          fork_suggestion = create(:suggestion, note: fork_note)
+
+          resolved = tool.governed_containers({ id: fork_suggestion.id }.with_indifferent_access)
+
+          expect(resolved.containers).to contain_exactly(project, fork)
+        end
+      end
+    end
+
     context 'when successfully applies patch' do
       it 'renders an ok response and returns json content' do
         project.add_maintainer(user)
@@ -331,6 +381,207 @@ RSpec.describe API::Suggestions, feature_category: :code_review_workflow do
         expect(response).to have_gitlab_http_status(:forbidden)
         expect(json_response).to eq({ 'message' => '403 Forbidden' })
       end
+    end
+  end
+
+  context 'with a merge request from a fork' do
+    include ProjectForksHelper
+
+    # Both projects are public so the merge request can allow collaboration.
+    let(:project) { create(:project, :public, :repository) }
+    let(:target_maintainer) { create(:user, maintainer_of: project) }
+    let(:fork_owner) { create(:user) }
+    let(:fork) { fork_project(project, fork_owner, repository: true) }
+    let(:allow_collaboration) { false }
+    let(:pat) { nil }
+
+    let(:merge_request) do
+      create(:merge_request, source_project: fork, target_project: project, allow_collaboration: allow_collaboration)
+    end
+
+    def fork_head
+      fork.commit(merge_request.source_branch).id
+    end
+
+    def granular_pat(owner, boundary_resource, permissions: [:apply_suggestion])
+      create(:granular_pat, user: owner, boundary: ::Authz::Boundary.for(boundary_resource),
+        permissions: permissions)
+    end
+
+    def enforce_fine_grained_tokens(group)
+      group.namespace_settings.update!(enforce_granular_tokens: true, granular_tokens_enforced_after: Date.current)
+    end
+
+    shared_examples 'applying the suggestion to the fork' do
+      it 'commits to the fork source branch', :aggregate_failures do
+        expect { request }.to change { fork_head }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(suggestion.reload).to be_applied
+      end
+    end
+
+    shared_examples 'refusing to apply the suggestion' do
+      it 'leaves the fork source branch untouched', :aggregate_failures do
+        expect { request }.not_to change { fork_head }
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+        expect(suggestion.reload).not_to be_applied
+      end
+    end
+
+    shared_examples 'refusing to apply the suggestion by the user permission check' do
+      it_behaves_like 'refusing to apply the suggestion'
+
+      it 'passes the token check' do
+        request
+
+        expect(json_response).to eq({ 'message' => '403 Forbidden' })
+      end
+    end
+
+    shared_examples 'applying a suggestion on a fork merge request' do
+      context 'with a legacy personal access token' do
+        context 'when the target maintainer applies it' do
+          let(:actor) { target_maintainer }
+
+          it_behaves_like 'refusing to apply the suggestion by the user permission check'
+
+          context 'when the merge request allows collaboration' do
+            let(:allow_collaboration) { true }
+
+            it_behaves_like 'applying the suggestion to the fork'
+          end
+        end
+
+        context 'when the fork owner applies it' do
+          let(:actor) { fork_owner }
+
+          it_behaves_like 'applying the suggestion to the fork'
+
+          context 'when the fork group enforces fine-grained tokens' do
+            let(:fork_group) { create(:group, :public, owners: fork_owner) }
+            let(:fork) { fork_project(project, fork_owner, namespace: fork_group, repository: true) }
+
+            before do
+              enforce_fine_grained_tokens(fork_group)
+            end
+
+            it_behaves_like 'refusing to apply the suggestion'
+          end
+
+          context 'when the target group enforces fine-grained tokens' do
+            let(:target_group) { create(:group, :public) }
+            let(:project) { create(:project, :public, :repository, group: target_group) }
+
+            before do
+              enforce_fine_grained_tokens(target_group)
+            end
+
+            it_behaves_like 'refusing to apply the suggestion'
+          end
+        end
+
+        context 'when the target project is private' do
+          let(:project) { create(:project, :private, :repository) }
+          let(:fork_owner) { create(:user, developer_of: project) }
+
+          context 'when a fork developer who is not a member of the target project applies it' do
+            let(:actor) { create(:user, developer_of: fork) }
+
+            it_behaves_like 'refusing to apply the suggestion by the user permission check'
+          end
+
+          context 'when a fork developer who can read the target project applies it' do
+            let(:actor) { create(:user, developer_of: fork, reporter_of: project) }
+
+            it_behaves_like 'applying the suggestion to the fork'
+          end
+        end
+      end
+
+      context 'with a fine-grained token' do
+        let(:actor) { nil }
+
+        context 'when the fork owner uses a token scoped to the fork' do
+          let(:pat) { granular_pat(fork_owner, fork) }
+
+          it_behaves_like 'applying the suggestion to the fork'
+        end
+
+        context 'when a fork member who cannot push uses a token scoped to the fork' do
+          let(:fork_reporter) { create(:user, reporter_of: fork) }
+          let(:pat) { granular_pat(fork_reporter, fork) }
+
+          it_behaves_like 'refusing to apply the suggestion by the user permission check'
+        end
+
+        context 'when the token scoped to the fork lacks the apply permission' do
+          let(:pat) { granular_pat(fork_owner, fork, permissions: [:read_merge_request]) }
+
+          it_behaves_like 'refusing to apply the suggestion'
+        end
+
+        context 'when the target maintainer uses a token scoped to the target project on a private fork' do
+          let(:fork) do
+            fork_project(project, fork_owner, repository: true).tap do |fork|
+              fork.update!(visibility_level: Gitlab::VisibilityLevel::PRIVATE)
+            end
+          end
+
+          let(:pat) { granular_pat(target_maintainer, project) }
+
+          it_behaves_like 'refusing to apply the suggestion by the user permission check'
+        end
+
+        context 'when the target maintainer uses a token for all memberships' do
+          let(:pat) { granular_pat(target_maintainer, ::Authz::GranularScope::Access::ALL_MEMBERSHIPS) }
+
+          it_behaves_like 'refusing to apply the suggestion by the user permission check'
+
+          context 'when the merge request allows collaboration' do
+            let(:allow_collaboration) { true }
+
+            it_behaves_like 'applying the suggestion to the fork'
+          end
+        end
+
+        context 'when the fork owner uses a token scoped to the target project' do
+          let(:pat) { granular_pat(fork_owner, project) }
+
+          before do
+            project.add_developer(fork_owner)
+          end
+
+          it_behaves_like 'applying the suggestion to the fork'
+        end
+
+        context 'when the target maintainer uses a token scoped to the target project' do
+          let(:pat) { granular_pat(target_maintainer, project) }
+
+          it_behaves_like 'refusing to apply the suggestion by the user permission check'
+
+          context 'when the merge request allows collaboration' do
+            let(:allow_collaboration) { true }
+
+            it_behaves_like 'applying the suggestion to the fork'
+          end
+        end
+      end
+    end
+
+    describe 'PUT /suggestions/:id/apply' do
+      let(:request) { put api("/suggestions/#{suggestion.id}/apply", actor, personal_access_token: pat) }
+
+      it_behaves_like 'applying a suggestion on a fork merge request'
+    end
+
+    describe 'PUT /suggestions/batch_apply' do
+      let(:request) do
+        put api('/suggestions/batch_apply', actor, personal_access_token: pat), params: { ids: [suggestion.id] }
+      end
+
+      it_behaves_like 'applying a suggestion on a fork merge request'
     end
   end
 end

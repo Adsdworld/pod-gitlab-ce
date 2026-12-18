@@ -82,8 +82,7 @@ class AutoMergeService < BaseService
   private
 
   def repeated_set?(merge_request, strategy)
-    Feature.enabled?(:auto_merge_update_on_repeated_set, merge_request.project) &&
-      merge_request.auto_merge_enabled? &&
+    merge_request.auto_merge_enabled? &&
       merge_request.auto_merge_strategy == strategy &&
       merge_request.merge_user_id.present? &&
       merge_request.can_be_merged_by?(current_user)

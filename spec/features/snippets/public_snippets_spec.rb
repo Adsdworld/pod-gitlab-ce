@@ -12,7 +12,7 @@ RSpec.describe 'Public Snippets', :js, :with_current_organization, feature_categ
     visit snippet_path(public_snippet)
     wait_for_requests
 
-    expect(page).to have_content(content)
+    expect(page).to have_text(content)
 
     within_testid('snippet-header') do
       click_button('Code')
@@ -24,6 +24,6 @@ RSpec.describe 'Public Snippets', :js, :with_current_organization, feature_categ
   it 'unauthenticated user should see raw public snippets' do
     visit raw_snippet_path(public_snippet)
 
-    expect(page).to have_content(content)
+    expect(page).to have_text(content)
   end
 end

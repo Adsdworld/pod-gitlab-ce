@@ -103,7 +103,8 @@ module API
         end
 
         desc 'Create a group issue board list' do
-          detail 'Creates a group issue board list for a specified board.'
+          detail 'Creates a group issue board list for a specified board. For status lists, the response includes a ' \
+            '`status` object.'
           success Entities::List
           tags ['boards']
         end

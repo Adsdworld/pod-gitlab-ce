@@ -50,10 +50,14 @@ describe('DeleteModelDisclosureDropdownItem', () => {
       );
     });
 
-    it('submits the form when primary action is clicked', () => {
-      findModal().vm.$emit('primary');
+    describe('when primary action is clicked', () => {
+      beforeEach(() => {
+        findModal().vm.$emit('primary');
+      });
 
-      expect(wrapper.emitted('confirm-deletion')).toHaveLength(1);
+      it('submits the form', () => {
+        expect(wrapper.emitted('confirm-deletion')).toHaveLength(1);
+      });
     });
   });
 });

@@ -1,4 +1,4 @@
-import { GlAvatar, GlIcon, GlLoadingIcon, GlBadge } from '@gitlab/ui';
+import { GlAvatar, GlIcon, GlLoadingIcon, GlBadge, GlTruncate } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { extendedWrapper } from 'helpers/vue_test_utils_helper';
@@ -71,7 +71,7 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
     name: 'Task',
     iconName: 'issue-type-task',
   };
-  const exampleDuoCodeReviewDepth = {
+  const exampleDuoCodeReviewLevel = {
     name: 'standard',
     header: 'Standard',
     description: 'Thorough review for complex changes, including more of the codebase',
@@ -105,6 +105,8 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
     type: 'GroupLabel',
     textColor: '#FFFFFF',
   };
+  const exampleAccentedLabel = { title: 'Éco', color: '#E44D2A' };
+  const exampleLabelWithAmpersand = { title: 'R&D Équipe', color: '#E44D2A' };
   const exampleVulnerability = {
     id: 60850147,
     title: 'System procs network activity',
@@ -200,6 +202,9 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
       ${'reference'} | ${'command'}       | ${exampleCommand}            | ${'due'}     | ${'<strong class="!gl-text-default">due</strong>'}
       ${'reference'} | ${'command'}       | ${exampleCommand}            | ${'due'}     | ${'Set <strong class="!gl-text-default">due</strong> date'}
       ${'reference'} | ${'label'}         | ${exampleLabel1}             | ${'c'}       | ${'<strong class="!gl-text-default">C</strong>reate'}
+      ${'reference'} | ${'label'}         | ${exampleLabel1}             | ${'cré'}     | ${'<strong class="!gl-text-default">Cre</strong>ate'}
+      ${'reference'} | ${'label'}         | ${exampleAccentedLabel}      | ${'eco'}     | ${'<strong class="!gl-text-default">Éco</strong>'}
+      ${'reference'} | ${'label'}         | ${exampleLabelWithAmpersand} | ${'equipe'}  | ${'R&amp;D <strong class="!gl-text-default">Équipe</strong>'}
       ${'reference'} | ${'vulnerability'} | ${exampleVulnerability}      | ${'network'} | ${'System procs <strong class="!gl-text-default">network</strong> activity'}
       ${'reference'} | ${'vulnerability'} | ${exampleVulnerability}      | ${'85'}      | ${'60<strong class="!gl-text-default">85</strong>0147'}
       ${'reference'} | ${'snippet'}       | ${exampleSnippet}            | ${'project'} | ${'<strong class="!gl-text-default">Project</strong> creation QueryRecorder logs'}
@@ -269,7 +274,7 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
       ${'reference'} | ${'iteration'}             | ${'*iteration:'}     | ${exampleIteration}          | ${`Maiores atque. Nov 15, 2024 - Dec 12, 2024`} | ${{ originalText: '*iteration:2478987' }}
       ${'reference'} | ${'status'}                | ${'"'}               | ${exampleStatus}             | ${`"In progress"`}                              | ${{ originalText: '"In progress"' }}
       ${'reference'} | ${'type'}                  | ${'"'}               | ${exampleType}               | ${`"Task"`}                                     | ${{ originalText: '"Task"' }}
-      ${'text'}      | ${'duo_code_review_depth'} | ${'-'}               | ${exampleDuoCodeReviewDepth} | ${'-standard'}                                  | ${{}}
+      ${'text'}      | ${'duo_code_review_level'} | ${'-'}               | ${exampleDuoCodeReviewLevel} | ${'-standard'}                                  | ${{}}
       ${'reference'} | ${'command'}               | ${'/'}               | ${exampleCommand}            | ${'/due'}                                       | ${{}}
       ${'reference'} | ${'epic'}                  | ${'&'}               | ${exampleEpic}               | ${`gitlab-org&8884`}                            | ${{}}
       ${'reference'} | ${'label'}                 | ${'~'}               | ${exampleLabel1}             | ${`Create`}                                     | ${{}}
@@ -362,8 +367,8 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
       {
         char: '-',
         nodeType: 'text',
-        referenceType: 'duo_code_review_depth',
-        item: exampleDuoCodeReviewDepth,
+        referenceType: 'duo_code_review_level',
+        item: exampleDuoCodeReviewLevel,
       },
       { char: ':', nodeType: 'emoji', referenceType: 'emoji', item: exampleEmoji },
       { char: '[[', nodeType: 'link', referenceType: 'wiki', item: exampleWiki },
@@ -545,7 +550,7 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
       ${false}         | ${'My Group (5)'}
       ${true}          | ${'My Group'}
     `(
-      'shows "$expectedLabel" for a group when mentionsDisabled is $mentionsDisabled',
+      'shows "$expectedLabel" in the group tooltip when mentionsDisabled is $mentionsDisabled',
       ({ mentionsDisabled, expectedLabel }) => {
         buildWrapper({
           propsData: {
@@ -557,11 +562,58 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
           },
         });
 
-        expect(
-          visibleText(wrapper.find('.gl-truncate.content-editor-suggestions-secondary-text')),
-        ).toBe(expectedLabel);
+        expect(wrapper.find('[title]').attributes('title')).toBe(`my-group\n${expectedLabel}`);
       },
     );
+
+    describe('group', () => {
+      const buildGroup = (props) =>
+        buildWrapper({
+          propsData: {
+            char: '@',
+            nodeProps: { referenceType: 'user' },
+            items: [
+              {
+                username: 'gitlab-com/gl-security/appsec',
+                name: 'GitLab.com / GL Security / appsec',
+                type: 'Group',
+                count: 5,
+                ...props,
+              },
+            ],
+          },
+        });
+
+      it('shows the parent path truncated from the start, then the bold leaf and member count', () => {
+        buildGroup();
+
+        expect(wrapper.findComponent(GlTruncate).props()).toMatchObject({
+          text: 'gitlab-com/gl-security/',
+          position: 'start',
+        });
+        expect(wrapper.findByTestId('member-primary-text').text()).toBe('appsec');
+        expect(visibleText(wrapper.findByTestId('member-secondary-text'))).toBe('(5)');
+        expect(wrapper.find('[title]').attributes('title')).toBe(
+          'gitlab-com/gl-security/appsec\nGitLab.com / GL Security / appsec (5)',
+        );
+      });
+
+      it('shows a truncating bold path for a top-level group', () => {
+        buildGroup({ username: 'gitlab-com' });
+
+        expect(wrapper.findComponent(GlTruncate).exists()).toBe(false);
+        const primaryText = wrapper.findByTestId('member-primary-text');
+
+        expect(primaryText.text()).toBe('gitlab-com');
+        expect(primaryText.classes()).toContain('gl-truncate');
+      });
+
+      it('omits the secondary text when there is no member count', () => {
+        buildGroup({ count: 0 });
+
+        expect(wrapper.findByTestId('member-secondary-text').exists()).toBe(false);
+      });
+    });
 
     describe('role', () => {
       const findRole = () => wrapper.find('small');
@@ -991,16 +1043,16 @@ describe('~/content_editor/components/suggestions_dropdown', () => {
     });
   });
 
-  describe('rendering Duo Code Review depths', () => {
-    it('displays the depth name and its description', () => {
+  describe('rendering Duo Code Review levels', () => {
+    it('displays the level name and its description', () => {
       buildWrapper({
         propsData: {
           char: '-',
           nodeType: 'text',
           nodeProps: {
-            referenceType: 'duo_code_review_depth',
+            referenceType: 'duo_code_review_level',
           },
-          items: [exampleDuoCodeReviewDepth],
+          items: [exampleDuoCodeReviewLevel],
         },
       });
 

@@ -7,12 +7,12 @@ RSpec.describe ResourceAccessTokens::RevokeService, feature_category: :system_ac
 
   let_it_be(:user) { create(:user) }
   let_it_be(:user_non_priviledged) { create(:user) }
-  let_it_be(:resource_bot) { create(:user, :project_bot) }
+  let_it_be(:resource_bot, reload: true) { create(:user, :project_bot) }
 
   let(:access_token) { create(:personal_access_token, user: resource_bot) }
 
   describe '#execute', :sidekiq_inline do
-    shared_examples 'revokes access token' do
+    shared_examples 'revokes access token' do |resource_type|
       it { expect(subject.success?).to be true }
 
       it { expect(subject.message).to eq("Access token #{access_token.name} has been revoked.") }
@@ -34,7 +34,88 @@ RSpec.describe ResourceAccessTokens::RevokeService, feature_category: :system_ac
 
         subject
 
-        expect(Gitlab::AppLogger).to have_received(:info).with("PROJECT ACCESS TOKEN REVOCATION: revoked_by: #{user.username}, project_id: #{resource.id}, token_user: #{resource_bot.name}, token_id: #{access_token.id}")
+        expect(Gitlab::AppLogger).to have_received(:info).with(
+          message: "PROJECT ACCESS TOKEN REVOCATION",
+          revoked_by: user.username,
+          resource_type: resource_type,
+          resource_id: resource.id,
+          token_user: resource_bot.name,
+          token_id: access_token.id
+        )
+      end
+
+      it 'blocks the bot user, which now has no active token' do
+        subject
+
+        expect(resource_bot.reload).to be_blocked
+      end
+
+      it 'logs the block' do
+        allow(Gitlab::AppJsonLogger).to receive(:info).and_call_original
+
+        subject
+
+        expect(Gitlab::AppJsonLogger).to have_received(:info).with(
+          event: 'project_bot_blocked_on_token_revocation',
+          Labkit::Fields::GL_USER_ID => resource_bot.id,
+          token_id: access_token.id,
+          resource_type: resource.class.name.downcase,
+          resource_id: resource.id,
+          revoked_by_user_id: user.id,
+          revoked_by_username: user.username
+        )
+      end
+
+      context 'when the bot user has another active token' do
+        before do
+          create(:personal_access_token, user: resource_bot)
+        end
+
+        it 'does not block the bot user' do
+          subject
+
+          expect(resource_bot.reload).to be_active
+        end
+      end
+
+      context 'when the bot user has only inactive tokens left' do
+        before do
+          create(:personal_access_token, :expired, user: resource_bot)
+          create(:personal_access_token, :revoked, user: resource_bot)
+        end
+
+        it 'blocks the bot user' do
+          subject
+
+          expect(resource_bot.reload).to be_blocked
+        end
+      end
+
+      context 'when the bot user is already blocked' do
+        before do
+          resource_bot.block!
+        end
+
+        it { expect(subject.success?).to be true }
+
+        it 'does not log a block' do
+          expect(Gitlab::AppJsonLogger).not_to receive(:info)
+            .with(hash_including(event: 'project_bot_blocked_on_token_revocation'))
+
+          subject
+        end
+      end
+
+      context 'when the token belongs to a member who is not a bot' do
+        let_it_be(:human_member) { create(:user, developer_of: resource) }
+
+        let(:access_token) { create(:personal_access_token, user: human_member) }
+
+        it 'does not block the member' do
+          subject
+
+          expect(human_member.reload).to be_active
+        end
       end
     end
 
@@ -123,7 +204,7 @@ RSpec.describe ResourceAccessTokens::RevokeService, feature_category: :system_ac
         resource.add_maintainer(resource_bot)
       end
 
-      it_behaves_like 'revokes access token'
+      it_behaves_like 'revokes access token', 'project'
 
       it_behaves_like 'revoke fails', 'project'
     end
@@ -137,9 +218,23 @@ RSpec.describe ResourceAccessTokens::RevokeService, feature_category: :system_ac
         resource.add_maintainer(resource_bot)
       end
 
-      it_behaves_like 'revokes access token'
+      it_behaves_like 'revokes access token', 'group'
 
       it_behaves_like 'revoke fails', 'group'
+
+      def project_created_after_revocation
+        described_class.new(user, resource, access_token).execute
+
+        create(:project, group: resource).tap do |project|
+          AuthorizedProjectUpdate::ProjectRecalculateService.new(project).execute
+        end
+      end
+
+      it 'leaves the blocked bot out of the authorizations of a project created afterwards' do
+        project = project_created_after_revocation
+
+        expect(project.project_authorizations.pluck(:user_id)).to contain_exactly(user.id, user_non_priviledged.id)
+      end
     end
   end
 end

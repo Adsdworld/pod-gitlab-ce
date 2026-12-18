@@ -37,7 +37,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -55,13 +54,12 @@ export default {
       },
       // Quick actions like `/zoom` change the work item server-side. Listening for the update
       // keeps the widget live without a refetch, which would fan out across every query sharing
-      // the `widgets` and `features` cache fields.
+      // the `features` cache field.
       subscribeToMore: {
         document: workItemLinkedResourcesUpdatedSubscription,
         variables() {
           return {
             id: this.workItem.id,
-            useWorkItemFeatures: true,
           };
         },
         skip() {

@@ -16,7 +16,8 @@ Instead you should use polling mechanism with ETag caching in Redis.
 ## How to use it
 
 1. Add the path of the endpoint which you want to poll to
-   `Gitlab::EtagCaching::Router`.
+   `Gitlab::EtagCaching::Router`. Give the endpoint a single URL. For more
+   information, see [One URL per endpoint](#one-url-per-endpoint).
 1. Set the polling interval header for the response with
    `Gitlab::PollingInterval.set_header`.
 1. Implement cache invalidation for the path of your endpoint using
@@ -79,13 +80,34 @@ sequenceDiagram
 1. If the `If-None-Match` header does not match the current value in Redis
    we have to generate a new response, because the resource changed.
 
+## One URL per endpoint
+
+The cache key is the request path. Two URLs for one resource are therefore two
+keys, and the code that invalidates the ETag writes to only one of them. The
+other key is never invalidated, and the endpoint returns `304` until the key
+expires, for as long as 20 minutes.
+
+Most routes are drawn twice, once globally and once under
+`/o/:organization_path/`. Draw a polled endpoint once instead:
+
+```ruby
+resource :github, only: [:create, :new], controller: :github do
+  get :status
+  get :realtime_changes unless @organization_scoped_routes
+end
+```
+
+A group or a project is different. Its path can start with
+`o/<organization>/`, but that prefix is part of the path of the record, so the
+URL stays unique and the endpoint needs no guard.
+
 Do not use query parameters (for example `?scope=all`) for endpoints where you
 want to enable ETag caching. The middleware takes into account only the request
 path and ignores query parameters. All parameters should be included in the
 request path. By doing this we avoid query parameter ordering problems and make
 route matching easier.
 
-For more information see:
+## Related topics
 
 - [`Poll-Interval` header](fe_guide/performance.md#real-time-components)
 - [RFC 7232](https://www.rfc-editor.org/rfc/rfc7232)

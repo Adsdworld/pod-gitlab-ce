@@ -23,18 +23,22 @@ describe('CiCatalogHome', () => {
   };
 
   describe('router', () => {
-    it.each`
+    describe.each`
       path         | component
       ${baseRoute} | ${resourcesPageComponentStub}
       ${'/1'}      | ${ciResourceDetailsPage}
-    `('when route is $path it renders the right component', async ({ path, component }) => {
-      await router.push(path);
+    `('when route is $path', ({ path, component }) => {
+      beforeEach(async () => {
+        await router.push(path);
 
-      createComponent();
+        createComponent();
+      });
 
-      const [root] = router.currentRoute.matched;
+      it('renders the right component', () => {
+        const [root] = router.currentRoute.matched;
 
-      expect(root.components.default).toBe(component);
+        expect(root.components.default).toBe(component);
+      });
     });
   });
 });

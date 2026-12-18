@@ -116,8 +116,12 @@ module API
             current_user,
             declared_params.except(:pipeline_schedule_id).merge(pipeline_schedules: [pipeline_schedule])
           ).execute
+          pipelines = paginate(pipelines).to_a
+          ActiveRecord::Associations::Preloader.new(
+            records: pipelines, associations: :project, available_records: [pipeline_schedule.project]
+          ).call
 
-          present paginate(pipelines), with: Entities::Ci::PipelineBasic
+          present pipelines, with: Entities::Ci::PipelineBasic
         end
 
         desc 'Create a pipeline schedule' do
@@ -472,9 +476,7 @@ module API
               .pipeline_schedules
               .preload(:owner)
               .find_by(id: params.delete(:pipeline_schedule_id)).tap do |pipeline_schedule|
-                unless can?(current_user, :read_pipeline_schedule, pipeline_schedule)
-                  not_found!('Pipeline Schedule')
-                end
+                not_found!('Pipeline Schedule') unless can?(current_user, :read_pipeline_schedule, pipeline_schedule)
               end
         end
         # rubocop: enable CodeReuse/ActiveRecord
@@ -483,9 +485,7 @@ module API
         def pipeline_schedule_variable
           @pipeline_schedule_variable ||=
             pipeline_schedule.variables.find_by(key: params[:key]).tap do |pipeline_schedule_variable|
-              unless pipeline_schedule_variable
-                not_found!('Pipeline Schedule Variable')
-              end
+              not_found!('Pipeline Schedule Variable') unless pipeline_schedule_variable
             end
         end
         # rubocop: enable CodeReuse/ActiveRecord

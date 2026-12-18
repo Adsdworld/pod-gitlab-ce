@@ -113,7 +113,6 @@ export default {
       v-if="tooltipText || glSlots().default"
       :target="() => $refs.userAvatar"
       :placement="tooltipPlacement"
-      boundary="window"
     >
       <slot>{{ tooltipText }}</slot>
     </gl-tooltip>

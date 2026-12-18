@@ -20,6 +20,8 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
     # example setup would claim for real. Each example stubs the transaction
     # record for the connection it actually asserts on.
     allow(Cells::TransactionRecord).to receive(:current_transaction).and_return(nil)
+    # Keep the base test class free of a derived organization_key; derivation has its own examples.
+    allow(test_klass).to receive(:cells_claims_sharding_keys).and_return({})
 
     test_klass.cells_claims_attribute :path, type: Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH,
       feature_flag: :cells_claims_test_flag
@@ -39,7 +41,7 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
       expect(test_klass.cells_claims_source_type).to eq(Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_ORGANIZATIONS)
       expect(test_klass.cells_claims_attributes).to eq(
         path: { type: Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH,
-                feature_flag: :cells_claims_test_flag, if: nil }
+                feature_flag: :cells_claims_test_flag, if: nil, value: nil }
       )
     end
 
@@ -54,7 +56,30 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
         test_klass.cells_claims_attribute :name,
           type: Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH,
           if: 'not_a_proc'
-      end.to raise_error(ArgumentError, %r{must be a Proc/lambda or nil})
+      end.to raise_error(ArgumentError, %r{`if:` must be a Proc/lambda or nil})
+    end
+
+    it 'raises ArgumentError when value: is not a Proc or nil' do
+      expect do
+        test_klass.cells_claims_attribute :name,
+          type: Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH,
+          value: 'not_a_proc'
+      end.to raise_error(ArgumentError, %r{`value:` must be a Proc/lambda or nil})
+    end
+
+    it 'defaults cells_claims_organization_key to nil when not provided' do
+      expect(test_klass.cells_claims_organization_key).to be_nil
+    end
+
+    context 'when organization_key is provided' do
+      before do
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: :id, organization_key: :id
+      end
+
+      it 'stores the organization_key' do
+        expect(test_klass.cells_claims_organization_key).to eq(:id)
+      end
     end
   end
 
@@ -69,6 +94,99 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
         next if value.zero?
 
         expect(fields_by_number[value]).to eq(name.to_s.delete_prefix('CLAIM_TYPE_').downcase)
+      end
+    end
+  end
+
+  describe '.cells_claims_organization_key derived from the sharding key' do
+    def claimable_class(table, &block)
+      Class.new(ActiveRecord::Base) do
+        self.table_name = table
+
+        def self.name
+          'ClaimableTestModel'
+        end
+
+        include Cells::Claimable
+
+        class_eval(&block) if block
+      end
+    end
+
+    context 'when the sharding key is on organizations' do
+      let(:klass) { claimable_class('keys') }
+
+      it 'reads the sharding key column' do
+        expect(klass.cells_claims_organization_key).to eq(:organization_id)
+        expect(klass.cells_claims_scope.includes_values).to be_empty
+      end
+    end
+
+    context 'when the sharding key is on a parent sharded by organization_id' do
+      let(:klass) { claimable_class('gpg_keys') { belongs_to :user, class_name: '::User' } }
+      let(:gpg_key) { create(:gpg_key) }
+
+      it "resolves the organization through the parent association" do
+        record = klass.find(gpg_key.id)
+
+        expect(klass.cells_claims_organization_key).to be_a(Proc)
+        expect(record.send(:cells_claims_organization_id)).to eq(gpg_key.user.organization_id)
+      end
+
+      it 'preloads the parent association in cells_claims_scope' do
+        expect(klass.cells_claims_scope.includes_values).to contain_exactly(:user)
+      end
+
+      context 'when the cells_claims_organization_id_in_begin_update feature flag is disabled' do
+        before do
+          stub_feature_flags(cells_claims_organization_id_in_begin_update: false)
+        end
+
+        it 'does not preload the parent association' do
+          expect(klass.cells_claims_scope.includes_values).to be_empty
+        end
+      end
+
+      context 'when organization_key is declared explicitly' do
+        before do
+          klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::USER,
+            subject_key: :user_id, organization_key: -> { 1 }
+        end
+
+        it 'uses the declared key and does not preload the parent association' do
+          expect(klass.cells_claims_organization_key.call).to eq(1)
+          expect(klass.cells_claims_scope.includes_values).to be_empty
+        end
+      end
+    end
+
+    context 'when the parent is not sharded by organization_id' do
+      let(:klass) { claimable_class('gpg_keys') { belongs_to :user, class_name: '::User' } }
+
+      before do
+        allow(klass).to receive(:cells_claims_sharding_keys).and_call_original
+        allow(klass).to receive(:cells_claims_sharding_keys).with('users').and_return({ 'id' => 'users' })
+      end
+
+      it 'does not derive a key' do
+        expect(klass.cells_claims_organization_key).to be_nil
+      end
+    end
+
+    context 'when no belongs_to association matches the sharding key' do
+      let(:klass) { claimable_class('gpg_keys') }
+
+      it 'does not derive a key' do
+        expect(klass.cells_claims_organization_key).to be_nil
+        expect(klass.cells_claims_scope.includes_values).to be_empty
+      end
+    end
+
+    context 'when the table has more than one sharding key' do
+      let(:klass) { claimable_class('snippets') { belongs_to :project, class_name: '::Project' } }
+
+      it 'does not derive a key' do
+        expect(klass.cells_claims_organization_key).to be_nil
       end
     end
   end
@@ -113,6 +231,7 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
                 source: { type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_ORGANIZATIONS,
                           rails_primary_key_id: be_a(String) },
                 subject: { type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION, id: be_a(Integer) },
+                organization_id: nil,
                 record: instance
               }
             )
@@ -140,6 +259,22 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
               .to receive(:create_record).with(a_hash_including(claim: { organization_path: new_path }))
 
             instance.update!(path: new_path)
+          end
+
+          context 'when organization_key is set' do
+            before do
+              test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+                subject_key: :id, organization_key: :id
+            end
+
+            it 'sends organization_id on the create but not on the destroy' do
+              expect(transaction_record)
+                .to receive(:destroy_record).with(hash_excluding(:organization_id))
+              expect(transaction_record)
+                .to receive(:create_record).with(a_hash_including(organization_id: instance.id))
+
+              instance.update!(path: 'new-path')
+            end
           end
 
           it 'does not process unchanged attributes' do
@@ -227,6 +362,21 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
           expect(transaction_record)
             .to receive(:destroy_record).with(a_hash_including(claim: { organization_path: old_path }))
           instance.destroy!
+        end
+
+        context 'when organization_key is set' do
+          let(:organization_key) { -> { raise 'organization_key must not be evaluated on destroy' } }
+
+          before do
+            test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+              subject_key: :id, organization_key: organization_key
+          end
+
+          it 'destroys claims without resolving organization_id' do
+            expect(transaction_record).to receive(:destroy_record).with(hash_excluding(:organization_id))
+
+            instance.destroy!
+          end
         end
 
         context 'when attribute value is blank' do
@@ -406,6 +556,121 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
     end
   end
 
+  describe 'transformed claims with value:' do
+    let(:transformed_klass) do
+      Class.new(ActiveRecord::Base) do
+        self.table_name = 'organizations'
+
+        include Cells::Claimable
+      end
+    end
+
+    let(:transaction_record) { instance_double(Cells::TransactionRecord) }
+    let(:transform) { ->(path) { path.delete_prefix('prefix-') } }
+
+    before do
+      stub_config_cell(enabled: true)
+      transformed_klass.cells_claims_attribute :path,
+        type: Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH,
+        feature_flag: :cells_claims_test_flag,
+        value: transform
+      transformed_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+        subject_key: :id
+    end
+
+    around do |example|
+      example.run
+    ensure
+      described_class.models_with_claims.delete(transformed_klass)
+    end
+
+    it 'claims the transformed value on create' do
+      record = transformed_klass.new(path: 'prefix-claimed')
+
+      allow(Cells::TransactionRecord)
+        .to receive(:current_transaction).with(record.connection).and_return(transaction_record)
+      expect(transaction_record).to receive(:create_record).with(
+        a_hash_including(claim: { organization_path: 'claimed' })
+      )
+
+      record.save!
+    end
+
+    it 'does not pass the nil previous value to the transform on create' do
+      record = transformed_klass.new(path: 'prefix-claimed')
+
+      allow(Cells::TransactionRecord)
+        .to receive(:current_transaction).with(record.connection).and_return(transaction_record)
+      allow(transaction_record).to receive(:create_record)
+      allow(transform).to receive(:call).and_call_original
+      expect(transform).not_to receive(:call).with(nil)
+
+      record.save!
+    end
+
+    it 'releases the transformed previous value and claims the transformed new one on update' do
+      record = transformed_klass.create!(path: 'prefix-before')
+
+      allow(Cells::TransactionRecord)
+        .to receive(:current_transaction).with(record.connection).and_return(transaction_record)
+      expect(transaction_record).to receive(:destroy_record).with(
+        a_hash_including(claim: { organization_path: 'before' })
+      )
+      expect(transaction_record).to receive(:create_record).with(
+        a_hash_including(claim: { organization_path: 'after' })
+      )
+
+      record.update!(path: 'prefix-after')
+    end
+
+    # Without this the record would release and immediately re-claim the same value in one
+    # lease, which Topology Service rejects as a conflict with the cell's own pending claim.
+    it 'does not release or re-claim when the column changes but the claimed value does not' do
+      record = transformed_klass.create!(path: 'prefix-same')
+
+      allow(Cells::TransactionRecord)
+        .to receive(:current_transaction).with(record.connection).and_return(transaction_record)
+      expect(transaction_record).not_to receive(:destroy_record)
+      expect(transaction_record).not_to receive(:create_record)
+
+      record.update!(path: 'same')
+    end
+
+    it 'releases the transformed value on destroy' do
+      record = transformed_klass.create!(path: 'prefix-gone')
+
+      allow(Cells::TransactionRecord)
+        .to receive(:current_transaction).with(record.connection).and_return(transaction_record)
+      expect(transaction_record).to receive(:destroy_record).with(
+        a_hash_including(claim: { organization_path: 'gone' })
+      )
+
+      record.destroy!
+    end
+
+    it 'returns the transformed value from #cells_claims_metadata' do
+      record = transformed_klass.create!(path: 'prefix-verified')
+
+      expect(record.cells_claims_metadata).to contain_exactly(
+        a_hash_including(claim: { organization_path: 'verified' })
+      )
+    end
+
+    it 'returns the transformed value from #cells_claims_metadata_for_attribute' do
+      record = transformed_klass.create!(path: 'prefix-verified')
+
+      expect(record.cells_claims_metadata_for_attribute(:path)).to include(
+        claim: { organization_path: 'verified' }
+      )
+    end
+
+    it 'returns the transformed value from #build_destroy_metadata_for_worker' do
+      record = transformed_klass.create!(path: 'prefix-bulk')
+
+      expect(record.build_destroy_metadata_for_worker(:path)).to include('bucket_value' => 'bulk')
+    end
+  end
+
   describe '.cells_claims_scope' do
     it 'narrows SELECT to claim-relevant columns by default' do
       columns = test_klass.cells_claims_scope.select_values.map(&:to_s)
@@ -422,6 +687,40 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
 
       it 'skips narrowing because Proc column access cannot be introspected' do
         expect(test_klass.cells_claims_scope.select_values).to be_empty
+      end
+    end
+
+    context 'when organization_key is a Symbol' do
+      before do
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: subject_key, organization_key: :visibility_level
+      end
+
+      it 'includes the organization_key column in the narrowed SELECT' do
+        columns = test_klass.cells_claims_scope.select_values.map(&:to_s)
+        expect(columns).to contain_exactly('id', 'updated_at', 'path', 'visibility_level')
+      end
+    end
+
+    context 'when organization_key is a Proc' do
+      before do
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: subject_key, organization_key: -> { id }
+      end
+
+      it 'skips narrowing because Proc column access cannot be introspected' do
+        expect(test_klass.cells_claims_scope.select_values).to be_empty
+      end
+
+      context 'when the cells_claims_organization_id_in_begin_update feature flag is disabled' do
+        before do
+          stub_feature_flags(cells_claims_organization_id_in_begin_update: false)
+        end
+
+        it 'keeps the narrowed SELECT because the Proc never runs' do
+          columns = test_klass.cells_claims_scope.select_values.map(&:to_s)
+          expect(columns).to contain_exactly('id', 'updated_at', 'path')
+        end
       end
     end
 
@@ -496,6 +795,13 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
       test_klass.cells_claims_attribute :path, type: Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH
 
       expect(described_class.models_with_claims.count(test_klass)).to eq(1)
+    end
+
+    it 'resolves an organization_key for every claimable model', :eager_load do
+      models = described_class.models_with_claims.select { |model| model.name&.safe_constantize == model }
+
+      expect(models).to be_present
+      expect(models.reject(&:cells_claims_organization_key).map(&:name)).to be_empty
     end
   end
 
@@ -577,6 +883,7 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
           },
           record: instance
         })
+        expect(metadata).not_to have_key(:organization_id)
 
         rails_pk_bytes = metadata[:source][:rails_primary_key_id]
         expect(rails_pk_bytes.encoding).to eq(Encoding::ASCII_8BIT)
@@ -660,6 +967,23 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
     end
   end
 
+  describe '#cells_claims_metadata_for and #cells_claims_destroy_metadata_for' do
+    before do
+      test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+        subject_key: :id, organization_key: :id
+    end
+
+    it 'includes the resolved organization_id in create metadata only', :aggregate_failures do
+      create_metadata = instance.send(:cells_claims_metadata_for,
+        Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH, instance.path)
+      destroy_metadata = instance.send(:cells_claims_destroy_metadata_for,
+        Cells::Claimable::CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ORGANIZATION_PATH, instance.path)
+
+      expect(create_metadata).to include(organization_id: instance.id)
+      expect(destroy_metadata).not_to have_key(:organization_id)
+    end
+  end
+
   describe '#cells_claims_subject_key' do
     subject(:cells_claims_subject_key) { instance.send(:cells_claims_subject_key) }
 
@@ -686,6 +1010,101 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
         expect { cells_claims_subject_key }.to raise_error(
           ArgumentError, /subject_key must be a Symbol or a Proc, but got: String/
         )
+      end
+    end
+  end
+
+  describe '#cells_claims_organization_id' do
+    subject(:cells_claims_organization_id) { instance.send(:cells_claims_organization_id) }
+
+    context 'when organization_key is not set' do
+      it 'returns nil' do
+        expect(cells_claims_organization_id).to be_nil
+      end
+    end
+
+    context 'when organization_key is a Symbol' do
+      before do
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: subject_key, organization_key: :id
+      end
+
+      it 'returns the attribute value' do
+        expect(cells_claims_organization_id).to eq(instance.id)
+      end
+    end
+
+    context 'when organization_key is a Proc' do
+      before do
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: subject_key, organization_key: -> { id * 2 }
+      end
+
+      it 'executes the proc and returns the result' do
+        expect(cells_claims_organization_id).to eq(instance.id * 2)
+      end
+    end
+
+    context 'when organization_key resolves to nil (e.g. unloaded association)' do
+      before do
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: subject_key, organization_key: -> { nil }
+      end
+
+      it 'tracks an error and returns nil' do
+        expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+          .with(
+            an_instance_of(described_class::MissingOrganizationError),
+            model: test_klass.name, record_id: instance.id, feature_category: :cell
+          )
+
+        expect(cells_claims_organization_id).to be_nil
+      end
+
+      context 'when cells_claims_report_missing_organization is disabled' do
+        before do
+          stub_feature_flags(cells_claims_report_missing_organization: false)
+        end
+
+        it 'returns nil without tracking an error' do
+          expect(Gitlab::ErrorTracking).not_to receive(:track_and_raise_for_dev_exception)
+
+          expect(cells_claims_organization_id).to be_nil
+        end
+      end
+    end
+
+    context 'when organization_key is neither Symbol nor Proc' do
+      before do
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: subject_key, organization_key: 'invalid'
+      end
+
+      it 'raises ArgumentError' do
+        expect { cells_claims_organization_id }.to raise_error(
+          ArgumentError, /organization_key must be a Symbol or a Proc, but got: String/
+        )
+      end
+    end
+
+    context 'when the cells_claims_organization_id_in_begin_update feature flag is disabled' do
+      before do
+        stub_feature_flags(cells_claims_organization_id_in_begin_update: false)
+
+        test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+          subject_key: subject_key, organization_key: :id
+      end
+
+      it 'returns nil without resolving the organization_key' do
+        expect(instance).not_to receive(:read_attribute).with(:id)
+
+        expect(cells_claims_organization_id).to be_nil
+      end
+
+      it 'produces metadata with a nil organization_id (legacy claim path)' do
+        metadata = instance.send(:cells_claims_default_metadata)
+
+        expect(metadata[:organization_id]).to be_nil
       end
     end
   end
@@ -762,6 +1181,19 @@ RSpec.describe Cells::Claimable, feature_category: :cell do
           'source_type' => Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_ORGANIZATIONS,
           'primary_key' => instance.id
         })
+      end
+
+      context 'when organization_key is set' do
+        before do
+          test_klass.cells_claims_metadata subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
+            subject_key: :id, organization_key: :id
+        end
+
+        it 'does not include organization_id' do
+          metadata = instance.build_destroy_metadata_for_worker(:path)
+
+          expect(metadata).not_to have_key('organization_id')
+        end
       end
     end
 

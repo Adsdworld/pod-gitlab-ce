@@ -5,8 +5,8 @@ require 'spec_helper'
 RSpec.describe API::GroupContainerRepositories, :with_current_organization, feature_category: :container_registry do
   let_it_be(:group) { create(:group, :private) }
   let_it_be(:project) { create(:project, :private, group: group) }
-  let_it_be(:reporter) { create(:user) }
-  let_it_be(:guest) { create(:user) }
+  let_it_be(:reporter) { create(:user, reporter_of: group) }
+  let_it_be(:guest) { create(:user, guest_of: group) }
 
   let(:root_repository) { create(:container_repository, :root, project: project) }
   let(:test_repository) { create(:container_repository, project: project) }
@@ -23,9 +23,6 @@ RSpec.describe API::GroupContainerRepositories, :with_current_organization, feat
   let(:params) { {} }
 
   before do
-    group.add_reporter(reporter)
-    group.add_guest(guest)
-
     stub_container_registry_config(enabled: true)
     stub_container_registry_info
 
@@ -39,7 +36,7 @@ RSpec.describe API::GroupContainerRepositories, :with_current_organization, feat
       { user: api_user, namespace: group, property: 'i_package_container_user' }
     end
 
-    subject { get api(url, api_user) }
+    subject(:get_repositories) { get api(url, api_user) }
 
     it_behaves_like 'rejected container repository access', :guest, :forbidden
     it_behaves_like 'rejected container repository access', :anonymous, :not_found
@@ -54,7 +51,7 @@ RSpec.describe API::GroupContainerRepositories, :with_current_organization, feat
       let(:url) { "/groups/#{non_existing_record_id}/registry/repositories" }
 
       it 'returns not found' do
-        subject
+        get_repositories
 
         expect(response).to have_gitlab_http_status(:not_found)
       end

@@ -66,12 +66,19 @@ describe('Confirm Danger Modal', () => {
     expect(findBtn().attributes('variant')).toBe(buttonVariant);
   });
 
-  it('will emit `confirm` with the modal event when the modal confirms', () => {
+  it('does not emit `confirm` before the modal confirms', () => {
     expect(wrapper.emitted('confirm')).toBeUndefined();
+  });
 
+  describe('when the modal confirms', () => {
     const modalEvent = { preventDefault: jest.fn() };
-    findModal().vm.$emit('confirm', modalEvent);
 
-    expect(wrapper.emitted('confirm')).toEqual([[modalEvent]]);
+    beforeEach(() => {
+      findModal().vm.$emit('confirm', modalEvent);
+    });
+
+    it('emits `confirm` with the modal event', () => {
+      expect(wrapper.emitted('confirm')).toEqual([[modalEvent]]);
+    });
   });
 });

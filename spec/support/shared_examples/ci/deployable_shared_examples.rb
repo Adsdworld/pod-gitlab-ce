@@ -75,24 +75,73 @@ RSpec.shared_examples 'a deployable job' do
       it { expect(subject).to be_truthy} # rubocop: disable Layout/SpaceInsideBlockBraces
     end
 
-    context 'when job is older than the latest deployment but succeeded once' do
-      let(:job) { create(factory_type, :success, :with_deployment, project: project, pipeline: pipeline, environment: 'production') }
+    context 'when job is older than the latest deployment' do
+      using RSpec::Parameterized::TableSyntax
 
       before do
         allow(job.deployment).to receive(:older_than_last_successful_deployment?).and_return(true)
       end
 
-      it 'returns false for allowing rollback' do
-        expect(subject).to be_falsey
+      context 'when forward_deployment_rollback_allowed option is enabled' do
+        context 'when ci_prevent_unsuccessful_outdated_deployment_retries feature flag is enabled' do
+          where(:status, :expected_result) do
+            :success  | false
+            :failed   | true
+            :canceled | true
+            :skipped  | true
+          end
+
+          with_them do
+            let(:job) { create(factory_type, status, :with_deployment, project: project, pipeline: pipeline, environment: 'production') }
+
+            it 'only allows rollback for successful jobs' do
+              expect(subject).to be(expected_result)
+            end
+          end
+        end
+
+        context 'when ci_prevent_unsuccessful_outdated_deployment_retries feature flag is disabled' do
+          before do
+            stub_feature_flags(ci_prevent_unsuccessful_outdated_deployment_retries: false)
+          end
+
+          where(:status) do
+            [:success, :failed, :canceled, :skipped]
+          end
+
+          with_them do
+            let(:job) { create(factory_type, status, :with_deployment, project: project, pipeline: pipeline, environment: 'production') }
+
+            it 'allows rollback for completed jobs' do
+              expect(subject).to be(false)
+            end
+          end
+        end
       end
 
       context 'when forward_deployment_rollback_allowed option is disabled' do
-        before do
-          project.ci_cd_settings.update!(forward_deployment_rollback_allowed: false)
+        where(:status, :flag_enabled) do
+          :success  | true
+          :failed   | true
+          :canceled | true
+          :skipped  | true
+          :success  | false
+          :failed   | false
+          :canceled | false
+          :skipped  | false
         end
 
-        it 'returns true for disallowing rollback' do
-          expect(subject).to be(true)
+        with_them do
+          before do
+            project.ci_cd_settings.update!(forward_deployment_rollback_allowed: false)
+            stub_feature_flags(ci_prevent_unsuccessful_outdated_deployment_retries: flag_enabled)
+          end
+
+          let(:job) { create(factory_type, status, :with_deployment, project: project, pipeline: pipeline, environment: 'production') }
+
+          it 'disallows rollback for all jobs' do
+            expect(subject).to be(true)
+          end
         end
       end
     end
@@ -101,7 +150,10 @@ RSpec.shared_examples 'a deployable job' do
   describe 'state transition as a deployable' do
     subject { job.send(event) }
 
-    let!(:job) { create(factory_type, :with_deployment, :start_review_app, status: :pending, pipeline: pipeline) }
+    let_it_be_with_refind(:job) do
+      create(factory_type, :with_deployment, :start_review_app, status: :pending, pipeline: pipeline)
+    end
+
     let(:deployment) { job.deployment }
     let(:environment) { deployment.environment }
 
@@ -133,28 +185,10 @@ RSpec.shared_examples 'a deployable job' do
 
       it_behaves_like 'avoid deadlock'
 
-      it 'transits deployment status to running' do
-        with_cross_database_modification_prevented do
-          subject
-        end
+      it 'syncs the deployment status with the job' do
+        expect(deployment).to receive(:sync_status_with).with(job)
 
-        expect(deployment).to be_running
-      end
-
-      context 'when deployment is already running state' do
-        before do
-          job.deployment.success!
-        end
-
-        it 'does not change deployment status and tracks an error' do
-          expect(Gitlab::ErrorTracking)
-            .to receive(:track_exception).with(
-              instance_of(Deployment::StatusSyncError), deployment_id: deployment.id, job_id: job.id)
-
-          with_cross_database_modification_prevented do
-            expect { subject }.not_to change { deployment.reload.status }
-          end
-        end
+        subject
       end
     end
 
@@ -176,12 +210,36 @@ RSpec.shared_examples 'a deployable job' do
         subject
       end
 
-      it 'transits deployment status to success' do
-        with_cross_database_modification_prevented do
+      context 'when the job has no environment' do
+        let!(:job) { create(factory_type, status: :pending, pipeline: pipeline, environment: nil) }
+
+        it 'does not queue the environment workers' do
+          expect(Environments::StopJobSuccessWorker).not_to receive(:perform_async)
+          expect(Environments::RecalculateAutoStopWorker).not_to receive(:perform_async)
+
           subject
         end
+      end
 
-        expect(deployment).to be_success
+      %w[verify prepare access stop].each do |action|
+        context "when the job has an environment with action: #{action}" do
+          let!(:job) do
+            create(
+              factory_type,
+              status: :pending,
+              pipeline: pipeline,
+              environment: 'staging',
+              options: { environment: { name: 'staging', action: action } }
+            )
+          end
+
+          it 'queues relevant workers' do
+            expect(Environments::StopJobSuccessWorker).to receive(:perform_async).with(job.id)
+            expect(Environments::RecalculateAutoStopWorker).to receive(:perform_async).with(job.id)
+
+            subject
+          end
+        end
       end
     end
 
@@ -190,28 +248,12 @@ RSpec.shared_examples 'a deployable job' do
 
       it_behaves_like 'avoid deadlock'
       it_behaves_like 'calling proper BuildFinishedWorker'
-
-      it 'transits deployment status to failed' do
-        with_cross_database_modification_prevented do
-          subject
-        end
-
-        expect(deployment).to be_failed
-      end
     end
 
     context 'when transits to skipped' do
       let(:event) { :skip! }
 
       it_behaves_like 'avoid deadlock'
-
-      it 'transits deployment status to skipped' do
-        with_cross_database_modification_prevented do
-          subject
-        end
-
-        expect(deployment).to be_skipped
-      end
     end
 
     context 'when transits to canceled' do
@@ -219,14 +261,6 @@ RSpec.shared_examples 'a deployable job' do
 
       it_behaves_like 'avoid deadlock'
       it_behaves_like 'calling proper BuildFinishedWorker'
-
-      it 'transits deployment status to canceled' do
-        with_cross_database_modification_prevented do
-          subject
-        end
-
-        expect(deployment).to be_canceled
-      end
     end
 
     # Mimic playing a manual job that needs another job.

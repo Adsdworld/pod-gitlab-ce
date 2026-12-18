@@ -3,8 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe WorkItems::Widgets::Hierarchy, feature_category: :team_planning do
-  using RSpec::Parameterized::TableSyntax
-
   let_it_be(:group) { create(:group) }
   let_it_be(:project) { create(:project, group: group) }
   let_it_be(:task) { create(:work_item, :task, project: project) }
@@ -136,7 +134,11 @@ RSpec.describe WorkItems::Widgets::Hierarchy, feature_category: :team_planning d
     let_it_be(:sub_issue_2) { create(:work_item, :issue, project: project) }
     let_it_be(:sub_task) { create(:work_item, :task, project: project) }
 
-    subject(:rolled_up_counts_by_type) { described_class.new(work_item).rolled_up_counts_by_type }
+    let(:counts) do
+      ::WorkItems::ParentLink.descendant_counts_by_type_and_state([work_item.id]).fetch(work_item.id, {})
+    end
+
+    subject(:rolled_up_counts_by_type) { described_class.new(work_item).rolled_up_counts_by_type(counts) }
 
     before_all do
       skip unless Gitlab.ee?
@@ -149,105 +151,33 @@ RSpec.describe WorkItems::Widgets::Hierarchy, feature_category: :team_planning d
       create(:parent_link, work_item_parent: sub_epic_2, work_item: sub_issue_2)
     end
 
-    shared_examples 'rolled up counts by work item type and state' do
-      it 'returns rolled up counts by work item type and state' do
-        is_expected.to contain_exactly(
-          {
-            work_item_type: build(:work_item_system_defined_type, :epic),
-            counts_by_state: { all: 3, opened: 2, closed: 1 }
-          },
-          {
-            work_item_type: build(:work_item_system_defined_type, :issue),
-            counts_by_state: { all: 2, opened: 1, closed: 1 }
-          },
-          {
-            work_item_type: build(:work_item_system_defined_type, :task),
-            counts_by_state: { all: 1, opened: 1, closed: 0 }
-          },
-          {
-            work_item_type: build(:work_item_system_defined_type, :ticket),
-            counts_by_state: { all: 0, opened: 0, closed: 0 }
-          }
-        )
-      end
+    it 'returns rolled up counts by work item type and state' do
+      is_expected.to contain_exactly(
+        {
+          work_item_type: build(:work_item_system_defined_type, :epic),
+          counts_by_state: { all: 3, opened: 2, closed: 1 }
+        },
+        {
+          work_item_type: build(:work_item_system_defined_type, :issue),
+          counts_by_state: { all: 2, opened: 1, closed: 1 }
+        },
+        {
+          work_item_type: build(:work_item_system_defined_type, :task),
+          counts_by_state: { all: 1, opened: 1, closed: 0 }
+        },
+        {
+          work_item_type: build(:work_item_system_defined_type, :ticket),
+          counts_by_state: { all: 0, opened: 0, closed: 0 }
+        }
+      )
     end
 
-    shared_examples 'loads the counts only when needed' do
-      def counts_queries(recorder)
-        recorder.log.grep(/base_and_descendants|descendant_links/)
+    context 'when the counts are empty' do
+      let(:counts) { {} }
+
+      it 'returns zero counts for each descendant type' do
+        expect(rolled_up_counts_by_type.pluck(:counts_by_state)).to eq(Array.new(4, { all: 0, opened: 0, closed: 0 }))
       end
-
-      it 'loads the counts once per widget' do
-        widget = described_class.new(work_item)
-        recorder = ActiveRecord::QueryRecorder.new { 2.times { widget.rolled_up_counts_by_type } }
-
-        expect(counts_queries(recorder).size).to eq(1)
-      end
-
-      it 'does not load the counts for a type without descendant types' do
-        recorder = ActiveRecord::QueryRecorder.new { described_class.new(sub_task).rolled_up_counts_by_type }
-
-        expect(counts_queries(recorder)).to be_empty
-      end
-    end
-
-    context 'when batch_work_item_rolled_up_counts is enabled' do
-      it_behaves_like 'rolled up counts by work item type and state'
-      it_behaves_like 'loads the counts only when needed'
-
-      it 'loads the counts with the batched query' do
-        expect(::WorkItems::ParentLink).to receive(:descendant_counts_by_type_and_state)
-          .with([work_item.id]).once.and_call_original
-
-        rolled_up_counts_by_type
-      end
-    end
-
-    context 'when batch_work_item_rolled_up_counts is disabled' do
-      before do
-        stub_feature_flags(batch_work_item_rolled_up_counts: false)
-      end
-
-      it_behaves_like 'rolled up counts by work item type and state'
-      it_behaves_like 'loads the counts only when needed'
-
-      it 'does not use the batched query' do
-        expect(::WorkItems::ParentLink).not_to receive(:descendant_counts_by_type_and_state)
-
-        rolled_up_counts_by_type
-      end
-    end
-  end
-
-  describe '#batch_rolled_up_counts?' do
-    let_it_be(:subgroup) { create(:group, parent: group) }
-    let_it_be(:subgroup_work_item) { create(:work_item, project: create(:project, group: subgroup)) }
-
-    where(:work_item_name, :flag_actor, :expected) do
-      :work_item_parent   | :group     | true
-      :subgroup_work_item | :group     | true
-      :subgroup_work_item | :subgroup  | false
-      :work_item_parent   | :project   | false
-      :work_item_parent   | :disabled  | false
-    end
-
-    with_them do
-      let(:actor) { flag_actor == :disabled ? false : public_send(flag_actor) }
-
-      before do
-        stub_feature_flags(batch_work_item_rolled_up_counts: actor)
-      end
-
-      it 'is enabled only for the root namespace of the work item' do
-        expect(described_class.new(public_send(work_item_name)).batch_rolled_up_counts?).to eq(expected)
-      end
-    end
-
-    it 'is disabled when the work item has no namespace traversal ids' do
-      stub_feature_flags(batch_work_item_rolled_up_counts: group)
-      work_item = build_stubbed(:work_item, project: project, namespace_traversal_ids: nil)
-
-      expect(described_class.new(work_item).batch_rolled_up_counts?).to be(false)
     end
   end
 

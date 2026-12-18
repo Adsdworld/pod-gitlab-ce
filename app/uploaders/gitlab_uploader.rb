@@ -112,12 +112,12 @@ class GitlabUploader < CarrierWave::Uploader::Base
     size
   end
 
-  def open
+  def open(**http_io_options)
     stream =
       if file_storage?
         File.open(path, "rb") if path
       elsif url
-        ::Gitlab::HttpIO.new(url, cached_size)
+        ::Gitlab::HttpIO.new(url, cached_size, **http_io_options)
       end
 
     return unless stream
@@ -206,7 +206,7 @@ class GitlabUploader < CarrierWave::Uploader::Base
   # @raise [Gitlab::PathTraversal::PathTraversalAttackError]
   def protect_from_path_traversal!(file)
     PROTECTED_METHODS.each do |method|
-      Gitlab::PathTraversal.check_path_traversal!(self.send(method)) # rubocop: disable GitlabSecurity/PublicSend
+      Gitlab::PathTraversal.check_path_traversal!(send(method)) # rubocop: disable GitlabSecurity/PublicSend -- Method names come from PROTECTED_METHODS.
 
     rescue ObjectNotReadyError
       # Do nothing. This test was attempted before the file was ready for that method

@@ -4,7 +4,7 @@ action: view_errors_list
 internal_events: true
 product_group: platform_insights
 product_categories:
-- observability
+- incident_management
 milestone: '16.1'
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/121259
 tiers:

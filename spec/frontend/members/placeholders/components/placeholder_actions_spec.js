@@ -147,11 +147,15 @@ describe('PlaceholderActions', () => {
         expect(wrapper.findByText('This field is required.').exists()).toBe(false);
       });
 
-      it('renders validation message when Confirm button is clicked', async () => {
-        findConfirmButton().vm.$emit('click');
-        await nextTick();
+      describe('when Confirm button is clicked', () => {
+        beforeEach(async () => {
+          findConfirmButton().vm.$emit('click');
+          await nextTick();
+        });
 
-        expect(wrapper.findByText('This field is required.').exists()).toBe(true);
+        it('renders validation message', () => {
+          expect(wrapper.findByText('This field is required.').exists()).toBe(true);
+        });
       });
     });
 
@@ -352,10 +356,14 @@ describe('PlaceholderActions', () => {
         expect(findConfirmButton().text()).toBe('Confirm');
       });
 
-      it('does not show confirm modal when confirm button is clicked', () => {
-        findConfirmButton().vm.$emit('click');
+      describe('when confirm button is clicked', () => {
+        beforeEach(() => {
+          findConfirmButton().vm.$emit('click');
+        });
 
-        expect(modalStub.show).not.toHaveBeenCalled();
+        it('does not show confirm modal', () => {
+          expect(modalStub.show).not.toHaveBeenCalled();
+        });
       });
 
       it('calls keepAsPlaceholder mutation', async () => {
@@ -377,10 +385,14 @@ describe('PlaceholderActions', () => {
         expect(findConfirmButton().text()).toBe('Reassign');
       });
 
-      it('shows confirm modal when confirm button is clicked', () => {
-        findConfirmButton().vm.$emit('click');
+      describe('when confirm button is clicked', () => {
+        beforeEach(() => {
+          findConfirmButton().vm.$emit('click');
+        });
 
-        expect(modalStub.show).toHaveBeenCalled();
+        it('shows confirm modal', () => {
+          expect(modalStub.show).toHaveBeenCalled();
+        });
       });
 
       it('confirms user on modal primary action', async () => {
@@ -519,12 +531,16 @@ describe('PlaceholderActions', () => {
       expect(wrapper.findByText(reassignmentError).exists()).toBe(true);
     });
 
-    it('renders validation message and reassignment error when Confirm button is clicked', async () => {
-      findConfirmButton().vm.$emit('click');
-      await nextTick();
+    describe('when Confirm button is clicked', () => {
+      beforeEach(async () => {
+        findConfirmButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(wrapper.findByText('This field is required.').exists()).toBe(true);
-      expect(wrapper.findByText(reassignmentError).exists()).toBe(true);
+      it('renders validation message and reassignment error', () => {
+        expect(wrapper.findByText('This field is required.').exists()).toBe(true);
+        expect(wrapper.findByText(reassignmentError).exists()).toBe(true);
+      });
     });
   });
 

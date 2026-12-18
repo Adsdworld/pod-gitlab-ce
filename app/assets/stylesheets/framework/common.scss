@@ -224,12 +224,6 @@ li.note {
   }
 }
 
-.tooltip {
-  .tooltip-inner {
-    word-wrap: break-word;
-  }
-}
-
 .disabled-content {
   pointer-events: none;
   opacity: 0.5;
@@ -264,6 +258,15 @@ li.note {
 
   &.is-dragging {
     background-color: $gray-400;
+  }
+
+  // Has to beat the hover:!gl-bg-neutral-300 utility in accessible_panel_resizer.vue
+  &:focus-visible,
+  &:focus-visible:hover {
+    // Forced colors mode drops the background and repaints this outline instead
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    background-color: var(--gl-focus-ring-outer-color) !important;
   }
 }
 

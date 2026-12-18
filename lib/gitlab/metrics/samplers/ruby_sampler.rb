@@ -46,7 +46,7 @@ module Gitlab
             gvl_wait_seconds: ::Gitlab::Metrics.gauge(metric_name(:gvl, :wait_seconds_total), 'Seconds all threads in this process spent waiting for the GVL')
           }
 
-          GC.stat.keys.each do |key|
+          GC.stat.each_key do |key|
             metrics[key] = ::Gitlab::Metrics.gauge(metric_name(:gc_stat, key), to_doc_string(key), labels)
           end
 
@@ -107,11 +107,11 @@ module Gitlab
           metrics[:process_resident_anon_memory_bytes].set(labels, rss[:anon])
           metrics[:process_resident_file_memory_bytes].set(labels, rss[:file])
 
-          if Gitlab::Utils.to_boolean(ENV['enable_memory_uss_pss'] || '1')
-            memory_uss_pss = System.memory_usage_uss_pss
-            metrics[:process_unique_memory_bytes].set(labels, memory_uss_pss[:uss])
-            metrics[:process_proportional_memory_bytes].set(labels, memory_uss_pss[:pss])
-          end
+          return unless Gitlab::Utils.to_boolean(ENV['enable_memory_uss_pss'] || '1')
+
+          memory_uss_pss = System.memory_usage_uss_pss
+          metrics[:process_unique_memory_bytes].set(labels, memory_uss_pss[:uss])
+          metrics[:process_proportional_memory_bytes].set(labels, memory_uss_pss[:pss])
         end
 
         # GlobalTimer is one counter per process, summing every thread's wait.

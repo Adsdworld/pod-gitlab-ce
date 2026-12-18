@@ -66,5 +66,29 @@ RSpec.describe JiraConnect::JiraCloudAppDeactivationWorker, feature_category: :i
         expect(group_integration.reload).to be_active
       end
     end
+
+    context 'when a descendant integration is already inactive' do
+      let_it_be(:inactive_integration) do
+        create(:jira_cloud_app_integration, :inactive, project: create(:project, group: subgroup_2),
+          inherit_from_id: group_integration.id, updated_at: 1.day.ago)
+      end
+
+      it 'does not write it' do
+        expect { perform }.not_to change { inactive_integration.reload.updated_at }
+      end
+    end
+
+    context 'when a subgroup has a duplicate JiraCloudApp integration' do
+      let_it_be(:duplicate_integration) do
+        build(:jira_cloud_app_integration, :group, group: subgroup_1).tap { |i| i.save!(validate: false) }
+      end
+
+      it 'deactivates all of them' do
+        perform
+
+        expect(inheriting_jira_cloud_app_integration.reload).not_to be_active
+        expect(duplicate_integration.reload).not_to be_active
+      end
+    end
   end
 end

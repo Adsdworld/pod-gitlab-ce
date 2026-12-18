@@ -8,8 +8,14 @@ RSpec.describe Gitlab::Composer::VersionIndex, feature_category: :package_regist
   let_it_be(:group) { create(:group) }
   let_it_be(:files) { { 'composer.json' => json.to_json } }
   let_it_be_with_reload(:project) { create(:project, :public, :custom_repo, files: files, group: group) }
-  let_it_be_with_reload(:package1_sti) { create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '1.0.0', json: json) }
-  let_it_be_with_reload(:package2_sti) { create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '2.0.0', json: json) }
+  let_it_be_with_reload(:package1_sti) do
+    create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '1.0.0', json: json)
+  end
+
+  let_it_be_with_reload(:package2_sti) do
+    create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '2.0.0', json: json)
+  end
+
   let_it_be_with_reload(:package1) { ::Packages::Composer::Package.find(package1_sti.id) }
   let_it_be_with_reload(:package2) { ::Packages::Composer::Package.find(package2_sti.id) }
 

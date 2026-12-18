@@ -680,6 +680,7 @@ RSpec.describe MarkupHelper, feature_category: :markdown do
     context 'when the asked attribute can be redacted' do
       include_examples 'common markdown examples' do
         let(:attribute) { :note }
+
         def create_object(title, project: project_base)
           build(:note, note: title, project: project)
         end
@@ -689,6 +690,7 @@ RSpec.describe MarkupHelper, feature_category: :markdown do
     context 'when the asked attribute can not be redacted' do
       include_examples 'common markdown examples' do
         let(:attribute) { :body }
+
         def create_object(title, project: project_base)
           issue = build(:issue, title: title)
           build(:todo, :done, project: project_base, author: user, target: issue)

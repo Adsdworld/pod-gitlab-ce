@@ -1,6 +1,6 @@
 ---
-source_checksum: 60891bf150a05f9f
-distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
+source_checksum: 22394040a0d5e570
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -62,6 +62,7 @@ distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
 ### Avoiding Downtime
 
 - Follow the 3-release process for dropping columns: ignore (M) → drop (M+1) → remove ignore rule (M+2)
+- Follow the [ClickHouse column-removal steps](https://docs.gitlab.com/development/database/clickhouse/clickhouse_within_gitlab/#remove-a-column-from-a-replicated-table) as well when dropping a column from a PostgreSQL table that Siphon replicates.
 - DO NOT ignore and drop a column in the same release
 - Add `ignore_column` with `remove_with` and `remove_after` attributes when ignoring a column
 - If the model exists in both CE and EE, add `ignore_column` to the CE model
@@ -81,6 +82,9 @@ distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
 - DO NOT edit `db/integer_ids_not_yet_initialized_to_bigint.yml` manually, and DO NOT push `db/structure.sql` changes for these conversions
 - Run `swap_columns` inside a transaction (a transactional migration or `with_lock_retries`); it recreates triggers that depend on the swapped columns
 - DO NOT use `CASCADE` to drop old `*_convert_to_bigint` columns when a trigger still depends on them; recreate the trigger so it refers to the current column names
+- Before `swap_columns`, add a `NOT VALID` check constraint equivalent to each check constraint on the `integer` column (same expression and column order) that reads the `bigint` column, and validate it in a separate migration; PostgreSQL keeps a check constraint on its physical column, so cleanup silently drops the original, and `swap_columns` raises when a touched expression has no validated surviving constraint
+- Pass a constraint the textual comparison cannot pair (for example, `col IN (1, 2, 3)` or an explicit cast such as `col::bigint`) to `skip_check_constraint_verification:` only after confirming its equivalent exists. Let `swap_columns` move the constraint names on swap and restore them on rollback.
+- Recreate a check constraint declared on a partition (not the parent) on the parent table before `swap_columns`, or drop and recreate it around the swap; `swap_columns` raises for it
 - Remove temporary foreign keys before temporary indexes, each foreign key removal in its own migration
 
 ### Dropping Tables
@@ -107,7 +111,8 @@ distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
 - Use `add_timestamps_with_timezone`, `timestamps_with_timezone`, or `datetime_with_timezone` instead of `add_timestamps`, `timestamps`, or `:datetime`
 - Store `encrypts` attributes as `:jsonb`, not `:text`
 - Add a length validation (≤ 510) for encrypted attributes stored in JSONB columns
-- Use `JsonSchemaValidator` with a `size_limit` (recommended max 64 KB) for all JSONB columns (enforced by the `JsonbSizeLimit` cop)
+- Use `JsonSchemaValidator` with a `size_limit` (recommended max 64 KB) for all JSONB columns (enforced by the `JsonbSizeLimit` cop), and add a database-level `octet_length(column::text) <= N` `CHECK` constraint to every new `JSONB` or `JSON` column
+- Bound every new open-ended column at the database level (enforced by `spec/db/open_ended_columns_spec.rb`): use `add_text_limit` for `text` columns and an `octet_length(column) <= N` `CHECK` constraint for `bytea` columns; for array columns, add a `cardinality(column) <= N` constraint and list the column in `spec/support/database/open-ended-columns-allowlist.yml`
 - DO NOT store unbounded JSONB data; use object storage and store references for large datasets
 - Follow the multi-step process when adding/removing properties in JSONB columns validated with `additionalProperties: false`: add the property to the schema first (without marking it `required`), then add code that uses it after full deployment; for removal, remove code first, then data, then the schema entry — each step in a separate release for self-managed, or after full deployment for GitLab.com-only properties
 
@@ -123,6 +128,7 @@ distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
 - Use lowercase names for all database objects (tables, indexes, views)
 - Follow [constraint naming convention guidelines](https://docs.gitlab.com/development/database/constraint_naming_convention/) for custom index and constraint names
 - Keep a new migration's timestamp no more than three weeks (21 days) old; the `db:check-migrations` job enforces this and measures the age when the job runs, not when the migration merges. Refresh old timestamps with `scripts/refresh-migrations-timestamps` (it compares against `origin/master` by default; set `TARGET`, for example `TARGET=upstream/master`, to compare against another branch)
+- Keep the default-branch migration timestamp when backporting a migration to a stable branch (for example, `19-5-stable-ee`); the 21-day limit does not apply there, and a new timestamp makes instances that upgrade to the next version run the migration again
 - Use the current UTC timestamp from `date -u +%Y%m%d%H%M%S` as the migration version; DO NOT hand-type one (the `Migration/RoundTimestamp` cop rejects versions ending in `0000`)
 - DO NOT set a migration timestamp earlier than the previous required upgrade stop
 

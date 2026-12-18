@@ -51,12 +51,7 @@ const TOP_BAR_STICKY_OFFSET = 8;
 export default {
   name: 'JobPageApp',
   i18n: {
-    archivedTitle: s__('Job|This job is archived'),
-    archivedBody: s__(
-      'Job|You can still view the log and download artifacts, but retry, cancel, and manual job actions are disabled. %{linkStart}Learn more about archived pipelines%{linkEnd}.',
-    ),
     newIssue: __('New issue'),
-    toggleSidebar: __('Toggle sidebar'),
   },
   archivedDocsPath: `${DOCS_URL}/administration/settings/continuous_integration/#archive-pipelines`,
   safeHtmlConfig: { ADD_TAGS: ['gl-emoji'] },
@@ -138,26 +133,7 @@ export default {
           };
         },
         skip() {
-          // ensure we have job data before updateQuery is called
           return !this.job.id || !this.headerJob;
-        },
-        updateQuery(
-          previousData,
-          {
-            subscriptionData: {
-              data: { ciJobStatusUpdated },
-            },
-          },
-        ) {
-          return {
-            project: {
-              ...previousData.project,
-              job: {
-                ...previousData.project.job,
-                detailedStatus: ciJobStatusUpdated.detailedStatus,
-              },
-            },
-          };
         },
       },
     },
@@ -192,6 +168,7 @@ export default {
       isTopBarStuck: false,
       headerError: null,
       headerJob: null,
+      hasOpenedSidebar: false,
     };
   },
   computed: {
@@ -201,6 +178,7 @@ export default {
       'isSidebarOpen',
       'jobLog',
       'isJobLogComplete',
+      'isJobLogArchived',
       'jobLogSize',
       'isJobLogSizeVisible',
       'isScrollBottomDisabled',
@@ -248,9 +226,8 @@ export default {
       // GraphQL returns `avatarUrl` and Rest `avatar_url`
       return this.headerUser?.avatarUrl || this.headerUser?.avatar_url;
     },
-    userWebUrl() {
-      // GraphQL returns `webUrl` and Rest `web_url`
-      return this.headerUser?.webUrl || this.headerUser?.web_url;
+    userPath() {
+      return this.headerUser?.path;
     },
     statusTooltipHTML() {
       // Rest `status_tooltip_html` which is a ready to work
@@ -316,6 +293,9 @@ export default {
     },
   },
   watch: {
+    isSidebarOpen(isOpen) {
+      if (isOpen) this.hasOpenedSidebar = true;
+    },
     // Once the job log is loaded,
     // fetch the stages for the dropdown on the sidebar
     job(newVal, oldVal) {
@@ -331,7 +311,12 @@ export default {
 
       // Only poll for job log if we are not in the manual variables form empty state.
       // This will be handled more elegantly in the future with GraphQL in https://gitlab.com/gitlab-org/gitlab/-/issues/389597
-      if (newVal?.status?.group !== MANUAL_STATUS && !this.showUpdateVariablesState) {
+      // An archived log can't change, so once it is loaded there is nothing left to fetch.
+      if (
+        newVal?.status?.group !== MANUAL_STATUS &&
+        !this.showUpdateVariablesState &&
+        !this.isJobLogArchived
+      ) {
         this.fetchJobLog();
       }
     },
@@ -345,8 +330,10 @@ export default {
   },
   mounted() {
     this.updateSidebar();
+    // Mount the sidebar on first open, so a sidebar that starts hidden doesn't subscribe to updates
+    this.hasOpenedSidebar = this.isSidebarOpen;
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPollingJobLog();
     this.stopPolling();
 
@@ -362,7 +349,6 @@ export default {
       'fetchJobsForStage',
       'hideSidebar',
       'showSidebar',
-      'toggleSidebar',
       'scrollBottom',
       'scrollTop',
       'stopPollingJobLog',
@@ -376,6 +362,13 @@ export default {
     },
     onUpdateVariables() {
       this.showUpdateVariablesState = true;
+    },
+    setSidebarOpen(open) {
+      if (open) {
+        this.showSidebar();
+      } else {
+        this.hideSidebar();
+      }
     },
     updateSidebar() {
       if (PanelBreakpointInstance.isDesktop()) {
@@ -419,8 +412,10 @@ export default {
       :show-sidebar="isSidebarOpen"
       :loading="!shouldRenderContent"
       :animate-sticky-header="false"
+      sidebar-toggle
       data-testid="job-content"
       class="build-page"
+      @toggle-sidebar="setSidebarOpen"
     >
       <template #loading-skeleton>
         <detail-layout-skeleton :sidebar="isSidebarOpen">
@@ -500,7 +495,7 @@ export default {
             :data-user-id="userId"
             :data-username="headerUser.username"
             :data-name="headerUser.name"
-            :href="userWebUrl"
+            :href="userPath"
             target="_blank"
             class="js-user-link @sm/panel:gl-mx-2 @sm/panel:gl-align-middle"
           >
@@ -529,7 +524,10 @@ export default {
       <template v-if="hasHeaderJob" #sticky-header>
         <div class="gl-flex gl-w-full gl-items-baseline gl-gap-3" data-testid="job-sticky-header">
           <ci-icon :status="detailedStatus" show-status-text />
-          <span class="gl-flex gl-items-center gl-font-bold" data-testid="job-sticky-name">
+          <span
+            class="gl-flex gl-items-center gl-font-bold gl-text-heading"
+            data-testid="job-sticky-name"
+          >
             {{ headerJob.name }}
             <job-source-badge v-if="headerJob.source" :source="headerJob.source" />
           </span>
@@ -546,7 +544,8 @@ export default {
           <sidebar-header
             v-if="job.id"
             :rest-job="job"
-            :job-id="job.id"
+            :manual-job="headerJob.manualJob"
+            :inputs-spec="headerJob.inputsSpec"
             @update-variables="onUpdateVariables"
           />
           <gl-button
@@ -559,17 +558,6 @@ export default {
             icon="work-item-new"
             size="small"
             data-testid="job-new-issue"
-          />
-          <span class="gl-border-l gl-h-5"></span>
-          <gl-button
-            v-gl-tooltip.bottom
-            :title="$options.i18n.toggleSidebar"
-            :aria-label="$options.i18n.toggleSidebar"
-            category="tertiary"
-            :selected="isSidebarOpen"
-            icon="sidebar-right"
-            size="small"
-            @click="toggleSidebar"
           />
         </panel-actions-portal>
       </template>
@@ -602,12 +590,18 @@ export default {
         </gl-alert>
         <gl-alert
           v-if="job.archived"
-          :title="$options.i18n.archivedTitle"
+          :title="s__('Job|This job is archived')"
           variant="info"
           :dismissible="false"
           data-testid="archived-job"
         >
-          <gl-sprintf :message="$options.i18n.archivedBody">
+          <gl-sprintf
+            :message="
+              s__(
+                'Job|You can still view the log and download artifacts, but retry, cancel, and manual job actions are disabled. %{linkStart}Learn more about archived pipelines%{linkEnd}.',
+              )
+            "
+          >
             <template #link="{ content }">
               <gl-link :href="$options.archivedDocsPath" target="_blank">{{ content }}</gl-link>
             </template>
@@ -700,8 +694,13 @@ export default {
       <!-- EO empty state -->
       <!-- EO Body Section -->
 
-      <template v-if="isSidebarOpen" #sidebar>
-        <sidebar :artifact-help-url="artifactHelpUrl" data-testid="job-sidebar" />
+      <template #sidebar>
+        <sidebar
+          v-if="hasOpenedSidebar"
+          :artifact-help-url="artifactHelpUrl"
+          :job-description="headerJob?.jobDescription"
+          data-testid="job-sidebar"
+        />
       </template>
     </detail-layout>
   </div>

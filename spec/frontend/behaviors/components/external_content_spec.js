@@ -1,3 +1,4 @@
+import { h } from 'vue';
 import { GlLink } from '@gitlab/ui';
 import waitForPromises from 'helpers/wait_for_promises';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
@@ -17,9 +18,7 @@ describe('ExternalContent', () => {
       listeners,
       scopedSlots: {
         default({ title }) {
-          return this.$createElement('iframe', {
-            attrs: { 'data-testid': 'embedded-content', title },
-          });
+          return h('iframe', { 'data-testid': 'embedded-content', title });
         },
       },
     });

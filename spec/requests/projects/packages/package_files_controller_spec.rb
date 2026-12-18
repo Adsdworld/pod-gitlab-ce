@@ -52,7 +52,7 @@ RSpec.describe Projects::Packages::PackageFilesController, feature_category: :pa
           download
 
           command, encoded_params = response.headers[::Gitlab::Workhorse::SEND_DATA_HEADER].split(':')
-          params = Gitlab::Json.parse(Base64.urlsafe_decode64(encoded_params))
+          params = Gitlab::Json::SafeParser.parse(Base64.urlsafe_decode64(encoded_params))
 
           expect(command).to eq('send-url')
           expect(params['URL']).to include(

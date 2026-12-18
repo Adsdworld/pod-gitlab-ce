@@ -1,6 +1,7 @@
 <script>
 import { GlSkeletonLoader } from '@gitlab/ui';
 import { STATUS_CLOSED } from '~/issues/constants';
+import { localizeTimeTrackingDuration } from '~/lib/utils/datetime_utility';
 import { STATE_CLOSED, METADATA_KEYS } from '~/work_items/constants';
 import {
   findMilestoneWidget,
@@ -62,10 +63,10 @@ export default {
       return this.issue.startDate || findStartAndDueDateWidget(this.issue)?.startDate;
     },
     timeEstimate() {
-      return (
+      return localizeTimeTrackingDuration(
         findTimeTrackingWidget(this.issue)?.humanReadableAttributes?.timeEstimate ||
-        this.issue.humanTimeEstimate ||
-        this.issue.timeStats?.humanTimeEstimate
+          this.issue.humanTimeEstimate ||
+          this.issue.timeStats?.humanTimeEstimate,
       );
     },
     parent() {

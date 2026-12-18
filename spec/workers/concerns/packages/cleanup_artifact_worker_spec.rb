@@ -17,20 +17,20 @@ RSpec.describe ::Packages::CleanupArtifactWorker, feature_category: :package_reg
   let(:worker) { worker_class.new }
 
   describe '#model' do
-    subject { worker.send(:model) }
+    subject(:model) { worker.send(:model) }
 
-    it { expect { subject }.to raise_error(NotImplementedError) }
+    it { expect { model }.to raise_error(NotImplementedError) }
   end
 
   describe '#log_metadata' do
-    subject { worker.send(:log_metadata) }
+    subject(:log_metadata) { worker.send(:log_metadata) }
 
-    it { expect { subject }.to raise_error(NotImplementedError) }
+    it { expect { log_metadata }.to raise_error(NotImplementedError) }
   end
 
   describe '#log_cleanup_item' do
-    subject { worker.send(:log_cleanup_item) }
+    subject(:log_cleanup_item) { worker.send(:log_cleanup_item) }
 
-    it { expect { subject }.to raise_error(NotImplementedError) }
+    it { expect { log_cleanup_item }.to raise_error(NotImplementedError) }
   end
 end

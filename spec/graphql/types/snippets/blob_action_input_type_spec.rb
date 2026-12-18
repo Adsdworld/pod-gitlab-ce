@@ -6,7 +6,7 @@ RSpec.describe Types::Snippets::BlobActionInputType do
   specify { expect(described_class.graphql_name).to eq('SnippetBlobActionInputType') }
 
   it 'has the correct arguments' do
-    expect(described_class.arguments.keys).to match_array(%w[filePath action previousPath content])
+    expect(described_class.arguments.keys).to match_array(%w[filePath action previousPath content contentFile])
   end
 
   it 'sets the type of action argument to BlobActionEnum' do

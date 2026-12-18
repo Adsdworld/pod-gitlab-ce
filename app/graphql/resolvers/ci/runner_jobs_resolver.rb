@@ -97,6 +97,7 @@ module Resolvers
           web_path: [{ project: { namespace: [:route] } }],
           short_sha: [:pipeline],
           tags: [:job_definition],
+          job_description: [:job_definition],
           trace: [{ project: [:namespace] }, :job_artifacts_trace],
           [:trace, :html_summary] => [:trace_chunks],
           [:user_permissions, :read_job_artifacts] => [:pipeline]

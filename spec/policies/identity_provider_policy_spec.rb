@@ -2,28 +2,24 @@
 
 require 'spec_helper'
 
-RSpec.describe IdentityProviderPolicy do
+RSpec.describe IdentityProviderPolicy, feature_category: :system_access do
   subject(:policy) { described_class.new(user, provider) }
 
-  let(:user) { User.new }
+  let(:user) { build_stubbed(:user) }
   let(:provider) { :a_provider }
 
-  describe '#rules' do
-    it { is_expected.to be_allowed(:link) }
-    it { is_expected.to be_allowed(:unlink) }
+  it { expect_allowed(:link, :unlink) }
 
-    context 'when user is anonymous' do
-      let(:user) { nil }
+  context 'when the user is anonymous' do
+    let(:user) { nil }
 
-      it { is_expected.not_to be_allowed(:link) }
-      it { is_expected.not_to be_allowed(:unlink) }
-    end
+    it { expect_disallowed(:link, :unlink) }
+  end
 
-    context "when provider is saml" do
-      let(:provider) { 'saml' }
+  context 'when the provider is SAML' do
+    let(:provider) { 'saml' }
 
-      it { is_expected.to be_allowed(:link) }
-      it { is_expected.not_to be_allowed(:unlink) }
-    end
+    it { expect_allowed(:link) }
+    it { expect_disallowed(:unlink) }
   end
 end

@@ -181,10 +181,6 @@
   }
 }
 
-.gl-dropdown .dropdown-menu-toggle {
-  padding-right: $gl-padding-8;
-}
-
 @mixin dropdown-item-hover {
   background-color: var(--gl-dropdown-option-background-color-unselected-hover);
   color: var(--gl-dropdown-option-text-color-hover);
@@ -440,7 +436,6 @@
 }
 
 .dropdown-menu-paging {
-  .dropdown-page-two,
   .dropdown-menu-back {
     display: none;
   }
@@ -450,7 +445,6 @@
       display: none;
     }
 
-    .dropdown-page-two,
     .dropdown-menu-back {
       display: block;
     }

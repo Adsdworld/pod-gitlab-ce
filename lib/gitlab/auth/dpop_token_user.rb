@@ -12,8 +12,6 @@ module Gitlab
     class DpopTokenUser
       SUPPORTED_JWS_ALGORITHMS = { 'ssh-rsa' => 'RS512' }.freeze
       SUPPORTED_TYPES = ['dpop+jwt'].freeze
-      SUPPORTED_KEY_TYPES = ['RSA'].freeze
-      SUPPORTED_PROOF_KEY_ID_HASHING_ALGORITHMS = ['SHA256'].freeze
 
       def initialize(token:, user:, personal_access_token_plaintext:)
         @token = token

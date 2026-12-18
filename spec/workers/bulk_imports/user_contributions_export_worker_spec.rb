@@ -17,6 +17,31 @@ RSpec.describe BulkImports::UserContributionsExportWorker, :freeze_time, feature
   end
 
   describe '#perform' do
+    context 'when the offline export does not exist' do
+      let(:job_args) { [project.id, project.class.name, user.id, non_existing_record_id] }
+
+      it 'does not create or enqueue a user contributions export', :aggregate_failures do
+        expect(BulkImports::Export).not_to receive(:find_or_create_user_contributions_export!)
+        expect(BulkImports::UserContributionsExportService).not_to receive(:new)
+        expect(described_class).not_to receive(:perform_in)
+
+        described_class.new.perform(*job_args)
+      end
+    end
+
+    context 'when the offline export is canceled' do
+      before do
+        offline_export.cancel!
+      end
+
+      it 'does not create or enqueue a user contributions export' do
+        expect(BulkImports::UserContributionsExportService).not_to receive(:new)
+        expect(described_class).not_to receive(:perform_in)
+
+        expect { described_class.new.perform(*job_args) }.not_to change { BulkImports::Export.count }
+      end
+    end
+
     context 'when portable does not exist' do
       it 'does not raise and returns early' do
         expect(BulkImports::UserContributionsExportService).not_to receive(:new)

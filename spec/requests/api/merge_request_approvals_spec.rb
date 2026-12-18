@@ -209,6 +209,48 @@ RSpec.describe API::MergeRequestApprovals, feature_category: :source_code_manage
         end
       end
 
+      context 'when a retarget changed the diff since a version with the sha' do
+        let(:new_target) { 'approve-sha-new-target' }
+
+        before do
+          base_sha = merge_request.merge_request_diff.base_commit_sha
+          project.repository.create_branch(new_target, project.commit(base_sha).parent_id)
+          merge_request.update!(target_branch: new_target)
+        end
+
+        after do
+          project.repository.delete_branch(new_target)
+        end
+
+        it 'does not approve the merge request or publish the review', :aggregate_failures do
+          expect(DraftNotes::PublishService).not_to receive(:new)
+
+          approve(sha: merge_request.diff_head_sha, publish_review: true)
+
+          expect(response).to have_gitlab_http_status(:conflict)
+          expect(json_response['message']).to eq(MergeRequests::ApprovalService::DIFF_CHANGED_MESSAGE)
+          expect(merge_request.approvals).to be_empty
+        end
+      end
+
+      context 'when the diff changes after the endpoint checks the sha' do
+        before do
+          allow_next_instance_of(MergeRequests::ApprovalService) do |service|
+            allow(service).to receive(:execute).and_return(
+              ServiceResponse.error(message: MergeRequests::ApprovalService::DIFF_CHANGED_MESSAGE,
+                reason: :diff_changed)
+            )
+          end
+        end
+
+        it 'returns a conflict', :aggregate_failures do
+          approve(sha: merge_request.diff_head_sha)
+
+          expect(response).to have_gitlab_http_status(:conflict)
+          expect(json_response['message']).to eq(MergeRequests::ApprovalService::DIFF_CHANGED_MESSAGE)
+        end
+      end
+
       describe 'the approve_merge_request user experience' do
         it 'starts and completes the experience' do
           expect { approve }

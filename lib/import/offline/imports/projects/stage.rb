@@ -96,6 +96,11 @@ module Import
                 pipeline: ::BulkImports::Projects::Pipelines::CommitNotesPipeline,
                 stage: 5
               },
+              wiki: {
+                pipeline: Import::Offline::Common::Pipelines::WikiPipeline,
+                minimum_source_version: '19.7.0',
+                stage: 5
+              },
               uploads: {
                 pipeline: ::BulkImports::Common::Pipelines::UploadsPipeline,
                 stage: 5

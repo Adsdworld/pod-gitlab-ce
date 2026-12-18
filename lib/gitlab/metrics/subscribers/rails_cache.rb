@@ -8,6 +8,10 @@ module Gitlab
       class RailsCache < ActiveSupport::Subscriber
         attach_to :active_support
 
+        # Keyed by the store class name (Rails sets payload[:store] to self.class.name), so it stays bounded.
+        # Concurrent misses compute and write the same frozen value.
+        STORE_NAMES = Hash.new { |names, store| names[store] = store.split('::').last.freeze }
+
         def cache_read_multi(event)
           observe(:read_multi, event)
 
@@ -83,7 +87,7 @@ module Gitlab
 
         def extract_store_name(event)
           # see payload documentation in https://guides.rubyonrails.org/active_support_instrumentation.html#active-support
-          event.payload[:store].to_s.split('::').last
+          STORE_NAMES[event.payload[:store].to_s]
         end
 
         def current_transaction

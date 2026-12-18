@@ -9,6 +9,11 @@ module Mcp
         # Semantic version format: MAJOR.MINOR.PATCH (e.g., 1.0.0, 2.1.3)
         VERSION_FORMAT = /\A\d+\.\d+\.\d+\z/
 
+        VERSIONS = {
+          v0_1_0: '0.1.0',
+          v0_2_0: '0.2.0'
+        }.freeze
+
         class_methods do
           def register_version(version, metadata = {})
             unless version.match?(VERSION_FORMAT)
@@ -75,6 +80,10 @@ module Mcp
           version_metadata.fetch(:description) { raise NoMethodError, "Description not defined for version #{version}" }
         end
 
+        def human_description
+          version_metadata[:human_description]
+        end
+
         def input_schema
           schema = version_metadata.fetch(:input_schema) do
             raise NoMethodError, "Input schema not defined for version #{version}"
@@ -98,11 +107,6 @@ module Mcp
           end
         end
 
-        def operation_name
-          version_metadata.fetch(:operation_name) do
-            raise NotImplementedError, "operation_name must be defined"
-          end
-        end
         # GraphQL-specific
 
         protected
@@ -118,8 +122,17 @@ module Mcp
           end
         end
 
-        # Default implementation - can be overridden in subclasses
-        def perform_default(_arguments = {})
+        # @note Falls back to the latest registered version's implementation.
+        def perform_default(arguments = {})
+          latest = self.class.latest_version
+
+          if latest && latest != version
+            method_name = "perform_#{version_method_suffix(latest)}"
+            if respond_to?(method_name, true)
+              return send(method_name, arguments) # rubocop:disable GitlabSecurity/PublicSend -- Dispatch registered versions
+            end
+          end
+
           raise NoMethodError, "No implementation found for version #{version}"
         end
 
@@ -141,8 +154,8 @@ module Mcp
           self.class.version_metadata(version)
         end
 
-        def version_method_suffix
-          "v#{version.tr('.', '_')}"
+        def version_method_suffix(ver = version)
+          "v#{ver.tr('.', '_')}"
         end
       end
     end

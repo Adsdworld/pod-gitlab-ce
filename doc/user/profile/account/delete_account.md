@@ -32,6 +32,7 @@ Users can be deleted from a GitLab instance, either by:
 {{< history >}}
 
 - Delay between a user deleting their own account and deletion of the user record introduced in GitLab 16.0 [with a feature flag](../../../administration/feature_flags/_index.md) named `delay_delete_own_user`. Enabled by default on GitLab.com.
+- Feature flag `delay_delete_own_user` [replaced](https://gitlab.com/gitlab-org/gitlab/-/work_items/520683) with the `delay_user_account_self_deletion` application setting in GitLab 18.2.
 
 {{< /history >}}
 
@@ -81,7 +82,7 @@ Prerequisites:
 To delete a user:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Select a user.
 1. Under the **Account** tab, select:
    - **Delete user** to delete only the user but maintain their [associated records](#associated-records). You can't use this option if

@@ -85,7 +85,7 @@ RSpec.describe CommitRange do
     end
 
     it 'includes the correct values for a two-dot range' do
-      expect(range2.to_param).to eq({ from: full_sha_from + '^', to: full_sha_to })
+      expect(range2.to_param).to eq({ from: "#{full_sha_from}^", to: full_sha_to })
     end
   end
 

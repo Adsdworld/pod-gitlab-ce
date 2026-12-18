@@ -20,9 +20,15 @@ module API
           resource :tokens do
             desc 'List all agent tokens' do
               detail 'Lists all active tokens for an agent. You must have the Developer, Maintainer, or Owner role ' \
-                'to use this endpoint.'
+                'to use this endpoint. The `last_used_at` field is returned only when retrieving a single agent token.'
               success Entities::Clusters::AgentTokenBasic
               is_array true
+              failure [
+                { code: 400, message: 'Bad request' },
+                { code: 401, message: 'Unauthorized' },
+                { code: 403, message: 'Forbidden' },
+                { code: 404, message: 'Not found' }
+              ]
               tags %w[cluster_agents]
             end
             params do
@@ -40,6 +46,12 @@ module API
               detail 'Retrieves a specified agent token. You must have the Developer, Maintainer, or Owner role to ' \
                 'use this endpoint. Returns a `404` if the agent token has been revoked.'
               success Entities::Clusters::AgentToken
+              failure [
+                { code: 400, message: 'Bad request' },
+                { code: 401, message: 'Unauthorized' },
+                { code: 403, message: 'Forbidden' },
+                { code: 404, message: 'Not found' }
+              ]
               tags %w[cluster_agents]
             end
             params do
@@ -55,8 +67,15 @@ module API
 
             desc 'Create an agent token' do
               detail 'Creates a token for an agent. You must have the Maintainer or Owner role to use this endpoint. ' \
-                'An agent can have only two active tokens at one time.'
+                'An agent can have only two active tokens at one time. The `token` value is returned only in this ' \
+                'response and cannot be retrieved later.'
               success Entities::Clusters::AgentTokenWithToken
+              failure [
+                { code: 400, message: 'Bad request' },
+                { code: 401, message: 'Unauthorized' },
+                { code: 403, message: 'Forbidden' },
+                { code: 404, message: 'Not found' }
+              ]
               tags %w[cluster_agents]
             end
             params do
@@ -85,6 +104,12 @@ module API
             desc 'Revoke an agent token' do
               detail 'Revokes an agent token. You must have the Maintainer or Owner role to use this endpoint.'
               success code: 204, message: 'Resource deleted'
+              failure [
+                { code: 400, message: 'Bad request' },
+                { code: 401, message: 'Unauthorized' },
+                { code: 403, message: 'Forbidden' },
+                { code: 404, message: 'Not found' }
+              ]
               tags %w[cluster_agents]
             end
             params do

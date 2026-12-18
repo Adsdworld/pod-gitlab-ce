@@ -1,3 +1,8 @@
+import { isCommitSha } from '~/repository/utils/ref_type';
+
+const START_SHA_KEY = 'start_sha';
+const START_BRANCH_KEY = 'start_branch';
+
 /**
  * Prepares form data for blob editing operations by appending required fields
  * and converting FormData to a plain object to handle potential line ending mutations.
@@ -73,9 +78,10 @@ export const prepareDataForApiEdit = (formData) => {
     commit_message: formData.commit_message,
   };
 
-  // Only include start_branch when creating a new branch
+  // Only include the start ref when creating a new branch
   if (formData.branch_name && formData.branch_name !== formData.original_branch) {
-    data.start_branch = formData.original_branch;
+    const startKey = isCommitSha(formData.original_branch) ? START_SHA_KEY : START_BRANCH_KEY;
+    data[startKey] = formData.original_branch;
   }
 
   return data;

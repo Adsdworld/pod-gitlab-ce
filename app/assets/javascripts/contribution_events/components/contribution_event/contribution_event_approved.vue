@@ -1,16 +1,10 @@
 <script>
-import { s__ } from '~/locale';
 import { VARIANT_DEFAULT } from '../../constants';
 import { isValidVariant } from '../../utils';
 import ContributionEventBase from './contribution_event_base.vue';
 
 export default {
   name: 'ContributionEventApproved',
-  i18n: {
-    message: s__(
-      'ContributionEvent|Approved merge request %{targetLink} in %{resourceParentLink}.',
-    ),
-  },
   components: { ContributionEventBase },
   props: {
     /**
@@ -60,7 +54,9 @@ export default {
   <contribution-event-base
     :event="event"
     :variant="variant"
-    :message="$options.i18n.message"
+    :message="
+      s__('ContributionEvent|Approved merge request %{targetLink} in %{resourceParentLink}.')
+    "
     icon-name="approval-solid"
   />
 </template>

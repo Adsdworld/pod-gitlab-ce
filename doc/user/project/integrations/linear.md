@@ -23,16 +23,16 @@ You can use [Linear](https://linear.app/) as an
 [external issue tracker](../../../integration/external-issue-tracker.md).
 To turn on the Linear integration in a project:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Settings** > **Integrations**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
 1. Select **Linear**.
-1. Under **Enable integration**, select the **Active** checkbox.
+1. Under {{< ui text="Enable integration" >}}, select the {{< ui text="Active" >}} checkbox.
 1. Fill in the required fields:
 
-   - **Workspace URL**: The URL to the Linear workspace project to link to this GitLab project.
+   - {{< ui text="LinearIntegration|Workspace URL" >}}: The URL to the Linear workspace project to link to this GitLab project.
 
-1. Optional. Select **Test settings**.
-1. Select **Save changes**.
+1. Optional. Select {{< ui text="Test settings" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 After you configure and turn on Linear, a link appears on the GitLab project pages.
 The link directs you to your Linear workspace.

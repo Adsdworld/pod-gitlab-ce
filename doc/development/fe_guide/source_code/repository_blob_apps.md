@@ -95,7 +95,7 @@ mount points. `initRepositoryApp()`:
   covers the header area and the repository app.
 - Returns the same `{ router, data, apolloProvider, projectPath }` shape as the legacy path.
 
-`app.vue` renders one wrapper element, which Vue 2 requires. The wrapper
+`app.vue` renders one wrapper element. The wrapper
 contains the file tree browser, the header area, the fork information, the last commit,
 and the `<router-view>`.
 
@@ -104,6 +104,24 @@ inside the last commit container, where `_blob.html.haml` places the server-rend
 auxiliary viewer. The single repository app layout does not render that partial or the
 `#js-blob-auxiliary-viewer` mount point. The component is keyed on the path, so it
 loads the notice again after every client-side navigation.
+
+In EE, `app.vue` also renders code owners through
+`ee_component/repository/components/code_owners_wrapper.vue`, because the single
+repository app layout does not render the legacy `#js-code-owners` mount point.
+`app.vue` passes the current path from the route to the wrapper, so code owners data
+follows client-side navigation. `app.vue` imports the wrapper statically so the code owners row renders
+with the rest of the layout instead of shifting the content below it.
+EE adds `code_owners_available` to `TreeHelper#vue_repository_app_data`.
+The legacy `#js-code-owners` mount stays until
+[work item 630957](https://gitlab.com/gitlab-org/gitlab/-/work_items/630957) removes the legacy path.
+
+`app.vue` also renders `~/vue_shared/components/ref/components/ambiguous_ref_modal.vue`
+when `TreeHelper#vue_repository_app_data` sets `ambiguous_ref`.
+The backend sets `ambiguous_ref` to `false` when the URL has a valid `ref_type` query parameter.
+`app.vue` decides this once when it mounts, so the dialog does not open again after
+client-side navigation.
+The tree and blob views render `#js-ambiguous-ref-modal` only on the legacy path, so the
+`initAmbiguousRefModal()` calls in the page bundles return early when the flag is enabled.
 
 Both page bundles also check for `#js-repository-app`:
 
@@ -119,7 +137,9 @@ with `initFileTreeBrowser` (`~/repository/file_tree_browser/index.js`):
 
 - Both HAML entry points render the mount point `#js-file-browser` with a
   pre-reserved width of 320 pixels to prevent layout shift. The width must match
-  `TREE_WIDTH` in `file_tree_browser.vue`.
+  `TREE_WIDTH` in `file_tree_browser.vue`. The project overview does not reserve the
+  width. With the `repository_single_vue_app` feature flag, `app.vue` renders the
+  file tree browser and the HAML does not render `#js-file-browser`.
 - The file tree browser shares the router instance with the repository app, so
   selecting a file in it is a client-side navigation. Tree to blob and blob to blob
   navigation happen without a full page load.
@@ -139,7 +159,7 @@ HAML partials:
 Initialization:
 
 - `~/pages/projects/tree/show/index.js` imports `ee_else_ce/repository` and calls
-  `initTree()`, `initAmbiguousRefModal()` (`#js-ambiguous-ref-modal`), and
+  `initTree()`, `initAmbiguousRefModal()` (`#js-ambiguous-ref-modal`, legacy path only), and
   `addShortcutsExtension(ShortcutsNavigation)`.
   - CE: `~/repository/index.js` (`setupVueRepositoryList`) registers the
     `SimpleViewer` and `BlobContent` performance plugin components and delegates to
@@ -192,7 +212,7 @@ Initialization:
   (`ee/app/assets/javascripts/blob/show/blob_show_bundle.js`), which calls
   `initBlobShow` and additionally mounts the code owners app (`#js-code-owners`).
 - `initBlobShow` always runs `initPerformancePlugin`, `initAmbiguousRefModal`
-  (`#js-ambiguous-ref-modal`), and `showAlertFromLocalStorage`.
+  (`#js-ambiguous-ref-modal`, legacy path only), and `showAlertFromLocalStorage`.
 - When `#js-view-blob-app` exists: the [shared bootstrap](#shared-bootstrap),
   which mounts everything including the repository app rendering `BlobPage`,
   followed by `initAuxiliaryViewer` and `initBlob` (legacy blob behaviors: line

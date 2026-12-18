@@ -100,7 +100,7 @@ RSpec.describe Gitlab::RelativePositioning::Range do
 
   describe '#cover?' do
     item_c = position_struct.new(150, :z, true)
-    item_d = position_struct.new(050, :w, true)
+    item_d = position_struct.new(40, :w, true)
     item_e = position_struct.new(250, :r, true)
     item_f = position_struct.new(nil, nil, false)
     item_ax = position_struct.new(100, :not_x, true)

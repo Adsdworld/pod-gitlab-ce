@@ -208,7 +208,7 @@ RSpec.describe Ml::Experiment, feature_category: :mlops do
     end
   end
 
-  describe '#with_candidate_count' do
+  describe '.select_candidate_count' do
     let_it_be(:exp3) do
       create(:ml_experiments, project: exp.project).tap do |e|
         create_list(:ml_candidates, 3, experiment: e, user: nil)
@@ -216,12 +216,19 @@ RSpec.describe Ml::Experiment, feature_category: :mlops do
       end
     end
 
-    subject { described_class.with_candidate_count.to_h { |e| [e.id, e.candidate_count] } }
+    subject { described_class.select_candidate_count.to_h { |e| [e.id, e.candidate_count] } }
 
     it 'fetches the candidate count', :aggregate_failures do
       expect(subject[exp.id]).to eq(0)
       expect(subject[exp2.id]).to eq(1)
       expect(subject[exp3.id]).to eq(3)
+    end
+
+    it 'counts the candidates without joining or grouping', :aggregate_failures do
+      sql = described_class.select_candidate_count.to_sql
+
+      expect(sql).not_to include('JOIN')
+      expect(sql).not_to include('GROUP BY')
     end
   end
 
@@ -258,6 +265,12 @@ RSpec.describe Ml::Experiment, feature_category: :mlops do
     subject { described_class.by_project(exp.project).ready_for_deletion }
 
     it 'returns marked experiments, but not unmarked ones or ones that a worker holds' do
+      is_expected.to contain_exactly(marked)
+    end
+
+    it 'skips the experiment of a model, which waits until Ml::DestroyModelWorker unlinks it' do
+      create(:ml_models, project: exp.project).default_experiment.update_column(:deleted_on, 1.minute.ago)
+
       is_expected.to contain_exactly(marked)
     end
   end

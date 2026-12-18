@@ -3,6 +3,8 @@
 class Explore::GroupsController < Explore::ApplicationController
   include GroupTree
 
+  before_action :check_explore_listing_rate_limit!, only: [:index]
+
   feature_category :groups_and_projects
   urgency :low
 

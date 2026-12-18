@@ -30,8 +30,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency "re2", "~> 2.15"
   spec.add_dependency "sanitize", "~> 7.0"
 
-  spec.add_development_dependency "gitlab-glfm-markdown", "~> 0.0.47"
-  spec.add_development_dependency "gitlab-styles", "~> 14.1"
+  spec.add_development_dependency "gitlab-glfm-markdown", "~> 0.1.2"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "rinku", "2.0.0"
   spec.add_development_dependency "rspec", "~> 3.13"
   spec.add_development_dependency "rspec-parameterized", "~> 1.0"

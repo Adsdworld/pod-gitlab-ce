@@ -44,13 +44,16 @@ module LooseForeignKeys
               elsif update_column_to?
                 update_target_column_query
               else
-                logger.error("Invalid on_delete argument: #{loose_foreign_key_definition.on_delete}")
+                logger.error(
+                  message: "Invalid on_delete argument",
+                  on_delete: loose_foreign_key_definition.on_delete.to_s
+                )
                 return ""
               end
 
       quoted_fk_col = connection.quote_column_name(loose_foreign_key_definition.column)
       unless query.include?(%(= "parent".#{quoted_fk_col}))
-        logger.error("FATAL: foreign key condition is missing from the generated query: #{query}")
+        logger.error(message: "FATAL: foreign key condition is missing from the generated query", query: query)
         return ""
       end
 

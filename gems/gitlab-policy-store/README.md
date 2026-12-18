@@ -19,8 +19,9 @@ back `govern_policies` and, for recorded evaluations, `govern_policy_evaluations
 `govern_policy_violations`. Calling the facade without configuring a repository raises
 `Gitlab::PolicyStore::NotConfigured`.
 
-The facade returns `Gitlab::PolicyStore::Policy` value objects, so no
-persistence object ever crosses the component boundary.
+The facade returns `Gitlab::PolicyStore::Policy` value objects, which `update`
+wraps in an `UpdateResult`, so no persistence object ever crosses the component
+boundary.
 
 ## Usage
 
@@ -40,7 +41,9 @@ policy = Gitlab::PolicyStore.create(
 Gitlab::PolicyStore.find(policy.id)
 
 # Change a policy; the version is bumped by one
-Gitlab::PolicyStore.update(policy.id, name: "Renamed policy")
+result = Gitlab::PolicyStore.update(policy.id, name: "Renamed policy")
+result.policy                  # the stored policy
+result.changed_attribute_names # [:name]
 
 # List all policies for an organization
 Gitlab::PolicyStore.list(organization_id: 1)
@@ -274,8 +277,9 @@ not written.
 
 What is parsed:
 
-- **Each `custom` rule on its own**, since it is the only rule type whose program the
-  caller writes. The error names the rule, for example
+- **Each `custom` and `setting_validation` rule on its own**. A `custom` rule holds a
+  program the caller writes, and a `setting_validation` rule an authored value the
+  trigger's context schema may refuse. The error names the rule, for example
   ``rules[0] is invalid: error: expecting `}` while parsing object (at line:column)``, and the
   location points into the rule's `value`.
 - **The merged module**, once. It is what `RuleProgramMerger` produces and what the API
@@ -284,8 +288,25 @@ What is parsed:
   parsed on its own, a failure here raises `EngineError` instead of `ValidationError`.
 - **An authored `scope_rego`**, once.
 
-The engine is only called when a write supplies `rules` or a hand-written `scope_rego`.
-A rename, a `policy_scope` change, or an update to any other attribute never reaches it.
+Rules are validated against the policy's `trigger_type`, so the engine can check each
+path and value they constrain against that trigger's context schema. The engine reports
+those paths, which the store keeps as `violation_details`.
+
+The engine is called when a write supplies `rules`, a `trigger_type`, or a hand-written
+`scope_rego`. A change to `trigger_type` revalidates the stored rules. A policy stored
+before `violation_details` existed derives them on its next update of any attribute; if
+its stored rules no longer validate, the update still succeeds and the details stay
+underived. Otherwise, a rename, a `policy_scope` change, or an update to any other
+attribute never reaches the engine.
+
+A policy with a `set_setting` action (`Actions::SET_SETTING`) writes the values its
+rules declare. `WriteDemandValidation` raises `ValidationError` when a rule's details are
+not constant (the engine reports these as `detail_issues`), when a detail names no
+`expected`, or when two details expect different values for one path. Without this check,
+two such policies could overwrite each other's value unseen. An update that adds a write
+action revalidates the stored rules. A policy stored before this check keeps
+`violation_details` nil until its rules pass it, and a host must not write for a policy
+with nil details.
 
 When the engine itself fails, or the merged module does not parse, `RegoValidator` raises
 `EngineError`.
@@ -307,11 +328,17 @@ routing is the caller's responsibility**. Policies default to `warn`.
 Any storage adapter must implement the `Gitlab::PolicyStore::Ports::PolicyRepository`
 interface:
 
-- `#create(attributes)` - Creates a new policy, returns a `Policy` value object
-- `#update(id, attributes)` - Changes an existing policy and bumps its `version` by one, or returns it untouched when no supplied value differs
+- `#create(attributes, hierarchy_namespace_ids = nil)` - Creates a new policy, returns a `Policy` value object
+- `#update(id, attributes, hierarchy_namespace_ids = nil)` - Changes an existing policy and bumps its `version` by one, or leaves it untouched when no supplied value differs. Returns an `UpdateResult`: `policy` is the stored policy, and `changed_attribute_names` lists the supplied attributes the update changed, leaving out the attributes derived from them
 - `#find(id)` - Returns a `Policy` by ID, raises `NotFound` if not found
 - `#delete(id)` - Deletes a policy by ID, raises `NotFound` if not found
-- `#list(organization_id:, trigger_type: nil, namespace_ids: nil, lifecycle_state: nil, ids: nil, offset: 0, per_page: DEFAULT_PER_PAGE)` - Returns a `Page` (`items`, `per_page`, `has_next_page?`) of an organization's policies, optionally for one trigger. When `namespace_ids` is given, returns only policies owned by one of those namespaces, where a `nil` element matches policies owned by the organization itself and an empty array matches nothing. When `ids` is given, returns only those ids (bypassing `offset`/`per_page`) instead of a page. Speaks offset, not page number: page-oriented callers (like the REST API) translate at their own boundary. `offset` is clamped to `MAX_OFFSET` and `per_page` to `MAX_PER_PAGE`. Carries no total count: adapters fetch one row past `per_page` to answer `has_next_page?` instead of running a separate `COUNT` query.
+- `#list(organization_id:, trigger_type: nil, namespace_ids: nil, lifecycle_state: nil, ids: nil, offset: 0, per_page: DEFAULT_PER_PAGE)` - Returns a `Page` (`items`, `per_page`, `has_next_page?`) of an organization's policies, optionally for one trigger. When `namespace_ids` is given, returns only policies owned by one of those namespaces, where a `nil` element matches policies owned by the organization itself and an empty array matches nothing. When `ids` is given, returns only those ids (bypassing `offset`/`per_page`) instead of a page. Speaks offset, not page token: callers that page with tokens (like the REST API) translate at their own boundary. `offset` is clamped to `MAX_OFFSET` and `per_page` to `MAX_PER_PAGE`. Carries no total count: adapters fetch one row past `per_page` to answer `has_next_page?` instead of running a separate `COUNT` query.
+
+`create` and `update` refuse to make a policy active on a trigger when the policies of
+`hierarchy_namespace_ids` already hold `MAX_ACTIVE_POLICIES_PER_TRIGGER` active policies on it.
+The ids match as `list` matches `namespace_ids`, and `nil` counts the whole organization. The
+caller passes them because the store does not know the namespace tree: a group's ancestors and
+descendants, since an evaluation combines their policies with the group's own.
 
 Every method that returns a policy returns copies of its structured attributes, so a
 caller cannot reach stored data through one.

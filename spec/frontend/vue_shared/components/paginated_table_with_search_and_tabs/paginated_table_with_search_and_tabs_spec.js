@@ -66,7 +66,6 @@ describe('AlertManagementEmptyState', () => {
         itemsCount: {},
         pageInfo: {},
         statusTabs: [],
-        loading: false,
         showItems: false,
         showErrorMsg: false,
         trackViewsOptions: {},
@@ -227,13 +226,14 @@ describe('AlertManagementEmptyState', () => {
       });
     });
 
-    it.each`
+    describe.each`
       event     | pageInfo                                                                                               | expectedCursor
       ${'next'} | ${{ hasNextPage: true, hasPreviousPage: false, startCursor: 'start-cursor', endCursor: 'end-cursor' }} | ${{ nextPageCursor: 'end-cursor' }}
       ${'prev'} | ${{ hasNextPage: true, hasPreviousPage: true, startCursor: 'start-cursor', endCursor: 'end-cursor' }}  | ${{ prevPageCursor: 'start-cursor' }}
-    `(
-      'emits page-changed event with cursor when $event is clicked',
-      async ({ event, pageInfo, expectedCursor }) => {
+    `('when $event is clicked', ({ event, pageInfo, expectedCursor }) => {
+      let emittedBefore;
+
+      beforeEach(async () => {
         mountComponent({
           props: {
             itemsCount,
@@ -242,16 +242,18 @@ describe('AlertManagementEmptyState', () => {
           },
         });
 
-        const emittedBefore = wrapper.emitted('page-changed')?.length || 0;
+        emittedBefore = wrapper.emitted('page-changed')?.length || 0;
 
         findPagination().vm.$emit(event);
         await nextTick();
+      });
 
+      it('emits page-changed event with cursor', () => {
         const emittedEvents = wrapper.emitted('page-changed');
         expect(emittedEvents.length).toBeGreaterThan(emittedBefore);
         expect(emittedEvents[emittedEvents.length - 1][0]).toMatchObject(expectedCursor);
-      },
-    );
+      });
+    });
   });
 
   describe('Filtered search component', () => {
@@ -322,9 +324,14 @@ describe('AlertManagementEmptyState', () => {
       expect(searchTerm).toBe(mockFilters[2].value.data);
     });
 
-    it('updates props `searchTerm` and `authorUsername` with empty values when passed filters param is empty', async () => {
-      await handleFilterItems([]);
-      expect(findFilteredSearchBar().props('initialFilterValue')).toEqual([]);
+    describe('when passed filters param is empty', () => {
+      beforeEach(async () => {
+        await handleFilterItems([]);
+      });
+
+      it('updates props `searchTerm` and `authorUsername` with empty values', () => {
+        expect(findFilteredSearchBar().props('initialFilterValue')).toEqual([]);
+      });
     });
   });
 });

@@ -51,6 +51,15 @@ RSpec.describe Issues::ReorderService, feature_category: :team_planning do
     let_it_be(:issue2) { create(:issue, project: project, relative_position: 20) }
     let_it_be_with_reload(:issue3) { create(:issue, project: project, relative_position: 30) }
 
+    context 'when the user cannot update the issue' do
+      it 'returns false and does not move the issue', :aggregate_failures do
+        params = { move_after_id: issue2.id, move_before_id: issue3.id }
+
+        expect(service(params).execute(issue1)).to be(false)
+        expect(issue1.reload.relative_position).to eq(10)
+      end
+    end
+
     context 'when ordering issues in a project' do
       before_all do
         project.add_developer(user)

@@ -94,6 +94,17 @@ RSpec.describe 'admin/application_settings/network.html.haml', feature_category:
     end
   end
 
+  context 'for import and export rate limits' do
+    it 'renders the project export per root namespace limit field' do
+      render
+
+      expect(rendered).to have_field(
+        'Maximum project export requests per 10 minutes per top-level group or personal namespace',
+        with: 0
+      )
+    end
+  end
+
   context 'for Organizations API rate limits' do
     it 'renders the organization rate limit fields' do
       render

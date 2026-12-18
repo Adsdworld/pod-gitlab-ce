@@ -70,6 +70,11 @@ export default {
       required: false,
       default: '',
     },
+    hideAuthor: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     hideUsername: {
       type: Boolean,
       required: false,
@@ -152,7 +157,7 @@ export default {
 
 <template>
   <div class="note-header-info" :class="{ 'gl-min-w-0 !gl-flex-nowrap': singleLine }">
-    <template v-if="hasAuthor">
+    <template v-if="!hideAuthor && hasAuthor">
       <span
         v-if="emailParticipant"
         class="note-header-author-name gl-font-bold"
@@ -191,7 +196,7 @@ export default {
         __('(external participant)')
       }}</span>
     </template>
-    <span v-else>{{ __('A deleted user') }}</span>
+    <span v-else-if="!hideAuthor">{{ __('A deleted user') }}</span>
     <span
       class="note-headline-light note-headline-meta"
       :class="{ 'gl-flex-1 gl-truncate': singleLine }"
@@ -205,14 +210,14 @@ export default {
         <slot></slot>
       </span>
       <template v-if="createdAt">
-        <span ref="actionText" class="system-note-separator">
+        <span ref="actionText">
           <template v-if="actionText">{{ actionText }}</template>
         </span>
         <time-ago-tooltip
           v-if="noteTimestampLink"
           ref="noteTimestampLink"
           :href="noteTimestampLink"
-          class="note-timestamp system-note-separator"
+          class="note-timestamp"
           :time="createdAt"
           tooltip-placement="bottom"
           @click="updateTargetNoteHash"
@@ -227,7 +232,7 @@ export default {
 
       <gl-badge
         v-if="isInternalNote"
-        v-gl-tooltip:tooltipcontainer.bottom
+        v-gl-tooltip.bottom
         data-testid="internal-note-indicator"
         variant="warning"
         class="gl-ml-2"

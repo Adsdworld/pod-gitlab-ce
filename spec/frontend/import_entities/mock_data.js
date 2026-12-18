@@ -1,10 +1,16 @@
-const mockGroupFactory = (fullPath) => ({
+const mockLicensedFeatureAvailability = (available) => ({
+  available,
+  __typename: 'LicensedFeatureAvailability',
+});
+
+export const mockGroupFactory = (fullPath, available = true) => ({
   id: `gid://gitlab/Group/${fullPath}`,
   fullPath,
   name: fullPath,
   projectCreationLevel: 'maintainer',
   visibility: 'public',
   webUrl: `http://gdk.test:3000/groups/${fullPath}`,
+  licensedFeatureAvailability: mockLicensedFeatureAvailability(available),
   __typename: 'Group',
 });
 
@@ -29,6 +35,7 @@ export const mockNamespacesResponse = {
       namespace: {
         id: 'gid://gitlab/Namespaces::UserNamespace/1',
         fullPath: 'root',
+        licensedFeatureAvailability: mockLicensedFeatureAvailability(true),
         __typename: 'Namespace',
       },
       __typename: 'UserCore',

@@ -119,7 +119,7 @@ RSpec.describe 'work item add children items', feature_category: :team_planning 
       let_it_be(:invalid_child) { create(:work_item, project: project) }
 
       let(:error) do
-        "#{invalid_child.to_reference} cannot be added: it's not allowed to add this type of parent item"
+        "#{invalid_child.to_reference} cannot be added: Issue items cannot have Issue items as children"
       end
 
       context 'when child work item type is invalid' do

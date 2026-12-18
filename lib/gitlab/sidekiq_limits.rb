@@ -69,6 +69,27 @@ module Gitlab
             interval: 60
           }
         ]
+      },
+      pm_db_duration_limit_per_worker: {
+        resource_key: :db_pm_duration_s,
+        metadata: {
+          db_config_name: 'pm'
+        },
+        scopes: [
+          'worker_name'
+        ],
+        rules: [
+          {
+            selector: Gitlab::SidekiqConfig::WorkerMatcher.new("urgency=high"),
+            threshold: HIGH_URGENCY_DB_DURATION_THRESHOLD_SECONDS,
+            interval: 60
+          },
+          {
+            selector: Gitlab::SidekiqConfig::WorkerMatcher.new("*"),
+            threshold: DEFAULT_DB_DURATION_THRESHOLD_SECONDS,
+            interval: 60
+          }
+        ]
       }
     }.freeze
 

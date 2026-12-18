@@ -128,7 +128,7 @@ ul.related-merge-requests > li gl-emoji {
     display: flex;
 
     @include gl-container-width-down(sm, panel) {
-      .btn.btn-confirm {
+      .btn {
         justify-content: flex-start;
 
         &.dropdown-toggle {
@@ -183,7 +183,8 @@ ul.related-merge-requests > li gl-emoji {
 
 .issue-sticky-header {
   left: 0;
-  right: var(--application-bar-right);
+  // The panel's fixed-position containing block includes its scrollbar gutter
+  right: calc(var(--application-bar-right) + var(--scrollbar-width, 0px));
   width: auto;
   top: 0;
 

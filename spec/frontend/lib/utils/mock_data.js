@@ -75,6 +75,7 @@ export const sensitiveMessages = [
   'token: glimt-abde52f19d2e53e987d14c8ea',
   'token: glagent-3ed828e723deff468979daf3bf007f9f528c959911bdeea90f',
   'token: glptt-dfc184477c9d3987c7b837e541063577f2ad6426',
+  'token: gljsrt-eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl', // gitleaks:allow
 ];
 
 export const sensitiveMessagesWithInstancePrefix = [
@@ -97,6 +98,7 @@ export const sensitiveMessagesWithInstancePrefix = [
   'token: instanceprefix-glimt-abde52f19d2e53e987d14c8ea', // gitleaks:allow"
   'token: instanceprefix-glagent-3ed828e723deff468979daf3bf007f9f528c959911bdeea90f', // gitleaks:allow"
   'token: instanceprefix-glptt-dfc184477c9d3987c7b837e541063577f2ad6426', // gitleaks:allow"
+  'token: instanceprefix-gljsrt-eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl', // gitleaks:allow"
 ];
 
 export const secretDetectionFindings = [

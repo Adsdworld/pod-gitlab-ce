@@ -45,13 +45,13 @@ RSpec.describe Gitlab::EtagCaching::Store, :clean_gitlab_redis_cache do
       end
     end
 
-    context 'with an organization-scoped RESTful key' do
+    context 'with a key whose project path carries an organization prefix' do
       let(:key) { '/o/my-org/my-group/my-project/builds/234.json' }
 
-      it 'returns the value stored under the unscoped key' do
-        etag = store.touch('/my-group/my-project/builds/234.json')
+      it 'does not read the value stored under the unprefixed key' do
+        store.touch('/my-group/my-project/builds/234.json')
 
-        is_expected.to eq(etag)
+        is_expected.to be_nil
       end
     end
   end
@@ -80,13 +80,14 @@ RSpec.describe Gitlab::EtagCaching::Store, :clean_gitlab_redis_cache do
       end
     end
 
-    context 'with an organization-scoped RESTful key' do
+    context 'with a key whose project path carries an organization prefix' do
       let(:key) { '/o/my-org/my-group/my-project/-/issues/1/realtime_changes' }
 
-      it 'stores the value under the unscoped key' do
+      it 'stores the value under the key as given' do
         etag = subject
 
-        expect(store.get('/my-group/my-project/-/issues/1/realtime_changes')).to eq(etag)
+        expect(store.get(key)).to eq(etag)
+        expect(store.get('/my-group/my-project/-/issues/1/realtime_changes')).to be_nil
       end
     end
 

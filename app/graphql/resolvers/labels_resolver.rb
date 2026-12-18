@@ -19,7 +19,8 @@ module Resolvers
 
     argument :search_term, GraphQL::Types::String,
       required: false,
-      description: 'Search term to find labels with.'
+      description: 'Search term to find labels with. ' \
+        'Returns labels with an exact, case-insensitive title match first.'
 
     argument :fuzzy_search, GraphQL::Types::Boolean,
       required: false,

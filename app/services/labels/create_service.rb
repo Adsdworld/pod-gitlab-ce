@@ -30,7 +30,12 @@ module Labels
         label.save
         label
       else
-        Gitlab::AppLogger.warn("target_params should contain :project or :group or :template, actual value: #{target_params}")
+        Gitlab::AppLogger.warn(
+          message: "target_params should contain :project or :group or :template",
+          target_params_keys: target_params.keys.map(&:to_s)
+        )
+
+        nil
       end
     end
   end

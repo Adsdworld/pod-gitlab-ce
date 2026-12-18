@@ -15,8 +15,6 @@ import { getTimeago, timeagoLanguageCode } from '~/lib/utils/datetime_utility';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 
 const USER_ID = 123;
-const ROOT_URL = 'https://gitlab.com/';
-const RELATIVE_ROOT_URL = 'https://gitlab.com/gitlab/';
 const PLACEHOLDER_URL = 'https://gitlab.com/assets/gitlab_logo.png';
 const userAchievement1 = getUserAchievementsResponse.data.user.achievementCounts.nodes[0];
 
@@ -29,16 +27,12 @@ describe('UserAchievements', () => {
   const findUserAchievement = () => wrapper.findByTestId('user-achievement');
   const findAvatar = () => wrapper.findComponent(GlAvatar);
 
-  const createComponent = ({
-    queryHandler = getUserAchievementsQueryHandler,
-    rootUrl = ROOT_URL,
-  } = {}) => {
+  const createComponent = ({ queryHandler = getUserAchievementsQueryHandler } = {}) => {
     const fakeApollo = createMockApollo([[getUserAchievements, queryHandler]]);
 
     wrapper = mountExtended(UserAchievements, {
       apolloProvider: fakeApollo,
       provide: {
-        rootUrl,
         userId: USER_ID,
       },
     });
@@ -163,12 +157,11 @@ describe('UserAchievements', () => {
     expect(wrapper.findAllByTestId('achievement-description')).toHaveLength(0);
   });
 
-  it('constructs correct URL when using relative root', async () => {
+  it('links the namespace to its achievements path when using relative root', async () => {
     window.gon = { relative_url_root: '/gitlab' };
 
     createComponent({
       queryHandler: jest.fn().mockResolvedValue(getUserAchievementsWithRelativeRootResponse),
-      rootUrl: RELATIVE_ROOT_URL,
     });
 
     await waitForPromises();
@@ -178,9 +171,7 @@ describe('UserAchievements', () => {
         namespace: { achievementsPath },
       },
     } = getUserAchievementsWithRelativeRootResponse.data.user.achievementCounts.nodes[0];
-    const expectedHref = new URL(RELATIVE_ROOT_URL).origin + achievementsPath;
 
-    const link = findUserAchievement().find('a');
-    expect(link.attributes('href')).toBe(expectedHref);
+    expect(findUserAchievement().find('a').attributes('href')).toBe(achievementsPath);
   });
 });

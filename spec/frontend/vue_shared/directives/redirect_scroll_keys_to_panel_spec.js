@@ -31,11 +31,16 @@ describe('RedirectScrollKeysToPanelDirective', () => {
     target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   };
 
-  it.each(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'])(
-    'focuses the panel so the browser scrolls it when %s is pressed on the element',
+  describe.each(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'])(
+    'when %s is pressed on the element',
     (key) => {
-      pressKeyOn(el, key);
-      expect(panel.focus).toHaveBeenCalled();
+      beforeEach(() => {
+        pressKeyOn(el, key);
+      });
+
+      it('focuses the panel so the browser scrolls it', () => {
+        expect(panel.focus).toHaveBeenCalled();
+      });
     },
   );
 
@@ -52,7 +57,7 @@ describe('RedirectScrollKeysToPanelDirective', () => {
     expect(panel.focus).toHaveBeenCalled();
   });
 
-  it.each([
+  describe.each([
     ['a button (e.g. a dropdown toggle)', () => document.createElement('button')],
     ['an input', () => document.createElement('input')],
     ['a textarea', () => document.createElement('textarea')],
@@ -64,11 +69,16 @@ describe('RedirectScrollKeysToPanelDirective', () => {
         return option;
       },
     ],
-  ])('does not act when the key comes from %s', (_, createControl) => {
-    const control = createControl();
-    el.appendChild(control);
-    pressKeyOn(control, 'ArrowDown');
-    expect(panel.focus).not.toHaveBeenCalled();
+  ])('when the key comes from %s', (_, createControl) => {
+    beforeEach(() => {
+      const control = createControl();
+      el.appendChild(control);
+      pressKeyOn(control, 'ArrowDown');
+    });
+
+    it('does not focus the panel', () => {
+      expect(panel.focus).not.toHaveBeenCalled();
+    });
   });
 
   it('makes the panel focusable transiently and removes the tabindex on blur', () => {
@@ -79,16 +89,26 @@ describe('RedirectScrollKeysToPanelDirective', () => {
     expect(panel.hasAttribute('tabindex')).toBe(false);
   });
 
-  it('does not add a tabindex when the panel already has one', () => {
-    panel.setAttribute('tabindex', '0');
-    pressKeyOn(el, 'ArrowDown');
-    panel.dispatchEvent(new FocusEvent('blur'));
-    expect(panel.getAttribute('tabindex')).toBe('0');
+  describe('when the panel already has a tabindex', () => {
+    beforeEach(() => {
+      panel.setAttribute('tabindex', '0');
+      pressKeyOn(el, 'ArrowDown');
+      panel.dispatchEvent(new FocusEvent('blur'));
+    });
+
+    it('does not add a tabindex', () => {
+      expect(panel.getAttribute('tabindex')).toBe('0');
+    });
   });
 
-  it('does nothing when there is no scrolling panel', () => {
-    getDefaultScrollingPanel.mockReturnValue(null);
-    expect(() => pressKeyOn(el, 'ArrowDown')).not.toThrow();
+  describe('when there is no scrolling panel', () => {
+    beforeEach(() => {
+      getDefaultScrollingPanel.mockReturnValue(null);
+    });
+
+    it('does not throw on a scroll key', () => {
+      expect(() => pressKeyOn(el, 'ArrowDown')).not.toThrow();
+    });
   });
 
   it('removes the listener on unbind', () => {

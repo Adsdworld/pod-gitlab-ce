@@ -37,7 +37,7 @@ module QA
 
         (1..project_copies).each do
           name = "imported-project-#{SecureRandom.hex(8)}"
-          tar = project_pool[rand(0..project_pool.size - 1)]
+          tar = project_pool[rand(0..(project_pool.size - 1))]
 
           logger.info("Fabricating copy of '#{tar.basename}' with name '#{name}'")
           Resource::ImportProject.fabricate_via_api! do |project|

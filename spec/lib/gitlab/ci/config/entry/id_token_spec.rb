@@ -60,6 +60,60 @@ RSpec.describe Gitlab::Ci::Config::Entry::IdToken, feature_category: :pipeline_c
     end
   end
 
+  context 'when given a `target_audience`' do
+    it 'is valid and returns it next to `aud`' do
+      config = { aud: 'https://gitlab.com', target_audience: 'registry' }
+      id_token = described_class.new(config)
+
+      id_token.compose!
+
+      expect(id_token).to be_valid
+      expect(id_token.value).to eq(aud: 'https://gitlab.com', target_audience: 'registry')
+    end
+  end
+
+  context 'when given a `target_audience` that is not a string' do
+    it 'is invalid' do
+      config = { aud: 'https://gitlab.com', target_audience: %w[registry vault] }
+      id_token = described_class.new(config)
+
+      id_token.compose!
+
+      expect(id_token).not_to be_valid
+      expect(id_token.errors).to match_array([
+        'id token target audience should be a string'
+      ])
+    end
+  end
+
+  context 'when given an empty `target_audience`' do
+    it 'is invalid' do
+      config = { aud: 'https://gitlab.com', target_audience: '' }
+      id_token = described_class.new(config)
+
+      id_token.compose!
+
+      expect(id_token).not_to be_valid
+      expect(id_token.errors).to match_array([
+        'id token target audience is too short (minimum is 1 character)'
+      ])
+    end
+  end
+
+  context 'when given a `target_audience` over the length limit' do
+    it 'is invalid' do
+      config = { aud: 'https://gitlab.com', target_audience: 'a' * 256 }
+      id_token = described_class.new(config)
+
+      id_token.compose!
+
+      expect(id_token).not_to be_valid
+      expect(id_token.errors).to match_array([
+        'id token target audience is too long (maximum is 255 characters)'
+      ])
+    end
+  end
+
   context 'when not given an `aud`' do
     it 'is invalid' do
       config = {}

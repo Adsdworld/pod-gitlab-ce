@@ -1,6 +1,5 @@
 <script>
 import { GlToggle, GlSprintf, GlLink } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import SettingsSection from '~/vue_shared/components/settings/settings_section.vue';
 import updateDependencyProxySettings from '~/packages_and_registries/settings/group/graphql/mutations/update_dependency_proxy_settings.mutation.graphql';
 import updateDependencyProxyImageTtlGroupPolicy from '~/packages_and_registries/settings/group/graphql/mutations/update_dependency_proxy_image_ttl_group_policy.mutation.graphql';
@@ -28,14 +27,6 @@ export default {
   i18n: {
     DEPENDENCY_PROXY_HEADER,
     DEPENDENCY_PROXY_DESCRIPTION,
-    enabledProxyLabel: s__('DependencyProxy|Enable Dependency Proxy'),
-    enabledProxyHelpText: s__(
-      'DependencyProxy|To see the image prefix and what is in the cache, visit the %{linkStart}Dependency Proxy%{linkEnd}',
-    ),
-    ttlPolicyEnabledLabel: s__('DependencyProxy|Automatic cache cleanup'),
-    ttlPolicyEnabledHelpText: s__(
-      'DependencyProxy|Automatically remove cached images older than 90 days.',
-    ),
   },
   links: {
     DEPENDENCY_PROXY_DOCS_PATH,
@@ -142,12 +133,18 @@ export default {
     <gl-toggle
       v-model="enabled"
       :disabled="isLoading"
-      :label="$options.i18n.enabledProxyLabel"
+      :label="s__('DependencyProxy|Enable Dependency Proxy')"
       data-testid="dependency-proxy-setting-toggle"
     >
       <template v-if="enabled" #help>
         <span class="gl-inline-block gl-max-w-screen gl-hyphens-auto gl-break-words">
-          <gl-sprintf :message="$options.i18n.enabledProxyHelpText">
+          <gl-sprintf
+            :message="
+              s__(
+                'DependencyProxy|To see the image prefix and what is in the cache, visit the %{linkStart}Dependency Proxy%{linkEnd}',
+              )
+            "
+          >
             <template #link="{ content }">
               <gl-link data-testid="toggle-help-link" :href="groupDependencyProxyPath">{{
                 content
@@ -166,8 +163,8 @@ export default {
     <gl-toggle
       v-model="ttlEnabled"
       :disabled="isLoading"
-      :label="$options.i18n.ttlPolicyEnabledLabel"
-      :help="$options.i18n.ttlPolicyEnabledHelpText"
+      :label="s__('DependencyProxy|Automatic cache cleanup')"
+      :help="s__('DependencyProxy|Automatically remove cached images older than 90 days.')"
       class="gl-mt-6"
       data-testid="dependency-proxy-ttl-policies-toggle"
     />

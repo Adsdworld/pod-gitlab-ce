@@ -6,9 +6,6 @@ module Admin
   class ManagedSettingAlertComponent < Pajamas::Component
     private
 
-    # Alert body text, naming the managing party when the configuration declares one.
-    #
-    # @return [String]
     def message
       managed_by = ::Gitlab::ManagedSettings.managed_by
       return _('This setting is managed and cannot be changed from here.') if managed_by.blank?

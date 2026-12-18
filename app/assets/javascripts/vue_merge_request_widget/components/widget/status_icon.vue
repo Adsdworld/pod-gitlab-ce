@@ -1,7 +1,6 @@
 <script>
 import { GlLoadingIcon, GlIcon } from '@gitlab/ui';
-import { capitalizeFirstCharacter } from '~/lib/utils/text_utility';
-import { EXTENSION_ICON_CLASS, EXTENSION_ICON_NAMES } from '../../constants';
+import { EXTENSION_ICON_CLASS, EXTENSION_ICON_LABELS, EXTENSION_ICON_NAMES } from '../../constants';
 
 export default {
   name: 'StatusIcon',
@@ -14,11 +13,6 @@ export default {
       type: Number,
       required: false,
       default: 1,
-    },
-    name: {
-      type: String,
-      required: false,
-      default: '',
     },
     isLoading: {
       type: Boolean,
@@ -33,7 +27,7 @@ export default {
   },
   computed: {
     iconAriaLabel() {
-      return `${capitalizeFirstCharacter(this.iconName)} ${this.name}`;
+      return EXTENSION_ICON_LABELS[this.iconName];
     },
     backgroundClass() {
       return this.$options.EXTENSION_ICON_CLASS[this.iconName]?.backgroundClass;

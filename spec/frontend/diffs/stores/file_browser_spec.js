@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { useFileBrowser } from '~/diffs/stores/file_browser';
+import { blobPathsKey, useFileBrowser } from '~/diffs/stores/file_browser';
 import { getCookie, setCookie, removeCookie } from '~/lib/utils/common_utils';
 import {
   FILE_BROWSER_VISIBLE,
@@ -221,6 +221,32 @@ describe('FileBrowser store', () => {
             mockFiles[2],
             mockFiles[3],
           ]);
+        });
+      });
+
+      describe('blobIndexByPaths', () => {
+        it('maps both paths of every blob to its position in flatBlobsList', () => {
+          const blob = (oldPath, newPath) => ({
+            type: 'blob',
+            filePaths: { old: oldPath, new: newPath },
+          });
+          useFileBrowser().tree = [
+            blob('a.js', 'a.js'),
+            blob('old.js', 'b.js'),
+            blob('b.js', 'b.js'),
+          ];
+          const { blobIndexByPaths } = useFileBrowser();
+
+          expect(blobIndexByPaths.get(blobPathsKey('a.js', 'a.js'))).toBe(0);
+          expect(blobIndexByPaths.get(blobPathsKey('old.js', 'b.js'))).toBe(1);
+          expect(blobIndexByPaths.get(blobPathsKey('b.js', 'b.js'))).toBe(2);
+          expect(blobIndexByPaths.get(blobPathsKey('x.js', 'x.js'))).toBeUndefined();
+        });
+      });
+
+      describe('blobPathsKey', () => {
+        it('tells apart pairs that would collide when joined with a separator', () => {
+          expect(blobPathsKey('a/b', 'c')).not.toBe(blobPathsKey('a', 'b/c'));
         });
       });
 

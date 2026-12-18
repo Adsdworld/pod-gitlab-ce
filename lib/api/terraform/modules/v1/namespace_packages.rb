@@ -115,7 +115,6 @@ module API
               failure [
                 { code: 403, message: 'Forbidden' }
               ]
-              is_array true
               tags %w[terraform]
             end
             route_setting :authorization, permissions: :read_terraform_module,

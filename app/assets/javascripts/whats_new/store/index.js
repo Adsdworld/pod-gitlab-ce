@@ -56,7 +56,8 @@ export const useWhatsNew = defineStore('whatsNew', {
       }
     },
     setReadArticles(readArticles) {
-      this.readArticles = readArticles;
+      // The unread badge is derived from the length, so an article must never count twice.
+      this.readArticles = [...new Set(readArticles)];
     },
   },
 });

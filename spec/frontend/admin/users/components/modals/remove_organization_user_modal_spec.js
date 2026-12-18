@@ -1,11 +1,11 @@
+import { refreshCurrentPageWithAlerts } from '@gitlab/frontend-utils';
+import { GlModal, GlSprintf } from '@gitlab/ui';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
-import { GlModal, GlSprintf } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { RENDER_ALL_SLOTS_TEMPLATE, stubComponent } from 'helpers/stub_component';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
-import { refreshCurrentPageWithAlerts } from '~/lib/utils/url_utility';
 import showToast from '~/vue_shared/plugins/global_toast';
 import eventHub, {
   EVENT_OPEN_REMOVE_FROM_ORGANIZATION_MODAL,
@@ -14,8 +14,8 @@ import RemoveOrganizationUserModal from '~/admin/users/components/modals/remove_
 import SoloOwnedGroupsList from '~/organizations/shared/components/solo_owned_groups_list.vue';
 import removeOrganizationUserMutation from '~/admin/users/graphql/mutations/remove_organization_user.mutation.graphql';
 
-jest.mock('~/lib/utils/url_utility', () => ({
-  ...jest.requireActual('~/lib/utils/url_utility'),
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
   refreshCurrentPageWithAlerts: jest.fn(),
 }));
 jest.mock('~/vue_shared/plugins/global_toast');

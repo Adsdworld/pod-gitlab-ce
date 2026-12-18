@@ -266,7 +266,6 @@ describe('WorkItemLabels component', () => {
           removeLabelIds: [],
         },
       },
-      useWorkItemFeatures: true,
     });
   });
 
@@ -295,7 +294,6 @@ describe('WorkItemLabels component', () => {
           removeLabelIds: [label2Id, label3Id],
         },
       },
-      useWorkItemFeatures: true,
     });
   });
 
@@ -343,7 +341,6 @@ describe('WorkItemLabels component', () => {
           removeLabelIds: [label2Id],
         },
       },
-      useWorkItemFeatures: true,
     });
   });
 
@@ -372,7 +369,6 @@ describe('WorkItemLabels component', () => {
           removeLabelIds: [label1Id, label2Id, label3Id],
         },
       },
-      useWorkItemFeatures: true,
     });
   });
 

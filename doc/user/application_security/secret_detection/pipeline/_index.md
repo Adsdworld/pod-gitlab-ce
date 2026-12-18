@@ -76,12 +76,32 @@ This method requires you to manually edit an existing `.gitlab-ci.yml` file.
 
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **Build** > **Pipeline editor**.
-1. Copy and paste the following to the bottom of the `.gitlab-ci.yml` file:
+1. At the bottom of the `.gitlab-ci.yml` file, add either the pipeline secret detection CI/CD template
+   or CI/CD component.
+
+   To use the template, add the following lines:
 
    ```yaml
    include:
      - template: Jobs/Secret-Detection.gitlab-ci.yml
    ```
+
+   To use the [secret detection CI/CD component](https://gitlab.com/explore/catalog/components/secret-detection),
+   add the following lines, where `<version>` is a [released version](https://gitlab.com/components/secret-detection/-/releases)
+   of the component:
+
+   ```yaml
+   include:
+     - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@<version>
+   ```
+
+   If you use the component:
+
+   - The component's job runs in the `test` stage. To use a different stage, set
+     the `stage` input.
+   - For the full list of inputs, see the component's page in the CI/CD Catalog.
+   - Before you use the component on GitLab Self-Managed, review the
+     [limitations](../../../../ci/components/_index.md#use-a-gitlabcom-component-on-gitlab-self-managed).
 
 1. Select the **Validate** tab, then select **Validate pipeline**.
    The message **Simulation completed successfully** indicates the file is valid.
@@ -110,10 +130,17 @@ Pipelines now include a pipeline secret detection job.
 
 ## Coverage
 
+{{< history >}}
+
+- [Changed](https://gitlab.com/gitlab-org/security-products/analyzers/secrets/-/merge_requests/490) to scan the commits in each push to the default branch in secret detection analyzer version `v7.38.1`, released with GitLab 19.3.
+
+{{< /history >}}
+
 Pipeline secret detection is optimized to balance coverage and run time.
-Only the current state of the repository and future commits are scanned for secrets.
-To identify secrets already present in the repository's history, run a historic scan once
-after enabling pipeline secret detection. Scan results are available only after the pipeline is completed.
+On the default branch, pipeline secret detection scans the commits in each push.
+It does not scan commits that were pushed before you enabled pipeline secret detection.
+To identify secrets in those commits, run a historic scan once after enabling pipeline secret detection.
+Scan results are available only after the pipeline is completed.
 
 Exactly what is scanned for secrets depends on the type of pipeline,
 and whether any additional configuration is set.
@@ -182,9 +209,10 @@ If you experience persistent issues with missing commits in restricted network e
 
 ### Run a historic scan
 
-By default, pipeline secret detection scans only the current state of the Git repository. Any secrets
-contained in the repository's history are not detected. Run a historic scan to check for secrets from
-all commits and branches in the Git repository.
+By default, pipeline secret detection scans the commits in each push to the default branch.
+If no prior commit is available, it scans the Git working tree.
+Run a historic scan to check for secrets from all commits and branches in the Git repository,
+including secrets that are no longer present in the working tree.
 
 You should run a historic scan only once, after enabling pipeline secret detection. Historic scans
 can take a long time, especially for larger repositories with lengthy Git histories. After
@@ -386,9 +414,22 @@ automatically revoked, you must do so manually.
 
 [Purging a secret from the repository's history](../../../project/repository/repository_size.md#purge-files-from-repository-history)
 does not fully address the leak. The original secret remains in any existing forks or
-clones of the repository.
+clones of the repository. Purging is optional and does not change the status of the vulnerability.
 
-For instructions on how to respond to a leaked secret, select the vulnerability in the vulnerability report.
+To remediate a leaked secret:
+
+1. Revoke or rotate the secret. For instructions on how to respond to a leaked secret, select the
+   vulnerability in the vulnerability report.
+1. Remove the secret from the code.
+1. [Change the status of the vulnerability](../../vulnerabilities/_index.md#change-the-status-of-a-vulnerability)
+   to {{< ui text="VulnerabilityStatusTypes|Resolved" >}}.
+
+Removing the secret from the code does not change the status of the vulnerability. A removed secret
+is still exposed, so GitLab does not treat the vulnerability as fixed. The vulnerability does not
+appear when you filter the vulnerability report by the
+{{< ui text="SecurityReports|No longer detected" >}} activity, and a
+[vulnerability management policy](../../policies/vulnerability_management_policy.md#restrictions)
+does not automatically resolve it. You must resolve it manually.
 
 ## Optimization
 
@@ -626,3 +667,26 @@ Added project directory to Git safe.directory configuration
 ```
 
 This indicates typical security configuration in containerized environments. No action is required.
+
+#### Vulnerability stays open after the secret is removed
+
+A secret detection vulnerability keeps its status, like
+{{< ui text="VulnerabilityStatusTypes|Needs triage" >}}, after you remove the secret from the code,
+even when the latest pipeline no longer detects it.
+This is expected behavior. The secret is still exposed until you revoke or rotate it, so GitLab does
+not treat the vulnerability as fixed. The vulnerability does not appear when you filter the
+vulnerability report by the {{< ui text="SecurityReports|No longer detected" >}} activity, and a
+vulnerability management policy does not resolve it.
+
+To close the vulnerability:
+
+1. Revoke or rotate the secret.
+1. [Change the status of the vulnerability](../../vulnerabilities/_index.md#change-the-status-of-a-vulnerability)
+   to {{< ui text="VulnerabilityStatusTypes|Resolved" >}}.
+
+Until you resolve the vulnerability, a
+[merge request approval policy](../../policies/merge_request_approval_policies.md#accepting-risk-and-ignoring-vulnerabilities-in-future-merge-requests)
+that includes previously detected findings requires approval when a pipeline still reports the
+secret, for example, in a historic scan. If a later default branch pipeline reports the secret
+again, the vulnerability changes back to {{< ui text="VulnerabilityStatusTypes|Needs triage" >}}
+and the policy requires approval again.

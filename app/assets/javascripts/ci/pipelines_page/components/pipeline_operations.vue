@@ -1,9 +1,9 @@
 <script>
 import { GlButton, GlButtonGroup, GlTooltipDirective } from '@gitlab/ui';
-import { isGid, getIdFromGraphQLId } from '~/graphql_shared/utils';
+import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import Tracking from '~/tracking';
 import { BUTTON_TOOLTIP_RETRY, BUTTON_TOOLTIP_CANCEL, TRACKING_CATEGORIES } from '~/ci/constants';
-import PipelineMultiActions from './pipeline_multi_actions.vue';
+import PipelineArtifactsDropdown from '~/ci/common/pipeline_artifacts_dropdown.vue';
 import PipelinesManualActions from './pipelines_manual_actions.vue';
 import PipelineStopModal from './pipeline_stop_modal.vue';
 
@@ -17,7 +17,7 @@ export default {
   components: {
     GlButton,
     GlButtonGroup,
-    PipelineMultiActions,
+    PipelineArtifactsDropdown,
     PipelinesManualActions,
     PipelineStopModal,
   },
@@ -39,58 +39,19 @@ export default {
   },
   computed: {
     fullPath() {
-      return this.pipeline?.project?.fullPath || this.pipeline?.project?.full_path.slice(1);
+      return this.pipeline?.project?.fullPath;
     },
     hasActions() {
-      const hasRESTActions =
-        this.pipeline?.details?.has_manual_actions || this.pipeline?.details?.has_scheduled_actions;
-      const hasGraphQLActions =
-        this.pipeline?.hasManualActions || this.pipeline?.hasScheduledActions;
-
-      return hasRESTActions || hasGraphQLActions;
+      return this.pipeline?.hasManualActions || this.pipeline?.hasScheduledActions;
     },
     isRetryable() {
-      // REST flags already include the permission check server-side
-      const isRESTRetryable = this.pipeline?.flags?.retryable;
-      const isGraphQLRetryable =
-        this.pipeline?.retryable && this.pipeline?.userPermissions?.updatePipeline;
-
-      return isRESTRetryable || isGraphQLRetryable;
+      return this.pipeline?.retryable && this.pipeline?.userPermissions?.updatePipeline;
     },
     isCancelable() {
-      const isRESTCancelable = this.pipeline?.flags?.cancelable;
-      const isGraphQLCancelable =
-        this.pipeline?.cancelable && this.pipeline?.userPermissions?.cancelPipeline;
-
-      return isRESTCancelable || isGraphQLCancelable;
+      return this.pipeline?.cancelable && this.pipeline?.userPermissions?.cancelPipeline;
     },
     pipelineId() {
-      if (isGid(this.pipeline.id)) {
-        return getIdFromGraphQLId(this.pipeline.id);
-      }
-
-      return this.pipeline.id;
-    },
-    modalPipeline() {
-      const pipeline = this.pipelineToCancel;
-
-      // The modal reads GraphQL field names, so REST rows are adapted below.
-      // Both branches go away once `mr_pipelines_graphql` ships and the REST table is removed.
-      if (isGid(pipeline.id)) {
-        return pipeline;
-      }
-
-      return {
-        ...pipeline,
-        ref: pipeline.ref?.name,
-        refUrl: pipeline.ref?.path,
-        commit: pipeline.commit && {
-          ...pipeline.commit,
-          shortId: pipeline.commit.short_id,
-          webPath: pipeline.commit.commit_path,
-        },
-        detailedStatus: pipeline.details?.status,
-      };
+      return getIdFromGraphQLId(this.pipeline.id);
     },
     pipelineIid() {
       // GraphQL returns a string, pipeline manual actions expects a number
@@ -141,14 +102,14 @@ export default {
 <template>
   <div class="gl-text-right">
     <pipeline-stop-modal
-      :pipeline="modalPipeline"
+      :pipeline="pipelineToCancel"
       :show-confirmation-modal="showConfirmationModal"
       @submit="onConfirmCancelPipeline"
       @close-modal="onCloseModal"
     />
 
     <gl-button-group>
-      <slot name="duo-workflow-action"></slot>
+      <slot name="duo-workflow-action" />
       <pipelines-manual-actions
         v-if="hasActions"
         :iid="pipelineIid"
@@ -188,7 +149,7 @@ export default {
         @click="handleCancelClick"
       />
 
-      <pipeline-multi-actions :pipeline-id="pipelineId" :full-path="fullPath" />
+      <pipeline-artifacts-dropdown :pipeline-id="pipelineId" :full-path="fullPath" />
     </gl-button-group>
   </div>
 </template>

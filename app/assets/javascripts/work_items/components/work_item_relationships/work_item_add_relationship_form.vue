@@ -1,7 +1,7 @@
 <script>
 import { produce } from 'immer';
 import { GlFormGroup, GlForm, GlFormRadioGroup, GlButton, GlAlert } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import WorkItemTokenInput from '../shared/work_item_token_input.vue';
 import addLinkedItemsMutation from '../../graphql/add_linked_items.mutation.graphql';
 import workItemLinkedItemsQuery from '../../graphql/work_item_linked_items.query.graphql';
@@ -55,41 +55,46 @@ export default {
       linkedItemType: LINKED_ITEM_TYPE_VALUE.RELATED,
       linkedItemTypes: [
         {
-          text: this.$options.i18n.relatedToLabel,
+          text: s__('WorkItem|relates to'),
           value: LINKED_ITEM_TYPE_VALUE.RELATED,
         },
         {
-          text: this.$options.i18n.blockingLabel,
+          text: s__('WorkItem|blocks'),
           value: LINKED_ITEM_TYPE_VALUE.BLOCKS,
         },
         {
-          text: this.$options.i18n.blockedByLabel,
+          text: s__('WorkItem|is blocked by'),
           value: LINKED_ITEM_TYPE_VALUE.BLOCKED_BY,
         },
       ],
       workItemsToAdd: [],
       error: null,
-      showWorkItemsToAddInvalidMessage: false,
+      selectionError: null,
       isSubmitting: false,
       maxWorkItems: MAX_WORK_ITEMS,
     };
   },
   computed: {
-    workItemsToAddInvalidMessage() {
-      return this.$options.i18n.addChildErrorMessage;
-    },
     isSubmitButtonDisabled() {
       return this.workItemsToAdd.length <= 0 || !this.areWorkItemsToAddValid;
     },
     areWorkItemsToAddValid() {
       return this.workItemsToAdd.length <= this.maxWorkItems;
     },
-    errorMessage() {
-      return !this.areWorkItemsToAddValid ? this.$options.i18n.maxItemsErrorMessage : '';
+  },
+  watch: {
+    workItemsToAdd() {
+      this.selectionError = null;
+    },
+    linkedItemType() {
+      this.selectionError = null;
     },
   },
   methods: {
     async linkWorkItem() {
+      const selectedItems = this.workItemsToAdd;
+      const { linkedItemType } = this;
+      this.selectionError = null;
       try {
         this.isSubmitting = true;
         const {
@@ -101,10 +106,9 @@ export default {
           variables: {
             input: {
               id: this.workItemId,
-              linkType: this.linkedItemType,
-              workItemsIds: this.workItemsToAdd.map((wi) => wi.id),
+              linkType: linkedItemType,
+              workItemsIds: selectedItems.map((wi) => wi.id),
             },
-            useWorkItemFeatures: true,
           },
           update: (
             cache,
@@ -119,7 +123,6 @@ export default {
               variables: {
                 fullPath: this.workItemFullPath,
                 iid: this.workItemIid,
-                useWorkItemFeatures: true,
               },
             };
             const sourceData = cache.readQuery(queryArgs);
@@ -140,17 +143,21 @@ export default {
         });
 
         if (errors.length > 0) {
-          [this.error] = errors;
+          if (selectedItems === this.workItemsToAdd && linkedItemType === this.linkedItemType) {
+            this.unsetError();
+            [this.selectionError] = errors;
+          }
           return;
         }
 
         this.workItemsToAdd = [];
         this.unsetError();
-        this.showWorkItemsToAddInvalidMessage = false;
         this.linkedItemType = LINKED_ITEM_TYPE_VALUE.RELATED;
         this.$emit('submitted');
       } catch (e) {
-        this.error = this.$options.i18n.addLinkedItemErrorMessage;
+        this.error = s__(
+          'WorkItem|Something went wrong when trying to link a item. Please try again.',
+        );
       } finally {
         this.isSubmitting = false;
       }
@@ -158,16 +165,6 @@ export default {
     unsetError() {
       this.error = null;
     },
-  },
-  i18n: {
-    addButtonLabel: __('Add'),
-    relatedToLabel: s__('WorkItem|relates to'),
-    blockingLabel: s__('WorkItem|blocks'),
-    blockedByLabel: s__('WorkItem|is blocked by'),
-    linkItemInputLabel: s__('WorkItem|the following items'),
-    addLinkedItemErrorMessage: s__(
-      'WorkItem|Something went wrong when trying to link a item. Please try again.',
-    ),
   },
 };
 </script>
@@ -192,7 +189,7 @@ export default {
         />
       </gl-form-group>
       <p class="gl-mb-2 gl-font-bold">
-        {{ $options.i18n.linkItemInputLabel }}
+        {{ s__('WorkItem|the following items') }}
       </p>
     </template>
     <div class="gl-mb-5">
@@ -202,22 +199,16 @@ export default {
         :parent-work-item-id="workItemId"
         :children-ids="childrenIds"
         :are-work-items-to-add-valid="areWorkItemsToAddValid"
+        :selection-error="selectionError"
         :full-path="workItemFullPath"
         :is-group="isGroup"
         :max-selection-limit="maxWorkItems"
       />
-      <div v-if="errorMessage" class="gl-mb-2 gl-text-danger">
+      <div v-if="!areWorkItemsToAddValid" class="gl-mb-2 gl-text-danger">
         {{ s__('WorkItem|Only 10 items can be added at a time.') }}
       </div>
-      <div v-if="!errorMessage" data-testid="max-work-item-note" class="gl-text-subtle">
+      <div v-else data-testid="max-work-item-note" class="gl-text-subtle">
         {{ s__('WorkItem|Add up to 10 items at a time.') }}
-      </div>
-      <div
-        v-if="showWorkItemsToAddInvalidMessage"
-        class="gl-text-danger"
-        data-testid="work-items-invalid"
-      >
-        {{ workItemsToAddInvalidMessage }}
       </div>
     </div>
     <div class="gl-flex gl-gap-3">
@@ -230,7 +221,7 @@ export default {
         :disabled="isSubmitButtonDisabled"
         :loading="isSubmitting"
       >
-        {{ $options.i18n.addButtonLabel }}
+        {{ __('Add') }}
       </gl-button>
       <gl-button category="secondary" size="small" @click="$emit('cancel')">
         {{ s__('WorkItem|Cancel') }}

@@ -59,40 +59,30 @@ RSpec.describe WorkItems::SavedViews::FilterSanitizerService, feature_category: 
         end
       end
 
-      context 'with a legacy label_wildcard_id set to a scoped label wildcard' do
-        let(:filter_data) { { label_wildcard_id: 'workflow::*' } }
-
-        it 'renames label_wildcard_id to label_name unchanged' do
-          expect(result.payload[:filters][:label_name]).to eq(['workflow::*'])
-          expect(result.payload[:filters]).not_to have_key(:label_wildcard_id)
-          expect(result.payload[:warnings]).to be_empty
-        end
-      end
-
       context 'with label_wildcard_ids' do
-        let(:filter_data) { { label_wildcard_ids: %w[workflow::* priority::*] } }
+        let(:filter_data) { { label_wildcard_ids: %w[Any None] } }
 
         it 'returns every wildcard as label_name' do
-          expect(result.payload[:filters][:label_name]).to eq(%w[workflow::* priority::*])
+          expect(result.payload[:filters][:label_name]).to eq(%w[Any None])
           expect(result.payload[:filters]).not_to have_key(:label_wildcard_ids)
           expect(result.payload[:warnings]).to be_empty
         end
       end
 
       context 'with label_wildcard_ids in the negated context' do
-        let(:filter_data) { { not: { label_wildcard_ids: ['workflow::*'] } } }
+        let(:filter_data) { { not: { label_wildcard_ids: ['Any'] } } }
 
         it 'returns the wildcard under not' do
-          expect(result.payload[:filters][:not][:label_name]).to eq(['workflow::*'])
+          expect(result.payload[:filters][:not][:label_name]).to eq(['Any'])
           expect(result.payload[:warnings]).to be_empty
         end
       end
 
       context 'with label_wildcard_ids in the unioned context' do
-        let(:filter_data) { { or: { label_wildcard_ids: ['workflow::*'] } } }
+        let(:filter_data) { { or: { label_wildcard_ids: ['Any'] } } }
 
         it 'returns the wildcard under or as label_names' do
-          expect(result.payload[:filters][:or][:label_names]).to eq(['workflow::*'])
+          expect(result.payload[:filters][:or][:label_names]).to eq(['Any'])
           expect(result.payload[:warnings]).to be_empty
         end
       end
@@ -340,10 +330,10 @@ RSpec.describe WorkItems::SavedViews::FilterSanitizerService, feature_category: 
       end
 
       context 'with a label wildcard alongside label IDs' do
-        let(:filter_data) { { label_wildcard_id: 'workflow::*', label_ids: [label1.id] } }
+        let(:filter_data) { { label_wildcard_id: 'Any', label_ids: [label1.id] } }
 
         it 'keeps the wildcard and appends the resolved titles', :aggregate_failures do
-          expect(result.payload[:filters][:label_name]).to eq(['workflow::*', label1.title])
+          expect(result.payload[:filters][:label_name]).to match_array(['Any', label1.title])
           expect(result.payload[:filters]).not_to have_key(:label_wildcard_id)
           expect(result.payload[:warnings]).to be_empty
         end
@@ -358,10 +348,10 @@ RSpec.describe WorkItems::SavedViews::FilterSanitizerService, feature_category: 
       end
 
       context 'with a label wildcard alongside only deleted label IDs' do
-        let(:filter_data) { { label_wildcard_id: 'workflow::*', label_ids: [non_existing_record_id] } }
+        let(:filter_data) { { label_wildcard_id: 'Any', label_ids: [non_existing_record_id] } }
 
         it 'keeps the wildcard and warns about the missing label', :aggregate_failures do
-          expect(result.payload[:filters][:label_name]).to eq(['workflow::*'])
+          expect(result.payload[:filters][:label_name]).to eq(['Any'])
           expect(result.payload[:warnings]).to contain_exactly(
             { field: :label_name, message: '1 label(s) not found' }
           )
@@ -369,30 +359,30 @@ RSpec.describe WorkItems::SavedViews::FilterSanitizerService, feature_category: 
       end
 
       context 'with label_wildcard_ids alongside label IDs' do
-        let(:filter_data) { { label_wildcard_ids: %w[Any workflow::*], label_ids: [label1.id] } }
+        let(:filter_data) { { label_wildcard_ids: %w[Any None], label_ids: [label1.id] } }
 
         it 'keeps every wildcard and appends the resolved titles', :aggregate_failures do
-          expect(result.payload[:filters][:label_name]).to match_array(['Any', 'workflow::*', label1.title])
+          expect(result.payload[:filters][:label_name]).to match_array(['Any', 'None', label1.title])
           expect(result.payload[:filters]).not_to have_key(:label_wildcard_ids)
           expect(result.payload[:warnings]).to be_empty
         end
       end
 
       context 'with label_wildcard_ids alongside label IDs in the negated context' do
-        let(:filter_data) { { not: { label_wildcard_ids: ['workflow::*'], label_ids: [label1.id] } } }
+        let(:filter_data) { { not: { label_wildcard_ids: ['Any'], label_ids: [label1.id] } } }
 
         it 'merges the wildcard with the resolved titles instead of replacing them', :aggregate_failures do
-          expect(result.payload[:filters][:not][:label_name]).to match_array(['workflow::*', label1.title])
+          expect(result.payload[:filters][:not][:label_name]).to match_array(['Any', label1.title])
           expect(result.payload[:filters][:not]).not_to have_key(:label_wildcard_ids)
           expect(result.payload[:warnings]).to be_empty
         end
       end
 
       context 'with label_wildcard_ids alongside label IDs in the unioned context' do
-        let(:filter_data) { { or: { label_wildcard_ids: ['workflow::*'], label_ids: [label1.id] } } }
+        let(:filter_data) { { or: { label_wildcard_ids: ['Any'], label_ids: [label1.id] } } }
 
         it 'merges the wildcard with the resolved titles instead of replacing them', :aggregate_failures do
-          expect(result.payload[:filters][:or][:label_names]).to match_array(['workflow::*', label1.title])
+          expect(result.payload[:filters][:or][:label_names]).to match_array(['Any', label1.title])
           expect(result.payload[:filters][:or]).not_to have_key(:label_wildcard_ids)
           expect(result.payload[:warnings]).to be_empty
         end
@@ -400,10 +390,10 @@ RSpec.describe WorkItems::SavedViews::FilterSanitizerService, feature_category: 
 
       # A view saved mid-rollout can carry the legacy string and the new array at once
       context 'with a legacy label_wildcard_id alongside label_wildcard_ids' do
-        let(:filter_data) { { label_wildcard_id: 'None', label_wildcard_ids: ['workflow::*'] } }
+        let(:filter_data) { { label_wildcard_id: 'None', label_wildcard_ids: ['Any'] } }
 
         it 'returns both wildcards', :aggregate_failures do
-          expect(result.payload[:filters][:label_name]).to match_array(['workflow::*', 'None'])
+          expect(result.payload[:filters][:label_name]).to match_array(%w[Any None])
           expect(result.payload[:filters]).not_to have_key(:label_wildcard_id)
           expect(result.payload[:filters]).not_to have_key(:label_wildcard_ids)
           expect(result.payload[:warnings]).to be_empty
@@ -527,6 +517,17 @@ RSpec.describe WorkItems::SavedViews::FilterSanitizerService, feature_category: 
         end
       end
 
+      context 'with an existing CRM contact without issue associations' do
+        let_it_be(:crm_contact) { create(:contact, group: group) }
+
+        let(:filter_data) { { crm_contact_id: crm_contact.id.to_s } }
+
+        it 'retains the contact filter without a warning', :aggregate_failures do
+          expect(result.payload[:filters]).to include(crm_contact_id: crm_contact.id.to_s)
+          expect(result.payload[:warnings]).to be_empty
+        end
+      end
+
       context 'with invalid CRM contact' do
         let(:filter_data) { { crm_contact_id: non_existing_record_id } }
 
@@ -546,6 +547,17 @@ RSpec.describe WorkItems::SavedViews::FilterSanitizerService, feature_category: 
 
         it 'passes through CRM organization ID' do
           expect(result.payload[:filters][:crm_organization_id]).to eq(crm_organization.id)
+          expect(result.payload[:warnings]).to be_empty
+        end
+      end
+
+      context 'with an existing CRM organization without contacts' do
+        let_it_be(:crm_organization) { create(:crm_organization, group: group) }
+
+        let(:filter_data) { { crm_organization_id: crm_organization.id.to_s } }
+
+        it 'retains the organization filter without a warning', :aggregate_failures do
+          expect(result.payload[:filters]).to include(crm_organization_id: crm_organization.id.to_s)
           expect(result.payload[:warnings]).to be_empty
         end
       end

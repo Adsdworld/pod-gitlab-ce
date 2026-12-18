@@ -38,6 +38,20 @@ RSpec.describe Import::UserCredential, feature_category: :importers do
     expect(build(:import_user_credential, provider_host: 'GitHub.com').provider_host).to eq('github.com')
   end
 
+  describe '#non_expiring?' do
+    it 'is true when the token has no expiry and no refresh token' do
+      expect(build(:import_user_credential)).to be_non_expiring
+    end
+
+    it 'is false when the token expires' do
+      expect(build(:import_user_credential, expires_at: 1.hour.from_now)).not_to be_non_expiring
+    end
+
+    it 'is false when a refresh token is stored' do
+      expect(build(:import_user_credential, refresh_token: 'ghr_token')).not_to be_non_expiring
+    end
+  end
+
   describe '.for_account' do
     let_it_be(:user) { create(:user) }
     let_it_be(:credential) { create(:import_user_credential, user: user, provider_account_xid: 1) }

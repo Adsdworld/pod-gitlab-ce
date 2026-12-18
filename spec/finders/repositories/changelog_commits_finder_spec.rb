@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Repositories::ChangelogCommitsFinder, feature_category: :source_code_management do
   let_it_be(:project) { create(:project, :repository) }
 
-  describe '#each_page' do
+  shared_examples 'paging changelog commits' do
     it 'only yields commits with the given trailer' do
       finder = described_class.new(
         project: project,
@@ -90,6 +90,137 @@ RSpec.describe Repositories::ChangelogCommitsFinder, feature_category: :source_c
           expect(finder.each_page('Changelog').to_a.flatten.map(&:id)).to eq([kept])
         end
       end
+    end
+
+    context 'with trailer keys that need exact matching' do
+      let(:finder) { described_class.new(project: trailers_project, from: trailers_base, to: 'master') }
+
+      where(:trailer, :titles) do
+        [
+          ['Changelog', %w[Spaced Plain]],
+          ['changelog', %w[Lowercase]],
+          ['Weird[key]*', %w[Raw]],
+          ['Fix\.by', %w[Escaped]]
+        ]
+      end
+
+      with_them do
+        it 'only yields commits with exactly that trailer key' do
+          expect(pages.flatten.map(&:title)).to eq(titles)
+        end
+      end
+    end
+  end
+
+  describe '#each_page' do
+    subject(:pages) { finder.each_page(trailer).to_a }
+
+    let_it_be(:trailers_project) { create(:project, :empty_repo) }
+    let_it_be(:trailers_base) do
+      signed_off = 'Signed-off-by: Alice <alice@example.com>'
+      messages = [
+        'Base',
+        "Plain\n\nChangelog: added",
+        "Spaced\n\nChangelog : added",
+        "Lowercase\n\nchangelog: added",
+        "Raw\n\n#{signed_off}\nWeird[key]*: value",
+        "Escaped\n\n#{signed_off}\nFix\\.by: value",
+        "Body\n\nChangelog: mentioned in the body\n\nMore text.\n\n#{signed_off}",
+        "Reverted\n\nChangelog: added"
+      ]
+
+      shas = messages.each_with_index.map do |message, index|
+        trailers_project.repository.create_file(
+          trailers_project.creator, "#{index}.txt", 'content', message: message, branch_name: 'master'
+        )
+      end
+
+      trailers_project.repository.create_file(
+        trailers_project.creator, 'revert.txt', 'content',
+        message: "Revert\n\nTHIS REVERTS COMMIT #{shas.last}.", branch_name: 'master'
+      )
+
+      shas.first
+    end
+
+    context 'when changelog_commits_message_filter is enabled' do
+      it_behaves_like 'paging changelog commits'
+
+      context 'with a commit range' do
+        let(:finder) do
+          described_class.new(
+            project: project,
+            from: '570e7b2abdd848b95f2f578043fc23bd6f6fd24d',
+            to: 'c7fbe50c7c7419d9701eebe64b1fdacc3df5b9dd'
+          )
+        end
+
+        let(:trailer) { 'Signed-off-by' }
+
+        it 'asks Gitaly only for commits that mention the trailer or a revert', :aggregate_failures do
+          expect(project.repository).to receive(:list_commits).with(
+            ref: '570e7b2abdd848b95f2f578043fc23bd6f6fd24d..c7fbe50c7c7419d9701eebe64b1fdacc3df5b9dd',
+            query: ['^Signed-off-by[[:space:]]*:', '^This reverts commit '],
+            trailers: true,
+            pagination_params: { page_token: nil, limit: described_class::COMMITS_PER_PAGE }
+          ).and_call_original
+          expect(project.repository).not_to receive(:commits)
+
+          expect(pages.flatten.length).to eq(1)
+        end
+
+        context 'when no commit messages match the trailer' do
+          let(:trailer) { 'Nonexistent-Trailer' }
+
+          it 'does not yield any pages' do
+            expect(pages).to be_empty
+          end
+        end
+      end
+
+      context 'with one commit per page' do
+        let(:finder) do
+          described_class.new(
+            project: project,
+            from: 'c1acaa58bbcbc3eafe538cb8274ba387047b69f8',
+            to: '5937ac0a7beb003549fc5fd26fc247adbce4a52e',
+            per_page: 1
+          )
+        end
+
+        let(:trailer) { 'Signed-off-by' }
+
+        it 'does not request a page after the last one', :aggregate_failures do
+          expect(project.repository).to receive(:list_commits).exactly(4).times.and_call_original
+
+          expect(pages.size).to eq(4)
+        end
+      end
+
+      context 'when the trailer contains a line break' do
+        let(:finder) { described_class.new(project: trailers_project, from: trailers_base, to: 'master') }
+        let(:trailer) { "Change\nlog" }
+
+        it 'fetches all commits without a message filter', :aggregate_failures do
+          expect(trailers_project.repository).not_to receive(:list_commits)
+          expect(trailers_project.repository).to receive(:commits).at_least(:once).and_call_original
+
+          expect(pages.flatten).to be_empty
+        end
+      end
+    end
+
+    context 'when changelog_commits_message_filter is disabled' do
+      before do
+        stub_feature_flags(changelog_commits_message_filter: false)
+
+        [project, trailers_project].each do |proj|
+          allow(proj.repository).to receive(:list_commits)
+            .and_raise('list_commits must not be called when message filtering is disabled')
+        end
+      end
+
+      it_behaves_like 'paging changelog commits'
     end
   end
 

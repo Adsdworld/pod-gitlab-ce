@@ -22,9 +22,7 @@ class FileMover
 
     move
 
-    if update_markdown
-      update_upload_model
-    end
+    update_upload_model if update_markdown
   end
 
   private
@@ -84,9 +82,7 @@ class FileMover
 
         # Enforcing a REMOTE object storage given FileUploader#retrieve_from_store! won't do it
         # (there's no upload at the target yet).
-        if uploader.class.object_store_enabled?
-          uploader.object_store = ::ObjectStorage::Store::REMOTE
-        end
+        uploader.object_store = ::ObjectStorage::Store::REMOTE if uploader.class.object_store_enabled?
 
         uploader
       end
@@ -99,8 +95,6 @@ class FileMover
   def revert
     Gitlab::AppLogger.warn("Markdown not updated, file move reverted for #{to_model}")
 
-    if temp_file_uploader.file_storage?
-      FileUtils.move(file_path, temp_file_path)
-    end
+    FileUtils.move(file_path, temp_file_path) if temp_file_uploader.file_storage?
   end
 end

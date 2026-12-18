@@ -58,9 +58,7 @@ module Gitlab
             identities: @user.identities.map { |identity| { provider: identity.provider, extern_uid: identity.extern_uid } }
           }
 
-          if @user.ldap_identity
-            body[:user_ldap_dn] = @user.ldap_identity.extern_uid
-          end
+          body[:user_ldap_dn] = @user.ldap_identity.extern_uid if @user.ldap_identity
 
           body
         end

@@ -8,6 +8,7 @@ module Mcp
         include ::Gitlab::ResourceLookup
         include ::Gitlab::Utils::StrongMemoize
         include UrlParser
+        include GovernedLookups
 
         DEFAULT_CONTAINER_ARGUMENTS = {
           project: :project_id,
@@ -52,6 +53,17 @@ module Mcp
             @ungovernable == true
           end
 
+          # Old clients send the project as `id`. Gitlab::Mcp::LegacyProjectArgument keeps a lone `id`
+          # when the tool takes a `*_iid` and none was sent, because that `id` might name the record.
+          # Declare this when a legacy `id` can only be the project.
+          def legacy_id_is_project!
+            @legacy_id_is_project = true
+          end
+
+          def legacy_id_is_project?
+            @legacy_id_is_project == true
+          end
+
           def container_arguments(**kinds)
             @container_arguments = DEFAULT_CONTAINER_ARGUMENTS.merge(kinds).freeze if kinds.any?
 
@@ -65,11 +77,19 @@ module Mcp
           self.class.ungovernable?
         end
 
+        def legacy_id_is_project?
+          self.class.legacy_id_is_project?
+        end
+
         def container_arguments
           self.class.container_arguments
         end
 
         def governed_containers(arguments)
+          declared_containers(arguments)
+        end
+
+        def declared_containers(arguments)
           reject_too_many_lookups!(arguments)
 
           identifiers = governance_identifiers_by_kind(arguments)
@@ -78,6 +98,23 @@ module Mcp
             named: identifiers.values.sum(&:size)
           )
 
+          with_record_containers(result, arguments)
+        end
+
+        def tool_governed_containers(arguments)
+          reject_too_many_lookups!(arguments)
+
+          containers = Array(yield(arguments)).compact
+
+          with_record_containers(GovernanceContainerResolutionResult.new(containers, named: containers.size), arguments)
+        rescue TooManyContainersError
+          raise
+        rescue ArgumentError, ResourceFinder::ResourceNotFoundError, ResourceFinder::ResourceForbiddenError,
+          ::Gitlab::Access::AccessDeniedError
+          GovernanceContainerResolutionResult.none
+        end
+
+        def with_record_containers(result, arguments)
           record_resolvers.reduce(result) do |carried, (key, resolver)|
             also_governed_by(carried, arguments[key.to_sym]) { |value| run_record_resolver(resolver, value) }
           end
@@ -214,6 +251,13 @@ module Mcp
           ::WorkItem.id_in(model_ids).map { |item| item.project || item.namespace }
         end
 
+        def container_from_discussion(id)
+          record_id = record_id_from(id, [::Discussion])
+          return if record_id.nil?
+
+          ::Note.first_note_of_discussion(record_id)&.resource_parent
+        end
+
         def identifiers_from_argument(kind, key, arguments)
           case kind
           when :project then namespace_identifiers(key, arguments, [::Project])
@@ -224,8 +268,8 @@ module Mcp
 
         def containers_from_identifiers(kind, identifiers)
           case kind
-          when :project then lookup_projects(identifiers)
-          when :group then lookup_groups(identifiers)
+          when :project then recorded_projects(identifiers)
+          when :group then recorded_groups(identifiers)
           else projects_or_groups_from_identifiers(identifiers)
           end
         end
@@ -290,10 +334,27 @@ module Mcp
         end
 
         def projects_or_groups_from_identifiers(identifiers)
-          projects = lookup_projects(identifiers)
+          projects = recorded_projects(identifiers)
           claimed = projects.flat_map { |project| [project.id.to_s, project.full_path] }.to_set
 
-          projects + lookup_groups(identifiers.reject { |id| claimed.include?(id) })
+          projects + recorded_groups(identifiers.reject { |id| claimed.include?(id) })
+        end
+
+        def recorded_projects(identifiers)
+          scope = ::Project.without_deleted.not_hidden.with_route
+
+          record_lookups(::Project, lookup_projects(identifiers, scope: scope))
+        end
+
+        def recorded_groups(identifiers)
+          record_lookups(::Group, lookup_groups(identifiers, scope: ::Group.with_route))
+        end
+
+        def record_lookups(model, found)
+          found.each do |container|
+            governed_lookups.record(model, container.id, container)
+            governed_lookups.record(model, container.full_path, container)
+          end
         end
       end
     end

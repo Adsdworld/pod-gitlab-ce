@@ -13,13 +13,13 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
 
   shared_examples 'returning the correct result based on status code' do
     where(:dry_run, :status_code, :expected_result) do
-      true  | 202 | :accepted
-      true  | 400 | :bad_request
-      true  | 401 | :unauthorized
-      true  | 404 | :not_found
-      true  | 409 | :name_taken
-      true  | 422 | :too_many_subrepositories
-      true  | 501 | :rename_not_supported
+      true | 202 | :accepted
+      true | 400 | :bad_request
+      true | 401 | :unauthorized
+      true | 404 | :not_found
+      true | 409 | :name_taken
+      true | 422 | :too_many_subrepositories
+      true | 501 | :rename_not_supported
 
       false | 204 | :ok
       false | 400 | :bad_request
@@ -55,9 +55,12 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
   end
 
   describe '#supports_gitlab_api?' do
-    subject { client.supports_gitlab_api? }
+    subject(:api_support) { client.supports_gitlab_api? }
 
-    where(:registry_gitlab_api_enabled, :is_on_dot_com, :container_registry_features, :expect_registry_to_be_pinged, :expected_result) do
+    where(
+      :registry_gitlab_api_enabled, :is_on_dot_com, :container_registry_features,
+      :expect_registry_to_be_pinged, :expected_result
+    ) do
       false | true  | [described_class::REGISTRY_GITLAB_V1_API_FEATURE] | false | true
       true  | false | [described_class::REGISTRY_GITLAB_V1_API_FEATURE] | true  | true
       true  | true  | []                                                | true  | true
@@ -82,7 +85,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
           expect(Faraday::Connection).not_to receive(:new)
         end
 
-        expect(subject).to be expected_result
+        expect(api_support).to be expected_result
       end
     end
 
@@ -241,13 +244,13 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     let(:previous_page_url) { 'http://sandbox.org/test?before=b' }
     let(:next_page_url) { 'http://sandbox.org/test?last=b' }
 
-    subject { client.tags(path, page_size: page_size) }
+    subject(:tags_response) { client.tags(path, page_size: page_size) }
 
     context 'with valid parameters' do
       let(:expected) do
         {
           pagination: {},
-          response_body: ::Gitlab::Json.parse(response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(response.to_json)
         }
       end
 
@@ -262,7 +265,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       let(:expected) do
         {
           pagination: {},
-          response_body: ::Gitlab::Json.parse(response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(response.to_json)
         }
       end
 
@@ -281,7 +284,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       let(:expected) do
         {
           pagination: { next: { uri: URI(next_page_url) } },
-          response_body: ::Gitlab::Json.parse(response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(response.to_json)
         }
       end
 
@@ -296,7 +299,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       let(:expected) do
         {
           pagination: { previous: { uri: URI(previous_page_url) } },
-          response_body: ::Gitlab::Json.parse(response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(response.to_json)
         }
       end
 
@@ -311,12 +314,15 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       let(:expected) do
         {
           pagination: { previous: { uri: URI(previous_page_url) }, next: { uri: URI(next_page_url) } },
-          response_body: ::Gitlab::Json.parse(response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(response.to_json)
         }
       end
 
       before do
-        stub_tags(path, page_size: page_size, previous_page_url: previous_page_url, next_page_url: next_page_url, respond_with: response)
+        stub_tags(
+          path, page_size: page_size, previous_page_url: previous_page_url, next_page_url: next_page_url,
+          respond_with: response
+        )
       end
 
       it { is_expected.to eq(expected) }
@@ -328,7 +334,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       let(:expected) do
         {
           pagination: {},
-          response_body: ::Gitlab::Json.parse(response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(response.to_json)
         }
       end
 
@@ -356,7 +362,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
         let(:expected) do
           {
             pagination: {},
-            response_body: ::Gitlab::Json.parse(response.to_json)
+            response_body: Gitlab::Json::SafeParser.parse(response.to_json)
           }
         end
 
@@ -381,7 +387,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
             url: "/gitlab/v1/repositories/#{path}/tags/list/",
             status_code: 404
           )
-        expect(subject).to eq({})
+        expect(tags_response).to eq({})
       end
     end
   end
@@ -410,11 +416,11 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     let(:result_with_no_pagination) do
       {
         pagination: {},
-        response_body: ::Gitlab::Json.parse(response.to_json)
+        response_body: Gitlab::Json::SafeParser.parse(response.to_json)
       }
     end
 
-    subject { client.sub_repositories_with_tag(path, page_size: page_size, last: last) }
+    subject(:sub_repositories_response) { client.sub_repositories_with_tag(path, page_size: page_size, last: last) }
 
     context 'with valid parameters' do
       before do
@@ -429,7 +435,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       let(:expected) do
         {
           pagination: { next: { uri: URI(next_page_url) } },
-          response_body: ::Gitlab::Json.parse(response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(response.to_json)
         }
       end
 
@@ -473,7 +479,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
             url: "/gitlab/v1/repository-paths/#{path}/repositories/list/",
             status_code: 404
           )
-        expect(subject).to eq({})
+        expect(sub_repositories_response).to eq({})
       end
     end
   end
@@ -545,9 +551,12 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
   end
 
   describe '.supports_gitlab_api?' do
-    subject { described_class.supports_gitlab_api? }
+    subject(:class_api_support) { described_class.supports_gitlab_api? }
 
-    where(:registry_gitlab_api_enabled, :is_on_dot_com, :container_registry_features, :expect_registry_to_be_pinged, :expected_result) do
+    where(
+      :registry_gitlab_api_enabled, :is_on_dot_com, :container_registry_features,
+      :expect_registry_to_be_pinged, :expected_result
+    ) do
       true  | true  | [described_class::REGISTRY_GITLAB_V1_API_FEATURE] | false | true
       true  | false | [described_class::REGISTRY_GITLAB_V1_API_FEATURE] | true  | true
       false | true  | [described_class::REGISTRY_GITLAB_V1_API_FEATURE] | false | true
@@ -561,7 +570,9 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     with_them do
       before do
         allow(::Gitlab).to receive(:com_except_jh?).and_return(is_on_dot_com)
-        stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+        )
         stub_registry_gitlab_api_support(registry_gitlab_api_enabled)
         stub_application_setting(container_registry_features: container_registry_features)
       end
@@ -573,19 +584,21 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
           expect(Faraday::Connection).not_to receive(:new)
         end
 
-        expect(subject).to be expected_result
+        expect(class_api_support).to be expected_result
       end
     end
 
     context 'with the registry disabled' do
       before do
-        stub_container_registry_config(enabled: false, api_url: 'http://sandbox.local', key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: false, api_url: 'http://sandbox.local', key: 'spec/fixtures/x509_certificate_pk.key'
+        )
       end
 
       it 'returns false' do
         expect(Faraday::Connection).not_to receive(:new)
 
-        expect(subject).to be_falsey
+        expect(class_api_support).to be_falsey
       end
     end
 
@@ -597,7 +610,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       it 'returns false' do
         expect(Faraday::Connection).not_to receive(:new)
 
-        expect(subject).to be_falsey
+        expect(class_api_support).to be_falsey
       end
     end
   end
@@ -607,28 +620,40 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     let(:response) { { size_bytes: 555 } }
     let(:registry_enabled) { true }
 
-    subject { described_class.deduplicated_size(path) }
+    subject(:deduplicated_size) { described_class.deduplicated_size(path) }
 
     before do
-      stub_container_registry_config(enabled: registry_enabled, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+      stub_container_registry_config(
+        enabled: registry_enabled, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+      )
     end
 
     context 'with successful response' do
       before do
-        expect(Auth::ContainerRegistryAuthenticationService).to receive(:pull_nested_repositories_access_token).with(path).and_return(token)
+        allow(Auth::ContainerRegistryAuthenticationService)
+          .to receive(:pull_nested_repositories_access_token).with(path).and_return(token)
         stub_repository_details(path, sizing: :self_with_descendants, status_code: 200, respond_with: response)
       end
 
-      it { is_expected.to eq(555) }
+      it 'returns the deduplicated size', :aggregate_failures do
+        expect(deduplicated_size).to eq(555)
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .to have_received(:pull_nested_repositories_access_token).with(path)
+      end
     end
 
     context 'with unsuccessful response' do
       before do
-        expect(Auth::ContainerRegistryAuthenticationService).to receive(:pull_nested_repositories_access_token).with(path).and_return(token)
+        allow(Auth::ContainerRegistryAuthenticationService)
+          .to receive(:pull_nested_repositories_access_token).with(path).and_return(token)
         stub_repository_details(path, sizing: :self_with_descendants, status_code: 404, respond_with: response)
       end
 
-      it { is_expected.to be_nil }
+      it 'returns nil', :aggregate_failures do
+        expect(deduplicated_size).to be_nil
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .to have_received(:pull_nested_repositories_access_token).with(path)
+      end
     end
 
     context 'with the registry disabled' do
@@ -642,24 +667,35 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       let(:token) { nil }
 
       before do
-        expect(Auth::ContainerRegistryAuthenticationService).not_to receive(:pull_nested_repositories_access_token)
+        allow(Auth::ContainerRegistryAuthenticationService).to receive(:pull_nested_repositories_access_token)
         stub_repository_details(path, sizing: :self_with_descendants, status_code: 401, respond_with: response)
       end
 
-      it { is_expected.to be_nil }
+      it 'returns nil without requesting a token', :aggregate_failures do
+        expect(deduplicated_size).to be_nil
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .not_to have_received(:pull_nested_repositories_access_token)
+      end
     end
 
     context 'with uppercase path' do
       let(:path) { 'foo/Bar' }
 
+      let(:client_double) { instance_double(described_class, repository_details: response.with_indifferent_access) }
+
       before do
-        expect(Auth::ContainerRegistryAuthenticationService).to receive(:pull_nested_repositories_access_token).with(path.downcase).and_return(token)
-        expect_next_instance_of(described_class) do |client|
-          expect(client).to receive(:repository_details).with(path.downcase, sizing: :self_with_descendants).and_return(response.with_indifferent_access).once
-        end
+        allow(Auth::ContainerRegistryAuthenticationService)
+          .to receive(:pull_nested_repositories_access_token).with(path.downcase).and_return(token)
+        allow(described_class).to receive(:new).and_return(client_double)
       end
 
-      it { is_expected.to eq(555) }
+      it 'downcases the path', :aggregate_failures do
+        expect(deduplicated_size).to eq(555)
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .to have_received(:pull_nested_repositories_access_token).with(path.downcase)
+        expect(client_double)
+          .to have_received(:repository_details).with(path.downcase, sizing: :self_with_descendants).once
+      end
     end
   end
 
@@ -679,7 +715,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     let(:response) do
       {
         pagination: { next: { uri: URI('http://sandbox.org/test?last=x') } },
-        response_body: ::Gitlab::Json.parse(response_body.to_json)
+        response_body: Gitlab::Json::SafeParser.parse(response_body.to_json)
       }
     end
 
@@ -688,34 +724,43 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     let_it_be(:container_repository) { create(:container_repository, project: project, name: "docker-alpine") }
 
     shared_examples 'fetching the project from container repository and path' do
-      it 'fetches the project from the given path details' do
+      it 'fetches the project from the given path details', :aggregate_failures do
         expect(ContainerRegistry::Path).to receive(:new).with(path).and_call_original
         expect(ContainerRepository).to receive(:find_by_path).and_call_original
 
         expect(subject).to eq(project)
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .to have_received(:pull_nested_repositories_access_token).with(path.downcase)
       end
 
-      it 'returns nil when path is invalid' do
+      it 'returns nil when path is invalid', :aggregate_failures do
         registry_path = ContainerRegistry::Path.new('invalid')
         expect(ContainerRegistry::Path).to receive(:new).with(path).and_return(registry_path)
         expect(registry_path.valid?).to be(false)
 
         expect(subject).to be_nil
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .to have_received(:pull_nested_repositories_access_token).with(path.downcase)
       end
 
-      it 'returns nil when there is no container_repository matching the path' do
+      it 'returns nil when there is no container_repository matching the path', :aggregate_failures do
         expect(ContainerRegistry::Path).to receive(:new).with(path).and_call_original
         expect(ContainerRepository).to receive(:find_by_path).and_return(nil)
 
         expect(subject).to be_nil
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .to have_received(:pull_nested_repositories_access_token).with(path.downcase)
       end
     end
 
-    subject { described_class.one_project_with_container_registry_tag(path) }
+    subject(:found_project) { described_class.one_project_with_container_registry_tag(path) }
 
     before do
-      expect(Auth::ContainerRegistryAuthenticationService).to receive(:pull_nested_repositories_access_token).with(path.downcase).and_return(token)
-      stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+      allow(Auth::ContainerRegistryAuthenticationService)
+        .to receive(:pull_nested_repositories_access_token).with(path.downcase).and_return(token)
+      stub_container_registry_config(
+        enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+      )
     end
 
     context 'with successful response' do
@@ -731,19 +776,30 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
         stub_sub_repositories_with_tag(path, page_size: 1, status_code: 404, respond_with: {})
       end
 
-      it { is_expected.to be_nil }
+      it 'returns nil', :aggregate_failures do
+        expect(found_project).to be_nil
+        expect(Auth::ContainerRegistryAuthenticationService)
+          .to have_received(:pull_nested_repositories_access_token).with(path.downcase)
+      end
     end
 
     context 'with uppercase path' do
       let(:path) { 'BuilD/CNG/docker-alpine' }
+      let(:client_double) do
+        instance_double(described_class, sub_repositories_with_tag: response.with_indifferent_access)
+      end
 
       before do
-        expect_next_instance_of(described_class) do |client|
-          expect(client).to receive(:sub_repositories_with_tag).with(path.downcase, page_size: 1).and_return(response.with_indifferent_access).once
-        end
+        allow(described_class).to receive(:new).and_return(client_double)
       end
 
       it_behaves_like 'fetching the project from container repository and path'
+
+      it 'requests the downcased path' do
+        found_project
+
+        expect(client_double).to have_received(:sub_repositories_with_tag).with(path.downcase, page_size: 1).once
+      end
     end
   end
 
@@ -751,20 +807,25 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     let(:name) { 'newname' }
     let(:dry_run) { true }
     let(:expected_dry_run) { true }
+    let(:client_double) { instance_double(described_class, rename_base_repository_path: :ok) }
 
     subject(:request) { described_class.rename_base_repository_path(path, name: name, project: project, dry_run: true) }
 
     context 'when both path and name are present' do
       before do
-        stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+        )
 
-        expect_next_instance_of(described_class) do |client|
-          expect(client).to receive(:rename_base_repository_path).with(path.downcase, name: name.downcase, dry_run: expected_dry_run).and_return(:ok)
-        end
+        allow(described_class).to receive(:new).and_return(client_double)
       end
 
       it 'passes on the parameters to #rename_base_repository_path' do
         request
+
+        expect(client_double)
+          .to have_received(:rename_base_repository_path)
+          .with(path.downcase, name: name.downcase, dry_run: expected_dry_run)
       end
 
       context 'when path and/or name have non-downcased letters' do
@@ -773,6 +834,10 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
 
         it 'passes the path and name downcased to #rename_base_repository_path' do
           request
+
+          expect(client_double)
+            .to have_received(:rename_base_repository_path)
+            .with(path.downcase, name: name.downcase, dry_run: expected_dry_run)
         end
       end
 
@@ -781,6 +846,10 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
 
         it 'defaults to false' do
           described_class.rename_base_repository_path(path, name: 'newname', project: project)
+
+          expect(client_double)
+            .to have_received(:rename_base_repository_path)
+            .with(path.downcase, name: 'newname', dry_run: expected_dry_run)
         end
       end
     end
@@ -802,20 +871,27 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
     let(:dry_run) { true }
     let(:expected_dry_run) { true }
     let(:namespace) { 'group_a/subgroup_b' }
+    let(:client_double) { instance_double(described_class, move_repository_to_namespace: :ok) }
 
-    subject(:request) { described_class.move_repository_to_namespace(path, namespace: namespace, project: project, dry_run: dry_run) }
+    subject(:request) do
+      described_class.move_repository_to_namespace(path, namespace: namespace, project: project, dry_run: dry_run)
+    end
 
     context 'when both path and namespace are present' do
       before do
-        stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+        )
 
-        expect_next_instance_of(described_class) do |client|
-          expect(client).to receive(:move_repository_to_namespace).with(path.downcase, namespace: namespace.downcase, dry_run: expected_dry_run).and_return(:ok)
-        end
+        allow(described_class).to receive(:new).and_return(client_double)
       end
 
       it 'passes on the parameters to #move_repository_to_namespace' do
         request
+
+        expect(client_double)
+          .to have_received(:move_repository_to_namespace)
+          .with(path.downcase, namespace: namespace.downcase, dry_run: expected_dry_run)
       end
 
       context 'when path and/or namespace have non-downcased letters' do
@@ -824,6 +900,10 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
 
         it 'passes the path and namespace downcased to #move_repository_to_namespace' do
           request
+
+          expect(client_double)
+            .to have_received(:move_repository_to_namespace)
+            .with(path.downcase, namespace: namespace.downcase, dry_run: expected_dry_run)
         end
       end
 
@@ -832,6 +912,10 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
 
         it 'defaults to false' do
           described_class.move_repository_to_namespace(path, namespace: namespace, project: project)
+
+          expect(client_double)
+            .to have_received(:move_repository_to_namespace)
+            .with(path.downcase, namespace: namespace.downcase, dry_run: expected_dry_run)
         end
       end
     end
@@ -854,7 +938,9 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
 
     context 'when the registry is enabled' do
       before do
-        stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+        )
         allow(Auth::ContainerRegistryAuthenticationService).to receive(:statistics_token).and_return(token)
       end
 
@@ -900,7 +986,9 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       .to_return(status: status_code, body: respond_with.to_json, headers: headers_with_json_content_type)
   end
 
-  def stub_tags(path, page_size: nil, input: {}, previous_page_url: nil, next_page_url: nil, status_code: 200, respond_with: {})
+  def stub_tags(
+    path, page_size: nil, input: {}, previous_page_url: nil, next_page_url: nil, status_code: 200, respond_with: {}
+  )
     params = {
       n: page_size,
       last: input[:last],
@@ -913,9 +1001,7 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
 
     url = "#{registry_api_url}/gitlab/v1/repositories/#{path}/tags/list/"
 
-    if params.present?
-      url += "?#{params.map { |param, val| "#{param}=#{val}" }.join('&')}"
-    end
+    url += "?#{params.map { |param, val| "#{param}=#{val}" }.join('&')}" if params.present?
 
     response_headers =
       add_link_to_headers_from_urls(
@@ -933,14 +1019,14 @@ RSpec.describe ContainerRegistry::GitlabApiClient, feature_category: :container_
       )
   end
 
-  def stub_sub_repositories_with_tag(path, page_size: nil, last: nil, next_page_url: nil, status_code: 200, respond_with: {})
+  def stub_sub_repositories_with_tag(
+    path, page_size: nil, last: nil, next_page_url: nil, status_code: 200, respond_with: {}
+  )
     params = { n: page_size, last: last }.compact
 
     url = "#{registry_api_url}/gitlab/v1/repository-paths/#{path}/repositories/list/"
 
-    if params.present?
-      url += "?#{params.map { |param, val| "#{param}=#{val}" }.join('&')}"
-    end
+    url += "?#{params.map { |param, val| "#{param}=#{val}" }.join('&')}" if params.present?
 
     response_headers =
       add_link_to_headers_from_urls(headers_with_json_content_type, nil, next_page_url)

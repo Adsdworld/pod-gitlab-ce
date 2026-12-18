@@ -21,6 +21,8 @@ module Gitlab
       doc = Nokogiri::XML(xml, &:huge)
       raise doc.errors.first unless doc.errors.empty?
 
+      yield doc if block_given?
+
       # These two variables are internally required by `ActiveSupport::XMLConverter`
       @xml = normalize_keys(doc.to_hash)
       @disallowed_types = disallowed_types || DISALLOWED_TYPES
@@ -30,6 +32,17 @@ module Gitlab
       return unless @xml.present?
 
       super
+    end
+
+    private
+
+    # ActiveSupport collapses mixed content to text, losing the child elements.
+    def become_content?(value)
+      super && !child_elements?(value)
+    end
+
+    def child_elements?(value)
+      value.any? { |key, entry| key != '__content__' && (entry.is_a?(Hash) || entry.is_a?(Array)) }
     end
   end
 end

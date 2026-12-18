@@ -155,6 +155,33 @@ RSpec.describe MergeRequests::Callbacks::MergeSchedule, feature_category: :code_
       end
     end
 
+    context 'when the merge request is merged' do
+      let_it_be_with_reload(:merge_request) { create(:merge_request, :merged) }
+
+      let(:params) { { merge_after: '2024-11-07T19:17+0200', merge_before: '2024-11-08T10:00+0200' } }
+
+      it 'does not build a merge_schedule' do
+        after_initialize
+
+        expect(merge_request.merge_schedule).to be_nil
+      end
+
+      context 'when a merge_schedule already exists and the params clear it' do
+        let(:params) { { merge_after: nil, merge_before: nil } }
+
+        before do
+          merge_request.create_merge_schedule(merge_after: '2024-11-07T19:17+0200')
+          merge_request.reload
+        end
+
+        it 'leaves the existing schedule unchanged' do
+          after_initialize
+
+          expect(merge_request.merge_schedule).not_to be_marked_for_destruction
+        end
+      end
+    end
+
     context 'when neither merge_after nor merge_before is provided' do
       let(:params) { {} }
 
@@ -176,6 +203,77 @@ RSpec.describe MergeRequests::Callbacks::MergeSchedule, feature_category: :code_
           expect(merge_request.merge_schedule).not_to be_marked_for_destruction
         end
       end
+    end
+  end
+
+  describe '#after_save_commit' do
+    subject(:save_merge_request) do
+      callback.after_initialize
+      merge_request.save!
+      callback.after_save_commit
+    end
+
+    shared_examples 'creates a merge schedule system note' do
+      it 'creates a merge schedule system note' do
+        expect(SystemNoteService).to receive(:change_merge_schedule)
+          .with(merge_request, merge_request.project, current_user, an_instance_of(MergeRequests::MergeSchedule))
+
+        save_merge_request
+      end
+    end
+
+    shared_examples 'does not create a merge schedule system note' do
+      it 'does not create a merge schedule system note' do
+        expect(SystemNoteService).not_to receive(:change_merge_schedule)
+
+        save_merge_request
+      end
+    end
+
+    context 'when a merge schedule is set' do
+      let(:params) { { merge_after: '2024-11-07T19:17+0200' } }
+
+      it_behaves_like 'creates a merge schedule system note'
+    end
+
+    context 'when a merge schedule exists' do
+      before do
+        merge_request.create_merge_schedule(merge_after: '2024-11-07T19:17+0200')
+        merge_request.reload
+      end
+
+      context 'when the merge schedule is changed' do
+        let(:params) { { merge_before: '2024-11-08T10:00+0200' } }
+
+        it_behaves_like 'creates a merge schedule system note'
+      end
+
+      context 'when the merge schedule is removed' do
+        let(:params) { { merge_after: nil, merge_before: nil } }
+
+        it_behaves_like 'creates a merge schedule system note'
+      end
+
+      context 'when the same merge schedule is submitted' do
+        let(:params) { { merge_after: '2024-11-07T19:17+0200' } }
+
+        it_behaves_like 'does not create a merge schedule system note'
+      end
+    end
+
+    context 'when the user cannot set merge request metadata' do
+      let(:current_user) { create(:user, planner_of: merge_request.project) }
+      let(:params) { { merge_after: '2024-11-07T19:17+0200' } }
+
+      it_behaves_like 'does not create a merge schedule system note'
+    end
+
+    context 'when the merge request is merged' do
+      let_it_be_with_reload(:merge_request) { create(:merge_request, :merged) }
+
+      let(:params) { { merge_after: '2024-11-07T19:17+0200' } }
+
+      it_behaves_like 'does not create a merge schedule system note'
     end
   end
 end

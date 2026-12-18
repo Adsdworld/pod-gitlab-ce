@@ -14,7 +14,7 @@ module ClickHouse
 
     class << self
       def add(table_name, event_hash)
-        return drop(table_name) if capped?(table_name) && pending(table_name) >= MAX_PENDING
+        return drop(table_name) if capped?(table_name) && past_cap?(table_name)
 
         Gitlab::Redis::SharedState.with do |redis|
           redis.rpush(buffer_key(table_name), event_hash.to_json)
@@ -51,6 +51,15 @@ module ClickHouse
 
       def capped?(table_name)
         CAPPED_TABLES.include?(table_name.to_s) && Feature.enabled?(:analytics_write_buffer_protection, :instance)
+      end
+
+      def past_cap?(table_name)
+        pending(table_name) >= MAX_PENDING
+      rescue ::Redis::BaseError, ::RedisClient::Error => e
+        # The cap is a guard, not a gate: a failed length check admits the event and the push reports
+        # its own error if Redis is really unreachable.
+        Gitlab::ErrorTracking.track_exception(e, table: table_name)
+        false
       end
 
       def dropped_counter

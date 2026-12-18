@@ -73,7 +73,7 @@ export default {
     :icon="icon"
     @click="$emit('click')"
   >
-    <template v-if="glSlots().default" #default><slot> </slot></template>
+    <template v-if="glSlots().default" #default><slot /></template>
   </gl-button>
   <gl-button
     v-else
@@ -88,6 +88,6 @@ export default {
     :icon="icon"
     @click="$emit('click')"
   >
-    <template v-if="glSlots().default" #default><slot> </slot></template>
+    <template v-if="glSlots().default" #default><slot /></template>
   </gl-button>
 </template>

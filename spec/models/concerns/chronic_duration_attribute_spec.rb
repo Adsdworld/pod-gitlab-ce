@@ -13,6 +13,13 @@ RSpec.shared_examples 'ChronicDurationAttribute reader' do
     expect(subject.send(virtual_field)).to eq('2m')
   end
 
+  it 'reads only the source attribute' do
+    subject.send("#{source_field}=", 120)
+    expect(subject).not_to receive(:attributes)
+
+    subject.send(virtual_field)
+  end
+
   context 'when value is set to nil' do
     it 'outputs nil' do
       subject.send("#{source_field}=", nil)

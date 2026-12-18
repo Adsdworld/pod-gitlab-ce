@@ -76,6 +76,8 @@ RSpec.describe 'Project Graph', :js, feature_category: :source_code_management d
       scroll_to(ref_selector)
       ref_selector.click
 
+      fill_in 'Search branches and tags', with: ref_name
+
       page.within '.gl-new-dropdown-contents' do
         dropdown_branch_item = find('li', text: 'add-pdf-file')
         scroll_to(dropdown_branch_item)
@@ -100,7 +102,7 @@ RSpec.describe 'Project Graph', :js, feature_category: :source_code_management d
     it 'renders CI graphs' do
       visit_path
 
-      expect(page).to have_content 'CI/CD Analytics'
+      expect(page).to have_content 'CI/CD analytics'
       expect(page).to have_content 'Last week'
       expect(page).to have_content 'Last month'
       expect(page).to have_content 'Last year'
@@ -115,7 +117,7 @@ RSpec.describe 'Project Graph', :js, feature_category: :source_code_management d
       it 'renders Pipeline graphs' do
         visit_path
 
-        expect(page).to have_content 'CI/CD Analytics'
+        expect(page).to have_content 'CI/CD analytics'
         expect(page).to have_content 'Total pipeline runs'
         expect(page).to have_content 'Median duration'
         expect(page).to have_content 'Success rate'

@@ -99,7 +99,7 @@ export default {
 
 <template>
   <div
-    v-gl-tooltip:body.viewport.left
+    v-gl-tooltip.left
     :title="tooltipText"
     data-testid="collapsedState"
     class="sidebar-collapsed-icon !gl-h-auto !gl-py-2"

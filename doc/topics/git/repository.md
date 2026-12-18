@@ -32,6 +32,10 @@ Information about commits, including file content, is cached in the database, an
 even after it has been removed from the repository. To remove sensitive data, use the method
 described in [remove blobs](../../user/project/repository/repository_size.md#remove-blobs).
 
+Start from a project export rather than a `git clone`.
+A clone does not include all internal Git references, but the export bundle does.
+The final cleanup step then removes the internal references that point to rewritten commits.
+
 Prerequisites:
 
 - You must install [`git filter-repo`](https://github.com/newren/git-filter-repo/blob/main/INSTALL.md).

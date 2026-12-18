@@ -4,7 +4,6 @@ require 'spec_helper'
 
 RSpec.describe 'Merge request > User sees pipelines triggered by merge request', :js, feature_category: :code_review_workflow do
   include ProjectForksHelper
-  using RSpec::Parameterized::TableSyntax
 
   # We need a new project object in most tests: some examples merge the merge request
   # (`feature` into `master`), which would leave later examples with no diff on a shared repo.
@@ -67,105 +66,79 @@ RSpec.describe 'Merge request > User sees pipelines triggered by merge request',
     include_context 'with a push pipeline'
   end
 
-  # mr_pipelines_graphql only switches the Pipelines tab table component, so only
-  # these examples run with it both enabled and disabled.
   shared_examples 'shows only the branch pipeline' do
-    where(:mr_pipelines_graphql) { [true, false] }
+    it 'sees the branch pipeline as the head pipeline and in the pipelines tab', :sidekiq_inline,
+      :aggregate_failures do
+      visit project_merge_request_path(project, merge_request)
 
-    with_them do
-      before do
-        stub_feature_flags(mr_pipelines_graphql: mr_pipelines_graphql)
+      page.within('.ci-widget-content') do
+        expect(page).to have_content("##{push_pipeline.id}")
       end
 
-      it 'sees the branch pipeline as the head pipeline and in the pipelines tab', :sidekiq_inline,
-        :aggregate_failures do
-        visit project_merge_request_path(project, merge_request)
+      click_pipelines_tab
 
-        page.within('.ci-widget-content') do
-          expect(page).to have_content("##{push_pipeline.id}")
-        end
-
-        click_pipelines_tab
-
-        page.within('.ci-table') do
-          expect(page).to have_selector('[data-label="Status"] [data-testid="ci-icon"]', text: 'Pending', count: 1)
-          expect(first('[data-testid="pipeline-url-link"]')).to have_content("##{push_pipeline.id}")
-        end
+      page.within('.ci-table') do
+        expect(page).to have_selector('[data-label="Status"] [data-testid="ci-icon"]', text: 'Pending', count: 1)
+        expect(first('[data-testid="pipeline-url-link"]')).to have_content("##{push_pipeline.id}")
       end
     end
   end
 
   shared_examples 'shows the two pipelines for the merge request' do
-    where(:mr_pipelines_graphql) { [true, false] }
+    it 'sees the detached pipeline as the head pipeline and both pipelines in the correct order', :sidekiq_inline,
+      :aggregate_failures do
+      visit project_merge_request_path(project, merge_request)
 
-    with_them do
-      before do
-        stub_feature_flags(mr_pipelines_graphql: mr_pipelines_graphql)
+      page.within('.ci-widget-content') do
+        expect(page).to have_content("##{detached_merge_request_pipeline.id}")
       end
 
-      it 'sees the detached pipeline as the head pipeline and both pipelines in the correct order', :sidekiq_inline,
-        :aggregate_failures do
-        visit project_merge_request_path(project, merge_request)
+      click_pipelines_tab
 
-        page.within('.ci-widget-content') do
+      page.within('.ci-table') do
+        expect(page).to have_selector('[data-label="Status"] [data-testid="ci-icon"]', text: 'Pending', count: 2)
+
+        within('[data-testid="pipeline-table-row"]:nth-child(1)') do
           expect(page).to have_content("##{detached_merge_request_pipeline.id}")
-        end
-
-        click_pipelines_tab
-
-        page.within('.ci-table') do
-          expect(page).to have_selector('[data-label="Status"] [data-testid="ci-icon"]', text: 'Pending', count: 2)
-
-          within('[data-testid="pipeline-table-row"]:nth-child(1)') do
-            expect(page).to have_content("##{detached_merge_request_pipeline.id}")
-          end
         end
       end
     end
   end
 
   shared_examples 'shows all four pipelines for the merge request' do
-    where(:mr_pipelines_graphql) { [true, false] }
+    it 'sees the latest detached pipeline as the head pipeline and all pipelines in the correct order',
+      :sidekiq_inline, :aggregate_failures do
+      visit project_merge_request_path(project, merge_request)
 
-    with_them do
-      before do
-        stub_feature_flags(mr_pipelines_graphql: mr_pipelines_graphql)
+      page.within('.ci-widget-content') do
+        expect(page).to have_content("##{detached_merge_request_pipeline_2.id}")
       end
 
-      it 'sees the latest detached pipeline as the head pipeline and all pipelines in the correct order',
-        :sidekiq_inline, :aggregate_failures do
-        visit project_merge_request_path(project, merge_request)
+      click_pipelines_tab
 
-        page.within('.ci-widget-content') do
+      page.within('.ci-table') do
+        expected_detached_mr_tag = 'merge request'
+
+        expect(page).to have_selector('[data-label="Status"] [data-testid="ci-icon"]', text: 'Pending', count: 4)
+
+        within('[data-testid="pipeline-table-row"]:nth-child(1)') do
           expect(page).to have_content("##{detached_merge_request_pipeline_2.id}")
+          expect(page).to have_content(expected_detached_mr_tag)
         end
 
-        click_pipelines_tab
+        within('[data-testid="pipeline-table-row"]:nth-child(2)') do
+          expect(page).to have_content("##{detached_merge_request_pipeline.id}")
+          expect(page).to have_content(expected_detached_mr_tag)
+        end
 
-        page.within('.ci-table') do
-          expected_detached_mr_tag = 'merge request'
+        within('[data-testid="pipeline-table-row"]:nth-child(3)') do
+          expect(page).to have_content("##{push_pipeline_2.id}")
+          expect(page).not_to have_content(expected_detached_mr_tag)
+        end
 
-          expect(page).to have_selector('[data-label="Status"] [data-testid="ci-icon"]', text: 'Pending', count: 4)
-
-          within('[data-testid="pipeline-table-row"]:nth-child(1)') do
-            expect(page).to have_content("##{detached_merge_request_pipeline_2.id}")
-            expect(page).to have_content(expected_detached_mr_tag)
-          end
-
-          within('[data-testid="pipeline-table-row"]:nth-child(2)') do
-            expect(page).to have_content("##{detached_merge_request_pipeline.id}")
-            expect(page).to have_content(expected_detached_mr_tag)
-          end
-
-          within('[data-testid="pipeline-table-row"]:nth-child(3)') do
-            expect(page).to have_content("##{push_pipeline_2.id}")
-            expect(page).not_to have_content(expected_detached_mr_tag)
-          end
-
-          within('[data-testid="pipeline-table-row"]:nth-child(4)') do
-            expect(page).to have_content("##{push_pipeline.id}")
-            expect(page).not_to have_content(expected_detached_mr_tag)
-          end
+        within('[data-testid="pipeline-table-row"]:nth-child(4)') do
+          expect(page).to have_content("##{push_pipeline.id}")
+          expect(page).not_to have_content(expected_detached_mr_tag)
         end
       end
     end

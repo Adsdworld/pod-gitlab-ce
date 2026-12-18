@@ -110,15 +110,15 @@ RSpec.describe Gitlab::GitalyClient::WithFeatureFlagActors, feature_category: :g
       let(:expected_group) { group }
 
       it_behaves_like 'Gitaly feature flag actors are inferred from repository' do
-        let(:repository) { project.design_repository }
+        let(:repository) { DesignManagement.repository_for(project) }
       end
 
       it_behaves_like 'Gitaly feature flag actors are inferred from repository' do
-        let(:repository) { project.design_repository.raw }
+        let(:repository) { DesignManagement.repository_for(project).raw }
       end
 
       it_behaves_like 'Gitaly feature flag actors are inferred from repository' do
-        let(:repository) { raw_repo_without_container(project.design_repository) }
+        let(:repository) { raw_repo_without_container(DesignManagement.repository_for(project)) }
       end
     end
   end

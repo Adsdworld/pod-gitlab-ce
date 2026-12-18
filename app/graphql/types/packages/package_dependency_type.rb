@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# this model does not have any kind of authorization so we disable it
-# rubocop:disable Graphql/AuthorizeTypes
+# rubocop:disable Graphql/AuthorizeTypes -- Authorized through the parent PackageDependencyLinkType (`authorize :read_package`)
 
 module Types
   module Packages
@@ -15,3 +14,4 @@ module Types
     end
   end
 end
+# rubocop:enable Graphql/AuthorizeTypes

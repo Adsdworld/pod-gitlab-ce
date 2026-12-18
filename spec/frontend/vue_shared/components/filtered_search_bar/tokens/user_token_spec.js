@@ -133,7 +133,7 @@ describe('UserToken', () => {
           expect(findBaseToken().props('config').fetchUsers).toHaveBeenCalledWith(searchTerm);
         });
 
-        it('sets response to `users` when request is successful', () => {
+        it('sets response to `users`', () => {
           expect(findBaseToken().props('suggestions')).toEqual(mockUsers);
         });
       });
@@ -154,7 +154,7 @@ describe('UserToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -173,7 +173,7 @@ describe('UserToken', () => {
           });
         });
 
-        it('calls searchMilestonesQuery with search parameter when provided', async () => {
+        it('calls the users query with the search parameter', async () => {
           const searchTerm = 'foo';
 
           await triggerFetchUsers(searchTerm);
@@ -211,7 +211,7 @@ describe('UserToken', () => {
       });
     });
 
-    it('renders token item when value is selected', async () => {
+    it('renders the selected value as a token item', async () => {
       wrapper = createComponent({
         value: { data: mockUsers[0].username },
         data: { users: mockUsers },
@@ -273,16 +273,18 @@ describe('UserToken', () => {
           },
         );
 
-        it.each(['any', 'AnY', 'none', 'nOnE'])(
-          'renders the found user by name when data is `%s`',
-          (data) => {
+        describe.each(['any', 'AnY', 'none', 'nOnE'])('when data is `%s`', (data) => {
+          beforeEach(() => {
             createComponentWithData(data);
+          });
+
+          it('renders the found user by name', () => {
             const user = userForLabel(data);
 
             expect(findTokenValueSegment().text()).toBe(user.name);
             expect(findTokenValueAvatar().props('src')).toBe(user.avatar_url);
-          },
-        );
+          });
+        });
 
         // Me is not a default token
         it('matches `Me` to the user, as there is no such wildcard available', () => {
@@ -301,11 +303,15 @@ describe('UserToken', () => {
           expect(findTokenValueAvatar().exists()).toBe(false);
         });
 
-        it.each(['me', 'mE'])('renders the found user by name when data is `%s`', (data) => {
-          createComponentWithData(data, [OPTION_ME]);
+        describe.each(['me', 'mE'])('when data is `%s`', (data) => {
+          beforeEach(() => {
+            createComponentWithData(data, [OPTION_ME]);
+          });
 
-          expect(findTokenValueSegment().text()).toBe(collisionUsers.me.name);
-          expect(findTokenValueAvatar().props('src')).toBe(collisionUsers.me.avatar_url);
+          it('renders the found user by name', () => {
+            expect(findTokenValueSegment().text()).toBe(collisionUsers.me.name);
+            expect(findTokenValueAvatar().props('src')).toBe(collisionUsers.me.avatar_url);
+          });
         });
 
         it.each(['Any', 'None'])(
@@ -359,17 +365,21 @@ describe('UserToken', () => {
       });
     });
 
-    it('does not render divider when no defaultUsers', async () => {
-      wrapper = createComponent({
-        active: true,
-        config: { ...mockAuthorToken, defaultUsers: [] },
+    describe('when no defaultUsers', () => {
+      beforeEach(async () => {
+        wrapper = createComponent({
+          active: true,
+          config: { ...mockAuthorToken, defaultUsers: [] },
+        });
+        const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
+        const suggestionsSegment = tokenSegments.at(2);
+        suggestionsSegment.vm.$emit('activate');
+        await nextTick();
       });
-      const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
-      const suggestionsSegment = tokenSegments.at(2);
-      suggestionsSegment.vm.$emit('activate');
-      await nextTick();
 
-      expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      it('does not render divider', () => {
+        expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      });
     });
 
     it('renders `OPTIONS_NONE_ANY` as default suggestions', async () => {
@@ -443,24 +453,28 @@ describe('UserToken', () => {
         expect(findSuggestions().at(0).props('value')).toBe(mockUsers[0].username);
       });
 
-      it('uses custom field when valueField is specified', () => {
-        wrapper = createComponent({
-          active: true,
-          config: {
-            ...mockAuthorToken,
-            preloadedUsers: mockPreloadedUsers,
-            defaultUsers: [],
-            valueField: 'name',
-          },
-          stubs: { Portal: true },
+      describe('when valueField is specified', () => {
+        beforeEach(() => {
+          wrapper = createComponent({
+            active: true,
+            config: {
+              ...mockAuthorToken,
+              preloadedUsers: mockPreloadedUsers,
+              defaultUsers: [],
+              valueField: 'name',
+            },
+            stubs: { Portal: true },
+          });
         });
 
-        expect(findSuggestions().at(0).props('value')).toBe(mockUsers[0].name);
+        it('uses custom field', () => {
+          expect(findSuggestions().at(0).props('value')).toBe(mockUsers[0].name);
+        });
       });
     });
 
     describe('multiSelect', () => {
-      it('renders check icons in suggestions when multiSelect is true', async () => {
+      it('renders check icons in suggestions for a multi-select token', async () => {
         wrapper = createComponent({
           value: { data: [mockUsers[0].username, mockUsers[1].username], operator: '||' },
           data: {
@@ -479,7 +493,7 @@ describe('UserToken', () => {
         expect(suggestions.at(2).find('.gl-pl-6').exists()).toBe(true);
       });
 
-      it('renders multiple users when multiSelect is true', async () => {
+      it('renders multiple users for a multi-select token', async () => {
         wrapper = createComponent({
           value: { data: [mockUsers[0].username, mockUsers[1].username], operator: '||' },
           data: {

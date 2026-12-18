@@ -11,6 +11,7 @@ RSpec.describe Users::GroupCalloutsHelper, feature_category: :navigation do
       allow(helper).to receive(:current_user).and_return(user)
       allow(helper).to receive(:current_page?).with(group_path(group)).and_return(true)
       allow(helper).to receive(:can_create_organization_from_group_settings?).with(group).and_return(true)
+      allow(helper).to receive(:link_group_to_new_organization?).with(group).and_return(false)
       allow(helper).to receive(:user_dismissed_for_group).with('organizations_available_alert', group).and_return(false)
     end
 
@@ -23,6 +24,16 @@ RSpec.describe Users::GroupCalloutsHelper, feature_category: :navigation do
     describe 'when current user can not create organization from group settings' do
       before do
         allow(helper).to receive(:can_create_organization_from_group_settings?).with(group).and_return(false)
+      end
+
+      it 'returns false' do
+        expect(helper.show_organizations_available_alert?(group)).to be false
+      end
+    end
+
+    describe 'when the group can be linked to a new organization' do
+      before do
+        allow(helper).to receive(:link_group_to_new_organization?).with(group).and_return(true)
       end
 
       it 'returns false' do

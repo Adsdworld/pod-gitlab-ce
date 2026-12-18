@@ -126,6 +126,33 @@ RSpec.describe Gitlab::Memory::Watchdog::Configurator, feature_category: :durabi
         ).and_return({ uss: primary_memory_bytes })
       end
 
+      context 'with the default settings' do
+        let(:max_heap_fragmentation) { described_class::DEFAULT_MAX_HEAP_FRAG }
+        let(:max_mem_growth) { described_class::DEFAULT_MAX_MEM_GROWTH }
+
+        it 'does not track the memory of the primary process' do
+          expect(Gitlab::Memory::Watchdog::Monitor::UniqueMemoryGrowth).to receive(:new)
+            .with(max_mem_growth: described_class::DEFAULT_MAX_MEM_GROWTH, track_primary_memory: false)
+            .and_call_original
+
+          configurator.call(configuration)
+        end
+
+        context 'with GITLAB_MEMWD_TRACK_PRIMARY_MEMORY set to true' do
+          before do
+            stub_env('GITLAB_MEMWD_TRACK_PRIMARY_MEMORY', true)
+          end
+
+          it 'tracks the memory of the primary process' do
+            expect(Gitlab::Memory::Watchdog::Monitor::UniqueMemoryGrowth).to receive(:new)
+              .with(max_mem_growth: described_class::DEFAULT_MAX_MEM_GROWTH, track_primary_memory: true)
+              .and_call_original
+
+            configurator.call(configuration)
+          end
+        end
+      end
+
       context 'when settings are set via environment variables' do
         let(:max_heap_fragmentation) { 0.4 }
         let(:max_mem_growth) { 4.0 }
@@ -183,6 +210,17 @@ RSpec.describe Gitlab::Memory::Watchdog::Configurator, feature_category: :durabi
       context 'when settings are not set via environment variables' do
         let(:memory_limit_mb) { described_class::DEFAULT_PUMA_WORKER_RSS_LIMIT_MB }
         let(:max_strikes) { described_class::DEFAULT_MAX_STRIKES }
+
+        it_behaves_like 'as monitor configurator'
+      end
+
+      context 'when PUMA_WORKER_MAX_MEMORY is set to an empty string' do
+        let(:memory_limit_mb) { described_class::DEFAULT_PUMA_WORKER_RSS_LIMIT_MB }
+        let(:max_strikes) { described_class::DEFAULT_MAX_STRIKES }
+
+        before do
+          stub_env('PUMA_WORKER_MAX_MEMORY', '')
+        end
 
         it_behaves_like 'as monitor configurator'
       end

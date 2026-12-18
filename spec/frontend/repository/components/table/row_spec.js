@@ -3,8 +3,11 @@ import VueApollo from 'vue-apollo';
 import { GlBadge, GlLink, GlIcon } from '@gitlab/ui';
 import { shallowMount, RouterLinkStub } from '@vue/test-utils';
 import refQuery from '~/repository/queries/ref.query.graphql';
+import paginatedTreeQuery from 'shared_queries/repository/paginated_tree.query.graphql';
+import blobInfoQuery from 'shared_queries/repository/blob_info.query.graphql';
 import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import createMockApollo from 'helpers/mock_apollo_helper';
+import waitForPromises from 'helpers/wait_for_promises';
 import { useMockInternalEventsTracking } from 'helpers/tracking_internal_events_helper';
 import TableRow from '~/repository/components/table/row.vue';
 import FileIcon from '~/vue_shared/components/file_icon.vue';
@@ -17,9 +20,9 @@ const COMMIT_MOCK = { lockLabel: 'Locked by Root', committedDate: '2019-01-01' }
 let wrapper;
 let $router;
 
-const createMockApolloProvider = (mockData) => {
+const createMockApolloProvider = (mockData, handlers = []) => {
   Vue.use(VueApollo);
-  const apolloProver = createMockApollo([]);
+  const apolloProver = createMockApollo(handlers);
   apolloProver.clients.defaultClient.cache.writeQuery({ query: refQuery, data: { ...mockData } });
 
   return apolloProver;
@@ -29,13 +32,14 @@ function factory({
   mockData = { ref: 'main', escapedRef: 'main' },
   propsData = {},
   attrs = {},
+  handlers,
 } = {}) {
   $router = {
     push: jest.fn(),
   };
 
   wrapper = shallowMount(TableRow, {
-    apolloProvider: createMockApolloProvider(mockData),
+    apolloProvider: createMockApolloProvider(mockData, handlers),
     propsData: {
       sha: '0as4k',
       commitInfo: COMMIT_MOCK,
@@ -140,6 +144,21 @@ describe('Repository table row component', () => {
 
     expect(hoverLoadDirective).not.toBeUndefined();
     expect(hoverLoadDirective.value).toBeInstanceOf(Function);
+  });
+
+  it.each(['tree', 'blob'])('ignores a failed %s preload', async (type) => {
+    const failedQuery = jest.fn().mockRejectedValue(new Error('fetch error'));
+    factory({
+      propsData: { sha: '123', path: 'test', type, currentPath: '/' },
+      handlers: [
+        [paginatedTreeQuery, failedQuery],
+        [blobInfoQuery, failedQuery],
+      ],
+    });
+    getBinding(findRouterLink().element, 'gl-hover-load').value();
+    await waitForPromises();
+
+    expect(failedQuery).toHaveBeenCalled();
   });
 
   it.each(['tree', 'blob'])('renders a RouterLink for type $type', (type) => {

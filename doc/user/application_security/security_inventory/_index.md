@@ -3,7 +3,7 @@ stage: Security Governance
 group: Security Controls
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Security inventory
-description: Group-level visibility of assets, scanner coverage, and vulnerabilities.
+description: View assets, scanner coverage, and vulnerabilities across a group and its projects.
 ---
 
 {{< details >}}
@@ -21,7 +21,8 @@ description: Group-level visibility of assets, scanner coverage, and vulnerabili
 
 {{< /history >}}
 
-Use the security inventory to visualize which assets you need to secure and understand the actions you need to take to improve security. A common phrase in security is, "you can't secure what you can't see." The security inventory provides visibility into the security posture of your organization's top-level groups, helps you identify coverage gaps, and enables you to make efficient, risk-based prioritization decisions.
+Use the security inventory to visualize which assets you need to secure and understand the actions you need to take to improve security. A common phrase in security is, "you can't secure what you can't see." The security inventory shows the security posture of your organization's top-level groups.
+Use it to identify coverage gaps and make efficient, risk-based prioritization decisions.
 
 The security inventory shows:
 
@@ -33,7 +34,7 @@ The security inventory shows:
   - Container scanning
   - Secret detection, including secret push protection
   - Dynamic application security testing (DAST)
-  - Infrastructure-as-code (IaC) scanning
+  - Infrastructure as Code (IaC) scanning
 - The number of vulnerabilities in each group or project, sorted by severity level. The count excludes vulnerabilities that are no longer detected.
 - Automated triage and remediation coverage for each group or project, in the **Capabilities** column.
 
@@ -43,7 +44,7 @@ Track the development of the security inventory in [epic 16939](https://gitlab.c
 
 Prerequisites:
 
-- You must have the Security Manager, Developer, Maintainer, or Owner role in the group to view the security inventory.
+- The Security Manager, Developer, Maintainer, or Owner role for the group.
 
 To view the security inventory:
 
@@ -65,13 +66,13 @@ To view the security inventory:
 > The availability of this feature is controlled by a feature flag.
 > For more information, see the history.
 
-The **Projects** card shows how many projects in the group have each of the following statuses. A project can have more than one status at the same time:
+**Projects** shows how many projects in the group have each of the following statuses. A project can have more than one status at the same time:
 
 - **Needs attention**: The project has at least one scanner with a [failed status](#scanner-coverage).
 - **Has stale scans**: The project has at least one scanner with a [stale status](#scanner-coverage).
 - **Unprotected**: The project has no security scanner configured.
 
-To filter the inventory by a status, select it in the card.
+To filter the inventory by a status, select the status.
 
 ## Scanner coverage
 
@@ -109,7 +110,7 @@ To view the number of projects in each status, hover over the bar.
 > history.
 
 The **Capabilities** column shows whether [automated triage and remediation](../configuration/security_configuration_profiles.md#automated-triage-and-remediation-profile) is enabled.
-To see the column, you must have the Security Manager, Developer, Maintainer, or Owner role in the top-level group.
+To see the column, you must have the Security Manager, Developer, Maintainer, or Owner role for the top-level group.
 
 For a project, the column shows a badge with one of the following colors:
 
@@ -154,6 +155,32 @@ Each project has one of the following statuses:
 - **Needs attention**: A capability is enabled, but the flow behind at least one enabled capability is unavailable or turned off for the group.
 - **Not enabled**: No capability is enabled.
 
+## Capabilities enabled
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/640166) in GitLab 19.7 [with a flag](../../../administration/feature_flags/_index.md) named `security_inventory_capabilities_card`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+**Capabilities enabled** shows how many projects in the group have [automated triage and remediation](../configuration/security_configuration_profiles.md#automated-triage-and-remediation-profile) turned on.
+To see **Capabilities enabled**, you must have the Security Manager, Developer, Maintainer, or Owner role for the top-level group.
+
+**Capabilities enabled** shows the number and percentage of projects for each of the following rows:
+
+- **Automated Triage and Remediation**: The project has at least one capability turned on in its profile.
+- **None enabled**: The project has no capability turned on in its profile.
+
+**Capabilities enabled** also shows the total number of projects.
+To go to the **Automated Triage and Remediation** tab of the group's security configuration, select **View configuration**.
+
+To filter the inventory by a row, select the row.
+To remove the filter, select the row again.
+
 ## Filter projects in the security inventory
 
 {{< history >}}
@@ -162,20 +189,25 @@ Each project has one of the following statuses:
 - Feature flag `security_inventory_filtering` removed in GitLab 19.4.
 - Filter persistence in the URL [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/580024) in GitLab 19.5.
 - **Capabilities** filter [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/634417) in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named `triage_and_remediation_profiles_ui`. Enabled by default.
+- **Automated Triage and Remediation** and **None enabled** capability filters [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/640166) in GitLab 19.7 [with a flag](../../../administration/feature_flags/_index.md) named `security_inventory_capabilities_card`. Enabled by default.
 
 {{< /history >}}
 
 You can filter projects in the security inventory to focus on specific areas of interest.
 The following filters are available:
 
-- **Status**: Filter projects by status (like **needs attention**, **has stale scans**, **unprotected**, or **has scanners enabled**). For example, show projects where `Status = Unprotected`.
+- **Status**: Filter projects by status (like **Needs attention**, **Has stale scans**, **Unprotected**, or **Has scanners enabled**). For example, show projects where `Status = Unprotected`.
 - **Vulnerability count**: Filter projects based on the number of identified vulnerabilities. For example, show projects with `critical vulnerabilities ≥ 10`.
-- **Tool coverage**: Filter projects by the status of security analyzers (like **enabled**, **not enabled**, or **failed**). For example, show projects where `Advanced SAST = enabled`.
-- **Capabilities**: Filter projects by an enabled [automated triage and remediation capability](#capabilities). You can select one of the following capabilities:
+- **Tool coverage**: Filter projects by the status of security analyzers (like **Enabled**, **Not enabled**, or **Failed**). For example, show projects where `Advanced SAST = enabled`.
+- **Capabilities**: Filter projects by [automated triage and remediation capability](#capabilities) status. You can select one of the following options:
+  - Automated Triage and Remediation
+  - None enabled
   - SAST false positive detection
   - SAST vulnerability resolution
   - Secret detection false positive detection
   - Dependency scanning auto-remediation
+
+  **Automated Triage and Remediation** and **None enabled** are available only when the `security_inventory_capabilities_card` feature flag is enabled.
 - **Project name**: Search for specific projects by name.
 - **Security attributes**: Filter projects by the [security attributes](../attributes/_index.md) applied to them.
 
@@ -203,8 +235,10 @@ When working with the security inventory, you might encounter the following issu
 
 The **Capabilities** column and filter are hidden when the `triage_and_remediation_profiles_ui` feature flag is disabled
 or you do not have a role that can view scan profiles in the top-level group.
-Ask your administrator to check the feature flag, and ask a group Owner to check your role.
+**Capabilities enabled** is hidden in the same cases, and also when the `security_inventory_capabilities_card` feature flag is disabled.
+Ask your administrator to check the feature flags, and ask a group Owner to check your role.
 
 ### Security inventory menu item missing
 
-Some users do not have the required permissions to access the **Security inventory** menu item. The menu item only displays for groups when the authenticated user has the Security Manager, Developer, Maintainer, or Owner role.
+Only users with the Security Manager, Developer, Maintainer, or Owner role for the group see the **Security inventory** menu item.
+To resolve this issue, ask a group Owner to check your role.

@@ -113,7 +113,7 @@ module API
 
               desc 'List GitLab for Jira (Forge) namespace subscriptions' do
                 detail 'Lists the GitLab namespaces subscribed to the Forge installation.'
-                success ::JiraConnect::SubscriptionEntity
+                success ::API::Entities::JiraForge::Subscriptions
                 failure [{ code: 401, message: 'Unauthorized' }]
                 tags %w[jira_forge_subscriptions]
               end
@@ -124,7 +124,7 @@ module API
                 unauthorized!('Forge invocation token authentication failed') unless installation
 
                 subscriptions = installation.subscriptions.preload_namespace_route
-                { subscriptions: ::JiraConnect::SubscriptionEntity.represent(subscriptions).as_json }
+                present({ subscriptions: subscriptions }, with: ::API::Entities::JiraForge::Subscriptions)
               end
 
               desc 'Delete a GitLab for Jira (Forge) namespace subscription' do

@@ -5,7 +5,7 @@ action: visit_o11y_service_settings_page
 identifiers:
 - namespace
 - user
-product_group: platform_insights
+product_group: embody_team
 product_categories:
 - observability
 milestone: '19.3'

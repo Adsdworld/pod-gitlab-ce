@@ -24,7 +24,7 @@ describe('ContributionEventLeft', () => {
     expect(wrapper.findComponent(ContributionEventBase).props()).toMatchObject({
       event: defaultPropsData.event,
       iconName: 'leave',
-      message: ContributionEventLeft.i18n.message,
+      message: 'Left project %{resourceParentLink}.',
     });
   });
 });

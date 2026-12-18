@@ -44,8 +44,8 @@ title: Install the Linux package on AlmaLinux and RHEL-compatible distributions
 - Linux packages and other related metadata files are stored and served from
   Google Cloud Storage. If using a firewall, you will need to allow access to
   the following URL prefixes:
-      - `https://packages.gitlab.com/*`
-      - `https://storage.googleapis.com/packages-ops/*`
+  - `https://packages.gitlab.com/*`
+  - `https://storage.googleapis.com/packages-ops/*`
 
 ## Enable SSH and open firewall ports
 
@@ -130,8 +130,10 @@ sudo EXTERNAL_URL="https://gitlab.example.com" dnf install gitlab-ce
 {{< /tabs >}}
 
 GitLab generates a random password and email address for the root
-administrator account stored in `/etc/gitlab/initial_root_password` for 24 hours.
-After 24 hours, this file is automatically removed for security reasons.
+administrator account and stores the password in `/etc/gitlab/initial_root_password`.
+This file stays on the server until the first `gitlab-ctl reconfigure` run after 24 hours deletes the file.
+Because Linux package upgrades run `gitlab-ctl reconfigure` by default, the first upgrade
+after 24 hours also deletes the file.
 
 ## Initial sign-in
 

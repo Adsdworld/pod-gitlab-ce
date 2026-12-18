@@ -54,7 +54,7 @@ Because there's no source API to call, some direct-transfer-only steps are skipp
   (`gitlab` or `offline_export`) that marks a `BulkImport` as an offline transfer. `BulkImport#offline?` is an alias
   for `offline_export?`.
 - [`Import::Offline::Export`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/models/import/offline/export.rb)
-  tracks one export request, with its own state machine (`created`/`started`/`finished`/`failed`) and completion
+  tracks one export request, with its own state machine (`created`/`started`/`finished`/`failed`/`canceled`) and completion
   emails. [`BulkImports::Export`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/models/bulk_imports/export.rb),
   the same per-relation export record direct transfer uses, gets a `belongs_to :offline_export` so relation exports
   can be grouped under one `Import::Offline::Export`.
@@ -135,7 +135,9 @@ in the [generated REST API reference](https://api.gitlab.com/rest/#gitlab/tag/of
 |----------|---------|
 | `POST /offline_exports` | Starts an export. Takes the object storage configuration (provider, bucket, credentials) and a list of entities to export. Gated by the `offline_transfer_exports` feature flag and rate-limited. Delegates to `Import::Offline::Exports::CreateService`. |
 | `GET /offline_exports` and `GET /offline_exports/:id` | Lists or shows a user's exports, through `Import::Offline::ExportsFinder`. |
+| `POST /offline_exports/:id/cancel` | Cancels a user's export in `created` or `started` state. Queued export jobs skip canceled exports. Jobs already running might finish. |
 | `POST /offline_imports` | Starts an import from an export already sitting in object storage. Takes the object storage configuration, the export's `export_prefix`, and a list of entities to import, each with a destination namespace. Gated by the `offline_transfer_imports` feature flag and rate-limited. Delegates to `Import::Offline::Imports::CreateService`. |
+| `GET /offline_imports` | Lists a user's offline imports through `Import::Offline::ImportsFinder`. |
 
 ## Fog adapters and object storage
 
@@ -160,6 +162,7 @@ small Fog wrapper built for this feature:
   ```plaintext
   <export_prefix>/<entity_prefix>/<relation>.<extension>                # unbatched
   <export_prefix>/<entity_prefix>/<relation>/batch_<n>.<extension>      # batched
+  <export_prefix>/<entity_prefix>/metadata/<relation>.json              # relation metadata
   <export_prefix>/metadata.json.gz                                      # metadata
   ```
 
@@ -167,6 +170,12 @@ small Fog wrapper built for this feature:
   directly from the portable being exported (`project_1`, `group_5`). On import, it's looked up from
   `Import::Offline::Configuration#entity_prefix_mapping`, which is populated from the entity mapping written into
   `metadata.json.gz` during export.
+- When a relation export finishes, `Import::Offline::Exports::WriteRelationMetadataService` writes
+  `<entity_prefix>/metadata/<relation>.json` with the export status and `total_objects_count`. On import,
+  [`Import::Offline::ExportStatus`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/models/import/offline/export_status.rb)
+  reads it to report the source object count, and to tell a batched relation that exported zero objects (which uploads
+  no relation files) apart from a missing export. Exports made before this file existed fall back to listing the
+  relation prefix, and report `total_objects_count` as `0`.
 - Uploading and downloading each have a dedicated strategy class, parallel to the ones direct transfer uses for HTTP:
   - [`Import::Offline::ExportUploadable`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/services/concerns/import/offline/export_uploadable.rb)
     is mixed into the export services that need it (for example `FileExportService`, `UploadsExportService`). When

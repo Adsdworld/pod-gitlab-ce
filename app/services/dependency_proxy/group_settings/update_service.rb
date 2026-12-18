@@ -7,7 +7,10 @@ module DependencyProxy
 
       def execute
         return ServiceResponse.error(message: 'Access Denied', http_status: 403) unless allowed?
-        return ServiceResponse.error(message: 'Dependency proxy setting not found', http_status: 404) unless dependency_proxy_setting
+
+        unless dependency_proxy_setting
+          return ServiceResponse.error(message: 'Dependency proxy setting not found', http_status: 404)
+        end
 
         if dependency_proxy_setting.update(dependency_proxy_setting_params)
           ServiceResponse.success(payload: { dependency_proxy_setting: dependency_proxy_setting })

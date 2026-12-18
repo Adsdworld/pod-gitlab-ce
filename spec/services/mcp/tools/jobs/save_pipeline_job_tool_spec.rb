@@ -17,6 +17,8 @@ RSpec.describe Mcp::Tools::Jobs::SavePipelineJobTool, feature_category: :mcp_ser
   let(:params) { { project_id: project.full_path, job_id: job.id } }
   let(:tool) { described_class.new(current_user: user, params: params, access_token: access_token) }
 
+  it_behaves_like 'an MCP GraphQL tool that infers its root field', 'jobPlay'
+
   describe '#build_variables' do
     it 'uses the loaded job global ID' do
       expect(tool.build_variables).to eq(input: { id: job.to_global_id.to_s })

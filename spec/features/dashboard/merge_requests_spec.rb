@@ -26,7 +26,7 @@ RSpec.describe 'Dashboard Merge Requests', :with_current_organization, :js, feat
     end
   end
 
-  context 'new merge request dropdown' do
+  context 'for new merge request dropdown' do
     let(:project_with_disabled_merge_requests) { create(:project, :merge_requests_disabled) }
 
     before do
@@ -57,7 +57,7 @@ RSpec.describe 'Dashboard Merge Requests', :with_current_organization, :js, feat
     end
   end
 
-  context 'search tab' do
+  context 'on search tab' do
     let(:author) { create(:user, organization: current_organization) }
 
     let!(:assigned_merge_request) do

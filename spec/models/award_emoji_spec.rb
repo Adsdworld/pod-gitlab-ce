@@ -129,26 +129,10 @@ RSpec.describe AwardEmoji, feature_category: :team_planning do
 
     describe '.upvotes' do
       it { expect(described_class.upvotes).to contain_exactly(thumbsup, toned_thumbsup) }
-
-      context 'when the emoji_skin_tone_preference feature flag is disabled' do
-        before do
-          stub_feature_flags(emoji_skin_tone_preference: false)
-        end
-
-        it { expect(described_class.upvotes).to contain_exactly(thumbsup) }
-      end
     end
 
     describe '.downvotes' do
       it { expect(described_class.downvotes).to contain_exactly(thumbsdown, toned_thumbsdown) }
-
-      context 'when the emoji_skin_tone_preference feature flag is disabled' do
-        before do
-          stub_feature_flags(emoji_skin_tone_preference: false)
-        end
-
-        it { expect(described_class.downvotes).to contain_exactly(thumbsdown) }
-      end
     end
 
     describe '.named' do
@@ -171,28 +155,6 @@ RSpec.describe AwardEmoji, feature_category: :team_planning do
     it 'include every skin tone of the thumbs' do
       expect(described_class.upvote_names).to contain_exactly('thumbsup', 'thumbsup_tone1', 'thumbsup_tone2', 'thumbsup_tone3', 'thumbsup_tone4', 'thumbsup_tone5')
       expect(described_class.downvote_names).to contain_exactly('thumbsdown', 'thumbsdown_tone1', 'thumbsdown_tone2', 'thumbsdown_tone3', 'thumbsdown_tone4', 'thumbsdown_tone5')
-    end
-
-    context 'when the emoji_skin_tone_preference feature flag is disabled' do
-      before do
-        stub_feature_flags(emoji_skin_tone_preference: false)
-      end
-
-      it 'are the plain thumbs only' do
-        expect(described_class.upvote_names).to eq(['thumbsup'])
-        expect(described_class.downvote_names).to eq(['thumbsdown'])
-      end
-    end
-
-    context 'when the emoji_skin_tone_preference feature flag is enabled for a user only' do
-      before do
-        stub_feature_flags(emoji_skin_tone_preference: user)
-      end
-
-      it 'are the plain thumbs only' do
-        expect(described_class.upvote_names).to eq(['thumbsup'])
-        expect(described_class.downvote_names).to eq(['thumbsdown'])
-      end
     end
   end
 
@@ -220,16 +182,6 @@ RSpec.describe AwardEmoji, feature_category: :team_planning do
         [issue.id, 'thumbsdown', 1],
         [other_issue.id, 'thumbsup', 1]
       )
-    end
-
-    context 'when the emoji_skin_tone_preference feature flag is disabled' do
-      before do
-        stub_feature_flags(emoji_skin_tone_preference: false)
-      end
-
-      it 'counts the plain thumbs only' do
-        expect(votes).to contain_exactly([issue.id, 'thumbsup', 1])
-      end
     end
   end
 
@@ -364,17 +316,6 @@ RSpec.describe AwardEmoji, feature_category: :team_planning do
         expect(award.downvote?).to eq(downvote)
       end
     end
-
-    context 'when the emoji_skin_tone_preference feature flag is disabled' do
-      before do
-        stub_feature_flags(emoji_skin_tone_preference: false)
-      end
-
-      it 'does not count a skin tone as a vote' do
-        expect(build(:award_emoji, name: 'thumbsup_tone3')).not_to be_upvote
-        expect(build(:award_emoji, name: 'thumbsdown_tone5')).not_to be_downvote
-      end
-    end
   end
 
   describe 'updating upvotes_count' do
@@ -404,18 +345,6 @@ RSpec.describe AwardEmoji, feature_category: :team_planning do
           expect(issue).to receive(:update_column).with(:upvotes_count, 1).once
 
           toned_upvote.save!
-        end
-
-        context 'when the emoji_skin_tone_preference feature flag is disabled' do
-          before do
-            stub_feature_flags(emoji_skin_tone_preference: false)
-          end
-
-          it 'does not update upvotes_count on the issue' do
-            expect(issue).not_to receive(:update_column)
-
-            toned_upvote.save!
-          end
         end
       end
     end

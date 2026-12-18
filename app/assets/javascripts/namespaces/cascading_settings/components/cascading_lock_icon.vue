@@ -1,14 +1,10 @@
 <script>
 import { GlIcon, GlButton } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
-import { s__ } from '~/locale';
 import LockPopover from './lock_popover.vue';
 
 export default {
   name: 'CascadingLockIcon',
-  i18n: {
-    lockIconLabel: s__('CascadingSettings|Lock popover icon'),
-  },
   components: {
     GlIcon,
     GlButton,
@@ -29,6 +25,11 @@ export default {
       type: Boolean,
       required: true,
     },
+    iconSize: {
+      type: Number,
+      required: false,
+      default: 16,
+    },
   },
   data() {
     return {
@@ -47,7 +48,12 @@ export default {
 <template>
   <span>
     <gl-button :ref="$options.refName" class="!gl-p-0 hover:!gl-bg-transparent" category="tertiary">
-      <gl-icon name="lock" :aria-label="$options.i18n.lockIconLabel" variant="subtle" />
+      <gl-icon
+        name="lock"
+        :aria-label="s__('CascadingSettings|Lock popover icon')"
+        variant="subtle"
+        :size="iconSize"
+      />
     </gl-button>
     <lock-popover
       v-if="targetElement"

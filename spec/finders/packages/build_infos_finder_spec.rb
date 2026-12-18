@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Packages::BuildInfosFinder do
+RSpec.describe ::Packages::BuildInfosFinder, feature_category: :package_registry do
   using RSpec::Parameterized::TableSyntax
 
   let_it_be(:package) { create(:generic_package) }
@@ -39,7 +39,7 @@ RSpec.describe ::Packages::BuildInfosFinder do
 
     shared_examples 'returning the expected build infos' do
       let(:expected_build_infos) do
-        expected_build_infos_indexes.map do |idx|
+        expected_indexes.map do |idx|
           all_build_infos[idx]
         end
       end
@@ -76,8 +76,7 @@ RSpec.describe ::Packages::BuildInfosFinder do
     context 'with a single package' do
       let(:packages) { package.id }
 
-      # rubocop: disable Layout/LineLength
-      where(:first, :last, :after_index, :before_index, :max_page_size, :support_next_page, :expected_build_infos_indexes) do
+      where(:first, :last, :after_index, :before_index, :max_page_size, :support_next_page, :expected_indexes) do
         # F   L     AI    BI    MPS   SNP
         nil | nil | nil | nil | nil | false | [4, 3, 2, 1, 0]
         nil | nil | nil | nil | 10  | false | [4, 3, 2, 1, 0]
@@ -95,7 +94,6 @@ RSpec.describe ::Packages::BuildInfosFinder do
         nil | 3   | nil | 0   | 2   | false | [2, 1]
         nil | 3   | nil | 0   | 2   | true  | [3, 2, 1]
       end
-      # rubocop: enable Layout/LineLength
 
       with_them do
         it_behaves_like 'returning the expected build infos'
@@ -107,8 +105,7 @@ RSpec.describe ::Packages::BuildInfosFinder do
 
       # using after_index/before_index when receiving multiple packages doesn't
       # make sense but we still verify here that the behavior is coherent.
-      # rubocop: disable Layout/LineLength
-      where(:first, :last, :after_index, :before_index, :max_page_size, :support_next_page, :expected_build_infos_indexes) do
+      where(:first, :last, :after_index, :before_index, :max_page_size, :support_next_page, :expected_indexes) do
         # F   L     AI    BI    MPS   SNP
         nil | nil | nil | nil | nil | false | [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
         nil | nil | nil | nil | 10  | false | [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
@@ -130,7 +127,6 @@ RSpec.describe ::Packages::BuildInfosFinder do
       with_them do
         it_behaves_like 'returning the expected build infos'
       end
-      # rubocop: enable Layout/LineLength
     end
   end
 end

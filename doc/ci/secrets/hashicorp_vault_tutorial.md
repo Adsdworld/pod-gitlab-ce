@@ -87,7 +87,7 @@ You also need roles that link the JWT with these policies.
 For example, one role for staging named `myproject-staging`. The [bound claims](https://developer.hashicorp.com/vault/api-docs/auth/jwt#bound_claims)
 is configured to only allow the policy to be used for the `main` branch in the project with ID `22`:
 
-```json
+```shell
 $ vault write auth/jwt/role/myproject-staging - <<EOF
 {
   "role_type": "jwt",
@@ -107,7 +107,7 @@ EOF
 And one role for production named `myproject-production`. The `bound_claims` section
 for this role only allows protected branches that match the `auto-deploy-*` pattern to access the secrets.
 
-```json
+```shell
 $ vault write auth/jwt/role/myproject-production - <<EOF
 {
   "role_type": "jwt",
@@ -276,7 +276,7 @@ job_with_secrets:
 ```
 
 > [!note]
-> Starting in Vault 1.17, [JWT auth login requires bound audiences on the role](https://developer.hashicorp.com/vault/docs/upgrading/upgrade-to-1.17.x#jwt-auth-login-requires-bound-audiences-on-the-role)
+> Starting in Vault 1.17, [JWT auth login requires bound audiences on the role](https://developer.hashicorp.com/vault/docs/v1.17.x/upgrading/upgrade-to-1.17.x#jwt-auth-login-requires-bound-audiences-on-the-role)
 > when the JWT contains an `aud` claim. The `aud` claim can be a single string or a list of strings.
 
 ### Manual authentication

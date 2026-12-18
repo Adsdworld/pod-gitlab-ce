@@ -25,6 +25,12 @@ module API
           detail 'Lists all secure files for a specified project.'
           success Entities::Ci::SecureFile
           is_array true
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags %w[secure_files]
         end
         params do

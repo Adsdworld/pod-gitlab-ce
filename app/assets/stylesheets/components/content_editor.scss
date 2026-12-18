@@ -486,7 +486,7 @@
 }
 
 .immersive {
-  .rte-text-box>*, .placeholder {
+  .rte-text-box:not(.md-readable-width)>*, .placeholder:not(.md-readable-width-column) {
     margin-left: auto !important;
     margin-right: auto !important;
     max-width: var(--immersive-editor-text-width, $immersive-editor-text-width);

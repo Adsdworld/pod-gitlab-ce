@@ -34,7 +34,7 @@ module API
           scope: ::Gitlab::ApplicationRateLimiter.parent_scope(hook.parent).merge(user: current_user)
         )
 
-        web_hook_log = hook.web_hook_logs.find(params[:hook_log_id])
+        web_hook_log = hook.web_hook_logs.recent(::WebHookLog::MAX_RECENT_DAYS).find(params[:hook_log_id])
         result = WebHooks::Events::ResendService.new(web_hook_log, current_user: current_user).execute
 
         if result.success?

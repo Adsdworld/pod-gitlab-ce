@@ -72,11 +72,6 @@ export default {
       job: {},
     };
   },
-  i18n: {
-    cancel: s__('CiVariables|Cancel'),
-    runAgainButtonText: s__('CiVariables|Run job again'),
-    runButtonText: s__('CiVariables|Run job'),
-  },
   computed: {
     mutationVariables() {
       return {
@@ -86,9 +81,7 @@ export default {
       };
     },
     runBtnText() {
-      return this.isRetryable
-        ? this.$options.i18n.runAgainButtonText
-        : this.$options.i18n.runButtonText;
+      return this.isRetryable ? s__('CiVariables|Run job again') : s__('CiVariables|Run job');
     },
     inputsLoading() {
       return this.$apollo.queries.job.loading;
@@ -199,7 +192,7 @@ export default {
         v-if="isRetryable"
         data-testid="cancel-btn"
         @click="$emit('hide-manual-variables-form')"
-        >{{ $options.i18n.cancel }}
+        >{{ s__('CiVariables|Cancel') }}
       </gl-button>
     </div>
   </div>

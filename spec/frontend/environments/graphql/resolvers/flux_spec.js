@@ -137,17 +137,23 @@ describe('~/frontend/environments/graphql/resolvers', () => {
           });
         });
 
-        it('returns data when received from the library', async () => {
-          const kustomizationStatus = await mockResolvers.Query.fluxKustomization(
-            null,
-            {
-              configuration,
-              fluxResourcePath,
-            },
-            { client },
-          );
+        describe('when received from the library', () => {
+          let kustomizationStatus;
 
-          expect(kustomizationStatus).toEqual(fluxKustomizationMapped);
+          beforeEach(async () => {
+            kustomizationStatus = await mockResolvers.Query.fluxKustomization(
+              null,
+              {
+                configuration,
+                fluxResourcePath,
+              },
+              { client },
+            );
+          });
+
+          it('returns data', () => {
+            expect(kustomizationStatus).toEqual(fluxKustomizationMapped);
+          });
         });
 
         it("doesn't call watch API", async () => {
@@ -163,52 +169,64 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         });
 
         describe('connection status', () => {
-          it('updates connection status to connecting when websocket connection is established', async () => {
-            await mockResolvers.Query.fluxKustomization(
-              null,
-              { configuration, fluxResourcePath },
-              { client },
-            );
+          describe('when websocket connection is established', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query.fluxKustomization(
+                null,
+                { configuration, fluxResourcePath },
+                { client },
+              );
+            });
 
-            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-              configuration,
-              namespace: resourceNamespace,
-              resourceType: k8sResourceType.fluxKustomizations,
-              status: connectionStatus.connecting,
+            it('updates connection status to connecting', () => {
+              expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+                configuration,
+                namespace: resourceNamespace,
+                resourceType: k8sResourceType.fluxKustomizations,
+                status: connectionStatus.connecting,
+              });
             });
           });
 
-          it('updates connection status to connected when data event is received', async () => {
-            await mockResolvers.Query.fluxKustomization(
-              null,
-              { configuration, fluxResourcePath },
-              { client },
-            );
+          describe('when data event is received', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query.fluxKustomization(
+                null,
+                { configuration, fluxResourcePath },
+                { client },
+              );
 
-            triggerWebSocketEvent('data', [fluxKustomizationMock]);
+              triggerWebSocketEvent('data', [fluxKustomizationMock]);
+            });
 
-            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-              configuration,
-              namespace: resourceNamespace,
-              resourceType: k8sResourceType.fluxKustomizations,
-              status: connectionStatus.connected,
+            it('updates connection status to connected', () => {
+              expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+                configuration,
+                namespace: resourceNamespace,
+                resourceType: k8sResourceType.fluxKustomizations,
+                status: connectionStatus.connected,
+              });
             });
           });
 
-          it('updates connection status to disconnected when error event is received', async () => {
-            await mockResolvers.Query.fluxKustomization(
-              null,
-              { configuration, fluxResourcePath },
-              { client },
-            );
+          describe('when error event is received', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query.fluxKustomization(
+                null,
+                { configuration, fluxResourcePath },
+                { client },
+              );
 
-            triggerWebSocketEvent('error', []);
+              triggerWebSocketEvent('error', []);
+            });
 
-            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-              configuration,
-              namespace: resourceNamespace,
-              resourceType: k8sResourceType.fluxKustomizations,
-              status: connectionStatus.disconnected,
+            it('updates connection status to disconnected', () => {
+              expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+                configuration,
+                namespace: resourceNamespace,
+                resourceType: k8sResourceType.fluxKustomizations,
+                status: connectionStatus.disconnected,
+              });
             });
           });
         });
@@ -221,55 +239,69 @@ describe('~/frontend/environments/graphql/resolvers', () => {
           });
         });
 
-        it('falls back to watch API when websocket connection fails', async () => {
-          await mockResolvers.Query.fluxKustomization(
-            null,
-            {
-              configuration,
-              fluxResourcePath,
-            },
-            { client },
-          );
+        describe('when the Kustomization is requested', () => {
+          beforeEach(async () => {
+            await mockResolvers.Query.fluxKustomization(
+              null,
+              {
+                configuration,
+                fluxResourcePath,
+              },
+              { client },
+            );
+          });
 
-          expect(mockKustomizationStatusFn).toHaveBeenCalledWith(
-            `/apis/${apiVersion}/namespaces/${resourceNamespace}/kustomizations`,
-            {
-              watch: true,
-              fieldSelector: `metadata.name=${decodeURIComponent(resourceName)}`,
-            },
-          );
+          it('falls back to watch API', () => {
+            expect(mockKustomizationStatusFn).toHaveBeenCalledWith(
+              `/apis/${apiVersion}/namespaces/${resourceNamespace}/kustomizations`,
+              {
+                watch: true,
+                fieldSelector: `metadata.name=${decodeURIComponent(resourceName)}`,
+              },
+            );
+          });
         });
 
-        it('returns data when received from the library', async () => {
-          const kustomizationStatus = await mockResolvers.Query.fluxKustomization(
-            null,
-            {
-              configuration,
-              fluxResourcePath,
-            },
-            { client },
-          );
+        describe('when received from the library', () => {
+          let kustomizationStatus;
 
-          expect(kustomizationStatus).toEqual(fluxKustomizationMapped);
+          beforeEach(async () => {
+            kustomizationStatus = await mockResolvers.Query.fluxKustomization(
+              null,
+              {
+                configuration,
+                fluxResourcePath,
+              },
+              { client },
+            );
+          });
+
+          it('returns data', () => {
+            expect(kustomizationStatus).toEqual(fluxKustomizationMapped);
+          });
         });
       });
     });
 
-    it('should not watch Kustomization by the metadata name from the cluster_client library when the data is not present', async () => {
-      mock
-        .onGet(endpoint, { withCredentials: true, headers: configuration.headers })
-        .reply(HTTP_STATUS_OK, {});
+    describe('when the data is not present', () => {
+      beforeEach(async () => {
+        mock
+          .onGet(endpoint, { withCredentials: true, headers: configuration.headers })
+          .reply(HTTP_STATUS_OK, {});
 
-      await mockResolvers.Query.fluxKustomization(
-        null,
-        {
-          configuration,
-          fluxResourcePath,
-        },
-        { client },
-      );
+        await mockResolvers.Query.fluxKustomization(
+          null,
+          {
+            configuration,
+            fluxResourcePath,
+          },
+          { client },
+        );
+      });
 
-      expect(mockKustomizationStatusFn).not.toHaveBeenCalled();
+      it('should not watch Kustomization by the metadata name from the cluster_client library', () => {
+        expect(mockKustomizationStatusFn).not.toHaveBeenCalled();
+      });
     });
 
     it('should throw an error if the API call fails', async () => {
@@ -349,17 +381,23 @@ describe('~/frontend/environments/graphql/resolvers', () => {
           });
         });
 
-        it('returns data when received from the library', async () => {
-          const helmReleaseStatus = await mockResolvers.Query.fluxHelmRelease(
-            null,
-            {
-              configuration,
-              fluxResourcePath,
-            },
-            { client },
-          );
+        describe('when received from the library', () => {
+          let helmReleaseStatus;
 
-          expect(helmReleaseStatus).toEqual(fluxHelmReleaseMapped);
+          beforeEach(async () => {
+            helmReleaseStatus = await mockResolvers.Query.fluxHelmRelease(
+              null,
+              {
+                configuration,
+                fluxResourcePath,
+              },
+              { client },
+            );
+          });
+
+          it('returns data', () => {
+            expect(helmReleaseStatus).toEqual(fluxHelmReleaseMapped);
+          });
         });
 
         it("doesn't call watch API", async () => {
@@ -375,52 +413,64 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         });
 
         describe('connection status', () => {
-          it('updates connection status to connecting when websocket connection is established', async () => {
-            await mockResolvers.Query.fluxHelmRelease(
-              null,
-              { configuration, fluxResourcePath },
-              { client },
-            );
+          describe('when websocket connection is established', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query.fluxHelmRelease(
+                null,
+                { configuration, fluxResourcePath },
+                { client },
+              );
+            });
 
-            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-              configuration,
-              namespace: resourceNamespace,
-              resourceType: k8sResourceType.fluxHelmReleases,
-              status: connectionStatus.connecting,
+            it('updates connection status to connecting', () => {
+              expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+                configuration,
+                namespace: resourceNamespace,
+                resourceType: k8sResourceType.fluxHelmReleases,
+                status: connectionStatus.connecting,
+              });
             });
           });
 
-          it('updates connection status to connected when data event is received', async () => {
-            await mockResolvers.Query.fluxHelmRelease(
-              null,
-              { configuration, fluxResourcePath },
-              { client },
-            );
+          describe('when data event is received', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query.fluxHelmRelease(
+                null,
+                { configuration, fluxResourcePath },
+                { client },
+              );
 
-            triggerWebSocketEvent('data', [fluxHelmReleaseMock]);
+              triggerWebSocketEvent('data', [fluxHelmReleaseMock]);
+            });
 
-            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-              configuration,
-              namespace: resourceNamespace,
-              resourceType: k8sResourceType.fluxHelmReleases,
-              status: connectionStatus.connected,
+            it('updates connection status to connected', () => {
+              expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+                configuration,
+                namespace: resourceNamespace,
+                resourceType: k8sResourceType.fluxHelmReleases,
+                status: connectionStatus.connected,
+              });
             });
           });
 
-          it('updates connection status to disconnected when error event is received', async () => {
-            await mockResolvers.Query.fluxHelmRelease(
-              null,
-              { configuration, fluxResourcePath },
-              { client },
-            );
+          describe('when error event is received', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query.fluxHelmRelease(
+                null,
+                { configuration, fluxResourcePath },
+                { client },
+              );
 
-            triggerWebSocketEvent('error', []);
+              triggerWebSocketEvent('error', []);
+            });
 
-            expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
-              configuration,
-              namespace: resourceNamespace,
-              resourceType: k8sResourceType.fluxHelmReleases,
-              status: connectionStatus.disconnected,
+            it('updates connection status to disconnected', () => {
+              expect(updateConnectionStatus).toHaveBeenCalledWith(expect.anything(), {
+                configuration,
+                namespace: resourceNamespace,
+                resourceType: k8sResourceType.fluxHelmReleases,
+                status: connectionStatus.disconnected,
+              });
             });
           });
         });
@@ -433,55 +483,69 @@ describe('~/frontend/environments/graphql/resolvers', () => {
           });
         });
 
-        it('falls back to watch API when websocket connection fails', async () => {
-          await mockResolvers.Query.fluxHelmRelease(
-            null,
-            {
-              configuration,
-              fluxResourcePath,
-            },
-            { client },
-          );
+        describe('when the HelmRelease is requested', () => {
+          beforeEach(async () => {
+            await mockResolvers.Query.fluxHelmRelease(
+              null,
+              {
+                configuration,
+                fluxResourcePath,
+              },
+              { client },
+            );
+          });
 
-          expect(mockHelmReleaseStatusFn).toHaveBeenCalledWith(
-            `/apis/${apiVersion}/namespaces/${resourceNamespace}/helmreleases`,
-            {
-              watch: true,
-              fieldSelector: `metadata.name=${decodeURIComponent(resourceName)}`,
-            },
-          );
+          it('falls back to watch API', () => {
+            expect(mockHelmReleaseStatusFn).toHaveBeenCalledWith(
+              `/apis/${apiVersion}/namespaces/${resourceNamespace}/helmreleases`,
+              {
+                watch: true,
+                fieldSelector: `metadata.name=${decodeURIComponent(resourceName)}`,
+              },
+            );
+          });
         });
 
-        it('returns data when received from the library', async () => {
-          const helmReleaseStatus = await mockResolvers.Query.fluxHelmRelease(
-            null,
-            {
-              configuration,
-              fluxResourcePath,
-            },
-            { client },
-          );
+        describe('when received from the library', () => {
+          let helmReleaseStatus;
 
-          expect(helmReleaseStatus).toEqual(fluxHelmReleaseMapped);
+          beforeEach(async () => {
+            helmReleaseStatus = await mockResolvers.Query.fluxHelmRelease(
+              null,
+              {
+                configuration,
+                fluxResourcePath,
+              },
+              { client },
+            );
+          });
+
+          it('returns data', () => {
+            expect(helmReleaseStatus).toEqual(fluxHelmReleaseMapped);
+          });
         });
       });
     });
 
-    it('should not watch HelmRelease by the metadata name from the cluster_client library when the data is not present', async () => {
-      mock
-        .onGet(endpoint, { withCredentials: true, headers: configuration.headers })
-        .reply(HTTP_STATUS_OK, {});
+    describe('when the data is not present', () => {
+      beforeEach(async () => {
+        mock
+          .onGet(endpoint, { withCredentials: true, headers: configuration.headers })
+          .reply(HTTP_STATUS_OK, {});
 
-      await mockResolvers.Query.fluxHelmRelease(
-        null,
-        {
-          configuration,
-          fluxResourcePath,
-        },
-        { client },
-      );
+        await mockResolvers.Query.fluxHelmRelease(
+          null,
+          {
+            configuration,
+            fluxResourcePath,
+          },
+          { client },
+        );
+      });
 
-      expect(mockHelmReleaseStatusFn).not.toHaveBeenCalled();
+      it('should not watch HelmRelease by the metadata name from the cluster_client library', () => {
+        expect(mockHelmReleaseStatusFn).not.toHaveBeenCalled();
+      });
     });
 
     it('should throw an error if the API call fails', async () => {
@@ -606,79 +670,85 @@ describe('~/frontend/environments/graphql/resolvers', () => {
   ])('%s', (queryName, discoverGroup, supportedVersions) => {
     const discoverUrl = `${configuration.basePath}/apis/${discoverGroup}`;
 
-    it('should return preferred and supported versions when both are available', async () => {
-      const mockDiscoverResponse = {
-        preferredVersion: {
-          groupVersion: supportedVersions[0],
-          version: supportedVersions[0].split('/')[1],
-        },
-        versions: supportedVersions.map((version) => ({
-          groupVersion: version,
-          version: version.split('/')[1],
-        })),
-      };
+    describe('when both are available', () => {
+      it('should return preferred and supported versions', async () => {
+        const mockDiscoverResponse = {
+          preferredVersion: {
+            groupVersion: supportedVersions[0],
+            version: supportedVersions[0].split('/')[1],
+          },
+          versions: supportedVersions.map((version) => ({
+            groupVersion: version,
+            version: version.split('/')[1],
+          })),
+        };
 
-      mock
-        .onGet(discoverUrl, { withCredentials: true, headers: configuration.headers })
-        .reply(HTTP_STATUS_OK, mockDiscoverResponse);
+        mock
+          .onGet(discoverUrl, { withCredentials: true, headers: configuration.headers })
+          .reply(HTTP_STATUS_OK, mockDiscoverResponse);
 
-      const result = await mockResolvers.Query[queryName](null, {
-        configuration,
-      });
+        const result = await mockResolvers.Query[queryName](null, {
+          configuration,
+        });
 
-      expect(result).toEqual({
-        preferredVersion: supportedVersions[0],
-        supportedVersion: supportedVersions[0],
-      });
-    });
-
-    it('should return supported version when preferred version is missing', async () => {
-      const mockDiscoverResponse = {
-        versions: supportedVersions.map((version) => ({
-          groupVersion: version,
-          version: version.split('/')[1],
-        })),
-      };
-
-      mock
-        .onGet(discoverUrl, { withCredentials: true, headers: configuration.headers })
-        .reply(HTTP_STATUS_OK, mockDiscoverResponse);
-
-      const result = await mockResolvers.Query[queryName](null, {
-        configuration,
-      });
-
-      expect(result).toEqual({
-        preferredVersion: '',
-        supportedVersion: supportedVersions[0],
+        expect(result).toEqual({
+          preferredVersion: supportedVersions[0],
+          supportedVersion: supportedVersions[0],
+        });
       });
     });
 
-    it('should return empty supportedVersion when no supported versions match', async () => {
-      const mockDiscoverResponse = {
-        preferredVersion: {
-          groupVersion: 'unsupported.io/v1',
-          version: 'v1',
-        },
-        versions: [
-          {
+    describe('when preferred version is missing', () => {
+      it('should return supported version', async () => {
+        const mockDiscoverResponse = {
+          versions: supportedVersions.map((version) => ({
+            groupVersion: version,
+            version: version.split('/')[1],
+          })),
+        };
+
+        mock
+          .onGet(discoverUrl, { withCredentials: true, headers: configuration.headers })
+          .reply(HTTP_STATUS_OK, mockDiscoverResponse);
+
+        const result = await mockResolvers.Query[queryName](null, {
+          configuration,
+        });
+
+        expect(result).toEqual({
+          preferredVersion: '',
+          supportedVersion: supportedVersions[0],
+        });
+      });
+    });
+
+    describe('when no supported versions match', () => {
+      it('should return empty supportedVersion', async () => {
+        const mockDiscoverResponse = {
+          preferredVersion: {
             groupVersion: 'unsupported.io/v1',
             version: 'v1',
           },
-        ],
-      };
+          versions: [
+            {
+              groupVersion: 'unsupported.io/v1',
+              version: 'v1',
+            },
+          ],
+        };
 
-      mock
-        .onGet(discoverUrl, { withCredentials: true, headers: configuration.headers })
-        .reply(HTTP_STATUS_OK, mockDiscoverResponse);
+        mock
+          .onGet(discoverUrl, { withCredentials: true, headers: configuration.headers })
+          .reply(HTTP_STATUS_OK, mockDiscoverResponse);
 
-      const result = await mockResolvers.Query[queryName](null, {
-        configuration,
-      });
+        const result = await mockResolvers.Query[queryName](null, {
+          configuration,
+        });
 
-      expect(result).toEqual({
-        preferredVersion: 'unsupported.io/v1',
-        supportedVersion: '',
+        expect(result).toEqual({
+          preferredVersion: 'unsupported.io/v1',
+          supportedVersion: '',
+        });
       });
     });
 

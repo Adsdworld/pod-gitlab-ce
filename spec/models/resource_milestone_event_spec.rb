@@ -53,7 +53,7 @@ RSpec.describe ResourceMilestoneEvent, feature_category: :team_planning do
       context 'when merge_request is present' do
         it 'validates that merge_request and issue are mutually exclusive' do
           expect(
-            described_class.new(merge_request: create(:merge_request, source_project: project))
+            described_class.new(merge_request: create(:merge_request, :skip_diff_creation, source_project: project))
           ).to validate_absence_of(:issue).with_message(_("can't be specified if a merge request was already provided"))
         end
       end
@@ -121,7 +121,7 @@ RSpec.describe ResourceMilestoneEvent, feature_category: :team_planning do
     end
 
     context 'when event belongs to a merge request' do
-      let(:merge_request) { create(:merge_request, source_project: project) }
+      let(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
       let(:event) { described_class.new(merge_request: merge_request) }
 
       it 'sets the namespace id from the merge request project namespace id' do

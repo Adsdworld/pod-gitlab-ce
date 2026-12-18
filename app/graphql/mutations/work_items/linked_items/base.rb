@@ -48,8 +48,8 @@ module Mutations
 
         private
 
-        def update_links(work_item, params)
-          raise NotImplementedError, "#{self.class} does not implement #{__method__}"
+        def update_links(_work_item, _params)
+          raise Gitlab::AbstractMethodError, "#{self.class} does not implement #{__method__}"
         end
       end
     end

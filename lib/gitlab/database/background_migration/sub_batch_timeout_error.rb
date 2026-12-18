@@ -7,7 +7,7 @@ module Gitlab
         def initialize(caused_by)
           @caused_by = caused_by
 
-          super(caused_by)
+          super
         end
 
         attr_reader :caused_by

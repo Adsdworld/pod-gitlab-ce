@@ -13,7 +13,7 @@ module Gitlab
         ensure
           # Worker threads skip the Rack and Sidekiq middleware that reset BatchLoader,
           # so a thread would otherwise serve values batched by an earlier task.
-          ::BatchLoader::Executor.clear_current if Feature.enabled?(:clear_action_cable_loader, :instance)
+          ::BatchLoader::Executor.clear_current
         end
       end
     end

@@ -12,7 +12,7 @@ module API
       before { authenticate_by_gitlab_shell_token! }
       before { set_current_organization_from_repository }
 
-      feature_category :source_code_management
+      feature_category :repository_services
 
       helpers ::API::Helpers::InternalHelpers
 
@@ -26,6 +26,8 @@ module API
         namespace 'lfs' do
           desc 'Get LFS URL for object ID' do
             detail 'This feature was introduced in GitLab 13.5.'
+            success code: 200
+            tags %w[lfs]
           end
           params do
             requires :oid, type: String, desc: 'The object ID to query'

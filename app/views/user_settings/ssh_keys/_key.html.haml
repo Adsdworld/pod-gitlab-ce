@@ -15,6 +15,9 @@
       %span.gl-truncate{ class: "@sm/panel:gl-ml-3" }
         = key.fingerprint
 
+  %td{ data: { label: s_('Profiles|Type'), testid: 'type' } }
+    = ssh_key_type_and_size(key)
+
   %td{ data: { label: s_('Profiles|Usage type'), testid: 'usage-type' } }
     = ssh_key_usage_types.invert[key.usage_type]
 

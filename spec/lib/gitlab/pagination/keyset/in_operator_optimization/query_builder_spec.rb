@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Pagination::Keyset::InOperatorOptimization::QueryBuilder, feature_category: :database do
+  include WorkItemPositionsHelpers
+
   let_it_be(:two_weeks_ago) { 2.weeks.ago }
   let_it_be(:three_weeks_ago) { 3.weeks.ago }
   let_it_be(:four_weeks_ago) { 4.weeks.ago }
@@ -60,10 +62,8 @@ RSpec.describe Gitlab::Pagination::Keyset::InOperatorOptimization::QueryBuilder,
       all_records
     end
 
-    unless opts[:skip_finder_query_test]
-      it 'returns records in correct order' do
-        expect(all_records).to eq(expected_order)
-      end
+    it 'returns records in correct order', unless: opts[:skip_finder_query_test] do
+      expect(all_records).to eq(expected_order)
     end
 
     context 'when not passing the finder query' do
@@ -88,6 +88,10 @@ RSpec.describe Gitlab::Pagination::Keyset::InOperatorOptimization::QueryBuilder,
         expect(loaded_attributes).to eq(order_by_attribute_names)
       end
     end
+  end
+
+  before_all do
+    copy_work_item_positions_to_issues
   end
 
   context 'when the scope model has ignored columns' do

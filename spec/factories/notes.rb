@@ -28,7 +28,7 @@ FactoryBot.define do
     end
 
     factory :track_mr_picking_note, traits: [:on_merge_request, :system] do
-      association :system_note_metadata, action: 'cherry_pick'
+      system_note_metadata { association(:system_note_metadata, note: instance, action: 'cherry_pick', strategy: :build) }
       commit_id { RepoHelpers.sample_commit.id }
     end
 
@@ -207,7 +207,7 @@ FactoryBot.define do
 
     trait :with_system_note_metadata do
       system
-      system_note_metadata
+      system_note_metadata { association(:system_note_metadata, note: instance, strategy: :build) }
     end
 
     trait :downvote do
@@ -227,7 +227,15 @@ FactoryBot.define do
     end
 
     trait :with_review do
-      review
+      review do
+        if project
+          merge_request = noteable.is_a?(MergeRequest) ? noteable : association(:merge_request, source_project: project)
+
+          association(:review, project: project, merge_request: merge_request)
+        else
+          association(:review)
+        end
+      end
     end
 
     transient do

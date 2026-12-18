@@ -73,6 +73,46 @@
           "type": "number"
         }
       }
+    },
+    "pgbouncer_saturation_sli_query": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "\\A[a-z0-9_]+\\z"
+        },
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "pgbouncer_saturation_slo": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "\\A[a-z0-9_]+\\z"
+        },
+        "additionalProperties": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "pgbouncer_saturation_recovery_slo": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "\\A[a-z0-9_]+\\z"
+        },
+        "additionalProperties": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
     }
   },
   "additionalProperties": true

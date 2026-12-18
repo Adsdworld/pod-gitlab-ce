@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Releases::Source do
+RSpec.describe Releases::Source, feature_category: :release_orchestration do
   let_it_be(:project) { create(:project) }
 
   let(:tag_name) { 'v1.0' }

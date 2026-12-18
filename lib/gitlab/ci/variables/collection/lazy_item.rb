@@ -44,6 +44,8 @@ module Gitlab
             to_runner_variable == Item.fabricate(other).to_runner_variable
           end
 
+          # @note Returning nil keeps `sort_and_expand_all` from calling the block, so a `$` in a lazy value
+          #   is not expanded and is not checked for cycles.
           def depends_on
             nil
           end

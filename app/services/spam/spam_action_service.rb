@@ -47,7 +47,10 @@ module Spam
 
     def execute_spam_check
       return ServiceResponse.success(message: 'Skipped spam check because user was allowlisted') if allowlisted?(user)
-      return ServiceResponse.success(message: 'Skipped spam check because it was not required') unless check_for_spam?(user: user)
+
+      unless check_for_spam?(user: user)
+        return ServiceResponse.success(message: 'Skipped spam check because it was not required')
+      end
 
       if spam_check_throttled?
         target.spam_check_throttled = true

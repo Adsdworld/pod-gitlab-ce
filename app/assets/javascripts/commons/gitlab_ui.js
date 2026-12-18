@@ -30,6 +30,8 @@ applyGitLabUIConfig({
     'GlCollapsibleListbox.loadingAnnouncementText.searching': __('Searching'),
     'GlColorModeToggle.darkLabel': s__('ColorMode|Dark mode'),
     'GlColorModeToggle.lightLabel': s__('ColorMode|Light mode'),
+    'GlDashboardPanel.titlePopoverLabel': __('More information'),
+    'GlDashboardPanel.titlePopoverLabelWithTitle': __('More information about %{title}'),
     'GlDatepicker.monthLabel': __('Month'),
     'GlDatepicker.yearLabel': __('Year'),
     'GlFormPasswordInput.hideLabel': __('Hide password'),

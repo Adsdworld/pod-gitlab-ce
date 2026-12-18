@@ -107,10 +107,12 @@ export function getHeadingsFromDOM(containerElement) {
   const headingSelectors = 'h1, h2, h3, h4, h5, h6';
 
   return toTree(
-    [...containerElement.querySelectorAll(headingSelectors)].map((heading) => ({
-      level: parseInt(heading.tagName[1], 10),
-      text: heading.textContent.trim(),
-      href: heading.querySelector('a').getAttribute('href'),
-    })),
+    [...containerElement.querySelectorAll(headingSelectors)]
+      .filter((heading) => heading.querySelector('a'))
+      .map((heading) => ({
+        level: parseInt(heading.tagName[1], 10),
+        text: heading.textContent.trim(),
+        href: heading.querySelector('a').getAttribute('href'),
+      })),
   ).subHeadings;
 }

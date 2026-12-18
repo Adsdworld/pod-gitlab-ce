@@ -159,20 +159,6 @@ RSpec.describe CommitStatus, feature_category: :continuous_integration do
     it { is_expected.to contain_exactly(stale_scheduled) }
   end
 
-  describe '.db_key_base_reencryption_filter' do
-    let!(:running_build) { create(:ci_build, :running, pipeline: pipeline) }
-    let!(:finished_build) { create(:ci_build, :success, pipeline: pipeline) }
-    let!(:build_without_token) { create(:ci_build, :running, pipeline: pipeline) }
-
-    before do
-      Ci::Build.where(id: build_without_token.id).update_all(token_encrypted: nil)
-    end
-
-    it 'keeps the unfinished builds that have a token' do
-      expect(described_class.db_key_base_reencryption_filter(described_class.all)).to contain_exactly(running_build)
-    end
-  end
-
   describe '#processed' do
     subject { commit_status.processed }
 
@@ -809,7 +795,7 @@ RSpec.describe CommitStatus, feature_category: :continuous_integration do
     end
 
     context 'when failure_reason is nil' do
-      let(:reason) {}
+      let(:reason) { nil }
       let(:failure_reason) { 'unknown_failure' }
 
       it { is_expected.to be_unknown_failure }

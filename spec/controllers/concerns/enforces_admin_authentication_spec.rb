@@ -42,8 +42,7 @@ RSpec.describe EnforcesAdminAuthentication, feature_category: :system_access do
 
         context 'when the ability is not allowed' do
           before do
-            allow(Ability).to receive(:allowed?).and_call_original
-            allow(Ability).to receive(:allowed?).with(user, :read_admin_users, :global).and_return(false)
+            stub_ability(user, :global, read_admin_users: false)
           end
 
           it 'renders a 404' do
@@ -64,8 +63,7 @@ RSpec.describe EnforcesAdminAuthentication, feature_category: :system_access do
 
       context 'when an ability grants access' do
         before do
-          allow(Ability).to receive(:allowed?).and_call_original
-          allow(Ability).to receive(:allowed?).with(user, :read_admin_users, :global).and_return(true)
+          stub_ability(user, :global, read_admin_users: true)
         end
 
         it 'renders ok' do
@@ -247,10 +245,7 @@ RSpec.describe EnforcesAdminAuthentication, feature_category: :system_access do
 
         context 'when the ability is not allowed' do
           before do
-            allow(Ability).to receive(:allowed?).and_call_original
-            allow(Ability).to receive(:allowed?)
-              .with(user, :read_admin_users, current_organization)
-              .and_return(false)
+            stub_ability(user, current_organization, read_admin_users: false)
           end
 
           it 'renders a 404' do

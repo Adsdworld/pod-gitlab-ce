@@ -20,7 +20,8 @@ module Packages
         end
 
         belongs_to :component, class_name: "Packages::Debian::#{container_type.capitalize}Component", inverse_of: :files
-        belongs_to :architecture, class_name: "Packages::Debian::#{container_type.capitalize}Architecture", inverse_of: :files, optional: true
+        belongs_to :architecture, class_name: "Packages::Debian::#{container_type.capitalize}Architecture",
+          inverse_of: :files, optional: true
 
         delegate container_type, to: :component
 

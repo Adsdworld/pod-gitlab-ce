@@ -5,7 +5,7 @@ require 'rubocop_spec_helper'
 require_relative '../../../rubocop/cop/feature_flag_usage'
 
 RSpec.describe RuboCop::Cop::FeatureFlagUsage, feature_category: :scalability do
-  let(:msg) { described_class::MSG }
+  let(:msg) { 'Do not use Feature Flags for monkey-patches or Redis code. Use environment variables instead.' }
 
   context 'when calling Feature.enabled?' do
     it 'registers offence' do

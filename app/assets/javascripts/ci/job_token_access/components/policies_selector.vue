@@ -7,7 +7,6 @@ import {
   GlSprintf,
   GlLink,
 } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import {
   POLICIES_BY_RESOURCE,
@@ -67,11 +66,6 @@ export default {
       this.$emit('update:job-token-policies', Object.values(policies).filter(Boolean));
     },
   },
-  i18n: {
-    fineGrainedPermissions: s__(
-      `JobToken|Job token permissions are limited to user's role and selected resource and scopes.`,
-    ),
-  },
   POLICIES_BY_RESOURCE,
   apiEndpointsHelpPath: helpPagePath('ci/jobs/fine_grained_permissions', {
     anchor: 'available-api-endpoints',
@@ -96,7 +90,11 @@ export default {
       </gl-form-radio>
       <gl-form-radio :value="false" data-testid="fine-grained-radio">
         {{ s__('JobToken|Fine-grained permissions') }}
-        <template #help>{{ $options.i18n.fineGrainedPermissions }}</template>
+        <template #help>{{
+          s__(
+            `JobToken|Job token permissions are limited to user's role and selected resource and scopes.`,
+          )
+        }}</template>
       </gl-form-radio>
     </gl-form-radio-group>
 

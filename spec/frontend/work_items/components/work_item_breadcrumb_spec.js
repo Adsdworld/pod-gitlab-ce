@@ -4,7 +4,11 @@ import { STATUS_OPEN } from '~/issues/constants';
 import { DEFAULT_PAGE_SIZE } from '~/vue_shared/issuable/list/constants';
 import { UPDATED_DESC } from '~/work_items/list/constants';
 import WorkItemBreadcrumb from '~/work_items/components/work_item_breadcrumb.vue';
-import { WORK_ITEM_TYPE_NAME_TICKET, ROUTES } from '~/work_items/constants';
+import {
+  ROUTES,
+  WORK_ITEM_TYPE_NAME_TEST_CASE,
+  WORK_ITEM_TYPE_NAME_TICKET,
+} from '~/work_items/constants';
 import { setPlanningViewAllItemsFilters } from '~/work_items/pages/planning_view_state';
 
 describe('WorkItemBreadcrumb', () => {
@@ -122,6 +126,21 @@ describe('WorkItemBreadcrumb', () => {
             name: ROUTES.index,
             query: undefined,
             params: { type: 'service_desk' },
+          },
+        },
+      ]);
+    });
+
+    it('renders root `Test cases` breadcrumb on test cases list page', () => {
+      createComponent({ workItemType: WORK_ITEM_TYPE_NAME_TEST_CASE });
+
+      expect(findBreadcrumb().props('items')).toEqual([
+        {
+          text: 'Test cases',
+          to: {
+            name: ROUTES.index,
+            query: undefined,
+            params: { type: 'test_cases' },
           },
         },
       ]);

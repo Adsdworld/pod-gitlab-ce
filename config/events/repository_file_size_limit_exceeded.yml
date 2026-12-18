@@ -11,7 +11,7 @@ additional_properties:
     description: File type (e.g. js, json, sql, py, csv)
   property:
     description: File size (bytes)
-product_group: source_code
+product_group: change_record
 product_categories:
   - source_code_management
 milestone: '18.0'

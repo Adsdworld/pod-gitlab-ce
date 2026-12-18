@@ -18,29 +18,33 @@ module Ci
     MAX_EXPOSED_AS_LENGTH = 100
     EXPOSED_PATH_REGEX = /\A[^*]*\z/
 
+    # Gzip file types, besides junit, that get a Ci::JobArtifactReport. Empty for now: each child issue
+    # of https://gitlab.com/groups/gitlab-org/-/work_items/25266 adds the file types it covers.
+    ARTIFACT_REPORT_FILE_TYPES = [].freeze
+
     InvalidArtifactError = Class.new(StandardError)
+    FileTooLargeError = Class.new(InvalidArtifactError)
 
     self.table_name = :p_ci_job_artifacts
     self.primary_key = :id
     self.sequence_name = :ci_job_artifacts_id_seq
 
-    partitionable scope: :job, partitioned: true
+    partitionable partitioned: true
     query_constraints :id, :partition_id
 
     enum :accessibility, { public: 0, private: 1, none: 2, maintainer: 3 }, suffix: true
 
     belongs_to :project
     belongs_to :job,
-      ->(artifact) { in_partition(artifact) },
       class_name: "Ci::Build",
-      foreign_key: :job_id,
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job_artifacts
 
     has_one :artifact_report,
-      ->(artifact) { in_partition(artifact) },
       class_name: 'Ci::JobArtifactReport',
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_artifact_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job_artifact
 
     mount_file_store_uploader JobArtifactUploader, skip_store_file: true
@@ -220,9 +224,9 @@ module Ci
     end
 
     def validate_file_format!
-      unless Enums::Ci::JobArtifact.type_and_format_pairs[file_type&.to_sym] == file_format&.to_sym
-        errors.add(:base, _('Invalid file format with specified file type'))
-      end
+      return if Enums::Ci::JobArtifact.type_and_format_pairs[file_type&.to_sym] == file_format&.to_sym
+
+      errors.add(:base, _('Invalid file format with specified file type'))
     end
 
     def local_store?
@@ -283,12 +287,13 @@ module Ci
     end
 
     def each_blob(&blk)
-      if junit? && artifact_report.nil?
+      if store_artifact_report? && artifact_report.nil?
         build_artifact_report(status: :validated, validation_error: nil, project_id: project_id)
       end
 
       super
-    rescue InvalidArtifactError => e
+    # A report that cannot be decompressed is marked faulty too, so it is not read again.
+    rescue InvalidArtifactError, Gitlab::Ci::Build::Artifacts::Adapters::GzipStream::InvalidStreamError => e
       artifact_report&.assign_attributes(status: :faulty, validation_error: e.message)
 
       raise e
@@ -297,6 +302,21 @@ module Ci
     end
 
     private
+
+    # @return [Boolean]
+    def store_artifact_report?
+      return true if junit?
+
+      file_type.in?(ARTIFACT_REPORT_FILE_TYPES) &&
+        Feature.enabled?(:ci_job_artifact_reports_for_more_file_types, Project.actor_from_id(project_id))
+    end
+
+    def validate_decompressed_size!(...)
+      super.tap do |decompressed_size|
+        # Stored only with a new report row, so reading an older artifact adds no write.
+        artifact_report.decompressed_size = decompressed_size if artifact_report&.new_record?
+      end
+    end
 
     def resolve_file_path_for_deletion
       return [File.dirname(file_final_path), File.basename(file_final_path)] if file_final_path.present?
@@ -313,11 +333,9 @@ module Ci
     def extract_path_from_uploader
       [file.store_dir.to_s, file_identifier]
     rescue RuntimeError => e
-      if e.message.match?(/Object Storage is not enabled|storage.*not.*configured/i)
-        [nil, nil]
-      else
-        raise e
-      end
+      raise e unless e.message.match?(/Object Storage is not enabled|storage.*not.*configured/i)
+
+      [nil, nil]
     end
 
     def set_pick_up_at(pick_up_at)

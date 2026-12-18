@@ -37,7 +37,11 @@ import {
   TOKEN_TYPE_SEARCH_WITHIN,
   TOKEN_TYPE_MERGED_BEFORE,
   TOKEN_TYPE_MERGED_AFTER,
+  TOKEN_TYPE_CREATED,
+  TOKEN_TYPE_UPDATED,
   OPERATOR_IS,
+  OPERATOR_AFTER,
+  OPERATOR_BEFORE,
   OPERATOR_NOT,
 } from '~/vue_shared/components/filtered_search_bar/constants';
 import { mergeRequestListTabs } from '~/vue_shared/issuable/list/constants';
@@ -457,6 +461,8 @@ describe('Merge requests list app', () => {
           { type: TOKEN_TYPE_TARGET_BRANCH },
           { type: TOKEN_TYPE_SOURCE_BRANCH },
           { type: TOKEN_TYPE_ENVIRONMENT },
+          { type: TOKEN_TYPE_CREATED },
+          { type: TOKEN_TYPE_UPDATED },
           { type: TOKEN_TYPE_DEPLOYED_BEFORE },
           { type: TOKEN_TYPE_DEPLOYED_AFTER },
           { type: TOKEN_TYPE_SUBSCRIBED },
@@ -520,6 +526,8 @@ describe('Merge requests list app', () => {
           { type: TOKEN_TYPE_TARGET_BRANCH },
           { type: TOKEN_TYPE_SOURCE_BRANCH },
           { type: TOKEN_TYPE_ENVIRONMENT },
+          { type: TOKEN_TYPE_CREATED },
+          { type: TOKEN_TYPE_UPDATED },
           { type: TOKEN_TYPE_DEPLOYED_BEFORE },
           { type: TOKEN_TYPE_DEPLOYED_AFTER },
           { type: TOKEN_TYPE_SUBSCRIBED },
@@ -575,6 +583,8 @@ describe('Merge requests list app', () => {
         { type: TOKEN_TYPE_TARGET_BRANCH },
         { type: TOKEN_TYPE_SOURCE_BRANCH },
         { type: TOKEN_TYPE_ENVIRONMENT },
+        { type: TOKEN_TYPE_CREATED },
+        { type: TOKEN_TYPE_UPDATED },
         { type: TOKEN_TYPE_MERGED_BEFORE },
         { type: TOKEN_TYPE_MERGED_AFTER },
         { type: TOKEN_TYPE_DEPLOYED_BEFORE },
@@ -582,6 +592,39 @@ describe('Merge requests list app', () => {
         { type: TOKEN_TYPE_SUBSCRIBED },
         { type: TOKEN_TYPE_SEARCH_WITHIN },
       ]);
+    });
+  });
+
+  describe('when the url has date filters', () => {
+    const dateVariables = { createdAfter: '2026-01-01', updatedBefore: '2026-03-01' };
+
+    beforeEach(async () => {
+      setWindowLocation('?created_after=2026-01-01&updated_before=2026-03-01');
+
+      createComponent();
+
+      await waitForPromises();
+    });
+
+    afterEach(() => {
+      setWindowLocation('?');
+    });
+
+    it('pre-displays the date tokens', () => {
+      expect(findIssuableList().props('initialFilterValue')).toMatchObject([
+        { type: TOKEN_TYPE_CREATED, value: { data: '2026-01-01', operator: OPERATOR_AFTER } },
+        { type: TOKEN_TYPE_UPDATED, value: { data: '2026-03-01', operator: OPERATOR_BEFORE } },
+      ]);
+    });
+
+    it('passes the date filters to the list, counts and export', () => {
+      expect(getQueryResponseMock).toHaveBeenCalledWith(expect.objectContaining(dateVariables));
+      expect(getCountsQueryResponseMock).toHaveBeenCalledWith(
+        expect.objectContaining(dateVariables),
+      );
+      expect(
+        wrapper.findComponent(MergeRequestMoreActionsDropdown).props('exportVariables'),
+      ).toMatchObject(dateVariables);
     });
   });
 
@@ -680,6 +723,30 @@ describe('Merge requests list app', () => {
             },
           }),
         );
+      });
+
+      it('fetches new data and pushes new route with date filters', async () => {
+        createComponent();
+
+        findIssuableList().vm.$emit('filter', [
+          { type: TOKEN_TYPE_CREATED, value: { data: '2026-02-01', operator: OPERATOR_BEFORE } },
+          { type: TOKEN_TYPE_UPDATED, value: { data: '2026-03-01', operator: OPERATOR_AFTER } },
+        ]);
+
+        await nextTick();
+
+        const dateVariables = { createdBefore: '2026-02-01', updatedAfter: '2026-03-01' };
+
+        expect(getQueryResponseMock).toHaveBeenCalledWith(expect.objectContaining(dateVariables));
+        expect(getCountsQueryResponseMock).toHaveBeenCalledWith(
+          expect.objectContaining(dateVariables),
+        );
+        expect(router.push).toHaveBeenCalledWith({
+          query: expect.objectContaining({
+            created_before: '2026-02-01',
+            updated_after: '2026-03-01',
+          }),
+        });
       });
 
       it('pushes new route with "not" values', async () => {

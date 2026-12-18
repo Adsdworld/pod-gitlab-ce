@@ -75,16 +75,4 @@ RSpec.describe Gitlab::BackgroundOperation::MergeRequestCleanupSchedulesDeleteCo
       expect(cleanup_schedules.exists?(schedule.merge_request_id)).to be(true)
     end
   end
-
-  context 'when the ops feature flag is disabled' do
-    before do
-      stub_feature_flags(merge_request_cleanup_schedules_retention: false)
-    end
-
-    it 'deletes nothing' do
-      create_schedule(status: statuses[:completed], completed_at: old_completion)
-
-      expect { operation.perform }.not_to change { cleanup_schedules.count }
-    end
-  end
 end

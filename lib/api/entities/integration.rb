@@ -9,6 +9,14 @@ module API
           integration.public_send(name) # rubocop:disable GitlabSecurity/PublicSend -- we're exposing the fields that are allowed to be exposed
         end
       end
+
+      expose :filter,
+        if: ->(integration, _) { integration.is_a?(::Integrations::Base::ChatNotification) },
+        documentation: {
+          type: 'Hash',
+          example: { 'merge_request' => { 'rules' => [{ 'field' => 'user.username', 'operator' => 'eq',
+                                                        'value' => 'alice' }] } }
+        }
     end
   end
 end

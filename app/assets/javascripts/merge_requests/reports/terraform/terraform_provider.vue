@@ -6,8 +6,8 @@ import { getSlotFunction, normalizeRender } from '~/lib/utils/vue3compat/normali
 import axios from '~/lib/utils/axios_utils';
 import { EXTENSION_ICONS } from '~/vue_merge_request_widget/constants';
 import {
-  terraformInvalidCount,
   terraformRows,
+  terraformStatusIcon,
   terraformSummary,
 } from '~/vue_merge_request_widget/widgets/terraform/utils';
 import Poll from '~/lib/utils/poll';
@@ -50,16 +50,16 @@ export default normalizeRender({
       if (this.hasError) {
         return EXTENSION_ICONS.error;
       }
-      if (this.statusMessage || terraformInvalidCount(this.responseData) > 0) {
+      if (this.statusMessage) {
         return EXTENSION_ICONS.warning;
       }
-      return EXTENSION_ICONS.success;
+      return terraformStatusIcon(this.responseData);
     },
   },
   mounted() {
     this.fetchData();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.poll?.stop();
   },
   methods: {

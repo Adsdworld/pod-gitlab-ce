@@ -22,19 +22,27 @@ describe('pipeline_editor/components/ui/confirm_unsaved_changes_dialog', () => {
     setDialogContent.mockRestore();
   });
 
-  it('shows confirmation dialog when there are unsaved changes', () => {
-    createComponent({ hasUnsavedChanges: true });
-    window.dispatchEvent(beforeUnloadEvent);
+  describe('when there are unsaved changes', () => {
+    beforeEach(() => {
+      createComponent({ hasUnsavedChanges: true });
+      window.dispatchEvent(beforeUnloadEvent);
+    });
 
-    expect(beforeUnloadEvent.preventDefault).toHaveBeenCalled();
-    expect(setDialogContent).toHaveBeenCalledWith('');
+    it('shows confirmation dialog', () => {
+      expect(beforeUnloadEvent.preventDefault).toHaveBeenCalled();
+      expect(setDialogContent).toHaveBeenCalledWith('');
+    });
   });
 
-  it('does not show confirmation dialog when there are no unsaved changes', () => {
-    createComponent({ hasUnsavedChanges: false });
-    window.dispatchEvent(beforeUnloadEvent);
+  describe('when there are no unsaved changes', () => {
+    beforeEach(() => {
+      createComponent({ hasUnsavedChanges: false });
+      window.dispatchEvent(beforeUnloadEvent);
+    });
 
-    expect(beforeUnloadEvent.preventDefault).not.toHaveBeenCalled();
-    expect(setDialogContent).not.toHaveBeenCalled();
+    it('does not show confirmation dialog', () => {
+      expect(beforeUnloadEvent.preventDefault).not.toHaveBeenCalled();
+      expect(setDialogContent).not.toHaveBeenCalled();
+    });
   });
 });

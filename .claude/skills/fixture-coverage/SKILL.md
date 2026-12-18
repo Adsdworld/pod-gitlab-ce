@@ -20,7 +20,7 @@ Each column comes back as either a specification or a gap:
 
 ```
   ci_triggers
-    description (string): needs null, empty, ascii, glyphs
+    description (string): needs null, empty, present
     project_id (integer): needs present
 ```
 

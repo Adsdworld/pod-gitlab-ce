@@ -37,19 +37,17 @@ RSpec.describe API::NotificationSettings, feature_category: :team_planning do
       expect(json_response['level']).to eq(user.reload.global_notification_setting.level)
     end
 
+    it "fails on non-user email address" do
+      put api("/notification_settings", user), params: { notification_email: 'invalid@example.com' }
+
+      expect(response).to have_gitlab_http_status(:bad_request)
+    end
+
     it_behaves_like 'authorizing granular token permissions', :update_notification_setting do
       let(:boundary_object) { :user }
       let(:request) do
         put api('/notification_settings', personal_access_token: pat), params: { level: 'watch', notification_email: email.email }
       end
-    end
-  end
-
-  describe "PUT /notification_settings" do
-    it "fails on non-user email address" do
-      put api("/notification_settings", user), params: { notification_email: 'invalid@example.com' }
-
-      expect(response).to have_gitlab_http_status(:bad_request)
     end
   end
 
@@ -126,6 +124,12 @@ RSpec.describe API::NotificationSettings, feature_category: :team_planning do
       expect(json_response['events']['moved_project']).to be_truthy
     end
 
+    it "fails on invalid level" do
+      put api("/projects/#{project.id}/notification_settings", user), params: { level: 'invalid' }
+
+      expect(response).to have_gitlab_http_status(:bad_request)
+    end
+
     it_behaves_like 'authorizing granular token permissions', :update_notification_setting do
       let(:boundary_object) { :user }
       let(:request) do
@@ -135,14 +139,6 @@ RSpec.describe API::NotificationSettings, feature_category: :team_planning do
       before do
         project.add_guest(user)
       end
-    end
-  end
-
-  describe "PUT /projects/:id/notification_settings" do
-    it "fails on invalid level" do
-      put api("/projects/#{project.id}/notification_settings", user), params: { level: 'invalid' }
-
-      expect(response).to have_gitlab_http_status(:bad_request)
     end
   end
 end

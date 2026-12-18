@@ -3,7 +3,6 @@
 #
 # Requires a context containing:
 # - subject
-# - feature_flag_name
 # - category
 # - action
 # - namespace
@@ -14,17 +13,16 @@
 # - label
 # - **extra
 
-RSpec.shared_examples 'Snowplow event tracking' do |overrides: {}|
+# Pass `feature_flag_name:` to check that disabling the flag prevents event emission.
+RSpec.shared_examples 'Snowplow event tracking' do |overrides: {}, feature_flag_name: nil|
   let(:extra) { {} }
 
-  if try(:feature_flag_name)
-    it 'is not emitted if FF is disabled' do
-      stub_feature_flags(feature_flag_name => false)
+  it 'is not emitted when the feature flag is disabled', if: feature_flag_name do
+    stub_feature_flags(feature_flag_name => false)
 
-      subject
+    subject
 
-      expect_no_snowplow_event(category: category, action: action)
-    end
+    expect_no_snowplow_event(category: category, action: action)
   end
 
   it 'is emitted' do
@@ -45,8 +43,8 @@ RSpec.shared_examples 'Snowplow event tracking' do |overrides: {}|
   end
 end
 
-RSpec.shared_examples 'Snowplow event tracking with RedisHLL context' do |overrides: {}|
-  it_behaves_like 'Snowplow event tracking', overrides: overrides do
+RSpec.shared_examples 'Snowplow event tracking with RedisHLL context' do |overrides: {}, feature_flag_name: nil|
+  it_behaves_like 'Snowplow event tracking', overrides: overrides, feature_flag_name: feature_flag_name do
     let(:context) do
       event = try(:property) || action
       [Gitlab::Tracking::ServicePingContext.new(data_source: :redis_hll, event: event).to_context.to_json]
@@ -54,8 +52,8 @@ RSpec.shared_examples 'Snowplow event tracking with RedisHLL context' do |overri
   end
 end
 
-RSpec.shared_examples 'Snowplow event tracking with Redis context' do |overrides: {}|
-  it_behaves_like 'Snowplow event tracking', overrides: overrides do
+RSpec.shared_examples 'Snowplow event tracking with Redis context' do |overrides: {}, feature_flag_name: nil|
+  it_behaves_like 'Snowplow event tracking', overrides: overrides, feature_flag_name: feature_flag_name do
     let(:context) do
       key_path = try(:label) || action
       [Gitlab::Usage::MetricDefinition.context_for(key_path).to_context.to_json]

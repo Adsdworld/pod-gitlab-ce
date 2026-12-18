@@ -90,6 +90,15 @@ describe('TerraformProvider', () => {
     expect(state()).toMatchObject({ 'status-icon-name': 'success' });
   });
 
+  it('provides the warning icon when the response holds no reports', async () => {
+    mockApi(HTTP_STATUS_OK, {});
+    createComponent();
+    await waitForPromises();
+
+    expect(findSections()).toEqual([]);
+    expect(state()).toMatchObject({ 'status-icon-name': 'warning' });
+  });
+
   it('orders the reports by descending resource change count', async () => {
     mockApi(HTTP_STATUS_OK, {
       valid_plan_few_changes: validPlanFewChanges,

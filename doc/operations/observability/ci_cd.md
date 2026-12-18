@@ -80,7 +80,7 @@ curl --request POST \
 The response contains the token value in the `token` field. This value is
 returned only when you create the token, so copy it immediately.
 
-You can also create the token from the UI, in **Observe** > **API Keys**.
+You can also create the token from the UI, in **Observe** > **API keys**.
 
 Prefer a token with no expiry, which is the default. GitLab Observability does
 not notify you before a token expires, and an expired token stops being

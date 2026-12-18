@@ -26,7 +26,7 @@ module API
           detail 'Lists all pipelines in a project. By default, child pipelines are not included in the results. To ' \
             'return child pipelines, set `source` to `parent_pipeline`. Child pipelines are also returned when ' \
             'requested by `iids` or `ids`.'
-          success status: 200, model: Entities::Ci::PipelineBasic
+          success status: 200, model: Entities::Ci::PipelineBasicWithMetadata
           failure [
             { code: 401, message: 'Unauthorized' },
             { code: 403, message: 'Forbidden' }
@@ -94,9 +94,12 @@ module API
           authorize! :read_build, user_project
 
           pipelines = ::Ci::PipelinesFinder.new(user_project, current_user, params).execute
-          pipelines = pipelines.preload_pipeline_metadata
+          pipelines = paginate(pipelines.preload_pipeline_metadata).to_a
+          ActiveRecord::Associations::Preloader.new(
+            records: pipelines, associations: :project, available_records: [user_project]
+          ).call
 
-          present paginate(pipelines), with: Entities::Ci::PipelineBasicWithMetadata, project: user_project
+          present pipelines, with: Entities::Ci::PipelineBasicWithMetadata, project: user_project
         end
 
         desc 'Create a pipeline' do
@@ -210,6 +213,7 @@ module API
         route_setting :mcp, tool_name: :get_pipeline_jobs, toolset: :ci,
           params: [:id, :pipeline_id, :per_page, :page], resource_name: "pipeline",
           annotations: { title: 'Get pipeline jobs', readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+          tool_aliases: [:list_pipeline_jobs],
           unlisted: true
         route_setting :authentication, job_token_allowed: true
         route_setting :authorization, job_token_policies: :read_jobs,
@@ -218,7 +222,7 @@ module API
         get ':id/pipelines/:pipeline_id/jobs', urgency: :low, feature_category: :continuous_integration do
           authorize!(:read_pipeline, user_project)
 
-          pipeline = user_project.all_pipelines.find(params[:pipeline_id])
+          pipeline = ::Ci::ProjectPipelines.new(user_project).find(params[:pipeline_id])
 
           builds = ::Ci::JobsFinder
             .new(current_user: current_user, pipeline: pipeline, params: params)
@@ -283,7 +287,8 @@ module API
         end
 
         desc 'List all pipeline variables' do
-          detail 'Lists all pipeline variables for a specified pipeline.'
+          detail 'Lists all pipeline variables for a specified pipeline. Returns all variables in one response ' \
+            'unless the `page` or `per_page` pagination parameter is set.'
           success status: 200, model: Entities::Ci::Variable
           failure [
             { code: 401, message: 'Unauthorized' },
@@ -295,13 +300,29 @@ module API
         end
         params do
           requires :pipeline_id, type: Integer, desc: 'ID of the pipeline.', documentation: { example: 18 }
+          # No defaults, unlike `use :pagination`: a request without these params must return every variable.
+          optional :page, type: Integer,
+            desc: 'Page number of results to retrieve. ' \
+              '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273989) in GitLab 19.7.',
+            documentation: { example: 1 }
+          optional :per_page, type: Integer,
+            desc: 'Number of items to list per page. ' \
+              '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273989) in GitLab 19.7.',
+            except_values: [0], documentation: { example: 20 }
         end
 
         route_setting :authorization, permissions: :read_pipeline_variable, boundary_type: :project
         get ':id/pipelines/:pipeline_id/variables', feature_category: :pipeline_composition, urgency: :low do
           authorize! :read_pipeline_variable, pipeline
 
-          present pipeline.variables, with: Entities::Ci::Variable
+          variables = pipeline.variables
+
+          if params[:page] || params[:per_page]
+            variables = variables.sort_by(&:id) if variables.is_a?(ActiveRecord::Relation)
+            variables = paginate(::Kaminari.paginate_array(variables))
+          end
+
+          present variables, with: Entities::Ci::Variable
         rescue ::Ci::Pipeline::VariablesFileMissingError
           not_found!('Pipeline variables file')
         end
@@ -312,7 +333,8 @@ module API
           failure [
             { code: 401, message: 'Unauthorized' },
             { code: 403, message: 'Forbidden' },
-            { code: 404, message: 'Not found' }
+            { code: 404, message: 'Not found' },
+            { code: 413, message: 'Test report is too large' }
           ]
           tags ['pipelines']
         end
@@ -324,7 +346,11 @@ module API
         get ':id/pipelines/:pipeline_id/test_report', feature_category: :code_testing, urgency: :low do
           authorize! :read_build, pipeline
 
-          cache_action_if(pipeline.has_test_reports?, [user_project, pipeline, current_user&.id], expires_in: 2.minutes) do
+          cache_key, expires_in = test_report_cache_key_and_expiry
+
+          cache_action_if(pipeline.has_test_reports?, cache_key, expires_in: expires_in) do
+            check_test_report_size!
+
             present pipeline.accessible_test_reports(current_user), with: TestReportEntity, details: true
           end
         end
@@ -365,12 +391,19 @@ module API
 
         route_setting :mcp,
           tool_name: :delete_pipeline,
+          toolset: :ci,
           params: [:id, :pipeline_id],
-          aggregators: [::Mcp::Tools::Pipelines::PipelineService],
-          resource_name: "pipeline"
+          resource_name: "pipeline",
+          annotations: {
+            title: 'Delete pipeline',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: true
+          }
         route_setting :authorization, permissions: :delete_pipeline, boundary_type: :project
         delete ':id/pipelines/:pipeline_id', urgency: :low, feature_category: :continuous_integration do
-          authorize! :destroy_pipeline, pipeline
+          authorize! :delete_pipeline, pipeline
 
           reject_if_build_artifacts_size_refreshing!(pipeline.project)
 
@@ -504,7 +537,7 @@ module API
 
         def pipeline
           strong_memoize(:pipeline) do
-            user_project.all_pipelines.find(params[:pipeline_id])
+            ::Ci::ProjectPipelines.new(user_project).find(params[:pipeline_id])
           end
         end
 

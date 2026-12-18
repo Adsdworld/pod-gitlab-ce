@@ -1,7 +1,7 @@
 ---
 key_path: redis_hll_counters.count_distinct_user_id_from_open_blame_viewer_on_blob_page_monthly
 description: Monthly count of unique users who viewed in-file Blame on Blob page
-product_group: source_code
+product_group: change_record
 product_categories:
 - source_code_management
 performance_indicator_type: []

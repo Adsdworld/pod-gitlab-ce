@@ -11,7 +11,7 @@ import {
 import { TYPENAME_GROUP } from '~/graphql_shared/constants';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { createAlert } from '~/alert';
-import { newDate, formatTimeSpent, toISODateFormat } from '~/lib/utils/datetime_utility';
+import { newDate, formatLocalizedTimeSpent, toISODateFormat } from '~/lib/utils/datetime_utility';
 import { convertToGraphQLId } from '~/graphql_shared/utils';
 import { s__ } from '~/locale';
 import { queryToObject, objectToQuery, updateHistory } from '~/lib/utils/url_utility';
@@ -127,7 +127,7 @@ export default {
       return this.pageInfo?.hasPreviousPage || this.pageInfo?.hasNextPage;
     },
     formattedTotalSpentTime() {
-      return formatTimeSpent(this.totalSpentTime, this.limitToHours);
+      return formatLocalizedTimeSpent(this.totalSpentTime, this.limitToHours);
     },
   },
   created() {
@@ -263,14 +263,6 @@ export default {
       this.groupId = group?.id ? convertToGraphQLId(TYPENAME_GROUP, group.id) : null;
     },
   },
-  i18n: {
-    filterPrompt: s__('TimeTrackingReport|Select a group or user to see results.'),
-    username: s__('TimeTrackingReport|Username'),
-    from: s__('TimeTrackingReport|From the start of'),
-    to: s__('TimeTrackingReport|To the end of'),
-    runReport: s__('TimeTrackingReport|Run report'),
-    totalTimeSpentText: s__('TimeTrackingReport|Total time spent: '),
-  },
   GROUP_FILTER_API_PARAMS,
 };
 </script>
@@ -292,7 +284,7 @@ export default {
         @clear="handleGroupSelected"
       />
       <gl-form-group
-        :label="$options.i18n.username"
+        :label="s__('TimeTrackingReport|Username')"
         label-for="timelog-form-username"
         class="gl-md-form-input-md gl-mb-0 gl-w-full"
       >
@@ -306,7 +298,7 @@ export default {
       </gl-form-group>
       <gl-form-group
         key="time-spent-from"
-        :label="$options.i18n.from"
+        :label="s__('TimeTrackingReport|From the start of')"
         class="gl-md-form-input-md gl-mb-0 gl-w-full"
       >
         <gl-datepicker
@@ -321,7 +313,7 @@ export default {
       </gl-form-group>
       <gl-form-group
         key="time-spent-to"
-        :label="$options.i18n.to"
+        :label="s__('TimeTrackingReport|To the end of')"
         class="gl-md-form-input-md gl-mb-0 gl-w-full"
       >
         <gl-datepicker
@@ -338,18 +330,18 @@ export default {
         class="gl-w-full gl-self-end @md/panel:gl-w-auto"
         variant="confirm"
         @click="runReport"
-        >{{ $options.i18n.runReport }}</gl-button
+        >{{ s__('TimeTrackingReport|Run report') }}</gl-button
       >
     </form>
     <gl-empty-state
       v-if="showFilterPrompt"
       :svg-path="emptyStateSvgPath"
-      :title="$options.i18n.filterPrompt"
+      :title="s__('TimeTrackingReport|Select a group or user to see results.')"
       data-testid="filter-prompt-empty-state"
     />
     <div v-else-if="!isLoading" data-testid="table-container" class="gl-flex gl-flex-col">
       <div v-if="report.length" class="gl-border-t gl-flex gl-gap-2 gl-py-4">
-        <span class="gl-font-bold">{{ $options.i18n.totalTimeSpentText }}</span>
+        <span class="gl-font-bold">{{ s__('TimeTrackingReport|Total time spent: ') }}</span>
         <span data-testid="total-time-spent-container">{{ formattedTotalSpentTime }}</span>
       </div>
 

@@ -23,7 +23,7 @@ RSpec.describe Gitlab::Tracking::IncidentManagement do
     context 'known params', :do_not_stub_snowplow_by_default do
       known_params = described_class.tracking_keys
 
-      known_params.each do |key, values|
+      known_params.each_key do |key|
         context "param #{key}" do
           let(:params) { { key => '1' } }
 

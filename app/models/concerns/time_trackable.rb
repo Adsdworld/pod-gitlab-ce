@@ -38,7 +38,7 @@ module TimeTrackable
   def reload(*args)
     clear_memoized_total_time_spent
 
-    super(*args)
+    super
   end
 
   # rubocop:disable Gitlab/ModuleWithInstanceVariables
@@ -90,7 +90,7 @@ module TimeTrackable
   end
 
   def time_estimate=(val)
-    val.is_a?(Integer) ? super([val, Gitlab::Database::MAX_INT_VALUE].min) : super(val)
+    val.is_a?(Integer) ? super([val, Gitlab::Database::MAX_INT_VALUE].min) : super
   end
 
   def time_estimate
@@ -129,9 +129,9 @@ module TimeTrackable
   def check_negative_time_spent
     return if time_spent.nil? || time_spent == :reset
 
-    if time_spent < 0 && (time_spent.abs > original_total_time_spent)
-      errors.add(:base, _('Time to subtract exceeds the total time spent'))
-    end
+    return unless time_spent < 0 && (time_spent.abs > original_total_time_spent)
+
+    errors.add(:base, _('Time to subtract exceeds the total time spent'))
   end
 
   # we need to cache the total time spent so multiple calls to #valid?

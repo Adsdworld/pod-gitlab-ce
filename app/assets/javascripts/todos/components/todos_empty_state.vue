@@ -69,12 +69,6 @@ export default {
   emptyTodosSvg,
   docsPath: helpPagePath('user/todos', { anchor: 'actions-that-create-to-do-items' }),
   titles: TODO_EMPTY_TITLE_POOL,
-
-  i18n: {
-    whatNext: s__(
-      'Todos|Not sure where to go next? Take a look at your %{assignedIssuesLinkStart}assigned issues%{assignedIssuesLinkEnd} or %{mergeRequestLinkStart}merge requests%{mergeRequestLinkEnd}.',
-    ),
-  },
 };
 </script>
 
@@ -85,7 +79,13 @@ export default {
     </template>
     <template v-else-if="!isFiltered && !isDoneTab" #description>
       <p>
-        <gl-sprintf :message="$options.i18n.whatNext">
+        <gl-sprintf
+          :message="
+            s__(
+              'Todos|Not sure where to go next? Take a look at your %{assignedIssuesLinkStart}assigned issues%{assignedIssuesLinkEnd} or %{mergeRequestLinkStart}merge requests%{mergeRequestLinkEnd}.',
+            )
+          "
+        >
           <template #assignedIssuesLink="{ content }">
             <gl-link :href="issuesDashboardPath">{{ content }}</gl-link>
           </template>

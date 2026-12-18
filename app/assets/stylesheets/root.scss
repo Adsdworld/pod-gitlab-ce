@@ -79,13 +79,6 @@
    * Discussion: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/180664
    * Owner: Organizations
    */
-  --user-contribution-graph-cell-level-0: var(--gl-color-neutral-50);
-  --user-contribution-graph-cell-level-1: var(--gl-color-data-blue-100);
-  --user-contribution-graph-cell-level-2: var(--gl-color-data-blue-400);
-  --user-contribution-graph-cell-level-3: var(--gl-color-data-blue-600);
-  --user-contribution-graph-cell-level-4: var(--gl-color-data-blue-900);
-
-  // Keep in sync with FF :vue_profile_activity_calendar, rollout: https://gitlab.com/gitlab-org/gitlab/-/work_items/602950
   .contrib-calendar-root {
     --user-contribution-graph-cell-level-0: var(--gl-color-neutral-50);
     --user-contribution-graph-cell-level-1: var(--gl-color-orange-200);
@@ -184,12 +177,6 @@
     --timeline-entry-internal-note-background-color: #453522;
 
     --timeline-entry-target-background-color : #2A394E;
-
-    --user-contribution-graph-cell-level-0: var(--gl-color-neutral-900);
-    --user-contribution-graph-cell-level-1: var(--gl-color-data-blue-900);
-    --user-contribution-graph-cell-level-2: var(--gl-color-data-blue-600);
-    --user-contribution-graph-cell-level-3: var(--gl-color-data-blue-400);
-    --user-contribution-graph-cell-level-4: var(--gl-color-data-blue-100);
 
     .contrib-calendar-root {
       --user-contribution-graph-cell-level-0: var(--gl-color-neutral-900);

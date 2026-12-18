@@ -59,3 +59,11 @@ allowed_committed_files:
   # definitions with bin/feature-flag --non-interactive. The directory prefix
   # allows all of the skill's files.
   - .claude/skills/feature-flag/
+  # Project-scope slow-test-fix skill. Guides speeding up one slow RSpec file
+  # and linking the fix to its slow-file issue. The directory prefix allows
+  # all of the skill's files.
+  - .claude/skills/slow-test-fix/
+  # Project-scope fix-when-in-test-titles skill. Runs the
+  # scripts/frontend/codemods/no_when_in_test_title.mjs codemod and fixes what
+  # it can't. The directory prefix allows all of the skill's files.
+  - .claude/skills/fix-when-in-test-titles/

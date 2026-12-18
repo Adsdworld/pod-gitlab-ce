@@ -140,9 +140,7 @@ module Releases
 
     # The save renders only a valid release, so we don't render one it would refuse
     def render_description_before_save?(release)
-      ::Feature.enabled?(:release_description_render_before_save, project) &&
-        release.invalidated_markdown_cache? &&
-        release.valid?
+      release.invalidated_markdown_cache? && release.valid?
     end
 
     # overridden in EE

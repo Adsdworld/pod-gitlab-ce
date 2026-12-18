@@ -12,7 +12,7 @@ module Gitlab
             submodule_links = Gitlab::SubmoduleLinks.new(repository)
 
             submodules.map do |submodule|
-              self.new(submodule, submodule_links.for(submodule, tree.sha))
+              new(submodule, submodule_links.for(submodule, tree.sha))
             end
           end
         end

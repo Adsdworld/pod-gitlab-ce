@@ -30,7 +30,7 @@ export default {
 
     this.table?.addEventListener('mouseenter', this.updateTableHeight);
   },
-  destroyed() {
+  unmounted() {
     this.table?.removeEventListener('mouseenter', this.updateTableHeight);
   },
   methods: {
@@ -65,7 +65,7 @@ export default {
 </script>
 <template>
   <th :style="headerStyle" class="!gl-border-r gl-relative">
-    <slot></slot>
+    <slot />
     <div
       class="gl-absolute gl-right-0 gl-top-0 gl-z-1 gl-w-0 gl-cursor-col-resize gl-select-none gl-border-y-0 gl-border-l-[4px] gl-border-r-2 gl-border-solid gl-border-transparent gl-transition-colors hover:gl-border-r-blue-500"
       data-testid="resize-handle"

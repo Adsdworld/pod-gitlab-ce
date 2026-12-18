@@ -223,7 +223,7 @@ RSpec.describe ObjectStorage, :clean_gitlab_redis_shared_state, feature_category
 
     describe 'delegates the object_store logic to the `Upload` model' do
       it 'sets @upload to the found `upload`' do
-        expect(uploader.upload).to eq(uploader.upload)
+        expect(uploader.upload).to eq(object.uploads.find_by!(uploader: 'AvatarUploader'))
       end
 
       it 'sets @object_store to the `Upload` value' do
@@ -346,6 +346,22 @@ RSpec.describe ObjectStorage, :clean_gitlab_redis_shared_state, feature_category
 
           it "returns the file" do
             expect { |b| uploader.use_open_file(&b) }.to yield_with_args(an_instance_of(ObjectStorage::Concern::OpenFile))
+          end
+
+          context 'when the download fails' do
+            before do
+              stub_request(:get, %r{s3.amazonaws.com/#{uploader.path}})
+                .to_return(status: 503, body: 'Service Unavailable')
+            end
+
+            it 'raises an error and does not yield the file' do
+              yielded = false
+
+              expect { uploader.use_open_file { yielded = true } }
+                .to raise_error(described_class::DownloadError, 'Failed to download the file, status: 503')
+
+              expect(yielded).to be(false)
+            end
           end
         end
       end
@@ -503,17 +519,32 @@ RSpec.describe ObjectStorage, :clean_gitlab_redis_shared_state, feature_category
   end
 
   describe '#fog_credentials' do
-    let(:connection) { Gitlab::Configs.build_options("provider" => "AWS") }
+    let(:provider) { 'AWS' }
+    let(:object_store) { Gitlab::Configs.build_options('connection' => { 'provider' => provider }) }
 
     before do
       allow(uploader_class).to receive(:options) do
-        double(object_store: double(connection: connection))
+        double(object_store: object_store)
       end
     end
 
     subject { uploader.fog_credentials }
 
     it { is_expected.to eq(provider: 'AWS') }
+
+    context 'when FIPS mode is enabled' do
+      before do
+        allow(::Gitlab::FIPS).to receive(:enabled?).and_return(true)
+      end
+
+      it { is_expected.to eq(provider: 'AWS', disable_content_md5_validation: true) }
+
+      context 'with a non-AWS provider' do
+        let(:provider) { 'Google' }
+
+        it { is_expected.to eq(provider: 'Google') }
+      end
+    end
   end
 
   describe '#fog_public' do
@@ -1509,6 +1540,46 @@ RSpec.describe ObjectStorage, :clean_gitlab_redis_shared_state, feature_category
 
       it 'raises because default_download_mode cannot be determined' do
         expect { uploader.allowed_download_modes }.to raise_error(NoMethodError)
+      end
+    end
+  end
+
+  describe '#resolved_download_mode' do
+    using RSpec::Parameterized::TableSyntax
+
+    before do
+      allow(uploader_class).to receive(:object_store_options) do
+        double(proxy_download: proxy_download, allowed_download_modes: allowed_download_modes)
+      end
+    end
+
+    where(:proxy_download, :allowed_download_modes, :requested_mode, :supports_direct_download, :expected) do
+      true  | nil               | nil       | true  | :proxy
+      true  | nil               | 'direct'  | true  | :proxy
+      true  | %w[proxy]         | 'direct'  | true  | :proxy
+      true  | %w[proxy direct]  | nil       | true  | :proxy
+      true  | %w[proxy direct]  | 'direct'  | true  | :direct
+      true  | %w[proxy direct]  | :direct   | true  | :direct
+      true  | %w[proxy direct]  | 'direct'  | false | :proxy
+      true  | %w[proxy direct]  | 'invalid' | true  | :proxy
+      false | nil               | nil       | true  | :direct
+      false | nil               | 'proxy'   | true  | :direct
+      false | %w[direct]        | 'proxy'   | true  | :direct
+      false | %w[proxy direct]  | nil       | true  | :direct
+      false | %w[proxy direct]  | 'proxy'   | true  | :proxy
+      false | %w[proxy direct]  | :proxy    | true  | :proxy
+      false | %w[proxy direct]  | nil       | false | :proxy
+      false | %w[proxy direct]  | 'invalid' | true  | :direct
+    end
+
+    with_them do
+      it 'resolves the expected download mode' do
+        expect(
+          uploader.resolved_download_mode(
+            requested_mode: requested_mode,
+            supports_direct_download: supports_direct_download
+          )
+        ).to eq(expected)
       end
     end
   end

@@ -7,7 +7,7 @@ import getStateQuery from 'ee_else_ce/vue_merge_request_widget/queries/get_state
 import getStateSubscription from 'ee_else_ce/vue_merge_request_widget/queries/get_state.subscription.graphql';
 import { stateToComponentMap as classState } from 'ee_else_ce/vue_merge_request_widget/stores/state_maps';
 import { createAlert } from '~/alert';
-import { STATUS_CLOSED, STATUS_MERGED } from '~/issues/constants';
+import { STATUS_CLOSED, STATUS_MERGED, STATUS_OPEN } from '~/issues/constants';
 import notify from '~/lib/utils/notify';
 import { sprintf, s__, __ } from '~/locale';
 import SmartInterval from '~/smart_interval';
@@ -36,6 +36,7 @@ import {
   STATE_QUERY_POLLING_INTERVAL_DEFAULT,
   STATE_QUERY_POLLING_INTERVAL_BACKOFF,
   FOUR_MINUTES_IN_MS,
+  EVENT_PIPELINE_STATUS_UPDATED,
 } from './constants';
 import eventHub from './event_hub';
 import mergeRequestQueryVariablesMixin from './mixins/merge_request_query_variables';
@@ -107,6 +108,9 @@ export default {
         },
         skip() {
           return !this.mr?.id || this.loading;
+        },
+        context() {
+          return { onSubscriptionConfirmed: () => this.refreshAfterSubscriptionConfirmed() };
         },
         variables() {
           return {
@@ -185,6 +189,7 @@ export default {
       initialRequest: true,
       mergeChecksState: null,
       isRebasePending: false,
+      confirmedTargetBranch: null,
     };
   },
   computed: {
@@ -302,7 +307,7 @@ export default {
         }),
       );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.unbindEventListeners();
 
     if (this.deploymentsInterval) {
@@ -343,7 +348,6 @@ export default {
     getServiceEndpoints(store) {
       return {
         mergePath: store.mergePath,
-        mergeCheckPath: store.mergeCheckPath,
         cancelAutoMergePath: store.cancelAutoMergePath,
         removeWIPPath: store.removeWIPPath,
         sourceBranchPath: store.sourceBranchPath,
@@ -399,6 +403,29 @@ export default {
       // refetch=false: the strategies come from the REST checkStatus payload; the Apollo
       // state refetch does not carry them, so skip that extra query (#629566).
       this.checkStatus(undefined, undefined, false);
+    },
+    async refreshAfterReconnect() {
+      // Pushes sent while the websocket was down are lost, and without polling
+      // nothing else updates a stale tab (for example, one merged elsewhere).
+      // A failed poll sets pollInterval to null and stops polling, so refresh then too.
+      if (this.startingPollInterval > 0 && this.pollInterval > 0) return;
+      await this.refreshRestIfStale();
+    },
+    async refreshAfterSubscriptionConfirmed() {
+      if (this.startingPollInterval > 0) return;
+      // Repeat confirmations are reconnects, which refreshAfterReconnect handles.
+      if (this.confirmedTargetBranch === this.mr.targetBranch) return;
+      this.confirmedTargetBranch = this.mr.targetBranch;
+
+      await this.refreshRestIfStale();
+    },
+    async refreshRestIfStale() {
+      await this.refetchState();
+
+      // isOpen comes only from REST, so a mismatch means REST missed a state change.
+      if (this.mr.isOpen !== (this.mr.mergeRequestState === STATUS_OPEN)) {
+        this.checkStatus(undefined, undefined, false);
+      }
     },
     setFaviconHelper() {
       if (this.mr.faviconOverlayPath) {
@@ -510,6 +537,12 @@ export default {
         this.fetchPostMergeDeployments();
       }
     },
+    onPipelineStatusUpdated({ pipeline, isPostMerge }) {
+      this.mr.setPipelineStatusData(pipeline, isPostMerge);
+
+      const favicon = pipeline.detailedStatus?.favicon;
+      if (favicon && !isPostMerge && !this.mr.isMergedState) setFaviconOverlay(favicon);
+    },
     bindEventHubListeners() {
       eventHub.$on('mr-widget-update-requested', this.refetchState);
       // Strategies are only delivered by the REST checkStatus poll (or the subscription),
@@ -520,6 +553,8 @@ export default {
       eventHub.$on('UpdateWidgetData', this.setMrData);
       eventHub.$on('fetch-actions-content', this.fetchActionsContent);
       eventHub.$on('fetch-deployments', this.onFetchDeployments);
+      eventHub.$on(EVENT_PIPELINE_STATUS_UPDATED, this.onPipelineStatusUpdated);
+      document.addEventListener('actioncable:reconnected', this.refreshAfterReconnect);
     },
     unbindEventListeners() {
       eventHub.$off('mr-widget-update-requested', this.refetchState);
@@ -529,6 +564,8 @@ export default {
       eventHub.$off('UpdateWidgetData', this.setMrData);
       eventHub.$off('fetch-actions-content', this.fetchActionsContent);
       eventHub.$off('fetch-deployments', this.onFetchDeployments);
+      eventHub.$off(EVENT_PIPELINE_STATUS_UPDATED, this.onPipelineStatusUpdated);
+      document.removeEventListener('actioncable:reconnected', this.refreshAfterReconnect);
     },
     apolloStateQueryMaxPollingInterval() {
       return (
@@ -582,6 +619,7 @@ export default {
           type="warning"
           :help-path="mr.mergeRequestPipelinesHelpPath"
           class="mr-widget-section gl-rounded-b-none"
+          :class="{ 'gl-rounded-t-none': hasMergeError }"
           data-testid="merge-pipeline-fork-warning"
         >
           {{

@@ -24,13 +24,15 @@ output="$(postgresai joe "$@")" || exit $?
 # or at least the resume command `pgai|postgresai joe result <id>`. Either form yields the id.
 # Only lines before a completed result's `command <id> · ` header count: the body can echo
 # query literals, so a plan filtering on 'resume: pgai joe result 1' must pass straight through.
-status_lines="$(printf '%s\n' "$output" | sed -nE '/^command [0-9]+ · /q; p')"
-pending_id="$(printf '%s\n' "$status_lines" | sed -nE \
-  -e 's/^started ([0-9]+) .*pending.*/\1/p' \
-  -e 's/.*(pgai|postgresai) joe result ([0-9]+).*/\2/p' | head -n 1)"
+# Here-strings, not pipes: a reader that stops early (sed q, grep -q) SIGPIPEs printf on a large
+# result, and pipefail turns that into a failure.
+status_lines="$(sed -nE '/^command [0-9]+ · /q; p' <<<"$output")"
+pending_id="$(sed -nE \
+  -e '/^started ([0-9]+) .*pending.*/{s//\1/p;q;}' \
+  -e '/.*(pgai|postgresai) joe result ([0-9]+).*/{s//\2/p;q;}' <<<"$status_lines")"
 if [ -z "$pending_id" ]; then
   # Mentions `resume:` but no id could be extracted: a reworded line must not pass as success.
-  if printf '%s\n' "$status_lines" | grep -q 'resume:'; then
+  if grep -q 'resume:' <<<"$status_lines"; then
     printf '%s\n' "$output" >&2
     echo "joe.sh: output looks budget-expired but no command id was found; resume by hand with 'postgresai joe result <id>'." >&2
     exit 1
@@ -52,7 +54,7 @@ while [ "$waited" -lt "$wait_limit" ]; do
   # Only the status header on the first line counts; the body may echo SQL errors.
   # Expects, while still running (exit 1):
   #   command 505167 · pending — result is not ready
-  case "$(printf '%s\n' "$output" | head -n 1)" in
+  case "$(head -n 1 <<<"$output")" in
     "command $pending_id · pending"*) ;;
     *)
       printf '%s\n' "$output" >&2

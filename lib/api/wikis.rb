@@ -142,7 +142,8 @@ module API
         end
 
         desc "Update a wiki page for a #{boundary_type}" do
-          detail "Updates a specified wiki page for a #{boundary_type}."
+          detail "Updates a specified wiki page for a #{boundary_type}. At least one of `content`, `title`, or `format` " \
+            "is required."
           success Entities::WikiPage
           failure [
             { code: 400, message: 'Validation error' },
@@ -196,7 +197,7 @@ module API
         route_setting :tier, tier if tier
         route_setting :authorization, permissions: :delete_wiki, boundary_type: boundary_type
         delete ':id/wikis/:slug', requirements: { slug: /.+/ } do
-          authorize! :admin_wiki, container
+          authorize! :delete_wiki, container
 
           response = WikiPages::DestroyService
             .new(container: container, current_user: current_user)
@@ -220,7 +221,7 @@ module API
         params do
           requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the group or project.'
           requires :file, types: [Rack::Multipart::UploadedFile, ::API::Validations::Types::WorkhorseFile], desc: 'The attachment file to be uploaded', documentation: { type: 'file' }
-          optional :branch, type: String, desc: 'The name of the branch'
+          optional :branch, type: String, desc: 'The name of the branch. Defaults to the wiki repository default branch.'
         end
 
         route_setting :tier, tier if tier

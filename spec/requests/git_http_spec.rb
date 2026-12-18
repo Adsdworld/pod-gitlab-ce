@@ -366,6 +366,60 @@ RSpec.describe 'Git HTTP requests', feature_category: :source_code_management do
             end.to change { user.projects.count }.by(1)
           end
 
+          it 'defers repository creation to Workhorse with the default branch setting', :aggregate_failures do
+            stub_application_setting(default_branch_name: 'trunk')
+
+            upload(path, user: user.username, password: user.password) do |response|
+              json_body = Gitlab::Json.parse(response.body)
+
+              expect(response).to have_gitlab_http_status(:ok)
+              expect(json_body['PendingRepositoryCreation']).to be(true)
+              expect(json_body['PendingRepositoryDefaultBranch']).to eq('trunk')
+            end
+
+            expect(user.projects.find_by(path: 'new-project').repository_exists?).to be(false)
+          end
+
+          it 'stays pending when the first push never reached receive-pack', :aggregate_failures do
+            2.times do
+              upload(path, user: user.username, password: user.password) do |response|
+                expect(Gitlab::Json.parse(response.body)['PendingRepositoryCreation']).to be(true)
+              end
+            end
+
+            expect(user.projects.where(path: 'new-project').count).to eq(1)
+          end
+
+          shared_examples 'creates the repository eagerly' do
+            it 'creates the repository', :aggregate_failures do
+              upload(path, user: user.username, password: user.password) do |response|
+                json_body = Gitlab::Json.parse(response.body)
+
+                expect(response).to have_gitlab_http_status(:ok)
+                expect(json_body['PendingRepositoryCreation']).to be(false)
+                expect(json_body['PendingRepositoryDefaultBranch']).to eq('')
+              end
+
+              expect(user.projects.find_by(path: 'new-project').repository_exists?).to be(true)
+            end
+          end
+
+          context 'when deferred_repository_creation_for_push is disabled' do
+            before do
+              stub_feature_flags(deferred_repository_creation_for_push: false)
+            end
+
+            it_behaves_like 'creates the repository eagerly'
+          end
+
+          context 'when support_sha256_repositories is disabled' do
+            before do
+              stub_feature_flags(support_sha256_repositories: false)
+            end
+
+            it_behaves_like 'creates the repository eagerly'
+          end
+
           it 'rejects push with 422 Unprocessable Entity when project is invalid' do
             path = "#{user.namespace.path}/new.git"
 
@@ -410,6 +464,15 @@ RSpec.describe 'Git HTTP requests', feature_category: :source_code_management do
               json_body = Gitlab::Json.parse(response.body)
 
               expect(json_body['Repository']['relative_path']).to eq(wiki.repository.relative_path)
+            end
+          end
+
+          it 'does not report pending repository creation', :aggregate_failures do
+            download(path) do |response|
+              json_body = Gitlab::Json.parse(response.body)
+
+              expect(json_body['PendingRepositoryCreation']).to be(false)
+              expect(json_body['PendingRepositoryDefaultBranch']).to eq('')
             end
           end
         end
@@ -2070,6 +2133,43 @@ RSpec.describe 'Git HTTP requests', feature_category: :source_code_management do
     end
   end
 
+  describe 'gon variables' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:project) { create(:project, :repository, maintainers: user) }
+    let(:path) { "#{project.full_path}.git" }
+    let(:env) { { user: user.username, password: user.password } }
+
+    it 'does not build them for a request whose format resolves to HTML' do
+      expect_next_instance_of(Repositories::GitHttpController) do |controller|
+        expect(controller).not_to receive(:add_gon_variables)
+      end
+
+      push_get(path, **env)
+
+      expect(request.format).to be_html
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['GL_ID']).to eq("user-#{user.id}")
+    end
+
+    context 'when the git_http_skip_gon_variables feature flag is disabled' do
+      before do
+        stub_feature_flags(git_http_skip_gon_variables: false)
+      end
+
+      it 'builds them for a request whose format resolves to HTML' do
+        expect_next_instance_of(Repositories::GitHttpController) do |controller|
+          expect(controller).to receive(:add_gon_variables).and_call_original
+        end
+
+        push_get(path, **env)
+
+        expect(request.format).to be_html
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['GL_ID']).to eq("user-#{user.id}")
+      end
+    end
+  end
+
   context 'when terms are enforced' do
     let_it_be_with_reload(:user) { create(:user) }
     let_it_be(:project) { create(:project, :repository, maintainers: user) }
@@ -2198,7 +2298,7 @@ RSpec.describe 'Git HTTP requests', feature_category: :source_code_management do
       before do
         # Push-to-create runs Projects::CreateService; each synced cascading setting adds an ancestor lookup.
         # +3 for the Duo settings that decide whether the project gets foundational flows (EE).
-        allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(Gitlab.ee? ? 137 : 131)
+        allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(Gitlab.ee? ? 140 : 133)
       end
 
       it 'resolves the organization from the namespace in the URL path' do
@@ -2206,6 +2306,36 @@ RSpec.describe 'Git HTTP requests', feature_category: :source_code_management do
 
         expect(Gitlab::ApplicationContext.current).to include('meta.organization_id' => organization.id)
       end
+    end
+  end
+
+  describe 'CI job attribution' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:project) { create(:project, :repository, developers: user) }
+    let_it_be(:build) { create(:ci_build, :running, project: project, user: user) }
+
+    let(:path) { "#{project.full_path}.git" }
+
+    before do
+      # Keep the application context readable after the request finishes
+      allow(Labkit::Context).to receive(:pop)
+    end
+
+    it 'stores the job in the application context when authenticated with a CI job token', :aggregate_failures do
+      clone_post(path, user: 'gitlab-ci-token', password: build.token)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(Gitlab::ApplicationContext.current).to include(
+        'meta.job_id' => build.id,
+        'meta.pipeline_id' => build.pipeline_id
+      )
+    end
+
+    it 'does not store a job when authenticated with a password', :aggregate_failures do
+      clone_post(path, user: user.username, password: user.password)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(Gitlab::ApplicationContext.current).not_to have_key('meta.job_id')
     end
   end
 

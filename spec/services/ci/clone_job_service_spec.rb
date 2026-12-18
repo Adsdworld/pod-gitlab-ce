@@ -95,7 +95,7 @@ RSpec.describe Ci::CloneJobService, feature_category: :continuous_integration do
         dast_site_profile dast_scanner_profile stage_id dast_site_profiles_build
         dast_scanner_profiles_build auto_canceled_by_partition_id
         job_source id_value inputs error_job_messages
-        job_definition job_definition_instance job_messages temp_job_definition interruptible].freeze
+        job_definition job_definition_instance job_messages temp_job_definition interruptible intervention].freeze
     end
 
     before_all do

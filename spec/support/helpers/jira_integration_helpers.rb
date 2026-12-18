@@ -2,7 +2,7 @@
 
 module JiraIntegrationHelpers
   JIRA_URL = 'http://jira.example.net'
-  JIRA_API = "#{JIRA_URL}/rest/api/2"
+  JIRA_API = "#{JIRA_URL}/rest/api/2".freeze
 
   def jira_integration_settings
     url = JIRA_URL

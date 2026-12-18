@@ -7,7 +7,7 @@ module API
         class Export < Grape::Entity
           expose :id, documentation: { type: 'Integer', format: 'int64', example: 1 }
           expose :status_name, as: :status, documentation: {
-            type: 'String', example: 'finished', values: %w[created started finished failed]
+            type: 'String', example: 'finished', values: %w[created started finished failed canceled]
           }
           expose :source_hostname, documentation: { type: 'String', example: 'https://source.example.com/' }
           expose :created_at, documentation: { type: 'DateTime', example: '2012-05-28T04:42:42-07:00' }

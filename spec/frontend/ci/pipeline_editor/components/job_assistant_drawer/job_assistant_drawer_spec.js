@@ -97,20 +97,28 @@ describe('Job assistant drawer', () => {
     expect(findRulesItem().exists()).toBe(true);
   });
 
-  it('should emit switch drawer event when closing the drawer', () => {
+  it('does not emit switch drawer event initially', () => {
     expect(wrapper.emitted('switch-drawer')).toBeUndefined();
-
-    findDrawer().vm.$emit('close');
-
-    expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
   });
 
-  it('should emit switch drawer event when click cancel button', () => {
-    expect(wrapper.emitted('switch-drawer')).toBeUndefined();
+  describe('when closing the drawer', () => {
+    beforeEach(() => {
+      findDrawer().vm.$emit('close');
+    });
 
-    findCancelButton().trigger('click');
+    it('should emit switch drawer event', () => {
+      expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
+    });
+  });
 
-    expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
+  describe('when click cancel button', () => {
+    beforeEach(() => {
+      findCancelButton().trigger('click');
+    });
+
+    it('should emit switch drawer event', () => {
+      expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
+    });
   });
 
   it('should block submit if job name is empty', async () => {
@@ -124,14 +132,18 @@ describe('Job assistant drawer', () => {
     expect(wrapper.emitted('update-ci-config')).toBeUndefined();
   });
 
-  it('should block submit if rules when is delayed and start in is out of range', async () => {
-    findRulesItem().vm.$emit('update-job', 'rules[0].when', JOB_RULES_WHEN.delayed.value);
-    findRulesItem().vm.$emit('update-job', 'rules[0].start_in', '2 weeks');
-    findConfirmButton().trigger('click');
+  describe('when the rule is delayed and start in is out of range', () => {
+    beforeEach(async () => {
+      findRulesItem().vm.$emit('update-job', 'rules[0].when', JOB_RULES_WHEN.delayed.value);
+      findRulesItem().vm.$emit('update-job', 'rules[0].start_in', '2 weeks');
+      findConfirmButton().trigger('click');
 
-    await nextTick();
+      await nextTick();
+    });
 
-    expect(wrapper.emitted('update-ci-config')).toBeUndefined();
+    it('should block submit', () => {
+      expect(wrapper.emitted('update-ci-config')).toBeUndefined();
+    });
   });
 
   describe('when enter valid input', () => {
@@ -201,96 +213,114 @@ describe('Job assistant drawer', () => {
       expect(findJobSetupItem().props('isScriptValid')).toBe(true);
     });
 
-    it('should clear job data when click confirm button', async () => {
-      findConfirmButton().trigger('click');
+    describe('when click confirm button', () => {
+      beforeEach(async () => {
+        findConfirmButton().trigger('click');
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(findJobSetupItem().props('job')).toMatchObject({ name: '', script: '' });
+      it('should clear job data', () => {
+        expect(findJobSetupItem().props('job')).toMatchObject({ name: '', script: '' });
+      });
     });
 
-    it('should clear job data when click cancel button', async () => {
-      findCancelButton().trigger('click');
+    describe('when click cancel button', () => {
+      beforeEach(async () => {
+        findCancelButton().trigger('click');
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(findJobSetupItem().props('job')).toMatchObject({ name: '', script: '' });
+      it('should clear job data', () => {
+        expect(findJobSetupItem().props('job')).toMatchObject({ name: '', script: '' });
+      });
     });
 
-    it('should omit keys with default value when click add button', () => {
-      findRulesItem().vm.$emit('update-job', 'rules[0].allow_failure', false);
-      findRulesItem().vm.$emit('update-job', 'rules[0].when', JOB_RULES_WHEN.onSuccess.value);
-      findRulesItem().vm.$emit('update-job', 'rules[0].start_in', dummyRulesStartIn);
-      findConfirmButton().trigger('click');
+    describe('when click add button', () => {
+      describe('with default rule values', () => {
+        beforeEach(() => {
+          findRulesItem().vm.$emit('update-job', 'rules[0].allow_failure', false);
+          findRulesItem().vm.$emit('update-job', 'rules[0].when', JOB_RULES_WHEN.onSuccess.value);
+          findRulesItem().vm.$emit('update-job', 'rules[0].start_in', dummyRulesStartIn);
+          findConfirmButton().trigger('click');
+        });
 
-      expect(wrapper.emitted('update-ci-config')).toStrictEqual([
-        [
-          `${wrapper.props('ciFileContent')}\n${stringify({
-            [dummyJobName]: {
-              script: dummyJobScript,
-              image: { name: dummyImageName, entrypoint: [dummyImageEntrypoint] },
-              services: [
-                {
-                  name: dummyServicesName,
-                  entrypoint: [dummyServicesEntrypoint],
+        it('should omit keys with default value', () => {
+          expect(wrapper.emitted('update-ci-config')).toStrictEqual([
+            [
+              `${wrapper.props('ciFileContent')}\n${stringify({
+                [dummyJobName]: {
+                  script: dummyJobScript,
+                  image: { name: dummyImageName, entrypoint: [dummyImageEntrypoint] },
+                  services: [
+                    {
+                      name: dummyServicesName,
+                      entrypoint: [dummyServicesEntrypoint],
+                    },
+                  ],
+                  artifacts: {
+                    paths: [dummyArtifactsPath],
+                    exclude: [dummyArtifactsExclude],
+                  },
+                  cache: {
+                    paths: [dummyCachePath],
+                    key: dummyCacheKey,
+                  },
                 },
-              ],
-              artifacts: {
-                paths: [dummyArtifactsPath],
-                exclude: [dummyArtifactsExclude],
-              },
-              cache: {
-                paths: [dummyCachePath],
-                key: dummyCacheKey,
-              },
-            },
-          })}`,
-        ],
-      ]);
-    });
+              })}`,
+            ],
+          ]);
+        });
+      });
 
-    it('should update correct ci content when click add button', () => {
-      findConfirmButton().trigger('click');
+      describe('with the entered rule values', () => {
+        let eventHubSpy;
 
-      expect(wrapper.emitted('update-ci-config')).toStrictEqual([
-        [
-          `${wrapper.props('ciFileContent')}\n${stringify({
-            [dummyJobName]: {
-              script: dummyJobScript,
-              image: { name: dummyImageName, entrypoint: [dummyImageEntrypoint] },
-              services: [
-                {
-                  name: dummyServicesName,
-                  entrypoint: [dummyServicesEntrypoint],
+        beforeEach(() => {
+          eventHubSpy = jest.spyOn(eventHub, '$emit');
+
+          findConfirmButton().trigger('click');
+        });
+
+        it('should update correct ci content', () => {
+          expect(wrapper.emitted('update-ci-config')).toStrictEqual([
+            [
+              `${wrapper.props('ciFileContent')}\n${stringify({
+                [dummyJobName]: {
+                  script: dummyJobScript,
+                  image: { name: dummyImageName, entrypoint: [dummyImageEntrypoint] },
+                  services: [
+                    {
+                      name: dummyServicesName,
+                      entrypoint: [dummyServicesEntrypoint],
+                    },
+                  ],
+                  artifacts: {
+                    paths: [dummyArtifactsPath],
+                    exclude: [dummyArtifactsExclude],
+                  },
+                  cache: {
+                    paths: [dummyCachePath],
+                    key: dummyCacheKey,
+                  },
+                  rules: [
+                    {
+                      allow_failure: dummyRulesAllowFailure,
+                      when: dummyRulesWhen,
+                      start_in: dummyRulesStartIn,
+                    },
+                  ],
                 },
-              ],
-              artifacts: {
-                paths: [dummyArtifactsPath],
-                exclude: [dummyArtifactsExclude],
-              },
-              cache: {
-                paths: [dummyCachePath],
-                key: dummyCacheKey,
-              },
-              rules: [
-                {
-                  allow_failure: dummyRulesAllowFailure,
-                  when: dummyRulesWhen,
-                  start_in: dummyRulesStartIn,
-                },
-              ],
-            },
-          })}`,
-        ],
-      ]);
-    });
+              })}`,
+            ],
+          ]);
+        });
 
-    it('should emit scroll editor to button event when click add button', () => {
-      const eventHubSpy = jest.spyOn(eventHub, '$emit');
-
-      findConfirmButton().trigger('click');
-
-      expect(eventHubSpy).toHaveBeenCalledWith(SCROLL_EDITOR_TO_BOTTOM);
+        it('should emit scroll editor to bottom event', () => {
+          expect(eventHubSpy).toHaveBeenCalledWith(SCROLL_EDITOR_TO_BOTTOM);
+        });
+      });
     });
   });
 });

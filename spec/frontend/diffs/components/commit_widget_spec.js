@@ -16,4 +16,8 @@ describe('diffs/components/commit_widget', () => {
 
     expect(commitElement.exists()).toBe(true);
   });
+
+  it('opts the commit item in to the attribution line', () => {
+    expect(wrapper.findComponent(CommitItem).props('showAttribution')).toBe(true);
+  });
 });

@@ -23,8 +23,6 @@ module Gitlab
     # `reset_cursor!` because the filter is time-dependent: rows keep crossing
     # the retention cutoff, so each pass starts again from the lowest id.
     #
-    # The ops flag is the pause switch the retention policy names; disabling
-    # it stops deletion at the next job.
     # See https://gitlab.com/gitlab-org/gitlab/-/work_items/635483.
     class MergeRequestCleanupSchedulesDeleteCompleted < BaseOperationWorker
       RETENTION_PERIOD = 90.days
@@ -36,8 +34,6 @@ module Gitlab
       reset_cursor!
 
       def perform
-        return unless Feature.enabled?(:merge_request_cleanup_schedules_retention, :instance, type: :ops)
-
         cutoff = RETENTION_PERIOD.ago
         completed = ::MergeRequest::CleanupSchedule::STATUSES[:completed]
 

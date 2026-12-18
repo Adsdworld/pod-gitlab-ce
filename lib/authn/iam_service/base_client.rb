@@ -19,7 +19,8 @@ module Authn
           channel_credentials(address),
           interceptors: [
             Labkit::Correlation::GRPC::ClientInterceptor.instance,
-            ServiceTokenInterceptor.build_from(service_token_credentials)
+            ServiceTokenInterceptor.build_from(service_token_credentials),
+            (MetricsInterceptor.new if ::Gitlab::Metrics.prometheus_metrics_enabled?)
           ].compact,
           timeout: timeout
         )

@@ -47,7 +47,7 @@ RSpec.describe ::Packages::ErrorHandling, feature_category: :package_registry do
       }
     end
 
-    subject do
+    subject(:process_error) do
       worker.process_package_file_error(
         package_file: package_file,
         exception: exception,
@@ -58,7 +58,7 @@ RSpec.describe ::Packages::ErrorHandling, feature_category: :package_registry do
     it 'logs the error with the correct parameters' do
       expect(Gitlab::ErrorTracking).to receive(:log_exception).with(exception, expected_log_payload)
 
-      subject
+      process_error
     end
 
     described_class::CONTROLLED_ERRORS.each do |exception_class|

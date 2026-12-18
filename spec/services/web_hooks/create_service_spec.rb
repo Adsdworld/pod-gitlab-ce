@@ -57,6 +57,37 @@ RSpec.describe WebHooks::CreateService, feature_category: :webhooks do
       end
     end
 
+    describe 'successful-deliveries logging default' do
+      let(:system_hook_params) { { url: 'https://example.com/hook' } }
+      let(:organization) { create(:organization) }
+
+      def stored_value(response)
+        response[:hook].reload.read_attribute(:log_successful_deliveries)
+      end
+
+      it 'leaves the column NULL for a project hook when no value is supplied' do
+        response = webhook_created.execute(hook_params, relation)
+
+        expect(stored_value(response)).to be_nil
+      end
+
+      it 'leaves the column NULL for a system hook when no value is supplied' do
+        response = webhook_created.execute(system_hook_params, SystemHook, organization)
+
+        expect(stored_value(response)).to be_nil
+      end
+
+      where(supplied: [true, false])
+
+      with_them do
+        it 'stores the supplied value' do
+          response = webhook_created.execute(hook_params.merge(log_successful_deliveries: supplied), relation)
+
+          expect(stored_value(response)).to eq(supplied)
+        end
+      end
+    end
+
     context 'when the URL is invalid' do
       it 'returns an error response' do
         hook_params[:url] = 'invalid_url'

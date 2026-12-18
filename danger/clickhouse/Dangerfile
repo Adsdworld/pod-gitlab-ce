@@ -21,7 +21,7 @@ helper.labels_to_add << 'clickhouse' if clickhouse.changes.any?
 
 if helper.mr_labels.include?('clickhouse') || clickhouse.changes.any?
   message 'This merge request adds or changes files that require a ' \
-          'review from the [GitLab ClickHouse team](CH_URL).'
+    'review from the [GitLab ClickHouse team](CH_URL).'
 
   markdown(CH_MESSAGE)
 

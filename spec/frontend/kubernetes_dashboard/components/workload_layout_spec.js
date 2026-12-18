@@ -121,29 +121,34 @@ describe('Workload layout component', () => {
         expect(findWorkloadStats().props('stats')).toBe(mockPodStats);
       });
 
-      it('filters items when receives a stat select event', async () => {
+      describe('when receives a stat select event', () => {
         const status = 'Failed';
-        findWorkloadStats().vm.$emit('select', status);
-        await nextTick();
 
-        const filteredItems = mockPodsTableItems.filter((item) => item.status === status);
-        expect(findWorkloadTable().props('items')).toMatchObject(filteredItems);
-      });
+        beforeEach(async () => {
+          findWorkloadStats().vm.$emit('select', status);
+          await nextTick();
+        });
 
-      it('resets pagination when filter changes', async () => {
-        const status = 'Failed';
-        findWorkloadStats().vm.$emit('select', status);
-        await nextTick();
+        it('filters items', () => {
+          const filteredItems = mockPodsTableItems.filter((item) => item.status === status);
+          expect(findWorkloadTable().props('items')).toMatchObject(filteredItems);
+        });
 
-        expect(resetPaginationSpy).toHaveBeenCalled();
+        it('resets pagination', () => {
+          expect(resetPaginationSpy).toHaveBeenCalled();
+        });
       });
     });
 
     describe('drawer', () => {
-      it('toggles the details drawer when an item was selected', async () => {
-        await findWorkloadTable().vm.$emit('select-item', mockPodsTableItems[0]);
+      describe('when an item was selected', () => {
+        beforeEach(async () => {
+          await findWorkloadTable().vm.$emit('select-item', mockPodsTableItems[0]);
+        });
 
-        expect(toggleDetailsDrawerSpy).toHaveBeenCalledWith(mockPodsTableItems[0]);
+        it('toggles the details drawer', () => {
+          expect(toggleDetailsDrawerSpy).toHaveBeenCalledWith(mockPodsTableItems[0]);
+        });
       });
     });
   });

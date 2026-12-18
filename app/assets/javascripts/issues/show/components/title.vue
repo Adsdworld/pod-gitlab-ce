@@ -21,6 +21,11 @@ export default {
       type: String,
       required: true,
     },
+    inHeading: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
   data() {
     return {
@@ -28,6 +33,14 @@ export default {
       pulseAnimation: false,
       titleEl: document.querySelector('title'),
     };
+  },
+  computed: {
+    animationClasses() {
+      return {
+        'issue-realtime-pre-pulse': this.preAnimation,
+        'issue-realtime-trigger-pulse': this.pulseAnimation,
+      };
+    },
   },
   watch: {
     titleHtml() {
@@ -46,13 +59,18 @@ export default {
 </script>
 
 <template>
-  <div class="gl-flex gl-flex-col gl-items-start gl-gap-3 gl-pt-3 @md/panel:gl-flex-row">
+  <span
+    v-if="inHeading"
+    v-safe-html="titleHtml"
+    :class="animationClasses"
+    class="gl-break-words"
+    data-testid="issue-title"
+    dir="auto"
+  ></span>
+  <div v-else class="gl-flex gl-flex-col gl-items-start gl-gap-3 gl-pt-3 @md/panel:gl-flex-row">
     <h1
       v-safe-html="titleHtml"
-      :class="{
-        'issue-realtime-pre-pulse': preAnimation,
-        'issue-realtime-trigger-pulse': pulseAnimation,
-      }"
+      :class="animationClasses"
       class="title gl-heading-1 !gl-m-0"
       data-testid="issue-title"
       dir="auto"

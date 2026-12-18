@@ -484,21 +484,29 @@ RSpec.describe Gitlab::Auth::RequestAuthenticator, feature_category: :system_acc
       end
     end
 
-    context 'with :oauth_token_check format' do
+    shared_examples 'a format that accepts any access token' do |request_format|
       let_it_be(:oauth_user) { create(:user) }
       let_it_be(:openid_token) { create(:oauth_access_token, resource_owner: oauth_user, scopes: [:openid]) }
 
       it 'returns user from an OAuth token without api scopes' do
         env['HTTP_AUTHORIZATION'] = "Bearer #{openid_token.plaintext_token}"
 
-        expect(request_authenticator.find_sessionless_user(:oauth_token_check)).to eq oauth_user
+        expect(request_authenticator.find_sessionless_user(request_format)).to eq oauth_user
       end
 
       it 'returns nil for an unknown token' do
         env['HTTP_AUTHORIZATION'] = 'Bearer unknown'
 
-        expect(request_authenticator.find_sessionless_user(:oauth_token_check)).to be_nil
+        expect(request_authenticator.find_sessionless_user(request_format)).to be_nil
       end
+    end
+
+    context 'with :oauth_token_check format' do
+      it_behaves_like 'a format that accepts any access token', :oauth_token_check
+    end
+
+    context 'with :action_cable format' do
+      it_behaves_like 'a format that accepts any access token', :action_cable
     end
 
     context 'with :design format' do
@@ -774,6 +782,20 @@ RSpec.describe Gitlab::Auth::RequestAuthenticator, feature_category: :system_acc
         it 'returns nil once the token has expired' do
           travel_to(::Ci::JobToken::Jwt.expire_time(running_job) + 1.minute) do
             expect(request_authenticator.find_sessionless_user(:api)).to be_blank
+          end
+        end
+
+        context 'when the token was created under an instance prefix that is no longer configured' do
+          let(:token) do
+            stub_application_setting(instance_token_prefix: 'acme')
+            ::Ci::JobToken::Jwt.encode(running_job).tap do
+              stub_application_setting(instance_token_prefix: 'beta')
+            end
+          end
+
+          it 'resolves the job user' do
+            expect(token).to start_with("acme-#{::Ci::Build::TOKEN_PREFIX}")
+            expect(request_authenticator.find_sessionless_user(:api)).to eq(running_job.user).and be_present
           end
         end
       end
@@ -1078,6 +1100,44 @@ RSpec.describe Gitlab::Auth::RequestAuthenticator, feature_category: :system_acc
           .and_raise(Gitlab::Auth::UnauthorizedError)
 
       expect(request_authenticator.job_from_token).to be_blank
+    end
+  end
+
+  describe '#job_scoped_runner_token' do
+    let_it_be(:job) { create(:ci_build, :running, runner_manager: create(:ci_runner_machine)) }
+
+    context 'when the request has a valid job-scoped runner token' do
+      before do
+        env[::Ci::JobScopedRunnerToken::HEADER] = ::Ci::JobScopedRunnerToken.encode(job)
+      end
+
+      it 'returns the token of the job' do
+        expect(request_authenticator.job_scoped_runner_token.job).to eq(job)
+      end
+    end
+
+    context 'when the job-scoped runner token has expired' do
+      before do
+        env[::Ci::JobScopedRunnerToken::HEADER] = ::Ci::JobScopedRunnerToken.encode(job)
+      end
+
+      it 'returns nil' do
+        travel_to(::Ci::JobToken::Jwt.expire_time(job) + 2.minutes) do
+          expect(request_authenticator.job_scoped_runner_token).to be_nil
+        end
+      end
+    end
+
+    context 'when the request has an invalid job-scoped runner token' do
+      before do
+        env[::Ci::JobScopedRunnerToken::HEADER] = 'gljsrt-invalid'
+      end
+
+      it { expect(request_authenticator.job_scoped_runner_token).to be_nil }
+    end
+
+    context 'when the request has no job-scoped runner token' do
+      it { expect(request_authenticator.job_scoped_runner_token).to be_nil }
     end
   end
 

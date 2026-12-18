@@ -1,19 +1,18 @@
 <script>
 import { GlAvatar, GlIcon, GlLink, GlPopover, GlSkeletonLoader, GlTruncate } from '@gitlab/ui';
-import { __, s__, sprintf } from '~/locale';
+import CommitPopoverContent from 'ee_component/commit/components/commit_popover_content.vue';
+import { __, sprintf } from '~/locale';
 import { getTimeago } from '~/lib/utils/datetime_utility';
 import { newDate } from '~/lib/utils/datetime/date_calculation_utility';
 import defaultAvatarUrl from 'images/no_avatar.png';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import query from '../queries/commit.query.graphql';
 
 export default {
   name: 'CommitPopover',
 
-  i18n: {
-    errorMessage: s__('CommitPopover|Could not load commit. Please reload the page.'),
-  },
-
   components: {
+    CommitPopoverContent,
     GlAvatar,
     GlIcon,
     GlLink,
@@ -21,6 +20,8 @@ export default {
     GlSkeletonLoader,
     GlTruncate,
   },
+
+  mixins: [glFeatureFlagsMixin()],
 
   props: {
     target: {
@@ -34,6 +35,11 @@ export default {
     commitSha: {
       type: String,
       required: true,
+    },
+    pageProjectPath: {
+      type: String,
+      required: false,
+      default: '',
     },
   },
 
@@ -80,6 +86,13 @@ export default {
     isLoading() {
       return this.$apollo.queries.commit.loading;
     },
+    showsAgentSessions() {
+      return this.glFeatures.commitAgentSessions && !this.hasError;
+    },
+    popoverClasses() {
+      // Leaves room for the popover's 5px boundary padding on each side of narrow windows.
+      return this.showsAgentSessions ? ['gl-w-48', 'gl-max-w-[calc(100vw-10px)]'] : ['gl-min-w-30'];
+    },
   },
 };
 </script>
@@ -90,16 +103,25 @@ export default {
     :target="target"
     boundary="viewport"
     placement="top"
-    css-classes="gl-min-w-30"
+    :css-classes="popoverClasses"
     :show="isLoading || Boolean(commit.shortId) || hasError"
   >
-    <gl-skeleton-loader v-if="isLoading" :height="15">
+    <commit-popover-content
+      v-if="showsAgentSessions"
+      :commit="commit"
+      :project-path="projectPath"
+      :show-project-path="projectPath !== pageProjectPath"
+      :loading="isLoading"
+      tracking-label="commit_reference"
+    />
+
+    <gl-skeleton-loader v-else-if="isLoading" :height="15">
       <rect width="100%" height="15" rx="4" />
     </gl-skeleton-loader>
 
     <template v-else-if="hasError">
       <p class="gl-m-0 gl-text-subtle" data-testid="commit-error-message">
-        {{ $options.i18n.errorMessage }}
+        {{ s__('CommitPopover|Could not load commit. Please reload the page.') }}
       </p>
     </template>
 

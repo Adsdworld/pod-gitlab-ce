@@ -129,17 +129,21 @@ describe('Author filter', () => {
         ]);
       });
 
-      it('does not change selected author name when none was selected', async () => {
-        createComponent();
+      describe('when none was selected', () => {
+        beforeEach(() => {
+          createComponent();
+        });
 
-        expect(findFilterDropdown().props('selectedItem')).toBe('');
-        findFilterDropdown().vm.$emit('shown');
-        await nextTick();
+        it('does not change selected author name', async () => {
+          expect(findFilterDropdown().props('selectedItem')).toBe('');
+          findFilterDropdown().vm.$emit('shown');
+          await nextTick();
 
-        findFilterDropdown().vm.$emit('search', 'john');
-        await nextTick();
+          findFilterDropdown().vm.$emit('search', 'john');
+          await nextTick();
 
-        expect(findFilterDropdown().props('selectedItem')).toBe('');
+          expect(findFilterDropdown().props('selectedItem')).toBe('');
+        });
       });
 
       it('maintains selected author while searching for others', async () => {

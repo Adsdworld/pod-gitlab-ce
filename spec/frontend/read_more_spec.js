@@ -196,16 +196,20 @@ describe('anchor link contains special characters', () => {
       resetHTMLFixture();
     });
 
-    it('expands content and removes trigger when hash matches anchor value', () => {
-      findHashTarget(hashValue);
-
+    it('has the anchor target and keeps the content collapsed', () => {
       expect(findHashTarget(hashValue)).not.toBe(null);
       expect(findTarget().classList.contains('is-expanded')).toBe(false);
+    });
 
-      initReadMore();
+    describe('when read more is initialized', () => {
+      beforeEach(() => {
+        initReadMore();
+      });
 
-      expect(findTarget().classList.contains('is-expanded')).toBe(true);
-      expect(findTrigger()).toBe(null);
+      it('expands content and removes trigger', () => {
+        expect(findTarget().classList.contains('is-expanded')).toBe(true);
+        expect(findTrigger()).toBe(null);
+      });
     });
   });
 });

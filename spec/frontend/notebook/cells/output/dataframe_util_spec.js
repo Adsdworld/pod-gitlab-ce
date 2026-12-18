@@ -129,5 +129,15 @@ describe('notebook/cells/output/dataframe_utils', () => {
         expect(convertHtmlTableToJson(input)).toEqual({ fields: [], items: [] });
       });
     });
+
+    describe('when dataframe has a header but no rows', () => {
+      it('returns empty', () => {
+        const input = [
+          '<table class="dataframe"><thead><tr><th></th><th>a</th></tr></thead><tbody></tbody></table>',
+        ];
+
+        expect(convertHtmlTableToJson(input)).toEqual({ fields: [], items: [] });
+      });
+    });
   });
 });

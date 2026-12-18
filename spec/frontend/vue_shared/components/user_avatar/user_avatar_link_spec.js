@@ -76,10 +76,14 @@ describe('User Avatar Link Component', () => {
       expect(findUserName().classes()).not.toContain('gl-truncate');
     });
 
-    it('truncates the username when truncateUsername is true', () => {
-      createWrapper({ truncateUsername: true });
+    describe('when truncateUsername is true', () => {
+      beforeEach(() => {
+        createWrapper({ truncateUsername: true });
+      });
 
-      expect(findUserName().classes()).toContain('gl-truncate');
+      it('truncates the username', () => {
+        expect(findUserName().classes()).toContain('gl-truncate');
+      });
     });
   });
 

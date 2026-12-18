@@ -13,11 +13,11 @@ RSpec.describe ContainerRepositoryPolicy, feature_category: :container_registry 
     context 'when the current user is anonymous' do
       let(:user) { nil }
 
-      it { expect_disallowed(:destroy_container_image) }
+      it { expect_disallowed(:delete_container_image) }
     end
   end
 
-  describe 'destroy_container_image' do
+  describe 'delete_container_image' do
     using RSpec::Parameterized::TableSyntax
 
     before do
@@ -36,10 +36,10 @@ RSpec.describe ContainerRepositoryPolicy, feature_category: :container_registry 
       context 'when the container repository has tags' do
         let(:has_tags) { true }
 
-        where(:user_role, :expected_result) do
-          :owner      | :be_allowed
-          :maintainer | :be_disallowed
-          :developer  | :be_disallowed
+        where(:user_role, :allowed) do
+          :owner      | true
+          :maintainer | false
+          :developer  | false
         end
 
         with_them do
@@ -47,13 +47,13 @@ RSpec.describe ContainerRepositoryPolicy, feature_category: :container_registry 
             project.send(:"add_#{user_role}", user)
           end
 
-          it { is_expected.to send(expected_result, :destroy_container_image) }
+          it { allowed ? expect_allowed(:delete_container_image) : expect_disallowed(:delete_container_image) }
         end
 
         context 'when the current user is an admin', :enable_admin_mode do
           let(:user) { build_stubbed(:admin) }
 
-          it { expect_allowed(:destroy_container_image) }
+          it { expect_allowed(:delete_container_image) }
         end
 
         it_behaves_like 'not allowing anonymous user'
@@ -68,7 +68,7 @@ RSpec.describe ContainerRepositoryPolicy, feature_category: :container_registry 
               project.send(:"add_#{user_role}", user)
             end
 
-            it { expect_allowed(:destroy_container_image) }
+            it { expect_allowed(:delete_container_image) }
           end
         end
 
@@ -85,7 +85,7 @@ RSpec.describe ContainerRepositoryPolicy, feature_category: :container_registry 
             project.send(:"add_#{user_role}", user)
           end
 
-          it { expect_allowed(:destroy_container_image) }
+          it { expect_allowed(:delete_container_image) }
         end
       end
 

@@ -60,6 +60,7 @@ export const initSecurityConfiguration = (el) => {
     licenseConfigurationSource,
     maxTrackedRefs,
     showNewLabels,
+    canImproveScanCoverageWithAgent,
   } = el.dataset;
 
   const { augmentedSecurityFeatures } = augmentFeatures(features ? JSON.parse(features) : []);
@@ -76,6 +77,7 @@ export const initSecurityConfiguration = (el) => {
       canManageAttributes: parseBoolean(canManageAttributes),
       securityScanProfilesLicensed: parseBoolean(securityScanProfilesLicensed),
       showNewLabels: parseBoolean(showNewLabels),
+      canImproveScanCoverageWithAgent: parseBoolean(canImproveScanCoverageWithAgent),
       groupManageAttributesPath,
       rootGroupName,
       canAdminRootGroup: parseBoolean(canAdminRootGroup),

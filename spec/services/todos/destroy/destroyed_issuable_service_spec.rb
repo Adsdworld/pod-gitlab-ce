@@ -22,12 +22,25 @@ RSpec.describe Todos::Destroy::DestroyedIssuableService, feature_category: :team
         create(:todo, :done, project: target.project, target: target, user: user)
         create(:todo, :done, project: target.project, target: target, user: user)
 
-        expect { subject }.not_to exceed_query_limit(control)
+        expect { described_class.new(target.id, target.class.name).execute }.not_to exceed_query_limit(control)
       end
 
       it 'invalidates todos cache counts of todo users', :use_clean_rails_redis_caching do
         expect { subject }
           .to change { pending_todo.user.todos_pending_count }.from(1).to(0)
+      end
+
+      it 'invalidates both todos cache count keys of todo users',
+        :use_clean_rails_memory_store_caching, :aggregate_failures do
+        legacy_key = ['users', user.id, 'todos_pending_count']
+        isolated_key = ['users', user.id, 'todos_pending_count', user.organization_id]
+        Rails.cache.write(legacy_key, 1)
+        Rails.cache.write(isolated_key, 1)
+
+        subject
+
+        expect(Rails.cache.read(legacy_key)).to be_nil
+        expect(Rails.cache.read(isolated_key)).to be_nil
       end
 
       it 'schedules a badge sync for todo users with a registered device' do

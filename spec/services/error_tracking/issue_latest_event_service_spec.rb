@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::IssueLatestEventService, feature_category: :observability do
+RSpec.describe ErrorTracking::IssueLatestEventService, feature_category: :incident_management do
   include_context 'sentry error tracking context'
 
   let(:params) { { issue_id: '1' } }

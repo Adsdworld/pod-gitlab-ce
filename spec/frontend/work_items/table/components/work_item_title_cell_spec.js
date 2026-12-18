@@ -240,7 +240,6 @@ describe('WorkItemTitleCell', () => {
           id: item.id,
           title: 'New title',
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -262,7 +261,6 @@ describe('WorkItemTitleCell', () => {
           id: item.id,
           title: 'Changed title',
         },
-        useWorkItemFeatures: true,
       });
     });
 

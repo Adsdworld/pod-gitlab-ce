@@ -6,6 +6,7 @@ RSpec.describe Ci::ParseSecureFileMetadataWorker, feature_category: :mobile_devo
   describe '#perform' do
     include_examples 'an idempotent worker' do
       let(:secure_file) { create(:ci_secure_file) }
+
       subject { described_class.new.perform(secure_file&.id) }
 
       context 'when the file is found' do

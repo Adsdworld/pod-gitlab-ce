@@ -25,7 +25,13 @@ module Authz
       # @param resource [Group, Project]
       # @return [Boolean] true for the owning group and any descendant group or project
       def allowed_resource?(resource)
-        Boundary.for(resource).namespace.traversal_ids.include?(group.id)
+        allowed_namespace?(Boundary.for(resource).namespace)
+      end
+
+      # @param namespace [Namespace] a group or a project namespace
+      # @return [Boolean] true for the owning group and any namespace below it
+      def allowed_namespace?(namespace)
+        namespace.traversal_ids.include?(group.id)
       end
 
       # @raise [AccessNotAllowedError]

@@ -478,6 +478,16 @@ To do that, the integration must be removed from `Integration::INTEGRATION_NAMES
 - `Integration::PROJECT_LEVEL_ONLY_INTEGRATION_NAMES` to only allow enabling on the project level.
 - `Integration::INSTANCE_LEVEL_ONLY_INTEGRATION_NAMES` to only allow enabling on the instance level.
 - `Integration::PROJECT_AND_GROUP_LEVEL_ONLY_INTEGRATION_NAMES` to prevent enabling on the instance level.
+- `Integration.group_specific_integration_names` to only allow enabling on the group level.
+
+To restrict an integration to some groups, for example, top-level groups only, override the
+`available_for_group?` class method. To stop a group or instance integration from being copied to
+descendant groups and projects, override `propagatable?` to return `false`.
+
+In GitLab Enterprise Edition, an audit event is recorded when you create, update, or delete an
+integration from its settings page or the REST API. For new integrations, you do not need to add
+code for audit events. If you save an integration another way, for example, through its own installation
+flow, GitLab does not record the event, and you must call `Integrations::AuditService` yourself.
 
 When developing a new integration, we also recommend you gate the availability behind a
 [feature flag](../feature_flags/_index.md) in `Integration.available_integration_names`.

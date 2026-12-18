@@ -18,6 +18,7 @@ import (
 	"gitlab.com/gitlab-org/labkit/log"
 
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/api"
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/config"
 )
 
 var (
@@ -67,6 +68,23 @@ func TestChannelHappyPath(t *testing.T) {
 			requireReadMessage(t, server, websocket.BinaryMessage, "\x00\x04")
 		})
 	}
+}
+
+func TestChannelHijacksWithoutNginxResponseBufferingControl(t *testing.T) {
+	serverConns, clientURL := wireupChannelWithConfig(t, envTerminalPath, func(cfg *config.Config) {
+		cfg.NginxResponseBufferingControl = false
+	}, nil, "channel.k8s.io")
+
+	client, http, err := dialWebsocket(clientURL, nil, "terminal.gitlab.com")
+	defer http.Body.Close()
+	require.NoError(t, err)
+
+	server := (<-serverConns).conn
+	defer server.Close()
+
+	message := "test message"
+	require.NoError(t, say(server, "\x01"+message))
+	requireReadMessage(t, client, websocket.BinaryMessage, message)
 }
 
 func TestChannelBadTLS(t *testing.T) {
@@ -198,6 +216,10 @@ func wireupChannel(t *testing.T, channelPath string, modifier func(*api.Response
 }
 
 func wireupChannelWithTrustedForwardedHosts(t *testing.T, channelPath string, trustedForwardedHosts []string, modifier func(*api.Response), subprotocols ...string) (chan connWithReq, string) {
+	return wireupChannelWithConfig(t, channelPath, func(cfg *config.Config) { cfg.TrustedForwardedHosts = trustedForwardedHosts }, modifier, subprotocols...)
+}
+
+func wireupChannelWithConfig(t *testing.T, channelPath string, configure func(*config.Config), modifier func(*api.Response), subprotocols ...string) (chan connWithReq, string) {
 	serverConns, remote := startWebsocketServer(t, subprotocols...)
 	authResponse := channelOkBody(remote, nil, subprotocols...)
 	if modifier != nil {
@@ -205,7 +227,7 @@ func wireupChannelWithTrustedForwardedHosts(t *testing.T, channelPath string, tr
 	}
 	upstream := testAuthServer(t, nil, nil, 200, authResponse)
 	cfg := newUpstreamConfig(upstream.URL)
-	cfg.TrustedForwardedHosts = trustedForwardedHosts
+	configure(cfg)
 	workhorse := startWorkhorseServerWithConfig(t, cfg)
 
 	return serverConns, websocketURL(workhorse.URL, channelPath)

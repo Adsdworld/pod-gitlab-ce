@@ -83,7 +83,7 @@ describe('PlaceholdersTabApp', () => {
         GlTabs: stubComponent(GlTabs, {
           template: RENDER_ALL_SLOTS_TEMPLATE,
         }),
-        GlTab,
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
         GlModal: stubComponent(GlModal, {
           template: RENDER_ALL_SLOTS_TEMPLATE,
         }),
@@ -194,15 +194,17 @@ describe('PlaceholdersTabApp', () => {
         );
       });
 
-      it('updates URL when a new sort is passed', async () => {
-        findFilteredSearchBar().vm.$emit('on-sort', 'CREATED_AT_DESC');
-        await nextTick();
+      describe('when a new sort is passed', () => {
+        it('updates URL', async () => {
+          findFilteredSearchBar().vm.$emit('on-sort', 'CREATED_AT_DESC');
+          await nextTick();
 
-        expect(findUnassignedTable().props('querySort')).toBe(PLACEHOLDER_SORT_ID_DESC);
-        expect(window.location.search).toBe(
-          `?tab=placeholders&subtab=awaiting&status=failed&search=foo&sort=CREATED_AT_DESC`,
-        );
-        expect(findFilteredSearchBar().props('initialSortBy')).toBe('CREATED_AT_DESC');
+          expect(findUnassignedTable().props('querySort')).toBe(PLACEHOLDER_SORT_ID_DESC);
+          expect(window.location.search).toBe(
+            `?tab=placeholders&subtab=awaiting&status=failed&search=foo&sort=CREATED_AT_DESC`,
+          );
+          expect(findFilteredSearchBar().props('initialSortBy')).toBe('CREATED_AT_DESC');
+        });
       });
     });
 
@@ -301,22 +303,26 @@ describe('PlaceholdersTabApp', () => {
   });
 
   describe('passes the correct queryStatuses to PlaceholdersTable', () => {
-    it('awaiting Reassignment - when the url includes the query param failed', () => {
-      setWindowLocation(`?status=failed`);
-      createComponent();
+    describe('when the url includes the query param failed', () => {
+      it('awaiting Reassignment -', () => {
+        setWindowLocation(`?status=failed`);
+        createComponent();
 
-      const placeholdersTable = findUnassignedTable();
-      expect(placeholdersTable.props()).toMatchObject({
-        queryStatuses: [PLACEHOLDER_STATUS_FAILED],
+        const placeholdersTable = findUnassignedTable();
+        expect(placeholdersTable.props()).toMatchObject({
+          queryStatuses: [PLACEHOLDER_STATUS_FAILED],
+        });
       });
     });
 
-    it('awaiting Reassignment - when the url does not include query param', () => {
-      createComponent();
+    describe('when the url does not include query param', () => {
+      it('awaiting Reassignment -', () => {
+        createComponent();
 
-      const placeholdersTable = findUnassignedTable();
-      expect(placeholdersTable.props()).toMatchObject({
-        queryStatuses: PLACEHOLDER_USER_STATUS.UNASSIGNED,
+        const placeholdersTable = findUnassignedTable();
+        expect(placeholdersTable.props()).toMatchObject({
+          queryStatuses: PLACEHOLDER_USER_STATUS.UNASSIGNED,
+        });
       });
     });
 
@@ -346,12 +352,14 @@ describe('PlaceholdersTabApp', () => {
       expect(findCsvModal().exists()).toBe(true);
     });
 
-    it('shows modal when button is clicked', async () => {
-      findReassignCsvButton().trigger('click');
+    describe('when button is clicked', () => {
+      it('shows modal', async () => {
+        findReassignCsvButton().trigger('click');
 
-      await nextTick();
+        await nextTick();
 
-      expect(findCsvModal().findComponent(GlModal).isVisible()).toBe(true);
+        expect(findCsvModal().findComponent(GlModal).isVisible()).toBe(true);
+      });
     });
   });
 
@@ -365,12 +373,14 @@ describe('PlaceholdersTabApp', () => {
       expect(findKeepAllAsPlaceholderModal().exists()).toBe(true);
     });
 
-    it('shows the modal when the button is clicked', async () => {
-      findKeepAllAsPlaceholderButton().trigger('click');
+    describe('when the button is clicked', () => {
+      it('shows the modal', async () => {
+        findKeepAllAsPlaceholderButton().trigger('click');
 
-      await nextTick();
+        await nextTick();
 
-      expect(findKeepAllAsPlaceholderModal().findComponent(GlModal).isVisible()).toBe(true);
+        expect(findKeepAllAsPlaceholderModal().findComponent(GlModal).isVisible()).toBe(true);
+      });
     });
   });
 

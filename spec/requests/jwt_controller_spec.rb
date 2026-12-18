@@ -148,6 +148,30 @@ RSpec.describe JwtController, :aggregate_failures, feature_category: :system_acc
           it_behaves_like 'with invalid credentials'
         end
 
+        context 'when IAM cannot answer the revocation check' do
+          before do
+            stub_iam_revocation_check_failure
+          end
+
+          it 'returns 503 UNAVAILABLE with Retry-After', :aggregate_failures do
+            jwt_request
+
+            expect(response).to have_gitlab_http_status(:service_unavailable)
+            expect(response.headers['Retry-After'])
+              .to eq(Authn::Tokens::IamOauthToken::REVOCATION_CHECK_RETRY_AFTER_SECONDS.to_s)
+            expect(json_response['errors'].first['code']).to eq('UNAVAILABLE')
+          end
+
+          context 'when the token expired within the JWT leeway' do
+            let(:iam_jwt_token) do
+              create_iam_access_token(user: user, scopes: iam_scopes, expires_at: 10.seconds.ago,
+                issuer: iam_issuer, private_key: private_key, kid: kid)
+            end
+
+            it_behaves_like 'with invalid credentials'
+          end
+        end
+
         context 'when JWKS endpoint times out' do
           let(:iam_jwt_token) do
             create_iam_access_token(user: user, scopes: iam_scopes,
@@ -566,7 +590,8 @@ RSpec.describe JwtController, :aggregate_failures, feature_category: :system_acc
 
       context 'using invalid login' do
         let(:headers) { { authorization: credentials('invalid', 'password') } }
-        let(:subject) { get '/jwt/auth', params: parameters, headers: headers }
+
+        subject { get '/jwt/auth', params: parameters, headers: headers }
 
         context 'when internal auth is enabled' do
           it_behaves_like 'with invalid credentials'

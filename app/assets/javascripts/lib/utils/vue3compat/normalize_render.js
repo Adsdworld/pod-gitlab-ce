@@ -1,10 +1,4 @@
-import Vue from 'vue';
-
 export function normalizeRender(originalComponent) {
-  if (Vue.version.startsWith('2')) {
-    return originalComponent;
-  }
-
   return {
     ...originalComponent,
     render(...args) {

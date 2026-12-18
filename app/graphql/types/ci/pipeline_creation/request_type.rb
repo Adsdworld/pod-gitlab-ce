@@ -9,6 +9,8 @@ module Types
 
         description 'Information about an asynchronous pipeline creation request'
 
+        authorize_granular_token parent_authorizes: :read_pipeline
+
         # Without hash_key, this field calls BaseObject#id, which raises because
         # the object here is a JSON hash parsed from Redis, with no to_global_id.
         field :id, GraphQL::Types::String,

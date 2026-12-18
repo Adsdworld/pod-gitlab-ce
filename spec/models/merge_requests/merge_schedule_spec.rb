@@ -40,7 +40,7 @@ RSpec.describe MergeRequests::MergeSchedule, feature_category: :code_review_work
   end
 
   describe 'callbacks' do
-    let(:merge_request) { create(:merge_request) }
+    let(:merge_request) { create(:merge_request, :skip_diff_creation) }
     let(:schedule) do
       create(:merge_request_merge_schedule, merge_request: merge_request,
         project_id: merge_request.target_project.id + 1)

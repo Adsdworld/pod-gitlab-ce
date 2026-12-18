@@ -43,9 +43,16 @@ describe('PerTestCoverageReporter', () => {
       expect(reporter.coverageEnabled).toBe(true);
     });
 
-    it('sets coverageEnabled false when collectCoverage is false', () => {
-      const r = new PerTestCoverageReporter({ collectCoverage: false });
-      expect(r.coverageEnabled).toBe(false);
+    describe('when collectCoverage is false', () => {
+      let r;
+
+      beforeEach(() => {
+        r = new PerTestCoverageReporter({ collectCoverage: false });
+      });
+
+      it('sets coverageEnabled false', () => {
+        expect(r.coverageEnabled).toBe(false);
+      });
     });
 
     it('starts with an empty per-test map', () => {
@@ -92,18 +99,30 @@ describe('PerTestCoverageReporter', () => {
       });
     });
 
-    it('skips when coverageEnabled is false', () => {
-      const r = new PerTestCoverageReporter({ collectCoverage: false });
-      r.onTestResult(
-        { path: ABS_TEST },
-        { testFilePath: ABS_TEST, coverage: { [ABS_SRC]: istanbulCoverage({ 1: 1 }) } },
-      );
-      expect(r.perTest).toEqual({});
+    describe('when coverageEnabled is false', () => {
+      let r;
+
+      beforeEach(() => {
+        r = new PerTestCoverageReporter({ collectCoverage: false });
+        r.onTestResult(
+          { path: ABS_TEST },
+          { testFilePath: ABS_TEST, coverage: { [ABS_SRC]: istanbulCoverage({ 1: 1 }) } },
+        );
+      });
+
+      it('skips the test result', () => {
+        expect(r.perTest).toEqual({});
+      });
     });
 
-    it('skips when testResult.coverage is missing', () => {
-      reporter.onTestResult({ path: ABS_TEST }, { testFilePath: ABS_TEST });
-      expect(reporter.perTest).toEqual({});
+    describe('when testResult.coverage is missing', () => {
+      beforeEach(() => {
+        reporter.onTestResult({ path: ABS_TEST }, { testFilePath: ABS_TEST });
+      });
+
+      it('skips the test result', () => {
+        expect(reporter.perTest).toEqual({});
+      });
     });
 
     it('skips files with no statementMap entries', () => {
@@ -119,21 +138,26 @@ describe('PerTestCoverageReporter', () => {
       expect(reporter.perTest).toEqual({});
     });
 
-    it('uses max hit count when multiple statements touch the same line', () => {
-      const cov = {
-        statementMap: {
-          0: { start: { line: 5, column: 0 }, end: { line: 5, column: 10 } },
-          1: { start: { line: 5, column: 11 }, end: { line: 5, column: 20 } },
-        },
-        s: { 0: 2, 1: 9 },
-      };
-      reporter.onTestResult(
-        { path: ABS_TEST },
-        { testFilePath: ABS_TEST, coverage: { [ABS_SRC]: cov } },
-      );
-      expect(
-        reporter.perTest['spec/frontend/foo_spec.js']['app/assets/javascripts/foo.js'][4],
-      ).toBe(9);
+    describe('when multiple statements touch the same line', () => {
+      beforeEach(() => {
+        const cov = {
+          statementMap: {
+            0: { start: { line: 5, column: 0 }, end: { line: 5, column: 10 } },
+            1: { start: { line: 5, column: 11 }, end: { line: 5, column: 20 } },
+          },
+          s: { 0: 2, 1: 9 },
+        };
+        reporter.onTestResult(
+          { path: ABS_TEST },
+          { testFilePath: ABS_TEST, coverage: { [ABS_SRC]: cov } },
+        );
+      });
+
+      it('uses the max hit count', () => {
+        expect(
+          reporter.perTest['spec/frontend/foo_spec.js']['app/assets/javascripts/foo.js'][4],
+        ).toBe(9);
+      });
     });
 
     it('handles multi-line statements (start.line through end.line)', () => {
@@ -152,17 +176,23 @@ describe('PerTestCoverageReporter', () => {
       expect(lineHits).toEqual([4, 4, 4]);
     });
 
-    it('leaves absolute paths unchanged when they do not start with CI_PROJECT_DIR', () => {
+    describe('when the paths do not start with CI_PROJECT_DIR', () => {
       const externalPath = '/somewhere/else/spec.js';
       const externalSrc = '/somewhere/else/src.js';
-      reporter.onTestResult(
-        { path: externalPath },
-        {
-          testFilePath: externalPath,
-          coverage: { [externalSrc]: istanbulCoverage({ 1: 1 }) },
-        },
-      );
-      expect(Object.keys(reporter.perTest)).toEqual([externalPath]);
+
+      beforeEach(() => {
+        reporter.onTestResult(
+          { path: externalPath },
+          {
+            testFilePath: externalPath,
+            coverage: { [externalSrc]: istanbulCoverage({ 1: 1 }) },
+          },
+        );
+      });
+
+      it('leaves absolute paths unchanged', () => {
+        expect(Object.keys(reporter.perTest)).toEqual([externalPath]);
+      });
     });
   });
 
@@ -185,19 +215,28 @@ describe('PerTestCoverageReporter', () => {
       });
     });
 
-    it('falls back to "local" job slug when CI_JOB_NAME_SLUG is unset', () => {
-      delete process.env.CI_JOB_NAME_SLUG;
-      reporter.onRunComplete();
-      const filePath = fs.writeFileSync.mock.calls[0][0];
-      expect(filePath).toMatch(/^tmp\/per-test-coverage-jest-local-[0-9a-f]{12}\.json$/);
+    describe('when CI_JOB_NAME_SLUG is unset', () => {
+      beforeEach(() => {
+        delete process.env.CI_JOB_NAME_SLUG;
+        reporter.onRunComplete();
+      });
+
+      it('falls back to "local" job slug', () => {
+        const filePath = fs.writeFileSync.mock.calls[0][0];
+        expect(filePath).toMatch(/^tmp\/per-test-coverage-jest-local-[0-9a-f]{12}\.json$/);
+      });
     });
 
-    it('does nothing when no per-test data was collected', () => {
-      reporter.perTest = {};
-      reporter.onRunComplete();
+    describe('when no per-test data was collected', () => {
+      beforeEach(() => {
+        reporter.perTest = {};
+        reporter.onRunComplete();
+      });
 
-      expect(fs.mkdirSync).not.toHaveBeenCalled();
-      expect(fs.writeFileSync).not.toHaveBeenCalled();
+      it('does not write a file', () => {
+        expect(fs.mkdirSync).not.toHaveBeenCalled();
+        expect(fs.writeFileSync).not.toHaveBeenCalled();
+      });
     });
 
     it('clears perTest after writing so a re-invocation does not double-write', () => {
@@ -205,18 +244,22 @@ describe('PerTestCoverageReporter', () => {
       expect(reporter.perTest).toEqual({});
     });
 
-    it('logs to stderr and continues when fs throws (does not fail the jest run)', () => {
-      jest.spyOn(console, 'error').mockImplementation();
-      fs.writeFileSync.mockImplementation(() => {
-        throw new Error('disk full');
+    describe('when writing the file fails', () => {
+      beforeEach(() => {
+        jest.spyOn(console, 'error').mockImplementation();
+        fs.writeFileSync.mockImplementation(() => {
+          throw new Error('disk full');
+        });
       });
 
-      expect(() => reporter.onRunComplete()).not.toThrow();
-      // eslint-disable-next-line no-console
-      expect(console.error).toHaveBeenCalledWith(
-        expect.stringMatching(/PerTestCoverageReporter: failed to write .* disk full/),
-      );
-      expect(reporter.perTest).toEqual({});
+      it('logs to stderr and does not fail the jest run', () => {
+        expect(() => reporter.onRunComplete()).not.toThrow();
+        // eslint-disable-next-line no-console
+        expect(console.error).toHaveBeenCalledWith(
+          expect.stringMatching(/PerTestCoverageReporter: failed to write .* disk full/),
+        );
+        expect(reporter.perTest).toEqual({});
+      });
     });
   });
 });

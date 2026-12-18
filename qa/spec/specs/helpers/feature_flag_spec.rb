@@ -27,7 +27,7 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
     shared_examples 'runs with given feature flag metadata' do |metadata|
       it 'runs the test' do
         group = describe_successfully 'Feature flag test', feature_flag: metadata do
-          it('passes') {}
+          it('passes') { nil }
         end
 
         expect(group.examples.first.execution_result.status).to eq(:passed)
@@ -37,7 +37,7 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
     shared_examples 'skips with given feature flag metadata' do |metadata|
       it 'skips the test' do
         group = describe_successfully 'Feature flag test', feature_flag: metadata do
-          it('is skipped') {}
+          it('is skipped') { nil }
         end
 
         expect(group.examples.first.execution_result.status).to eq(:pending)
@@ -61,7 +61,7 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
               type: 'bug'
             }
           ) do
-            it('is skipped') {}
+            it('is skipped') { nil }
           end
 
           expect(group.examples.first.execution_result.status).to eq(:pending)
@@ -83,7 +83,7 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
             feature_flag: { name: 'skip_job_ff' },
             except: { job: 'job-to-skip' }
           ) do
-            it('does not run on staging in specified job') {}
+            it('does not run on staging in specified job') { nil }
           end
 
           expect(group.examples.first.execution_result.status).to eq(:pending)
@@ -101,7 +101,7 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
             feature_flag: { name: 'run_job_ff' },
             only: { job: 'job-to-run' }
           ) do
-            it('runs on staging in specified job') {}
+            it('runs on staging in specified job') { nil }
           end
 
           expect(group.examples.first.execution_result.status).to eq(:passed)
@@ -113,7 +113,7 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
             feature_flag: { name: 'skip_job_ff' },
             only: { job: 'other-job' }
           ) do
-            it('does not run on staging in specified job') {}
+            it('does not run on staging in specified job') { nil }
           end
 
           expect(group.examples.first.execution_result.status).to eq(:pending)
@@ -136,8 +136,8 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
         context 'for only one test in the example group' do
           it 'only skips specified test and runs all others' do
             group = describe_successfully 'Feature flag set for one test' do
-              it('is skipped', feature_flag: { name: 'single_test_ff' }) {}
-              it('passes') {}
+              it('is skipped', feature_flag: { name: 'single_test_ff' }) { nil }
+              it('passes') { nil }
             end
 
             expect(group.examples[0].execution_result.status).to eq(:pending)
@@ -166,8 +166,8 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
         context 'for only one test in the example group' do
           it 'only skips specified test and runs all others' do
             group = describe_successfully 'Feature flag set for one test' do
-              it('is skipped', feature_flag: { name: 'single_test_ff' }) {}
-              it('passes') {}
+              it('is skipped', feature_flag: { name: 'single_test_ff' }) { nil }
+              it('passes') { nil }
             end
 
             expect(group.examples[0].execution_result.status).to eq(:pending)
@@ -196,8 +196,8 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
         context 'for only one test in the example group' do
           it 'only skips specified test and runs all others' do
             group = describe_successfully 'Feature flag set for one test' do
-              it('is skipped', feature_flag: { name: 'single_test_ff' }) {}
-              it('passes') {}
+              it('is skipped', feature_flag: { name: 'single_test_ff' }) { nil }
+              it('passes') { nil }
             end
 
             expect(group.examples[0].execution_result.status).to eq(:pending)
@@ -219,8 +219,8 @@ RSpec.describe QA::Specs::Helpers::FeatureFlag, feature_category: :tooling do
       context 'for only one test in the example group' do
         it 'only skips specified test and runs all others' do
           group = describe_successfully 'Feature flag set for one test' do
-            it('is skipped', feature_flag: { name: 'single_test_ff', scope: :group }) {}
-            it('passes') {}
+            it('is skipped', feature_flag: { name: 'single_test_ff', scope: :group }) { nil }
+            it('passes') { nil }
           end
 
           expect(group.examples[0].execution_result.status).to eq(:pending)

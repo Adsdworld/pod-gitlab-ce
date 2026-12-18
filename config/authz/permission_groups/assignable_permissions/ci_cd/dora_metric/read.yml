@@ -1,6 +1,6 @@
 ---
 name: read_dora_metric
-description: Grants the ability to read DORA metrics
+description: Grants the ability to read DORA metrics and DORA performance score counts
 boundaries:
   - project
   - group

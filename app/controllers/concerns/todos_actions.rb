@@ -5,9 +5,10 @@ module TodosActions
 
   def create
     todo = TodoService.new.mark_todo(issuable, current_user)
+    todos_finder = TodosFinder.new(users: current_user, state: :pending, organization_id: Current.organization.id)
 
     render json: {
-      count: TodosFinder.new(users: current_user, state: :pending).execute.count,
+      count: todos_finder.execute.count,
       delete_path: dashboard_todo_path(todo)
     }
   end

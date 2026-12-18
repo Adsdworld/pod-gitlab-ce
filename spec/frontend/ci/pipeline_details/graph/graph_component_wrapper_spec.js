@@ -24,6 +24,7 @@ import * as perfUtils from '~/performance/utils';
 import {
   ACTION_FAILURE,
   LAYER_VIEW,
+  SHOW_LINKS_KEY,
   STAGE_VIEW,
   VIEW_TYPE_KEY,
 } from '~/ci/pipeline_details/graph/constants';
@@ -328,20 +329,22 @@ describe('Pipeline graph wrapper', () => {
       await waitForPromises();
     });
 
-    it('shows correct errors and does not overwrite populated data when data is empty', async () => {
-      /* fails at first, shows error, no data yet */
-      expect(findAlert().exists()).toBe(true);
-      expect(findGraph().exists()).toBe(false);
+    describe('when data is empty', () => {
+      it('shows correct errors and does not overwrite populated data', async () => {
+        /* fails at first, shows error, no data yet */
+        expect(findAlert().exists()).toBe(true);
+        expect(findGraph().exists()).toBe(false);
 
-      /* succeeds, clears error, shows graph */
-      await advanceApolloTimers();
-      expect(findAlert().exists()).toBe(false);
-      expect(findGraph().exists()).toBe(true);
+        /* succeeds, clears error, shows graph */
+        await advanceApolloTimers();
+        expect(findAlert().exists()).toBe(false);
+        expect(findGraph().exists()).toBe(true);
 
-      /* fails again, alert returns but data persists */
-      await advanceApolloTimers();
-      expect(findAlert().exists()).toBe(true);
-      expect(findGraph().exists()).toBe(true);
+        /* fails again, alert returns but data persists */
+        await advanceApolloTimers();
+        expect(findAlert().exists()).toBe(true);
+        expect(findGraph().exists()).toBe(true);
+      });
     });
   });
 
@@ -354,13 +357,15 @@ describe('Pipeline graph wrapper', () => {
         await waitForPromises();
       });
 
-      it('shows error alert when switching to layer view', async () => {
-        expect(findAlert().exists()).toBe(false);
+      describe('when switching to layer view', () => {
+        it('shows error alert', async () => {
+          expect(findAlert().exists()).toBe(false);
 
-        await findViewSelector().vm.$emit('update-view-type', LAYER_VIEW);
-        await waitForPromises();
+          await findViewSelector().vm.$emit('update-view-type', LAYER_VIEW);
+          await waitForPromises();
 
-        expect(findAlert().text()).toBe('Currently unable to fetch data for this pipeline.');
+          expect(findAlert().text()).toBe('Currently unable to fetch data for this pipeline.');
+        });
       });
     });
 
@@ -395,8 +400,10 @@ describe('Pipeline graph wrapper', () => {
         await waitForPromises();
       });
 
-      it('appears when pipeline uses needs', () => {
-        expect(findViewSelector().exists()).toBe(true);
+      describe('when pipeline uses needs', () => {
+        it('appears', () => {
+          expect(findViewSelector().exists()).toBe(true);
+        });
       });
 
       it('switches between views', async () => {
@@ -489,6 +496,14 @@ describe('Pipeline graph wrapper', () => {
         await waitForPromises();
         expect(wrapper.findComponent(LinksLayer).props('showLinks')).toBe(true);
       });
+
+      it('saves the show dependencies state to local storage', async () => {
+        await findDependenciesToggle().vm.$emit('change', true);
+
+        jest.runOnlyPendingTimers();
+        await waitForPromises();
+        expect(localStorage.setItem).toHaveBeenCalledWith(SHOW_LINKS_KEY, 'true');
+      });
     });
 
     describe('when layers view is selected, and links are active', () => {
@@ -549,12 +564,34 @@ describe('Pipeline graph wrapper', () => {
         expect(getLocalStorageSync().props('asString')).toBe(true);
       });
 
-      it('reads the view type from localStorage when available', () => {
+      it('reads the view type from localStorage', () => {
         const viewSelectorNeedsSegment = wrapper
           .findComponent(GlButtonGroup)
           .findAllComponents(GlButton)
           .at(1);
         expect(viewSelectorNeedsSegment.classes()).toContain('selected');
+      });
+    });
+
+    describe('when the show dependencies state is in local storage', () => {
+      beforeEach(async () => {
+        localStorage.setItem(VIEW_TYPE_KEY, LAYER_VIEW);
+        localStorage.setItem(SHOW_LINKS_KEY, 'true');
+
+        createComponentWithApollo({
+          mountFn: mountExtended,
+        });
+
+        await waitForPromises();
+      });
+
+      afterEach(() => {
+        localStorage.clear();
+      });
+
+      it('turns on the show dependencies toggle and draws the links', () => {
+        expect(findDependenciesToggle().props('value')).toBe(true);
+        expect(findLinksLayer().props('showLinks')).toBe(true);
       });
     });
 
@@ -595,7 +632,7 @@ describe('Pipeline graph wrapper', () => {
         await waitForPromises();
       });
 
-      it('does not appear when pipeline does not use needs', () => {
+      it('does not appear', () => {
         expect(findViewSelector().exists()).toBe(false);
       });
 

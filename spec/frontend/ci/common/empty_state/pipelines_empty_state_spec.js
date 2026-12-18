@@ -32,17 +32,25 @@ describe('PipelinesEmptyState', () => {
     });
   });
 
-  it('renders the description slot when provided', () => {
-    createComponent({
-      slots: { description: '<span data-testid="custom-description">Rich</span>' },
+  describe('when a description slot is provided', () => {
+    beforeEach(() => {
+      createComponent({
+        slots: { description: '<span data-testid="custom-description">Rich</span>' },
+      });
     });
 
-    expect(wrapper.findByTestId('custom-description').exists()).toBe(true);
+    it('renders the description slot', () => {
+      expect(wrapper.findByTestId('custom-description').exists()).toBe(true);
+    });
   });
 
-  it('renders the actions slot when provided', () => {
-    createComponent({ slots: { actions: '<button data-testid="custom-action">Run</button>' } });
+  describe('when an actions slot is provided', () => {
+    beforeEach(() => {
+      createComponent({ slots: { actions: '<button data-testid="custom-action">Run</button>' } });
+    });
 
-    expect(wrapper.findByTestId('custom-action').exists()).toBe(true);
+    it('renders the actions slot', () => {
+      expect(wrapper.findByTestId('custom-action').exists()).toBe(true);
+    });
   });
 });

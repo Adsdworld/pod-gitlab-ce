@@ -464,6 +464,62 @@ describe('GLQL data source', () => {
     });
   });
 
+  describe('with filterFields', () => {
+    const glql = 'type = MergeRequest';
+    let setVisualizationOverrides;
+
+    const fetchWithFilterFields = (searchFilters, filterFields = ['targetBranch']) =>
+      fetch({
+        query: { glql, filterFields },
+        filters: { searchFilters },
+        setVisualizationOverrides,
+      });
+
+    beforeEach(() => {
+      setVisualizationOverrides = jest.fn();
+    });
+
+    it('binds the selected tokens for the listed fields', () => {
+      fetchWithFilterFields({
+        'target-branch': [
+          { value: 'main', operator: '=' },
+          { value: 'stable', operator: '=' },
+        ],
+        author: [{ value: 'root', operator: '=' }],
+      });
+
+      expect(setVisualizationOverrides).toHaveBeenCalledWith({
+        visualizationOptionOverrides: {
+          filterBindings: [
+            {
+              target: { kind: 'filter', field: 'targetBranch' },
+              value: { kind: 'list', values: ['main', 'stable'] },
+            },
+          ],
+        },
+      });
+    });
+
+    it.each`
+      description                       | searchFilters
+      ${'no tokens'}                    | ${undefined}
+      ${'only a negated token'}         | ${{ 'target-branch': [{ value: 'main', operator: '!=' }] }}
+      ${'only tokens for other fields'} | ${{ author: [{ value: 'root', operator: '=' }] }}
+    `('hands down an empty list with $description', ({ searchFilters }) => {
+      fetchWithFilterFields(searchFilters);
+
+      expect(setVisualizationOverrides).toHaveBeenCalledWith({
+        visualizationOptionOverrides: { filterBindings: [] },
+      });
+    });
+
+    it('throws for a field it cannot bind', () => {
+      expect(() => fetchWithFilterFields({}, ['author'])).toThrow(
+        '`filterFields` does not support author.',
+      );
+    });
+  });
+
   describe('with showTrends', () => {
     let setVisualizationOverrides;
 

@@ -282,4 +282,17 @@ RSpec.describe HooksHelper, feature_category: :integrations do
       end
     end
   end
+
+  describe '#delivery_logging_help_path' do
+    it 'returns the webhooks documentation for a project hook' do
+      expect(helper.delivery_logging_help_path(project_hook)).to eq(
+        help_page_path('user/project/integrations/webhooks.md', anchor: 'turn-delivery-logs-on-or-off-for-a-webhook')
+      )
+    end
+
+    it 'returns the system hooks documentation for a system hook' do
+      expect(helper.delivery_logging_help_path(system_hook))
+        .to eq(help_page_path('administration/system_hooks.md', anchor: 'delivery-logging'))
+    end
+  end
 end

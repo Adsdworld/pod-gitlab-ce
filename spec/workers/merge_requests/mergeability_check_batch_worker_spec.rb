@@ -44,12 +44,6 @@ RSpec.describe MergeRequests::MergeabilityCheckBatchWorker, feature_category: :c
     end
 
     context 'when some merge_requests needs mergeability checks' do
-      def merge_status_update_count(recorder, status)
-        recorder.occurrences_starting_with(
-          "UPDATE \"merge_requests\" SET \"merge_status\" = '#{status}'"
-        ).values.sum
-      end
-
       let_it_be(:mr1) do
         create(:merge_request, :unique_branches, source_project: project, merge_status: :unchecked)
       end
@@ -62,20 +56,8 @@ RSpec.describe MergeRequests::MergeabilityCheckBatchWorker, feature_category: :c
         create(:merge_request, :unique_branches, source_project: project, merge_status: :can_be_merged)
       end
 
-      let_it_be(:mr4) do
-        create(:merge_request, :unique_branches, source_project: project, merge_status: :cannot_be_merged_recheck)
-      end
-
-      let_it_be(:mr5) do
-        create(:merge_request, :unique_branches, source_project: project, merge_status: :cannot_be_merged_recheck)
-      end
-
-      let_it_be(:mr6) do
-        create(:merge_request, :unique_branches, source_project: project, merge_status: :unchecked)
-      end
-
       it 'leaves marking each merge request as checking to its check, once it holds the lease' do
-        expect(MergeRequest).to receive(:batch_mark_as_checking).with([]).and_call_original
+        expect(MergeRequest).not_to receive(:batch_mark_as_checking)
 
         expect_next_instance_of(MergeRequests::MergeabilityCheckService, mr1) do |service|
           expect(service).to receive(:execute).with(retry_lease: false, mark_as_checking: true)
@@ -99,21 +81,24 @@ RSpec.describe MergeRequests::MergeabilityCheckBatchWorker, feature_category: :c
         end
       end
 
-      context 'when mergeability_check_skip_enqueue_while_running is disabled' do
-        before do
-          stub_feature_flags(mergeability_check_skip_enqueue_while_running: false)
+      context 'when some of them are merged or closed' do
+        let_it_be(:closed_mr) do
+          create(:merge_request, :closed, :unique_branches, source_project: project, merge_status: :unchecked)
         end
 
-        it 'batch updates merge_status to checking with 2 queries regardless of MR count' do
-          recorder = ActiveRecord::QueryRecorder.new do
-            subject.perform(
-              [mr1.id, mr4.id, mr5.id, mr6.id],
-              user.id
-            )
-          end
+        let_it_be(:merged_mr) do
+          create(:merge_request, :merged, :unique_branches, source_project: project, merge_status: :unchecked)
+        end
 
-          expect(merge_status_update_count(recorder, 'checking')).to eq(1)
-          expect(merge_status_update_count(recorder, 'cannot_be_merged_rechecking')).to eq(1)
+        it 'checks only the open one' do
+          service = instance_double(MergeRequests::MergeabilityCheckService, execute: ServiceResponse.success)
+
+          expect(MergeRequests::MergeabilityCheckService).to receive(:new).once.with(mr1).and_return(service)
+
+          subject.perform([mr1.id, closed_mr.id, merged_mr.id], user.id)
+
+          expect(closed_mr.reload).to be_unchecked
+          expect(merged_mr.reload).to be_unchecked
         end
       end
 
@@ -138,6 +123,22 @@ RSpec.describe MergeRequests::MergeabilityCheckBatchWorker, feature_category: :c
             merge_request_id: mr1.id,
             worker: described_class.to_s,
             message: 'Failed to check mergeability of merge request: solar flares')
+
+        subject.perform([mr1.id], user.id)
+      end
+
+      it 'logs an expected mergeability check result at info' do
+        expect_next_instance_of(MergeRequests::MergeabilityCheckService, mr1) do |service|
+          expect(service).to receive(:execute)
+            .and_return(ServiceResponse.error(message: 'Failed to obtain a lock', reason: :lease_taken))
+        end
+
+        expect(Sidekiq.logger).not_to receive(:error)
+        expect(Sidekiq.logger).to receive(:info).once
+          .with(
+            merge_request_id: mr1.id,
+            worker: described_class.to_s,
+            message: 'Failed to check mergeability of merge request: Failed to obtain a lock')
 
         subject.perform([mr1.id], user.id)
       end

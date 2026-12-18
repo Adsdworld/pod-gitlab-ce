@@ -82,15 +82,12 @@ module Gitlab
         config
       end
 
-      # mail_room loads this file with require_relative and no Zeitwerk, so the
-      # redis-cloud-auth gem is not loaded there and `RedisCloudAuth` is
-      # undefined. Turn the resulting NameError into a clear "not supported yet"
-      # message instead of a confusing uninitialized-constant error.
+      # mail_room loads this file without Bundler.require, so load the gem here.
+      # gitlab-mail_room depends on redis-cloud-auth.
       def self.build_token_credential(descriptor)
+        require 'redis_cloud_auth' unless defined?(RedisCloudAuth)
+
         RedisCloudAuth.credential(descriptor)
-      rescue NameError
-        raise CredentialsProviderError,
-          'credentials_provider is not supported in this context (for example mail_room) yet.'
       end
 
       # Mirror how Wrapper#parse_redis_url resolves TLS: it derives `ssl` from a

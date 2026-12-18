@@ -13,9 +13,36 @@ RSpec.describe Members::UnassignIssuables::IssuesService, feature_category: :use
   subject(:execute) { described_class.new(user, group, requesting_user).execute }
 
   it 'unassigns the user from the issues only', :aggregate_failures do
-    expect(execute.payload).to eq(processed_issues_count: 2, skipped_issues_count: 0, still_assigned_issues_count: 0)
+    expect(execute.payload).to match(
+      processed_issues_count: 2,
+      skipped_issues_count: 0,
+      still_assigned_issues_count: 0,
+      issues_batches_count: 1,
+      issues_lookup_duration_s: be_positive,
+      issues_update_duration_s: be_positive
+    )
     expect(user.assigned_issues.count).to eq(0)
     expect(user.assigned_merge_requests.count).to eq(1)
+  end
+
+  it_behaves_like 'unassigning without loading permissions per project' do
+    let_it_be(:assignee_in_one_project, freeze: false) { create(:user, developer_of: group) }
+    let_it_be(:assignee_in_several_projects, freeze: false) { create(:user, developer_of: group) }
+
+    before_all do
+      create_list(:issue, 3, project: project, assignees: [assignee_in_one_project])
+      create_list(:project, 3, group: group).each do |other_project|
+        create(:issue, project: other_project, assignees: [assignee_in_several_projects])
+      end
+    end
+  end
+
+  context 'when the user has no assigned issues' do
+    subject(:execute) { described_class.new(create(:user), group, requesting_user).execute }
+
+    it 'reports no batches and no update time' do
+      expect(execute.payload).to include(issues_batches_count: 0, issues_update_duration_s: 0.0)
+    end
   end
 
   context 'when an issue is stale' do
@@ -26,7 +53,9 @@ RSpec.describe Members::UnassignIssuables::IssuesService, feature_category: :use
     end
 
     it 'counts it as skipped and still assigned' do
-      expect(execute.payload).to eq(processed_issues_count: 0, skipped_issues_count: 2, still_assigned_issues_count: 2)
+      expect(execute.payload).to include(
+        processed_issues_count: 0, skipped_issues_count: 2, still_assigned_issues_count: 2
+      )
     end
   end
 
@@ -38,7 +67,9 @@ RSpec.describe Members::UnassignIssuables::IssuesService, feature_category: :use
     end
 
     it 'counts it as skipped and still assigned' do
-      expect(execute.payload).to eq(processed_issues_count: 0, skipped_issues_count: 2, still_assigned_issues_count: 2)
+      expect(execute.payload).to include(
+        processed_issues_count: 0, skipped_issues_count: 2, still_assigned_issues_count: 2
+      )
     end
   end
 
@@ -46,7 +77,9 @@ RSpec.describe Members::UnassignIssuables::IssuesService, feature_category: :use
     subject(:execute) { described_class.new(user, group, create(:user)).execute }
 
     it 'counts them as processed but still assigned' do
-      expect(execute.payload).to eq(processed_issues_count: 2, skipped_issues_count: 0, still_assigned_issues_count: 2)
+      expect(execute.payload).to include(
+        processed_issues_count: 2, skipped_issues_count: 0, still_assigned_issues_count: 2
+      )
     end
   end
 end

@@ -22,7 +22,7 @@ RSpec.describe ::API::Admin::InstanceClusters, feature_category: :deployment_man
     it_behaves_like 'GET request permissions for admin mode'
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { get api(path, admin_user, admin_mode: true) }
+      subject { get api(path, admin_user, admin_mode: true) }
     end
 
     context "when authenticated as admin" do
@@ -68,7 +68,7 @@ RSpec.describe ::API::Admin::InstanceClusters, feature_category: :deployment_man
     it_behaves_like 'GET request permissions for admin mode'
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { get api(path, admin_user, admin_mode: true) }
+      subject { get api(path, admin_user, admin_mode: true) }
     end
 
     context "when authenticated as admin" do
@@ -200,7 +200,7 @@ RSpec.describe ::API::Admin::InstanceClusters, feature_category: :deployment_man
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { post api(path, admin_user, admin_mode: true), params: cluster_params }
+      subject { post api(path, admin_user, admin_mode: true), params: cluster_params }
     end
 
     context 'authorized user' do
@@ -335,7 +335,7 @@ RSpec.describe ::API::Admin::InstanceClusters, feature_category: :deployment_man
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { put api(path, admin_user, admin_mode: true), params: update_params }
+      subject { put api(path, admin_user, admin_mode: true), params: update_params }
     end
 
     context 'authorized user' do
@@ -476,7 +476,7 @@ RSpec.describe ::API::Admin::InstanceClusters, feature_category: :deployment_man
     it_behaves_like 'DELETE request permissions for admin mode'
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { delete api(path, admin_user, admin_mode: true), params: cluster_params }
+      subject { delete api(path, admin_user, admin_mode: true), params: cluster_params }
     end
 
     context 'authorized user' do

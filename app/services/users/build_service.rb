@@ -163,7 +163,10 @@ module Users
       @user_params = params.slice(*signup_params)
       # if skip_confirmation is set to `true`, devise will set confirmed_at
       # see: https://github.com/heartcombo/devise/blob/8593801130f2df94a50863b5db535c272b00efe1/lib/devise/models/confirmable.rb#L156
-      @user_params[:skip_confirmation] = skip_user_confirmation_email_from_setting if assign_skip_confirmation_from_settings?
+      if assign_skip_confirmation_from_settings?
+        @user_params[:skip_confirmation] = skip_user_confirmation_email_from_setting
+      end
+
       @user_params[:name] = fallback_name if use_fallback_name?
     end
 

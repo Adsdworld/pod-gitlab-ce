@@ -225,7 +225,7 @@ export default {
     </todo-button>
     <gl-button
       v-if="isClassicSidebar && !isMergeRequest"
-      v-gl-tooltip.left.viewport
+      v-gl-tooltip.left
       :title="tootltipTitle"
       category="tertiary"
       type="reset"

@@ -89,7 +89,12 @@ class JwtController < ApplicationController
 
       if @authentication_result.failed?
         log_authentication_failed(login, @authentication_result)
-        render_access_denied
+
+        if @authentication_result.iam_revocation_check_failed?
+          render_authentication_unavailable
+        else
+          render_access_denied
+        end
       end
     end
   rescue Gitlab::Auth::MissingPersonalAccessTokenError
@@ -122,6 +127,16 @@ class JwtController < ApplicationController
         "token was provided, it was either incorrect, expired, or improperly scoped. See " \
         "%{help_page_url}"), help_page_url: help_page),
       status: :unauthorized
+    )
+  end
+
+  def render_authentication_unavailable
+    response.headers['Retry-After'] = Authn::Tokens::IamOauthToken::REVOCATION_CHECK_RETRY_AFTER_SECONDS.to_s
+
+    render_error(
+      code: 'UNAVAILABLE',
+      message: _('Authentication is temporarily unavailable. Try again later.'),
+      status: :service_unavailable
     )
   end
 

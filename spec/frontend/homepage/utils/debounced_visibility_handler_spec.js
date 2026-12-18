@@ -23,21 +23,27 @@ describe('debouncedVisibilityHandler', () => {
 
   describe('createDebouncedVisibilityHandler', () => {
     describe('basic functionality', () => {
-      it('does not call reload function on first visibility change when document is visible', () => {
-        handler = createDebouncedVisibilityHandler(mockReloadFunction, 5000);
+      describe('when document is visible', () => {
+        beforeEach(() => {
+          handler = createDebouncedVisibilityHandler(mockReloadFunction, 5000);
+          handler();
+        });
 
-        handler();
-
-        expect(mockReloadFunction).not.toHaveBeenCalled();
+        it('does not call reload function on first visibility change', () => {
+          expect(mockReloadFunction).not.toHaveBeenCalled();
+        });
       });
 
-      it('does not call reload function when document is hidden', () => {
-        document.hidden = true;
-        handler = createDebouncedVisibilityHandler(mockReloadFunction, 5000);
+      describe('when document is hidden', () => {
+        beforeEach(() => {
+          document.hidden = true;
+          handler = createDebouncedVisibilityHandler(mockReloadFunction, 5000);
+          handler();
+        });
 
-        handler();
-
-        expect(mockReloadFunction).not.toHaveBeenCalled();
+        it('does not call reload function', () => {
+          expect(mockReloadFunction).not.toHaveBeenCalled();
+        });
       });
 
       it('accepts a custom reload function but does not call it on first visibility change', () => {
@@ -238,22 +244,26 @@ describe('debouncedVisibilityHandler', () => {
         expect(errorThrowingReload).toHaveBeenCalledTimes(1);
       });
 
-      it('uses default debounce time when no time is provided', () => {
-        handler = createDebouncedVisibilityHandler(mockReloadFunction);
+      describe('when no time is provided', () => {
+        beforeEach(() => {
+          handler = createDebouncedVisibilityHandler(mockReloadFunction);
+          // First call - sets timestamp but doesn't reload
+          handler();
+        });
 
-        // First call - sets timestamp but doesn't reload
-        handler();
-        expect(mockReloadFunction).not.toHaveBeenCalled();
+        it('uses default debounce time', () => {
+          expect(mockReloadFunction).not.toHaveBeenCalled();
 
-        // Should use default 5000ms - within window, no reload
-        Date.now.mockReturnValue(4999);
-        handler();
-        expect(mockReloadFunction).not.toHaveBeenCalled();
+          // Should use default 5000ms - within window, no reload
+          Date.now.mockReturnValue(4999);
+          handler();
+          expect(mockReloadFunction).not.toHaveBeenCalled();
 
-        // After default 5000ms - should reload
-        Date.now.mockReturnValue(6000);
-        handler();
-        expect(mockReloadFunction).toHaveBeenCalledTimes(1);
+          // After default 5000ms - should reload
+          Date.now.mockReturnValue(6000);
+          handler();
+          expect(mockReloadFunction).toHaveBeenCalledTimes(1);
+        });
       });
 
       it('handles very large timestamps', () => {

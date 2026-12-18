@@ -49,21 +49,31 @@ describe('find_jest_predictive_tests', () => {
   });
 
   describe('environment variable checks', () => {
-    it('does not throw warning when all required env variables are set', () => {
-      hasRequiredEnvironmentVariables();
-      expect(consoleWarnSpy).not.toHaveBeenCalled();
+    describe('when all required env variables are set', () => {
+      beforeEach(() => {
+        hasRequiredEnvironmentVariables();
+      });
+
+      it('does not warn', () => {
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
+      });
     });
 
-    it('warns when environment variables are missing', () => {
-      delete process.env.JEST_MATCHING_TEST_FILES_PATH;
-      delete process.env.GLCI_PREDICTIVE_MATCHING_JS_FILES_PATH;
+    describe('when environment variables are missing', () => {
+      beforeEach(() => {
+        delete process.env.JEST_MATCHING_TEST_FILES_PATH;
+        delete process.env.GLCI_PREDICTIVE_MATCHING_JS_FILES_PATH;
 
-      hasRequiredEnvironmentVariables();
-      expect(processSpy).toHaveBeenCalledTimes(1);
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
-        'Warning: Missing required environment variables: JEST_MATCHING_TEST_FILES_PATH, GLCI_PREDICTIVE_MATCHING_JS_FILES_PATH',
-      );
-      expect(consoleWarnSpy).toHaveBeenCalledWith('Some functionality may not work as expected.');
+        hasRequiredEnvironmentVariables();
+      });
+
+      it('warns', () => {
+        expect(processSpy).toHaveBeenCalledTimes(1);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          'Warning: Missing required environment variables: JEST_MATCHING_TEST_FILES_PATH, GLCI_PREDICTIVE_MATCHING_JS_FILES_PATH',
+        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith('Some functionality may not work as expected.');
+      });
     });
   });
 
@@ -107,15 +117,21 @@ describe('find_jest_predictive_tests', () => {
       expect(files).toEqual(['file1.js', 'file2.js']);
     });
 
-    it('warns when files cannot be read', () => {
-      readFileSync.mockImplementation(() => {
-        throw new Error('File not found');
+    describe('when files cannot be read', () => {
+      let files;
+
+      beforeEach(() => {
+        readFileSync.mockImplementation(() => {
+          throw new Error('File not found');
+        });
+
+        files = getChangedFiles();
       });
 
-      const files = getChangedFiles();
-
-      expect(files).toEqual([]);
-      expect(consoleWarnSpy).toHaveBeenCalledTimes(2);
+      it('warns', () => {
+        expect(files).toEqual([]);
+        expect(consoleWarnSpy).toHaveBeenCalledTimes(2);
+      });
     });
 
     it('deduplicates files across sources', () => {
@@ -203,23 +219,27 @@ describe('find_jest_predictive_tests', () => {
       ]);
     });
 
-    it('throws error when jest fails', () => {
+    describe('when jest fails', () => {
       const status = 11;
       const stderr = 'Jest configuration error';
 
-      spawnSync.mockReturnValue({
-        status,
-        stdout: '',
-        stderr,
+      beforeEach(() => {
+        spawnSync.mockReturnValue({
+          status,
+          stdout: '',
+          stderr,
+        });
       });
 
-      const changedFiles = ['foo.js'];
+      it('throws an error', () => {
+        const changedFiles = ['foo.js'];
 
-      expect(() => {
-        findJestTests('jest.config.js', changedFiles);
-      }).toThrow(
-        `Failed to run Jest with config jest.config.js: Jest exited with code ${status}: ${stderr}`,
-      );
+        expect(() => {
+          findJestTests('jest.config.js', changedFiles);
+        }).toThrow(
+          `Failed to run Jest with config jest.config.js: Jest exited with code ${status}: ${stderr}`,
+        );
+      });
     });
 
     it('handles absolute paths correctly', () => {
@@ -238,11 +258,17 @@ describe('find_jest_predictive_tests', () => {
   });
 
   describe('collectTests', () => {
-    it('returns empty array when no changed files', () => {
-      const result = collectTests([]);
+    describe('when there are no changed files', () => {
+      let result;
 
-      expect(spawnSync).not.toHaveBeenCalled();
-      expect(result).toEqual([]);
+      beforeEach(() => {
+        result = collectTests([]);
+      });
+
+      it('returns an empty array', () => {
+        expect(spawnSync).not.toHaveBeenCalled();
+        expect(result).toEqual([]);
+      });
     });
 
     it('collects tests from the unit config', () => {
@@ -273,13 +299,19 @@ describe('find_jest_predictive_tests', () => {
       expect(result).toEqual(['spec/frontend/foo_spec.js']);
     });
 
-    it('logs and returns no tests when the config fails', () => {
-      spawnSync.mockReturnValue({ status: 1, stderr: 'Config error' });
+    describe('when the config fails', () => {
+      let result;
 
-      const result = collectTests(mockChangedFiles);
+      beforeEach(() => {
+        spawnSync.mockReturnValue({ status: 1, stderr: 'Config error' });
 
-      expect(result).toEqual([]);
-      expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+        result = collectTests(mockChangedFiles);
+      });
+
+      it('logs and returns no tests', () => {
+        expect(result).toEqual([]);
+        expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('sorts tests alphabetically', () => {
@@ -326,13 +358,17 @@ describe('find_jest_predictive_tests', () => {
       );
     });
 
-    it('does not save when JEST_MATCHING_TEST_FILES_PATH is not set', () => {
-      delete process.env.JEST_MATCHING_TEST_FILES_PATH;
+    describe('when JEST_MATCHING_TEST_FILES_PATH is not set', () => {
+      beforeEach(() => {
+        delete process.env.JEST_MATCHING_TEST_FILES_PATH;
 
-      logAndSaveMatchingTestFiles(mockChangedFiles);
+        logAndSaveMatchingTestFiles(mockChangedFiles);
+      });
 
-      expect(mkdirSync).not.toHaveBeenCalled();
-      expect(writeFileSync).not.toHaveBeenCalled();
+      it('does not save the test files', () => {
+        expect(mkdirSync).not.toHaveBeenCalled();
+        expect(writeFileSync).not.toHaveBeenCalled();
+      });
     });
 
     it('handles empty test results', () => {

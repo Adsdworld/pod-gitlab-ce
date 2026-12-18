@@ -89,7 +89,7 @@ RSpec.describe Ci::JobArtifactPolicy, feature_category: :job_artifacts do
     end
 
     with_them do
-      it { is_expected.to(allowed ? be_allowed(:read_job_artifacts) : be_disallowed(:read_job_artifacts)) }
+      it { allowed ? expect_allowed(:read_job_artifacts) : expect_disallowed(:read_job_artifacts) }
     end
 
     context 'when user is an admin' do

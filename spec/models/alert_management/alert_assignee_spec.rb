@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe AlertManagement::AlertAssignee do
+RSpec.describe AlertManagement::AlertAssignee, feature_category: :incident_management do
   describe 'associations' do
     it { is_expected.to belong_to(:alert) }
 

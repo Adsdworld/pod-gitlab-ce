@@ -36,11 +36,11 @@ RSpec.describe 'getting dependency proxy image ttl policy for a group', feature_
     stub_config(dependency_proxy: { enabled: true })
   end
 
-  subject { post_graphql(query, current_user: user, variables: variables) }
+  subject(:result) { post_graphql(query, current_user: user, variables: variables) }
 
   it_behaves_like 'a working graphql query' do
     before do
-      subject
+      result
     end
   end
 
@@ -68,14 +68,41 @@ RSpec.describe 'getting dependency proxy image ttl policy for a group', feature_
       end
 
       it 'return the proper response' do
-        subject
+        result
 
         if access_granted
-          expect(dependency_proxy_image_ttl_policy_response).to eq("createdAt" => nil, "enabled" => false, "ttl" => 90, "updatedAt" => nil)
+          expect(dependency_proxy_image_ttl_policy_response).to eq(
+            "createdAt" => nil, "enabled" => false, "ttl" => 90, "updatedAt" => nil
+          )
         else
           expect(dependency_proxy_image_ttl_policy_response).to be_blank
         end
       end
+    end
+  end
+
+  context 'with a fine-grained personal access token' do
+    before_all do
+      group.add_owner(user)
+    end
+
+    let(:boundary_object) { group }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_group, :read_dependency_proxy_setting] do
+      let(:skipped_data_path) { %i[group dependencyProxyImageTtlPolicy] }
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_group do
+      let(:parent_data_path) { %i[group] }
+      let(:field_data_path) { %i[group dependencyProxyImageTtlPolicy] }
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+      [:read_group, :read_dependency_proxy] do
+      let(:parent_data_path) { %i[group] }
+      let(:field_data_path) { %i[group dependencyProxyImageTtlPolicy] }
     end
   end
 end

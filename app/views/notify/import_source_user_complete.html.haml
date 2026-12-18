@@ -1,4 +1,5 @@
 - source_hostname = @source_user.source_hostname
+- destination_hostname = Gitlab.config.gitlab.url
 - source_name = @source_user.source_name
 - source_username = "@#{@source_user.source_username}"
 - reassign_to_name = @reassign_to_user.name
@@ -13,8 +14,8 @@
 - details_text_style = 'font-size:14px; line-height:20px; margin-top: 8px; margin-bottom: 8px;'
 
 %p{ style: text_style }
-  %span= safe_format(s_('UserMapping|You\'ve been reassigned contributions and memberships in %{destination_group} on %{source_hostname}.'),
-    source_hostname: source_hostname,
+  %span= safe_format(s_('UserMapping|You\'ve been reassigned contributions and memberships in %{destination_group} on %{destination_hostname}.'),
+    destination_hostname: destination_hostname,
     destination_group: destination_group)
   - if @admin_bypass_enabled
     %span= safe_format(s_('UserMapping|For more information, contact %{reassigned_by_name} or another administrator.'),

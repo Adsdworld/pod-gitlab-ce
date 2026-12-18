@@ -110,12 +110,12 @@ module Gitlab
             height_if_width_constrained = available_width / ratio
 
             if height_if_width_constrained <= available_height
-              @pdf.svg @data, width: available_width, position: :center
+              Gitlab::PDF::SVG.draw(@pdf, @data, width: available_width, position: :center)
             else
-              @pdf.svg @data, height: available_height, position: :center
+              Gitlab::PDF::SVG.draw(@pdf, @data, height: available_height, position: :center)
             end
           else
-            @pdf.svg @data, width: available_width, position: :center
+            Gitlab::PDF::SVG.draw(@pdf, @data, width: available_width, position: :center)
           end
         end
 

@@ -71,9 +71,7 @@ module Gitlab
             end
           end
 
-          if Gitlab.jh?
-            result.concat(find_workers(Rails.root.join('jh', 'app', 'workers'), ee: false, jh: true))
-          end
+          result.concat(find_workers(Rails.root.join('jh', 'app', 'workers'), ee: false, jh: true)) if Gitlab.jh?
 
           result
         end

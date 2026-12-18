@@ -64,7 +64,7 @@ class DiffFileEntity < DiffFileBaseEntity
   expose :viewer do |diff_file, options|
     whitespace_only = if !display_highlighted_diffs?(diff_file, options)
                         nil
-                      elsif whitespace_only_change?(diff_file)
+                      elsif diff_file.whitespace_only?
                         true
                       else
                         false
@@ -83,15 +83,6 @@ class DiffFileEntity < DiffFileBaseEntity
   end
 
   private
-
-  def whitespace_only_change?(diff_file)
-    !diff_file.collapsed? &&
-      diff_file.diff_lines_for_serializer.nil? &&
-      (
-        diff_file.added_lines != 0 ||
-        diff_file.removed_lines != 0
-      )
-  end
 
   def display_highlighted_diffs?(diff_file, options)
     inline_diff_view?(options) && diff_file.text?

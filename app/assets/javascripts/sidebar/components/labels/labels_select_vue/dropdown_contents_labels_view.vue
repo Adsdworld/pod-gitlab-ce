@@ -6,12 +6,12 @@ import {
   GlSearchBoxByType,
   GlLink,
 } from '@gitlab/ui';
-import fuzzaldrinPlus from 'fuzzaldrin-plus';
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapGetters, mapActions } from 'vuex';
 
 import { UP_KEY_CODE, DOWN_KEY_CODE, ENTER_KEY_CODE, ESC_KEY_CODE } from '~/lib/utils/keycodes';
 
+import { filterLabelsByTitle } from '~/labels/utils';
 import LabelItem from './label_item.vue';
 
 // @deprecated This component should only be used when there is no GraphQL API.
@@ -47,9 +47,7 @@ export default {
     ...mapGetters(['isDropdownVariantSidebar', 'isDropdownVariantEmbedded']),
     visibleLabels() {
       if (this.searchKey) {
-        return fuzzaldrinPlus.filter(this.labels, this.searchKey, {
-          key: ['title'],
-        });
+        return filterLabelsByTitle(this.labels, this.searchKey);
       }
       return this.labels;
     },

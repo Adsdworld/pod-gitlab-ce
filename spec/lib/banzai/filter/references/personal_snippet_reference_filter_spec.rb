@@ -253,6 +253,28 @@ RSpec.describe Banzai::Filter::References::PersonalSnippetReferenceFilter, featu
     end
   end
 
+  context 'when the current organization is isolated' do
+    let_it_be_with_reload(:current_organization) { create(:organization) }
+    let_it_be(:organization_user) { create(:user, organization: current_organization) }
+    let_it_be(:organization_snippet) { create(:personal_snippet, :public, author: organization_user) }
+
+    include_context 'with an isolated current organization'
+
+    def links_for(snippet)
+      doc = reference_filter("See #{snippet.to_reference}", context_options(current_user: organization_user))
+
+      doc.css('a.gfm').map { |link| link.attr('data-snippet') }
+    end
+
+    it 'links a personal snippet from the organization' do
+      expect(links_for(organization_snippet)).to eq([organization_snippet.id.to_s])
+    end
+
+    it 'does not link a personal snippet from another organization' do
+      expect(links_for(snippet)).to be_empty
+    end
+  end
+
   context 'with N+1 prevention', :use_sql_query_cache do
     let_it_be(:snippet2) { create(:personal_snippet, :public, author: user) }
     let(:url2) { urls.snippet_url(snippet2) }

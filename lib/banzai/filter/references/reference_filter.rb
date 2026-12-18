@@ -40,12 +40,12 @@ module Banzai
         def initialize(doc, context = nil, result = nil)
           super
 
-          @new_nodes = {}
+          @replacements = {}
           @nodes = self.result[:reference_filter_nodes]
         end
 
         def call_and_update_nodes
-          with_update_nodes { call }
+          reference_resolver.resolving { with_update_nodes { call } }
         end
 
         def call
@@ -278,11 +278,13 @@ module Banzai
           ]}
         end
 
+        # Records the replacement for later. `call` runs under the render timeout,
+        # and a timeout during `Nokogiri::XML::Node#replace` would leave the shared
+        # node list pointing at detached nodes, so the DOM is mutated in `update_nodes!`.
         def replace_node_with_html(node, index, html)
           return if node.to_html == html
 
-          created = node.replace(html)
-          @new_nodes[index] = created.xpath(query).to_a
+          @replacements[index] = html
         end
 
         def only_path?
@@ -290,17 +292,19 @@ module Banzai
         end
 
         def with_update_nodes
-          @new_nodes = {}
+          @replacements = {}
           yield.tap { update_nodes! }
         end
 
-        # Once Filter completes replacing nodes, we update nodes with @new_nodes
+        # Applies the recorded replacements outside the render timeout and
+        # updates the shared node list for the following reference filters.
         def update_nodes!
           # if we haven't loaded `nodes` yet, don't do it here
           return unless nodes?
 
-          @new_nodes.sort_by { |index, _new_nodes| -index }.each do |index, new_nodes|
-            nodes[index, 1] = new_nodes
+          @replacements.sort_by { |index, _html| -index }.each do |index, html|
+            created = nodes[index].replace(html)
+            nodes[index, 1] = created.xpath(query).to_a
           end
           result[:reference_filter_nodes] = nodes
         end

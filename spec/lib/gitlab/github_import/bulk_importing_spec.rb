@@ -21,7 +21,7 @@ RSpec.describe Gitlab::GithubImport::BulkImporting, feature_category: :importers
     end
   end
 
-  let(:label) { instance_double('Label', invalid?: false) }
+  let(:label) { instance_double(Label, invalid?: false) }
 
   before do
     stub_const 'MyImporter', importer_class
@@ -227,7 +227,7 @@ RSpec.describe Gitlab::GithubImport::BulkImporting, feature_category: :importers
       end
 
       describe '#bulk_insert_failures', :timecop do
-        let(:import_failures) { instance_double('ImportFailure::ActiveRecord_Associations_CollectionProxy') }
+        let(:import_failures) { instance_double(ActiveRecord::Associations::CollectionProxy) }
         let(:label) { Label.new(title: 'invalid,title') }
         let(:validation_errors) { ActiveModel::Errors.new(label) }
         let(:formatted_errors) do

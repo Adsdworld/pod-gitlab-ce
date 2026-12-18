@@ -17,6 +17,7 @@ description: "Migrate GitLab groups and projects through object storage."
 {{< history >}}
 
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/8985) as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3 [with feature flags](../../../administration/feature_flags/_index.md) named `offline_transfer_exports`, `offline_transfer_imports`, and `offline_transfer_ui`. Disabled by default.
+- [Added export cancellation](https://gitlab.com/gitlab-org/gitlab/-/work_items/576100) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -42,6 +43,7 @@ from the export prefix:
 - `<export_prefix>/metadata.json.gz`
 - `<export_prefix>/<entity_prefix>/<relation>.<extension>`
 - `<export_prefix>/<entity_prefix>/<relation>/batch_<number>.<extension>`
+- `<export_prefix>/<entity_prefix>/metadata/<relation>.json`
 
 For example, `2026-04-16_19-39-00_export_dJtnb3CV/project_1/repository.tar.gz`.
 
@@ -125,16 +127,13 @@ list of restrictions, see
 - Importing of group and project badges [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/538355)
   in GitLab 19.5.
 - Importing of snippets [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/538347) in GitLab 19.6.
+- Importing of project and group wikis [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/538858) in GitLab 19.7.
 
 {{< /history >}}
 
 Offline transfer imports the same group and project items as migration by direct transfer.
 For the full list, see [migrated group items](../../group/import/migrated_items.md#migrated-group-items) and
 [migrated project items](../../group/import/migrated_items.md#migrated-project-items).
-
-The following items are not imported by offline transfer:
-
-- Wikis. Support for wiki import is proposed in [work item 538858](https://gitlab.com/gitlab-org/gitlab/-/work_items/538858).
 
 When you import a group, its subgroups and projects are always imported if they are present in
 the export.
@@ -188,7 +187,15 @@ To migrate a group or project:
 1. If the destination instance cannot access the export bucket, move the export files to a bucket
    the destination can access.
 1. On the destination instance, [create an offline transfer import](https://api.gitlab.com/rest/#gitlab/tag/offline-transfers/POST/api/v4/offline_imports) from the bucket and export prefix.
-1. Monitor the import with the [group and project migration by direct transfer API](../../../api/bulk_imports.md#retrieve-a-group-or-project-migration).
+1. Monitor the import status with the [list offline transfer imports API](https://api.gitlab.com/rest/#gitlab/tag/offline-transfers/GET/api/v4/offline_imports).
+   To check the progress of each group and project, use the [list group or project migration entities API](../../../api/bulk_imports.md#list-group-or-project-migration-entities).
+
+To cancel an export that you created, use the
+[offline transfer API](https://api.gitlab.com/rest/#gitlab/tag/offline-transfers).
+After you cancel an export, GitLab stops exporting new data, but some data might still be uploaded
+to your bucket.
+Files already uploaded remain in object storage.
+To remove them, [clear the export data](#clear-export-data-from-object-storage).
 
 ## Import an entire export
 
@@ -233,7 +240,8 @@ Only top-level groups are imported:
 - If every top-level group collides with an existing destination path, the import fails.
 - If the export contains no top-level groups, the import fails.
 
-Monitor the import with the [group and project migration by direct transfer API](../../../api/bulk_imports.md#retrieve-a-group-or-project-migration).
+Monitor the import status with the [list offline transfer imports API](https://api.gitlab.com/rest/#gitlab/tag/offline-transfers/GET/api/v4/offline_imports).
+To check the progress of each group and project, use the [list group or project migration entities API](../../../api/bulk_imports.md#list-group-or-project-migration-entities).
 
 ## Rate limits
 

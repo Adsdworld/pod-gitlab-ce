@@ -15,6 +15,11 @@ export default {
       required: false,
       default: false,
     },
+    isLineTooLong: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
   emits: ['expand'],
   computed: {
@@ -39,7 +44,16 @@ export default {
 
 <template>
   <div class="gl-p-6 gl-text-center">
-    {{ s__('BlobViewer|The file could not be displayed because it is too large.') }}
+    <template v-if="isLineTooLong">
+      {{
+        s__(
+          'BlobViewer|The file could not be displayed because it contains a line that is too long.',
+        )
+      }}
+    </template>
+    <template v-else>
+      {{ s__('BlobViewer|The file could not be displayed because it is too large.') }}
+    </template>
 
     <gl-sprintf :message="description">
       <template #expandLink="{ content }">

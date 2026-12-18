@@ -46,18 +46,18 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
       end
 
       it 'does not render remove blobs section' do
-        expect(page).not_to have_content('Remove blobs')
+        expect(page).to have_no_text('Remove blobs')
       end
 
       it 'does not render redact text section' do
-        expect(page).not_to have_content('Redact text')
+        expect(page).to have_no_text('Redact text')
       end
     end
 
     context 'Branch rules', :js do
       it 'renders branch rules settings' do
         visit project_settings_repository_path(project)
-        expect(page).to have_content('Branch rules')
+        expect(page).to have_text('Branch rules')
       end
     end
 
@@ -79,8 +79,8 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
 
         visit project_settings_repository_path(project)
 
-        expect(page).to have_content('private_deploy_key')
-        expect(page).to have_content('public_deploy_key')
+        expect(page).to have_text('private_deploy_key')
+        expect(page).to have_text('public_deploy_key')
       end
 
       it 'add a new deploy key' do
@@ -91,8 +91,8 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         check 'deploy_key_deploy_keys_projects_attributes_0_can_push'
         click_button 'Add key'
 
-        expect(page).to have_content('new_deploy_key')
-        expect(page).to have_content('Grant write permissions to this key')
+        expect(page).to have_text('new_deploy_key')
+        expect(page).to have_text('Grant write permissions to this key')
       end
 
       it 'add a new deploy key with expiration' do
@@ -105,9 +105,9 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         check 'deploy_key_deploy_keys_projects_attributes_0_can_push'
         click_button 'Add key'
 
-        expect(page).to have_content('new_deploy_key_with_expiry')
-        expect(page).to have_content('in 1 month')
-        expect(page).to have_content('Grant write permissions to this key')
+        expect(page).to have_text('new_deploy_key_with_expiry')
+        expect(page).to have_text('in 1 month')
+        expect(page).to have_text('Grant write permissions to this key')
       end
 
       it 'edit an existing deploy key' do
@@ -122,8 +122,8 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         check 'deploy_key_deploy_keys_projects_attributes_0_can_push'
         click_button 'Save changes'
 
-        expect(page).to have_content('updated_deploy_key')
-        expect(page).to have_content('Grant write permissions to this key')
+        expect(page).to have_text('updated_deploy_key')
+        expect(page).to have_text('Grant write permissions to this key')
       end
 
       it 'edit an existing public deploy key to be writable' do
@@ -137,8 +137,8 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         check 'deploy_key_deploy_keys_projects_attributes_0_can_push'
         click_button 'Save changes'
 
-        expect(page).to have_content('public_deploy_key')
-        expect(page).to have_content('Grant write permissions to this key')
+        expect(page).to have_text('public_deploy_key')
+        expect(page).to have_text('Grant write permissions to this key')
       end
 
       it 'edit a deploy key from projects user has access to' do
@@ -159,7 +159,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
 
         find('.js-deployKeys-tab-available_project_keys').click
 
-        expect(page).to have_content('updated_deploy_key')
+        expect(page).to have_text('updated_deploy_key')
       end
 
       it 'remove an existing deploy key' do
@@ -169,7 +169,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         click_button 'Remove'
         click_button 'Remove deploy key'
 
-        expect(page).not_to have_content(private_deploy_key.title)
+        expect(page).to have_no_text(private_deploy_key.title)
       end
     end
 
@@ -182,7 +182,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
       end
 
       it 'shows push mirror settings', :js do
-        expect(page).to have_selector('#mirror_direction')
+        expect(page).to have_css('#mirror_direction')
       end
 
       it 'creates a push mirror that mirrors all branches', :js do
@@ -197,7 +197,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         end
 
         project.reload
-        expect(page).to have_content('Mirroring settings were successfully updated')
+        expect(page).to have_text('Mirroring settings were successfully updated')
         expect(project.remote_mirrors.first.only_protected_branches).to be(false)
       end
 
@@ -215,7 +215,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         end
 
         project.reload
-        expect(page).to have_content('Mirroring settings were successfully updated')
+        expect(page).to have_text('Mirroring settings were successfully updated')
         expect(project.remote_mirrors.first.only_protected_branches).to be(true)
       end
 
@@ -232,7 +232,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         end
 
         # Waiting for page to load to ensure mirror changes are saved in the backend
-        expect(page).to have_content('Mirroring settings were successfully updated')
+        expect(page).to have_text('Mirroring settings were successfully updated')
         expect(project.reload.remote_mirrors.first.keep_divergent_refs).to be(true)
       end
 
@@ -248,8 +248,8 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         end
 
         # Waiting for page to load to ensure mirror changes are saved in the backend
-        expect(page).to have_content('Mirroring settings were successfully updated')
-        expect(page).to have_selector('[title="Copy SSH public key"]')
+        expect(page).to have_text('Mirroring settings were successfully updated')
+        expect(page).to have_css('[title="Copy SSH public key"]')
       end
 
       context 'when project mirroring is disabled' do
@@ -259,9 +259,9 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         end
 
         it 'hides remote mirror settings' do
-          expect(find_by_testid('mirroring-repositories-settings-content')).not_to have_selector('form')
+          expect(find_by_testid('mirroring-repositories-settings-content')).to have_no_css('form')
           expect(page).to have_no_testid('add-new-mirror')
-          expect(page).to have_content('Mirror settings are only available to GitLab administrators.')
+          expect(page).to have_text('Mirror settings are only available to GitLab administrators.')
         end
       end
 
@@ -278,12 +278,12 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
     end
 
     context 'repository cleanup settings' do
-      let(:object_map_file) { Rails.root.join('spec', 'fixtures', 'bfg_object_map.txt') }
+      let(:object_map_file) { Rails.root.join('spec/fixtures/bfg_object_map.txt') }
 
       it 'uploads an object map file', :js do
         visit project_settings_repository_path(project)
 
-        expect(page).to have_content('Repository cleanup')
+        expect(page).to have_text('Repository cleanup')
 
         page.within('#cleanup') do
           attach_file('project[bfg_object_map]', object_map_file, visible: false)
@@ -292,7 +292,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
             click_button 'Start cleanup'
           end
         end
-        expect(page).to have_content('Repository cleanup has started')
+        expect(page).to have_text('Repository cleanup has started')
         expect(RepositoryCleanupWorker.jobs.count).to eq(1)
       end
     end
@@ -327,9 +327,9 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
 
       mirror = find('.rspec-mirrored-repository-row')
 
-      expect(mirror).to have_selector('.rspec-delete-mirror')
-      expect(mirror).to have_selector('.rspec-disabled-mirror-badge')
-      expect(mirror).not_to have_selector('.rspec-update-now-button')
+      expect(mirror).to have_css('.rspec-delete-mirror')
+      expect(mirror).to have_css('.rspec-disabled-mirror-badge')
+      expect(mirror).to have_no_css('.rspec-update-now-button')
     end
 
     context 'with Vue mirror table enabled', :js do
@@ -344,7 +344,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
 
         it 'renders a row per remote mirror', :aggregate_failures do
           expect(page).to have_css('table tbody tr', count: 1)
-          expect(page).to have_content(remote_mirror.safe_url)
+          expect(page).to have_text(remote_mirror.safe_url)
         end
 
         it 'shows an Update now button that triggers a sync' do
@@ -389,7 +389,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
 
             visit project_settings_repository_path(project)
 
-            expect(page).to have_content('5 minutes ago')
+            expect(page).to have_text('5 minutes ago')
           end
         end
       end
@@ -402,13 +402,13 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
         end
 
         it 'shows the disabled badge and enable button without an update button', :aggregate_failures do
-          expect(page).to have_content(s_('Mirror|Disabled'))
+          expect(page).to have_text(s_('Mirror|Disabled'))
           expect(page).to have_css('[data-testid="enable-mirror-button"]')
-          expect(page).not_to have_css('[data-testid="update-now-button"]')
+          expect(page).to have_no_testid('update-now-button')
         end
 
         it 'shows "Never" when the mirror has never been updated' do
-          expect(page).to have_content(s_('Mirror|Never'))
+          expect(page).to have_text(s_('Mirror|Never'))
         end
       end
 
@@ -419,7 +419,7 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
 
         it 'shows the empty state' do
           expect(page).to have_css('[data-testid="mirror-table-empty-state"]')
-          expect(page).to have_content(_('There are currently no mirrored repositories.'))
+          expect(page).to have_text(_('There are currently no mirrored repositories.'))
         end
       end
     end
@@ -428,8 +428,8 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
   context 'for admin' do
     shared_examples_for 'shows mirror settings' do
       it 'shows mirror settings' do
-        expect(find_by_testid('mirroring-repositories-settings-content')).to have_selector('form')
-        expect(page).not_to have_content('Changing mirroring setting is disabled for non-admin users.')
+        expect(find_by_testid('mirroring-repositories-settings-content')).to have_css('form')
+        expect(page).to have_no_text('Changing mirroring setting is disabled for non-admin users.')
       end
     end
 
@@ -455,11 +455,11 @@ RSpec.describe 'Projects > Settings > Repository settings', feature_category: :s
       let(:mirror_available) { false }
 
       it 'renders remove blobs section' do
-        expect(page).to have_content('Remove blobs')
+        expect(page).to have_text('Remove blobs')
       end
 
       it 'renders redact text section' do
-        expect(page).to have_content('Redact text')
+        expect(page).to have_text('Redact text')
       end
     end
   end

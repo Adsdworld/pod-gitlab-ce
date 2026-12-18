@@ -4,7 +4,7 @@ module Packages
   module Cleanup
     class DeleteOrphanedDependenciesWorker
       include ApplicationWorker
-      include CronjobQueue # rubocop:disable Scalability/CronWorkerContext
+      include CronjobQueue # rubocop:disable Scalability/CronWorkerContext -- The worker does not run in the context of a project or namespace
 
       data_consistency :sticky
       feature_category :package_registry
@@ -69,7 +69,7 @@ module Packages
       end
 
       def with_redis(&block)
-        Gitlab::Redis::SharedState.with(&block) # rubocop:disable CodeReuse/ActiveRecord
+        Gitlab::Redis::SharedState.with(&block) # rubocop:disable CodeReuse/ActiveRecord -- with is called on Redis, not on an ActiveRecord model
       end
 
       def log_extra_metadata(deleted_rows_count)

@@ -58,10 +58,12 @@ module Gitlab
               hello_steps: {
                 artifacts: { access: 'developer' },
                 run: [
-                  name: 'hello_steps',
-                  step: 'some_step_reference',
-                  inputs: {
-                    echo: 'hello steps!!'
+                  {
+                    name: 'hello_steps',
+                    step: 'some_step_reference',
+                    inputs: {
+                      echo: 'hello steps!!'
+                    }
                   }
                 ]
               }
@@ -651,6 +653,61 @@ module Gitlab
             expect(subject.warnings).to contain_exactly(
               /retry uses deprecated `when` value\(s\): stuck_or_timeout_failure/
             )
+          end
+        end
+
+        context 'when a job uses `artifacts:reports:lsif`' do
+          let(:config) do
+            <<-YAML
+            code_navigation:
+              script: echo
+              artifacts:
+                reports:
+                  lsif: dump.lsif
+            YAML
+          end
+
+          it 'is propagated all the way up to the processor', :aggregate_failures do
+            expect(subject).to be_valid
+            expect(subject.warnings).to contain_exactly(
+              /jobs:code_navigation:artifacts:reports uses `lsif`/
+            )
+          end
+        end
+
+        context 'when `artifacts:reports:lsif` comes from the Auto DevOps template' do
+          let(:config) do
+            <<-YAML
+            include:
+              - template: Auto-DevOps.gitlab-ci.yml
+            YAML
+          end
+
+          it 'does not warn about lsif', :aggregate_failures do
+            expect(subject).to be_valid
+            expect(subject.builds.map { |build| build[:name] }).to include('code_intelligence_go')
+            expect(subject.warnings).not_to include(a_string_including('`lsif`'))
+          end
+
+          context 'when a user job also uses `artifacts:reports:lsif`' do
+            let(:config) do
+              <<-YAML
+              include:
+                - template: Auto-DevOps.gitlab-ci.yml
+              code_navigation:
+                script: echo
+                artifacts:
+                  reports:
+                    lsif: dump.lsif
+              YAML
+            end
+
+            it 'warns only for the user job', :aggregate_failures do
+              expect(subject).to be_valid
+              expect(subject.warnings.grep(/`lsif`/)).to contain_exactly(
+                /\Ajobs:code_navigation:artifacts:reports uses `lsif`/
+              )
+            end
           end
         end
 
@@ -2062,13 +2119,15 @@ module Gitlab
 
           expect(rspec_build[:cache]).to eq(
             [
-              paths: ["logs/", "binaries/"],
-              untracked: true,
-              key: 'key',
-              policy: 'pull-push',
-              when: 'on_success',
-              unprotect: false,
-              fallback_keys: []
+              {
+                paths: ["logs/", "binaries/"],
+                untracked: true,
+                key: 'key',
+                policy: 'pull-push',
+                when: 'on_success',
+                unprotect: false,
+                fallback_keys: []
+              }
             ])
         end
 
@@ -2088,13 +2147,15 @@ module Gitlab
 
           expect(rspec_build[:cache]).to eq(
             [
-              paths: ["logs/", "binaries/"],
-              untracked: true,
-              key: { files: ['file'] },
-              policy: 'pull-push',
-              when: 'on_success',
-              unprotect: false,
-              fallback_keys: []
+              {
+                paths: ["logs/", "binaries/"],
+                untracked: true,
+                key: { files: ['file'] },
+                policy: 'pull-push',
+                when: 'on_success',
+                unprotect: false,
+                fallback_keys: []
+              }
             ])
         end
 
@@ -2154,13 +2215,15 @@ module Gitlab
 
           expect(rspec_build[:cache]).to eq(
             [
-              paths: ['binaries/'],
-              untracked: true,
-              key: { files: ['file'] },
-              policy: 'pull-push',
-              when: 'on_success',
-              unprotect: false,
-              fallback_keys: []
+              {
+                paths: ['binaries/'],
+                untracked: true,
+                key: { files: ['file'] },
+                policy: 'pull-push',
+                when: 'on_success',
+                unprotect: false,
+                fallback_keys: []
+              }
             ])
         end
 
@@ -2196,13 +2259,15 @@ module Gitlab
 
           expect(rspec_build[:cache]).to eq(
             [
-              paths: ['logs/', 'binaries/'],
-              untracked: true,
-              key: { files: ['file'], prefix: 'prefix' },
-              policy: 'pull-push',
-              when: 'on_success',
-              unprotect: false,
-              fallback_keys: []
+              {
+                paths: ['logs/', 'binaries/'],
+                untracked: true,
+                key: { files: ['file'], prefix: 'prefix' },
+                policy: 'pull-push',
+                when: 'on_success',
+                unprotect: false,
+                fallback_keys: []
+              }
             ])
         end
 
@@ -2235,13 +2300,15 @@ module Gitlab
 
           expect(rspec_build[:cache]).to eq(
             [
-              paths: ["test/"],
-              untracked: false,
-              key: 'local',
-              policy: 'pull-push',
-              when: 'on_success',
-              unprotect: false,
-              fallback_keys: []
+              {
+                paths: ["test/"],
+                untracked: false,
+                key: 'local',
+                policy: 'pull-push',
+                when: 'on_success',
+                unprotect: false,
+                fallback_keys: []
+              }
             ])
         end
       end
@@ -2288,6 +2355,33 @@ module Gitlab
 
           it 'overrides default and returns defined on job level' do
             expect(build[:id_tokens]).to eq(job_id_tokens_vars)
+          end
+        end
+
+        context 'when defined with a target audience' do
+          let(:id_tokens_vars) { { ID_TOKEN_1: { aud: 'http://gcp.com', target_audience: 'registry' } } }
+          let(:config) do
+            YAML.dump({
+              rspec: { script: 'rspec', id_tokens: id_tokens_vars }
+            })
+          end
+
+          it 'returns the target audience with the id_tokens' do
+            expect(build[:id_tokens]).to eq(id_tokens_vars)
+          end
+        end
+
+        context 'when the target audience is not a string' do
+          let(:config) do
+            YAML.dump({
+              rspec: { script: 'rspec', id_tokens: { ID_TOKEN_1: { aud: 'http://gcp.com', target_audience: ['registry'] } } }
+            })
+          end
+
+          it 'returns a validation error' do
+            expect(execute.errors).to include(
+              'jobs:rspec:id_tokens:id_token_1 target audience should be a string'
+            )
           end
         end
       end
@@ -2839,7 +2933,7 @@ module Gitlab
           end
         end
 
-        context 'needs two builds' do
+        context 'needs a parallel job and two builds' do
           let(:needs) do
             [
               { job: 'parallel', artifacts: false },
@@ -3118,6 +3212,42 @@ module Gitlab
               scheduling_type: :dag
             )
           end
+        end
+
+        context 'when expanded needs exceed the needs size limit' do
+          let_it_be(:project) { create(:project, :small_repo) }
+
+          let(:needs) { %w[parallel] }
+
+          subject { described_class.new(YAML.dump(config), project: project, sha: project.commit.sha).execute }
+
+          before do
+            project.actual_limits.update!(ci_needs_size_limit: 1)
+          end
+
+          it_behaves_like 'returns errors',
+            'test1: one job can only need 1 others, but you have listed 2. ' \
+              'See needs keyword documentation for more details'
+
+          context 'when ci_check_limits_during_job_normalization is disabled' do
+            before do
+              stub_feature_flags(ci_check_limits_during_job_normalization: false)
+            end
+
+            it { is_expected.to be_valid }
+          end
+        end
+
+        context 'when jobs in different stages have the same needs' do
+          let(:config) do
+            {
+              test: { stage: 'test', script: 'test', parallel: 2 },
+              deploy: { stage: 'deploy', script: 'test', needs: %w[test] },
+              lint: { stage: 'build', script: 'test', needs: %w[test] }
+            }
+          end
+
+          it_behaves_like 'returns errors', 'lint job: need test 1/2 is not defined in current or prior stages'
         end
       end
 

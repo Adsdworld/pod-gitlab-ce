@@ -77,6 +77,7 @@ import {
   WIDGET_TYPE_CUSTOM_FIELDS,
   CUSTOM_FIELDS_TYPE_NUMBER,
   CUSTOM_FIELDS_TYPE_TEXT,
+  CUSTOM_FIELDS_TYPE_DATE,
   WORK_ITEM_TYPE_NAME_ISSUE,
   WIDGET_TYPE_STATUS,
   WORK_ITEM_CREATE_SOURCES,
@@ -160,14 +161,6 @@ export default {
   i18n: {
     contributionGuidelinesText: s__(
       'WorkItem|Please review the %{linkStart}contribution guidelines%{linkEnd} for this project.',
-    ),
-    suggestionTitle: s__('WorkItem|Similar items'),
-    similarWorkItemHelpText: s__(
-      'WorkItem|These existing items have a similar title and may represent potential duplicates.',
-    ),
-    resolveOneThreadText: s__('WorkItem|Creating this %{workItemType} will resolve the thread in'),
-    resolveAllThreadsText: s__(
-      'WorkItem|Creating this %{workItemType} will resolve all threads in',
     ),
   },
   props: {
@@ -310,7 +303,6 @@ export default {
         return {
           fullPath: this.newWorkItemPath,
           iid: NEW_WORK_ITEM_IID,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -386,7 +378,6 @@ export default {
         return {
           fullPath: this.newWorkItemPath,
           iid: NEW_WORK_ITEM_IID,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -661,8 +652,8 @@ export default {
     createWorkItemWarning() {
       const warning =
         this.numberOfDiscussionsResolved === '1'
-          ? this.$options.i18n.resolveOneThreadText
-          : this.$options.i18n.resolveAllThreadsText;
+          ? s__('WorkItem|Creating this %{workItemType} will resolve the thread in')
+          : s__('WorkItem|Creating this %{workItemType} will resolve all threads in');
       return sprintf(warning, {
         workItemType: lowercaseWorkItemType(this.selectedWorkItemTypeName),
       });
@@ -778,7 +769,7 @@ export default {
     addShortcutsExtension(ShortcutsWorkItems);
     new ZenMode(); // eslint-disable-line no-new
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('keydown', this.handleKeydown);
   },
   methods: {
@@ -1113,6 +1104,13 @@ export default {
             };
           }
 
+          if (field.customField.fieldType === CUSTOM_FIELDS_TYPE_DATE) {
+            return {
+              customFieldId: field.customField.id,
+              dateValue: field.value,
+            };
+          }
+
           const selectedOptionsIds = field.selectedOptions?.map(({ id }) => id);
           return {
             customFieldId: field.customField.id,
@@ -1130,7 +1128,6 @@ export default {
             input: {
               ...workItemCreateInput,
             },
-            useWorkItemFeatures: true,
           },
           update: (store, { data: { workItemCreate } }) => {
             const { workItem } = workItemCreate;
@@ -1295,8 +1292,12 @@ export default {
             <title-suggestions
               :project-path="selectedNamespacePath"
               :search="workItemTitle"
-              :help-text="$options.i18n.similarWorkItemHelpText"
-              :title="$options.i18n.suggestionTitle"
+              :help-text="
+                s__(
+                  'WorkItem|These existing items have a similar title and may represent potential duplicates.',
+                )
+              "
+              :title="s__('WorkItem|Similar items')"
             />
 
             <section>
@@ -1364,14 +1365,14 @@ export default {
         </div>
 
         <template v-if="selectedWorkItemTypeId && hasWidgets" #sidebar>
-          <aside
+          <div
             data-testid="work-item-overview-right-sidebar"
             class="work-item-overview-right-sidebar"
           >
             <template v-if="canSetNewWorkItemMetadata">
               <work-item-status
                 v-if="workItemStatus"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :can-update="canUpdate"
                 :full-path="selectedNamespacePath"
                 :is-group="isNamespaceTypeGroup"
@@ -1383,7 +1384,7 @@ export default {
               />
               <work-item-assignees
                 v-if="workItemAssignees"
-                class="js-assignee work-item-attributes-item"
+                class="js-assignee gl-detail-layout-sidebar-item"
                 :can-update="canUpdate"
                 :full-path="selectedNamespacePath"
                 :is-group="isNamespaceTypeGroup"
@@ -1398,7 +1399,7 @@ export default {
               />
               <work-item-labels
                 v-if="workItemLabels"
-                class="js-labels work-item-attributes-item"
+                class="js-labels gl-detail-layout-sidebar-item"
                 :can-update="canUpdate"
                 :full-path="selectedNamespacePath"
                 :is-group="isNamespaceTypeGroup"
@@ -1410,7 +1411,7 @@ export default {
               />
               <work-item-parent
                 v-if="showParentAttribute"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :can-update="canUpdate"
                 :work-item-id="workItemId"
                 :work-item-type="selectedWorkItemTypeName"
@@ -1424,7 +1425,7 @@ export default {
               />
               <work-item-weight
                 v-if="workItemWeight"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :can-update="canUpdate"
                 :widget="workItemWeight"
                 :work-item-id="workItemId"
@@ -1435,7 +1436,7 @@ export default {
               />
               <work-item-milestone
                 v-if="workItemMilestone"
-                class="js-milestone work-item-attributes-item"
+                class="js-milestone gl-detail-layout-sidebar-item"
                 :is-group="isNamespaceTypeGroup"
                 :full-path="selectedNamespacePath"
                 :work-item-id="workItemId"
@@ -1449,7 +1450,7 @@ export default {
               />
               <work-item-iteration
                 v-if="workItemIteration"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :full-path="selectedNamespacePath"
                 :is-group="isNamespaceTypeGroup"
                 :iteration="workItemIteration.iteration"
@@ -1462,7 +1463,7 @@ export default {
               />
               <work-item-dates
                 v-if="workItemStartAndDueDate"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :can-update="canUpdate"
                 :start-date="workItemStartAndDueDate.startDate"
                 :due-date="workItemStartAndDueDate.dueDate"
@@ -1475,7 +1476,7 @@ export default {
               />
               <work-item-health-status
                 v-if="workItemHealthStatus"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :work-item-id="workItemId"
                 :work-item-iid="workItemIid"
                 :work-item-type="selectedWorkItemTypeName"
@@ -1486,7 +1487,7 @@ export default {
               />
               <work-item-color
                 v-if="workItemColor"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :work-item="workItem"
                 :can-update="canUpdate"
                 @update-widget-draft="handleUpdateWidgetDraft"
@@ -1503,7 +1504,7 @@ export default {
               />
               <work-item-crm-contacts
                 v-if="workItemCrmContacts"
-                class="work-item-attributes-item"
+                class="gl-detail-layout-sidebar-item"
                 :full-path="selectedNamespacePath"
                 :work-item-id="workItemId"
                 :work-item-iid="workItemIid"
@@ -1519,7 +1520,7 @@ export default {
               </strong>
               <div>{{ noMetadataSetPermissionMessage }}</div>
             </template>
-          </aside>
+          </div>
         </template>
       </detail-layout>
       <div

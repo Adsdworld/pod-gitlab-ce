@@ -45,7 +45,7 @@ function mountDiscussionRow({
         endpoints: {
           discussions: appData.discussionsEndpoint,
           previewMarkdown: appData.previewMarkdownEndpoint,
-          markdownDocs: appData.markdownDocsEndpoint,
+          markdownDocs: appData.markdownDocsPath,
           register: appData.registerPath,
           signIn: appData.signInPath,
           reportAbuse: appData.reportAbusePath,

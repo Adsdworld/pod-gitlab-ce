@@ -27,7 +27,7 @@ module Ci
 
     def check_access(pipeline)
       # On a composite token request, retried jobs would run as the scoped human alone, without the service account.
-      if can?(current_user, :update_pipeline, pipeline) &&
+      if Ability.allowed?(current_user, :update_pipeline, pipeline) &&
           !::Gitlab::Auth::Identity.scoped_by_composite_token?(current_user)
         ServiceResponse.success
       else
@@ -148,7 +148,7 @@ module Ci
     end
 
     def can_be_retried?(job)
-      can?(current_user, :retry_job, job) && job.retryable?
+      Ability.allowed?(current_user, :retry_job, job) && job.retryable?
     end
 
     def start_pipeline(pipeline)

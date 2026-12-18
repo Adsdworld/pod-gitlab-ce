@@ -68,16 +68,6 @@ export default {
   emits: ['hide', 'linked', 'created'],
   modalId: 'add-related-work-item-modal',
   creationContext: CREATION_CONTEXT_RELATED_ITEM,
-  i18n: {
-    title: s__('WorkItem|Link work item'),
-    relationshipLabel: s__('WorkItem|Relationship'),
-    recentlyVisited: s__('WorkItem|Recently visited'),
-    createNewItem: s__('WorkItem|Create new item'),
-    add: __('Add'),
-    cancel: __('Cancel'),
-    fetchError: s__('WorkItem|Something went wrong while fetching recently viewed items.'),
-    linkError: __('Something went wrong while linking the work item.'),
-  },
   data() {
     return {
       workItemsToAdd: [],
@@ -105,7 +95,7 @@ export default {
       },
       error(error) {
         createAlert({
-          message: this.$options.i18n.fetchError,
+          message: s__('WorkItem|Something went wrong while fetching recently viewed items.'),
           error,
           captureError: true,
         });
@@ -179,7 +169,7 @@ export default {
 
         this.$emit('linked', { count: workItems.length });
       } catch (error) {
-        this.error = this.$options.i18n.linkError;
+        this.error = __('Something went wrong while linking the work item.');
         Sentry.captureException(error);
       } finally {
         this.isSubmitting = false;
@@ -237,7 +227,7 @@ export default {
     <gl-modal
       :modal-id="$options.modalId"
       :visible="visible"
-      :title="$options.i18n.title"
+      :title="s__('WorkItem|Link work item')"
       size="md"
       hide-footer
       @hide="handleHide"
@@ -253,7 +243,7 @@ export default {
       </gl-alert>
 
       <!-- Relationship selector -->
-      <gl-form-group :label="$options.i18n.relationshipLabel" class="gl-w-1/3">
+      <gl-form-group :label="s__('WorkItem|Relationship')" class="gl-w-1/3">
         <gl-collapsible-listbox
           v-model="selectedRelationship"
           block
@@ -282,7 +272,7 @@ export default {
       <!-- Recently visited items -->
       <div v-if="recentlyViewedItems.length" class="gl-mb-2">
         <p class="gl-mb-2 gl-text-sm gl-font-bold">
-          {{ $options.i18n.recentlyVisited }}
+          {{ s__('WorkItem|Recently visited') }}
         </p>
         <ul class="gl-m-0 gl-list-none gl-p-0">
           <li
@@ -314,11 +304,11 @@ export default {
           data-testid="add-work-item-create"
           @click="openCreateModal"
         >
-          {{ $options.i18n.createNewItem }}
+          {{ s__('WorkItem|Create new item') }}
         </gl-button>
         <div class="gl-ml-auto gl-flex gl-gap-3">
           <gl-button data-testid="add-work-item-cancel" @click="handleHide">
-            {{ $options.i18n.cancel }}
+            {{ __('Cancel') }}
           </gl-button>
           <gl-button
             variant="confirm"
@@ -327,7 +317,7 @@ export default {
             data-testid="add-work-item-confirm"
             @click="handleAdd"
           >
-            {{ $options.i18n.add }}
+            {{ __('Add') }}
           </gl-button>
         </div>
       </div>

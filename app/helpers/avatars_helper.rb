@@ -11,12 +11,12 @@ module AvatarsHelper
     elsif email
       avatar_icon_for_email(email, size, scale, only_path: only_path)
     else
-      default_avatar
+      default_avatar(only_path: only_path)
     end
   end
 
   def avatar_icon_for_email(email = nil, size = nil, scale = 2, only_path: true, by_commit_email: false)
-    return default_avatar if email.blank?
+    return default_avatar(only_path: only_path) if email.blank?
 
     Gitlab::AvatarCache.by_email(email, size, scale, only_path) do
       avatar_icon_by_user_email_or_gravatar(
@@ -30,22 +30,26 @@ module AvatarsHelper
   end
 
   def avatar_icon_for_user(user = nil, size = nil, scale = 2, only_path: true, current_user: nil)
-    return gravatar_icon(nil, size, scale) unless user
-    return default_avatar if blocked_or_unconfirmed?(user) && !can_admin?(current_user)
+    return gravatar_icon(nil, size, scale, only_path: only_path) unless user
+    return default_avatar(only_path: only_path) if blocked_or_unconfirmed?(user) && !can_admin?(current_user)
 
     image_size = !size.nil? ? size * 2 : size
 
     user_avatar = user.avatar_url(size: image_size, only_path: only_path)
-    user_avatar || default_avatar
+    user_avatar || default_avatar(only_path: only_path)
   end
 
-  def gravatar_icon(user_email = '', size = nil, scale = 2)
+  def gravatar_icon(user_email = '', size = nil, scale = 2, only_path: true)
     GravatarService.new.execute(user_email, size, scale) ||
-      default_avatar
+      default_avatar(only_path: only_path)
   end
 
-  def default_avatar
-    ActionController::Base.helpers.image_path(DEFAULT_AVATAR_PATH)
+  def default_avatar(only_path: true)
+    path = ActionController::Base.helpers.image_path(DEFAULT_AVATAR_PATH)
+    return path if only_path
+
+    # The path can already be an absolute asset host URL, which URI.join keeps as is.
+    URI.join(Gitlab.config.gitlab.url, path).to_s
   end
 
   def author_avatar(commit_or_event, options = {})
@@ -84,15 +88,12 @@ module AvatarsHelper
 
     avatar_url = user_avatar_url_for(**options.merge(size: avatar_size))
 
-    has_tooltip = options[:has_tooltip].nil? ? true : options[:has_tooltip]
+    has_tooltip = options[:has_tooltip].nil? || options[:has_tooltip]
     data_attributes = options[:data] || {}
     css_class = %W[avatar s#{avatar_size}].push(*options[:css_class])
     alt_text = user_name ? "#{user_name}'s avatar" : "default avatar"
 
-    if has_tooltip
-      css_class.push('has-tooltip')
-      data_attributes[:container] = 'body'
-    end
+    css_class.push('has-tooltip') if has_tooltip
 
     if options[:lazy]
       css_class << 'lazy'
@@ -124,7 +125,7 @@ module AvatarsHelper
     if user
       avatar_icon_for_user(user, size, scale, only_path: only_path)
     else
-      gravatar_icon(email, size, scale)
+      gravatar_icon(email, size, scale, only_path: only_path)
     end
   end
 
@@ -133,35 +134,6 @@ module AvatarsHelper
     return avatar_icon_for_user(options[:user], options[:size], only_path: only_path) if options[:user]
 
     avatar_icon_for_email(options[:user_email], options[:size], only_path: only_path)
-  end
-
-  def source_icon(source, options = {})
-    avatar_url = source.try(:avatar_url)
-
-    if avatar_url
-      image_tag avatar_url, options
-    else
-      source_identicon(source, options)
-    end
-
-  rescue GRPC::Unavailable, GRPC::DeadlineExceeded => e
-    # Handle Gitaly connection issues gracefully
-    Gitlab::ErrorTracking
-      .track_exception(e, source_type: source.class.name, source_id: source.id)
-
-    source_identicon(source, options)
-  end
-
-  def source_identicon(source, options = {})
-    bg_key = (source.id % 7) + 1
-    size_class = "s#{options[:size]}" if options[:size]
-
-    options[:class] =
-      [*options[:class], "identicon bg#{bg_key}", size_class].compact.join(' ')
-
-    content_tag(:span, class: options[:class].strip) do
-      source.name[0, 1].upcase
-    end
   end
 
   def blocked_or_unconfirmed?(user)

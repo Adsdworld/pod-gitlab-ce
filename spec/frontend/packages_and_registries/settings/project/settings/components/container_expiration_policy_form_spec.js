@@ -7,7 +7,11 @@ import { useMockLocationHelper } from 'helpers/mock_window_location_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { GlLoadingIcon } from 'jest/packages_and_registries/shared/stubs';
 import component from '~/packages_and_registries/settings/project/components/container_expiration_policy_form.vue';
-import { UPDATE_SETTINGS_ERROR_MESSAGE } from '~/packages_and_registries/settings/project/constants';
+import { getGlobalAlerts } from '~/lib/utils/global_alerts';
+import {
+  UPDATE_SETTINGS_ERROR_MESSAGE,
+  UPDATE_SETTINGS_SUCCESS_MESSAGE,
+} from '~/packages_and_registries/settings/project/constants';
 import updateContainerExpirationPolicyMutation from '~/packages_and_registries/settings/project/graphql/mutations/update_container_expiration_policy.mutation.graphql';
 import expirationPolicyQuery from '~/packages_and_registries/settings/project/graphql/queries/get_expiration_policy.query.graphql';
 import { mockTracking, unmockTracking } from 'helpers/tracking_helper';
@@ -289,14 +293,24 @@ describe('Container Expiration Policy Settings Form', () => {
       });
 
       it('redirects to package and registry project settings page when submitted successfully', async () => {
+        sessionStorage.clear();
         mountComponentWithApollo({
           mutationResolver: jest.fn().mockResolvedValue(expirationPolicyMutationPayload()),
         });
 
         await submitForm();
 
+        expect(getGlobalAlerts()).toEqual([
+          {
+            id: 'container-expiration-policy-success',
+            message: UPDATE_SETTINGS_SUCCESS_MESSAGE,
+            variant: 'success',
+            dismissible: true,
+            persistOnPages: [],
+          },
+        ]);
         expect(window.location.assign).toHaveBeenCalledWith(
-          '/settings-path?showSetupSuccessAlert=true',
+          '/settings-path#container-registry-settings',
         );
       });
 

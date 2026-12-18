@@ -5,7 +5,9 @@ module Backup
     class Repositories < Task
       attr_reader :server_side_callable
 
-      def self.id = 'repositories'
+      def self.id
+        'repositories'
+      end
 
       def initialize(progress:, options:, server_side_callable:)
         @server_side_callable = server_side_callable

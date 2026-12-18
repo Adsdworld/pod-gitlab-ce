@@ -54,24 +54,38 @@ describe('Secure File Metadata Modal', () => {
   });
 
   describe('event tracking', () => {
-    it('sends cer tracking information when the modal is loaded', () => {
-      createWrapper(cerFile);
-      expect(trackingSpy).toHaveBeenCalledWith(undefined, 'load_secure_file_metadata_cer', {});
-      expect(trackingSpy).not.toHaveBeenCalledWith(
-        undefined,
-        'load_secure_file_metadata_mobileprovision',
-        {},
-      );
+    describe('when the modal is loaded with a .cer file', () => {
+      beforeEach(() => {
+        createWrapper(cerFile);
+      });
+
+      it('sends cer tracking information', () => {
+        expect(trackingSpy).toHaveBeenCalledWith(undefined, 'load_secure_file_metadata_cer', {});
+        expect(trackingSpy).not.toHaveBeenCalledWith(
+          undefined,
+          'load_secure_file_metadata_mobileprovision',
+          {},
+        );
+      });
     });
 
-    it('sends mobileprovision tracking information when the modal is loaded', () => {
-      createWrapper(mobileprovisionFile);
-      expect(trackingSpy).toHaveBeenCalledWith(
-        undefined,
-        'load_secure_file_metadata_mobileprovision',
-        {},
-      );
-      expect(trackingSpy).not.toHaveBeenCalledWith(undefined, 'load_secure_file_metadata_cer', {});
+    describe('when the modal is loaded with a .mobileprovision file', () => {
+      beforeEach(() => {
+        createWrapper(mobileprovisionFile);
+      });
+
+      it('sends mobileprovision tracking information', () => {
+        expect(trackingSpy).toHaveBeenCalledWith(
+          undefined,
+          'load_secure_file_metadata_mobileprovision',
+          {},
+        );
+        expect(trackingSpy).not.toHaveBeenCalledWith(
+          undefined,
+          'load_secure_file_metadata_cer',
+          {},
+        );
+      });
     });
   });
 });

@@ -75,7 +75,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'recompiles scope_rego when policy_scope changes', :aggregate_failures do
       created = repository.create(compiled_attributes)
 
-      updated = repository.update(created.id, policy_scope: narrower_policy_scope)
+      updated = repository.update(created.id, policy_scope: narrower_policy_scope).policy
 
       expect(updated.scope_rego).to include('framework_id in {7}')
       expect(updated.scope_rego).to eq(program_compiled_for({ policy_scope: narrower_policy_scope }, created.name))
@@ -86,7 +86,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'recomputes scope_dimensions when policy_scope changes to a different set of dimensions' do
       created = repository.create(compiled_attributes)
 
-      updated = repository.update(created.id, policy_scope: { 'groups' => { 'including' => [{ 'id' => 3 }] } })
+      updated = repository.update(created.id, policy_scope: { 'groups' => { 'including' => [{ 'id' => 3 }] } }).policy
 
       expect(updated.scope_dimensions).to eq(['groups'])
     end
@@ -94,7 +94,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'keeps a compiled scope through an update that does not touch it', :aggregate_failures do
       created = repository.create(compiled_attributes)
 
-      updated = repository.update(created.id, description: 'Rewritten')
+      updated = repository.update(created.id, description: 'Rewritten').policy
 
       expect(updated.policy_scope).to eq(created.policy_scope)
       expect(updated.scope_rego).to eq(created.scope_rego)
@@ -104,7 +104,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'clears policy_scope when scope_rego is authored', :aggregate_failures do
       created = repository.create(compiled_attributes)
 
-      updated = repository.update(created.id, scope_rego: authored_scope_rego)
+      updated = repository.update(created.id, scope_rego: authored_scope_rego).policy
 
       expect(updated.scope_rego).to eq(authored_scope_rego)
       expect(updated.policy_scope).to be_nil
@@ -115,7 +115,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
       created = repository.create(compiled_attributes)
 
       updated = repository.update(created.id,
-        policy_scope: narrower_policy_scope, scope_rego: authored_scope_rego)
+        policy_scope: narrower_policy_scope, scope_rego: authored_scope_rego).policy
 
       expect(updated.scope_rego).to eq(authored_scope_rego)
       expect(updated.policy_scope).to be_nil
@@ -125,7 +125,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'recompiles from policy_scope when scope_rego is blanked', :aggregate_failures do
       created = repository.create(compiled_attributes)
 
-      updated = repository.update(created.id, scope_rego: nil)
+      updated = repository.update(created.id, scope_rego: nil).policy
 
       expect(updated.policy_scope).to eq(created.policy_scope)
       expect(updated.scope_rego).to eq(created.scope_rego)
@@ -135,7 +135,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'treats a whitespace-only scope_rego as blanked, not as an authored program', :aggregate_failures do
       created = repository.create(compiled_attributes)
 
-      updated = repository.update(created.id, scope_rego: "\n  ")
+      updated = repository.update(created.id, scope_rego: "\n  ").policy
 
       expect(updated.scope_rego).to eq(program_compiled_for({}, created.name))
       expect(updated.policy_scope).to eq(created.policy_scope)
@@ -144,7 +144,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'applies everywhere when the policy_scope a policy was compiled from is blanked', :aggregate_failures do
       created = repository.create(compiled_attributes)
 
-      updated = repository.update(created.id, policy_scope: nil)
+      updated = repository.update(created.id, policy_scope: nil).policy
 
       expect(updated.policy_scope).to be_nil
       expect(updated.scope_rego).to eq(program_compiled_for({ policy_scope: nil }, created.name))
@@ -155,7 +155,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
       :aggregate_failures do
       created = repository.create(minimal_attributes.merge(scope_rego: authored_scope_rego))
 
-      updated = repository.update(created.id, scope_rego: nil)
+      updated = repository.update(created.id, scope_rego: nil).policy
 
       expect(updated.policy_scope).to be_nil
       expect(updated.scope_rego).to eq(program_compiled_for({ policy_scope: nil }, created.name))
@@ -164,14 +164,14 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'leaves an authored scope_rego alone when a policy_scope it never had is blanked' do
       created = repository.create(minimal_attributes.merge(scope_rego: authored_scope_rego))
 
-      expect(repository.update(created.id, policy_scope: nil).scope_rego).to eq(authored_scope_rego)
+      expect(repository.update(created.id, policy_scope: nil).policy.scope_rego).to eq(authored_scope_rego)
     end
 
     it 'recompiles a generated scope_rego on rename, because the program carries the name',
       :aggregate_failures do
       created = repository.create(compiled_attributes.merge(name: 'Original name'))
 
-      updated = repository.update(created.id, name: 'Renamed policy')
+      updated = repository.update(created.id, name: 'Renamed policy').policy
 
       expect(updated.scope_rego).to include('Renamed policy')
       expect(updated.scope_rego).not_to include('Original name')
@@ -182,7 +182,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
       :aggregate_failures do
       created = repository.create(minimal_attributes.merge(name: 'Original name'))
 
-      updated = repository.update(created.id, name: 'Renamed policy')
+      updated = repository.update(created.id, name: 'Renamed policy').policy
 
       expect(updated.scope_rego).to include('Renamed policy')
       expect(updated.scope_rego).not_to include('Original name')
@@ -192,13 +192,13 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'leaves an authored scope_rego alone on rename' do
       created = repository.create(attributes.merge(scope_rego: authored_scope_rego, name: 'Original name'))
 
-      expect(repository.update(created.id, name: 'Renamed policy').scope_rego).to eq(authored_scope_rego)
+      expect(repository.update(created.id, name: 'Renamed policy').policy.scope_rego).to eq(authored_scope_rego)
     end
 
     it 'keeps a compiled scope when a caller resends the whole policy', :aggregate_failures do
       created = repository.create(compiled_attributes.merge(name: 'Original name'))
 
-      updated = repository.update(created.id, created.to_h.merge(name: 'Renamed policy'))
+      updated = repository.update(created.id, created.to_h.merge(name: 'Renamed policy')).policy
 
       expect(updated.policy_scope).to eq(created.policy_scope)
       expect(updated.scope_rego).to include('Renamed policy')
@@ -209,7 +209,7 @@ RSpec.shared_examples 'a policy repository reconciling scope forms' do
     it 'leaves an authored scope a caller resent alone', :aggregate_failures do
       created = repository.create(minimal_attributes.merge(scope_rego: authored_scope_rego))
 
-      updated = repository.update(created.id, created.to_h.merge(description: 'Rewritten'))
+      updated = repository.update(created.id, created.to_h.merge(description: 'Rewritten')).policy
 
       expect(updated.scope_rego).to eq(authored_scope_rego)
       expect(updated.policy_scope).to be_nil

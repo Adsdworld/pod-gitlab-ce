@@ -5,8 +5,7 @@ module Ci
     class ReconcileExistingRunnerVersionsCronWorker
       include ApplicationWorker
 
-      # This worker does not schedule other workers that require context.
-      include CronjobQueue # rubocop:disable Scalability/CronWorkerContext
+      include CronjobQueue # rubocop:disable Scalability/CronWorkerContext -- schedules no workers that need context
 
       data_consistency :sticky
       feature_category :fleet_visibility

@@ -69,6 +69,8 @@ module Mutations
           merge_request: merge_request.valid? ? merge_request : nil,
           errors: errors_on_object(merge_request)
         }
+      rescue ::Issuable::Callbacks::Base::Error => e
+        { merge_request: nil, errors: [e.message] }
       end
 
       private

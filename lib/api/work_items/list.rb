@@ -21,23 +21,22 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
           desc 'List work items.' do
             detail 'This feature was introduced in GitLab 18.10. ' \
               'Get a list of work items in a namespace. Project and group namespaces are supported.'
-            hidden true
             success Entities::WorkItemBasic
-            failure FAILURE_RESPONSES
+            failure LIST_FAILURE_RESPONSES
             is_array true
             tags WORK_ITEMS_TAGS
           end
           params do
             use :work_items_group_list_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { work_items_list_boundary(namespace_path_boundary) },
@@ -59,16 +58,15 @@ module API
           desc 'List work items in a project.' do
             detail 'This feature was introduced in GitLab 18.10. ' \
               'Get a list of work items in a project.'
-            hidden true
             success Entities::WorkItemBasic
-            failure FAILURE_RESPONSES
+            failure LIST_FAILURE_RESPONSES
             is_array true
             tags WORK_ITEMS_TAGS
           end
           params do
             use :work_items_list_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authentication, job_token_allowed: true
           route_setting :authorization,
             permissions: :read_work_item,
@@ -93,16 +91,15 @@ module API
           desc 'List work items in a group.' do
             detail 'This feature was introduced in GitLab 18.10. ' \
               'Get a list of work items in a group.'
-            hidden true
             success Entities::WorkItemBasic
-            failure FAILURE_RESPONSES
+            failure LIST_FAILURE_RESPONSES
             is_array true
             tags WORK_ITEMS_TAGS
           end
           params do
             use :work_items_group_list_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,

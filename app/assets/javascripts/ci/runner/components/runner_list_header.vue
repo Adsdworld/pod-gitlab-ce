@@ -13,15 +13,15 @@ export default {
 <template>
   <page-heading class="gl-mb-3">
     <template v-if="glSlots().title" #heading>
-      <slot name="title"></slot>
+      <slot name="title" />
     </template>
 
     <template v-if="glSlots().description" #description>
-      <slot name="description"></slot>
+      <slot name="description" />
     </template>
 
     <template v-if="glSlots().actions" #actions>
-      <slot name="actions"></slot>
+      <slot name="actions" />
     </template>
   </page-heading>
 </template>

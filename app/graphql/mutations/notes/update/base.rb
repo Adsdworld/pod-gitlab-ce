@@ -44,7 +44,7 @@ module Mutations
         private
 
         def pre_update_checks!(_note, _args)
-          raise NotImplementedError
+          raise Gitlab::AbstractMethodError
         end
 
         def note_params(_note, args)

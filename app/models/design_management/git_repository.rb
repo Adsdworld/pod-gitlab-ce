@@ -35,5 +35,14 @@ module DesignManagement
     def attributes_at(_ref = nil)
       info_attributes
     end
+
+    # Match the project repository so design and project object IDs use the
+    # same hash. Falls back to the Gitaly default when the project has no repository.
+    override :create_if_not_exists
+    def create_if_not_exists(default_branch = nil)
+      return if exists?
+
+      super(default_branch, object_format: project.repository.object_format)
+    end
   end
 end

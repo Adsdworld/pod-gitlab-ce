@@ -1,32 +1,32 @@
 # frozen_string_literal: true
 
-# Declares the dependent tables a destroy service is responsible for cleaning up.
-# Foreign keys to destroy-service tables cascade only as a backstop for manual
-# admin deletes; the destroy service must explicitly delete dependents (object
-# storage, counters, audit events). Declarations here are checked against real
-# foreign keys by foreign_keys_to_destroy_service_tables_spec.rb.
+# Declares the dependent tables a destroy service removes: `by:` names the service method that
+# deletes or nullifies the rows, or `:dependent` for a `dependent:` option on the owner model.
+# See doc/development/database/foreign_keys.md#cascading-deletes.
 #
 # Usage:
 #   include Gitlab::HandlesRemovalOf
-#   handles_removal_of :widgets, :widget_settings
+#   handles_removal_of :widgets, :widget_settings, by: :delete_widgets
+#   handles_removal_of :gadgets, by: :dependent
 module Gitlab
   module HandlesRemovalOf
     extend ActiveSupport::Concern
 
     class_methods do
-      def handles_removal_of(*tables)
-        own_handled_tables.merge(tables.map(&:to_s))
+      def handles_removal_of(*tables, by:)
+        tables.each { |table| own_removal_handlers[table.to_s] = by }
       end
 
-      def handled_tables
-        inherited = superclass.respond_to?(:handled_tables) ? superclass.handled_tables : Set.new
+      # Table name => `by:`, including declarations inherited from superclasses.
+      def removal_handlers
+        inherited = superclass.respond_to?(:removal_handlers) ? superclass.removal_handlers : {}
 
-        inherited + own_handled_tables
+        inherited.merge(own_removal_handlers)
       end
 
       # Declarations made on this class itself, excluding inherited ones.
-      def own_handled_tables
-        @own_handled_tables ||= Set.new
+      def own_removal_handlers
+        @own_removal_handlers ||= {}
       end
     end
   end

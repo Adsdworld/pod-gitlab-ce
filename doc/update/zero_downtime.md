@@ -417,6 +417,14 @@ all secondaries have been updated.
 > The same [requirements](#requirements) and [considerations](#considerations) apply for upgrading a live GitLab environment with
 > Geo.
 
+If users normally access secondary sites,
+[route their traffic to the primary site](../administration/geo/replication/upgrading_the_geo_sites.md#route-traffic-to-the-primary-site-during-upgrades)
+before you upgrade the primary site.
+Restore traffic to the secondary sites after
+the GitLab version and revision match and the
+[post-upgrade checks](../administration/geo/replication/upgrading_the_geo_sites.md#check-status-after-upgrading)
+pass.
+
 ### Primary site
 
 The upgrade process for the Primary site is the same as the normal process with one exception being

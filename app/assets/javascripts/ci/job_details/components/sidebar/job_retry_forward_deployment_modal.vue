@@ -1,23 +1,12 @@
 <script>
 import { GlLink, GlModal } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
+import { __ } from '~/locale';
 
 export default {
   name: 'JobRetryForwardDeploymentModal',
   components: {
     GlLink,
     GlModal,
-  },
-  i18n: {
-    cancel: __('Cancel'),
-    info: s__(
-      `Jobs|You're about to retry a job that failed because it attempted to deploy code that is older than the latest deployment.
-    Retrying this job could result in overwriting the environment with the older source code.`,
-    ),
-    areYouSure: s__('Jobs|Are you sure you want to proceed?'),
-    moreInfo: __('More information'),
-    primaryText: __('Retry job'),
-    title: s__('Jobs|Are you sure you want to retry this job?'),
   },
   inject: {
     retryOutdatedJobDocsUrl: {
@@ -37,7 +26,7 @@ export default {
   data() {
     return {
       primaryProps: {
-        text: this.$options.i18n.primaryText,
+        text: __('Retry job'),
         attributes: {
           'data-method': 'post',
           'data-testid': 'retry-button-modal',
@@ -46,7 +35,7 @@ export default {
         },
       },
       cancelProps: {
-        text: this.$options.i18n.cancel,
+        text: __('Cancel'),
         attributes: { category: 'secondary', variant: 'default' },
       },
     };
@@ -59,14 +48,19 @@ export default {
     :action-cancel="cancelProps"
     :action-primary="primaryProps"
     :modal-id="modalId"
-    :title="$options.i18n.title"
+    :title="s__('Jobs|Are you sure you want to retry this job?')"
   >
     <p>
-      {{ $options.i18n.info }}
+      {{
+        s__(
+          `Jobs|You're about to retry a job that failed because it attempted to deploy code that is older than the latest deployment.
+    Retrying this job could result in overwriting the environment with the older source code.`,
+        )
+      }}
       <gl-link v-if="retryOutdatedJobDocsUrl" :href="retryOutdatedJobDocsUrl" target="_blank">
-        {{ $options.i18n.moreInfo }}
+        {{ __('More information') }}
       </gl-link>
     </p>
-    <p>{{ $options.i18n.areYouSure }}</p>
+    <p>{{ s__('Jobs|Are you sure you want to proceed?') }}</p>
   </gl-modal>
 </template>

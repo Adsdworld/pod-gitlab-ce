@@ -36,7 +36,7 @@ module Banzai
 
         @merge_requests_for_nodes ||= grouped_objects_for_nodes(
           nodes,
-          MergeRequest.includes(node_includes),
+          reference_resolver.records(MergeRequest).includes(node_includes),
           self.class.data_attribute
         )
       end

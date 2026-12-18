@@ -497,6 +497,43 @@ RSpec.describe MergeRequests::CreateService, :clean_gitlab_redis_shared_state, f
           expect(merge_request.milestone).to eq(milestone)
         end
       end
+
+      context 'with labels in params and unlabel command' do
+        let(:merge_request) { described_class.new(project: project, current_user: user, params: opts).execute }
+        let(:labels) { create_pair(:label, project: project) }
+
+        let(:opts) do
+          {
+            label_ids: labels.map(&:id),
+            title: 'Title',
+            description: description,
+            source_branch: 'feature',
+            target_branch: 'master'
+          }
+        end
+
+        before_all do
+          project.add_maintainer(user)
+        end
+
+        context 'when a label is given' do
+          let(:description) { %(/unlabel ~"#{labels.first.title}") }
+
+          it 'removes the label from the issuable', :aggregate_failures do
+            expect(merge_request).to be_persisted
+            expect(merge_request.labels).to contain_exactly(labels.second)
+          end
+        end
+
+        context 'when no label is given' do
+          let(:description) { '/unlabel' }
+
+          it 'removes all labels from the issuable', :aggregate_failures do
+            expect(merge_request).to be_persisted
+            expect(merge_request.labels).to be_empty
+          end
+        end
+      end
     end
 
     context 'merge request create service' do
@@ -781,6 +818,18 @@ RSpec.describe MergeRequests::CreateService, :clean_gitlab_redis_shared_state, f
           expect(merge_request).to be_persisted
           expect(merge_request.merge_schedule.merge_after).to be_within(1.second).of(merge_after)
           expect(merge_request.merge_schedule.merge_before).to be_within(1.second).of(merge_before)
+        end
+
+        it 'creates a merge schedule system note' do
+          merge_request = described_class.new(
+            project: project,
+            current_user: user,
+            params: base_opts.merge(merge_after: Time.utc(2026, 11, 27, 14, 30), merge_before: Time.utc(2026, 11, 28, 9))
+          ).execute
+
+          expect(merge_request.notes.system.pluck(:note)).to include(
+            'set the merge schedule to merge between November 27, 2026 14:30 UTC and November 28, 2026 09:00 UTC'
+          )
         end
       end
 

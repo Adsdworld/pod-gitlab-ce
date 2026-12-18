@@ -8,8 +8,9 @@ export GLCI_OTEL_RESOURCE_USAGE=true
 
 A configured `GLCI_OTEL_ENDPOINT`, valid `CI_TRACEPARENT`, and Ruby are prerequisites.
 Collection is disabled by default. `GLCI_OTEL_RESOURCE_USAGE=true` enables CPU,
-memory, and project-filesystem disk collection. CPU and memory require Linux
-cgroup v2; disk and network collection support Linux independently of cgroups.
+memory, block I/O, and project-filesystem disk collection. CPU, memory, and block
+I/O require Linux cgroup v2; disk and network collection support Linux
+independently of cgroups.
 Network collection is disabled by default and additionally requires
 `GLCI_OTEL_NETWORK_USAGE=true`. For network collection through the shell export
 integration, export both variables:
@@ -58,10 +59,26 @@ All attributes use the prefix `gitlab.cicd.resource_usage.`:
 | `memory_headroom_start_bytes`, `memory_headroom_end_bytes` | Integer | Current cgroup limit minus its usage, clamped to zero |
 | `memory_visible_ancestor_headroom_start_bytes`, `memory_visible_ancestor_headroom_end_bytes` | Integer | Minimum headroom among readable visible ancestors, each using its own limit and usage |
 | `memory_events_high`, `memory_events_max`, `memory_events_oom`, `memory_events_oom_kill` | Integer | Interval increases in hierarchical `memory.events` counters |
+| `io_read_bytes` | Integer | Interval increase in cgroup v2 `io.stat` `rbytes`, summed across devices |
+| `io_write_bytes` | Integer | Interval increase in cgroup v2 `io.stat` `wbytes`, summed across devices |
 
 Missing, unlimited, or malformed measurements are omitted. Counter resets omit
 the affected deltas. Changed cgroup identity omits resource enrichment. These
 conditions do not prevent ordinary timing/status export or change command outcomes.
+
+For block I/O, the collector reads `io.stat` in the resolved current cgroup
+directory (bounded to 32 KiB) and tracks `rbytes` and `wbytes` per `major:minor`
+device. At export time, it computes each device's read and write deltas
+independently and sums them across devices. Linux can omit zero-valued byte
+counters from a device row. The collector treats rows with neither byte counter
+as zero and rows with only one as malformed. A device that first appears in the
+end snapshot starts from zero. If both snapshots read an empty `io.stat` file,
+the collector reports `0` deltas.
+
+The collector omits both `io_read_bytes` and `io_write_bytes` if `io.stat` is
+unavailable, oversized, or malformed, if a device disappears between snapshots,
+if any device counter resets, or if a summed delta exceeds the signed 64-bit
+integer range. Other cgroup, disk, network, and base span attributes are unaffected.
 
 ## Interpretation
 
@@ -72,6 +89,19 @@ conditions do not prevent ordinary timing/status export or change command outcom
 - Ancestor budgets include competing descendants. Hidden ancestors are not
   observable, and host memory is not substituted for unknown limits.
 - Memory-pressure events describe the subtree, not exclusively the command.
+- Block I/O counters share the `current_cgroup` scope, so other processes in the
+  cgroup and its descendants can contribute.
+- Block reads (`io_read_bytes`) exclude reads served from the kernel page cache.
+  Low block reads after a large download are a lead to investigate, not evidence
+  that downloaded files went unused.
+- Block writes (`io_write_bytes`) measure writes issued to block devices.
+  Buffered writes not yet flushed before span end are excluded, while delayed
+  writeback from earlier work can be included.
+- Runner artifact and cache downloads before the script fall outside the command
+  span.
+- Endpoint snapshots cannot detect a block device that disappears and is
+  reattached with the same `major:minor` number and equal or higher counters
+  between snapshots.
 - Nested measurement windows overlap. Do not sum them as independent consumption
   or treat endpoint observations as a time-weighted memory distribution.
 
@@ -124,8 +154,8 @@ make selection ambiguous. It does not assume an interface name such as `eth0`.
 Network collection adds no Ruby process, subprocess, or dependency.
 
 To disable network collection independently, unset `GLCI_OTEL_NETWORK_USAGE` or
-set it to `false`. Keep `GLCI_OTEL_RESOURCE_USAGE=true` to retain CPU, memory, and
-disk collection.
+set it to `false`. Keep `GLCI_OTEL_RESOURCE_USAGE=true` to retain CPU, memory,
+block I/O, and disk collection.
 
 The collector reads counters from `/proc/net/dev`, bounded to 32 KiB. The complete
 observable interface inventory, including loopback and inactive interfaces, must
@@ -143,12 +173,28 @@ standard OpenTelemetry network metrics or semantic-convention attributes.
 | `interface.name` | String | The selected non-loopback interface's name |
 | `receive_bytes` | Integer | Interval increase in received bytes |
 | `transmit_bytes` | Integer | Interval increase in transmitted bytes |
+| `status` | String | Fixed omission code when network collection omits byte deltas |
 
-Zero-byte deltas are valid. Partial or unreadable observations, multiple
-active non-loopback interfaces, counter resets, or changed namespace or interface
-identity omit network attributes only. They do not suppress disk or cgroup
-measurements, ordinary timing/status export, or change command outcomes. Missing
-cgroups do not suppress network collection.
+Zero-byte deltas are valid. When the collector emits byte deltas, it omits
+`gitlab.cicd.network.status`. When network collection omits byte deltas, the
+collector emits only `gitlab.cicd.network.status` under the `gitlab.cicd.network.`
+prefix with one of these fixed codes:
+
+| Status | Meaning |
+| --- | --- |
+| `unsupported_platform` | Ruby runs on a non-Linux platform |
+| `no_active_interface` | No non-loopback interface is up |
+| `multiple_active_interfaces` | More than one non-loopback interface is up |
+| `inventory_mismatch` | `/proc/net/dev` does not match `Socket.getifaddrs`, or the interface inventory changed during a snapshot |
+| `invalid_counters` | Namespace, interface, or `/proc/net/dev` reads failed, exceeded 32 KiB, or produced counters outside signed 64-bit range |
+| `identity_changed` | Network namespace or interface inventory changed between snapshots |
+| `counter_reset` | A received or transmitted byte counter decreased between snapshots |
+| `missing_snapshot` | The start or end network snapshot is missing, malformed, or carries an unknown status |
+
+When both snapshots omit measurements, the start snapshot code takes precedence.
+Network omissions do not suppress disk or cgroup measurements, affect ordinary
+timing/status export, or change command outcomes. Missing cgroups do not suppress
+network collection.
 
 Interpret these measurements with the following limits:
 

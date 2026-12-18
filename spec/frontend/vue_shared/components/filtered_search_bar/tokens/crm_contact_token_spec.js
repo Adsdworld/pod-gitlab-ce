@@ -83,32 +83,40 @@ describe('CrmContactToken', () => {
           mountComponent();
         });
 
-        it('calls the apollo query providing the searchString when search term is a string', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', 'foo');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchGroupCrmContactsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'group',
-            isProject: false,
-            searchString: 'foo',
-            searchIds: null,
+        describe('when search term is a string', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', 'foo');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+
+          it('calls the apollo query providing the searchString', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchGroupCrmContactsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'group',
+              isProject: false,
+              searchString: 'foo',
+              searchIds: null,
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+          });
         });
 
-        it('calls the apollo query providing the searchId when search term is a number', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', '5');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchGroupCrmContactsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'group',
-            isProject: false,
-            searchString: null,
-            searchIds: ['gid://gitlab/CustomerRelations::Contact/5'],
+        describe('when search term is a number', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', '5');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+
+          it('calls the apollo query providing the searchId', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchGroupCrmContactsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'group',
+              isProject: false,
+              searchString: null,
+              searchIds: ['gid://gitlab/CustomerRelations::Contact/5'],
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+          });
         });
       });
 
@@ -123,53 +131,60 @@ describe('CrmContactToken', () => {
           });
         });
 
-        it('calls the apollo query providing the searchString when search term is a string', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', 'foo');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchProjectCrmContactsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'project',
-            isProject: true,
-            searchString: 'foo',
-            searchIds: null,
+        describe('when search term is a string', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', 'foo');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+
+          it('calls the apollo query providing the searchString', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchProjectCrmContactsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'project',
+              isProject: true,
+              searchString: 'foo',
+              searchIds: null,
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+          });
         });
 
-        it('calls the apollo query providing the searchId when search term is a number', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', '5');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchProjectCrmContactsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'project',
-            isProject: true,
-            searchString: null,
-            searchIds: ['gid://gitlab/CustomerRelations::Contact/5'],
+        describe('when search term is a number', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', '5');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+
+          it('calls the apollo query providing the searchId', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchProjectCrmContactsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'project',
+              isProject: true,
+              searchString: null,
+              searchIds: ['gid://gitlab/CustomerRelations::Contact/5'],
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
+          });
         });
       });
 
-      it('calls `createAlert` with alert error message when request fails', async () => {
-        mountComponent({ queryHandler: jest.fn().mockRejectedValue({}) });
+      describe('when request fails', () => {
+        beforeEach(async () => {
+          mountComponent({ queryHandler: jest.fn().mockRejectedValue({}) });
 
-        getBaseToken().vm.$emit('fetch-suggestions');
-        await waitForPromises();
-
-        expect(createAlert).toHaveBeenCalledWith({
-          message: 'There was a problem fetching CRM contacts.',
+          getBaseToken().vm.$emit('fetch-suggestions');
+          await waitForPromises();
         });
-      });
 
-      it('sets `loading` to false when request completes', async () => {
-        mountComponent({ queryHandler: jest.fn().mockRejectedValue({}) });
+        it('calls `createAlert` with alert error message', () => {
+          expect(createAlert).toHaveBeenCalledWith({
+            message: 'There was a problem fetching CRM contacts.',
+          });
+        });
 
-        getBaseToken().vm.$emit('fetch-suggestions');
-        await waitForPromises();
-
-        expect(getBaseToken().props('suggestionsLoading')).toBe(false);
+        it('sets `loading` to false', () => {
+          expect(getBaseToken().props('suggestionsLoading')).toBe(false);
+        });
       });
     });
   });
@@ -186,16 +201,20 @@ describe('CrmContactToken', () => {
       expect(getBaseToken().props('suggestions')).toEqual(mockCrmContacts);
     });
 
-    it.each(mockCrmContacts)('renders token item when value is selected', (contact) => {
-      mountComponent({
-        config: { ...mockCrmContactToken, initialContacts: mockCrmContacts },
-        value: { data: `${getIdFromGraphQLId(contact.id)}` },
+    describe.each(mockCrmContacts)('when the selected value is contact $firstName', (contact) => {
+      beforeEach(() => {
+        mountComponent({
+          config: { ...mockCrmContactToken, initialContacts: mockCrmContacts },
+          value: { data: `${getIdFromGraphQLId(contact.id)}` },
+        });
       });
 
-      const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
+      it('renders token item', () => {
+        const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
 
-      expect(tokenSegments).toHaveLength(3); // Contact, =, Contact name
-      expect(tokenSegments.at(2).text()).toBe(`${contact.firstName} ${contact.lastName}`); // Contact name
+        expect(tokenSegments).toHaveLength(3); // Contact, =, Contact name
+        expect(tokenSegments.at(2).text()).toBe(`${contact.firstName} ${contact.lastName}`);
+      });
     });
 
     it('renders provided defaultContacts as suggestions', async () => {
@@ -217,19 +236,23 @@ describe('CrmContactToken', () => {
       });
     });
 
-    it('does not render divider when no defaultContacts', async () => {
-      mountComponent({
-        active: true,
-        config: { ...mockCrmContactToken, defaultContacts: [] },
-        stubs: { Portal: true },
+    describe('when no defaultContacts', () => {
+      beforeEach(async () => {
+        mountComponent({
+          active: true,
+          config: { ...mockCrmContactToken, defaultContacts: [] },
+          stubs: { Portal: true },
+        });
+        const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
+        const suggestionsSegment = tokenSegments.at(2);
+        suggestionsSegment.vm.$emit('activate');
+        await nextTick();
       });
-      const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
-      const suggestionsSegment = tokenSegments.at(2);
-      suggestionsSegment.vm.$emit('activate');
-      await nextTick();
 
-      expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
-      expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      it('does not render divider', () => {
+        expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
+        expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      });
     });
 
     it('emits listeners in the base-token', () => {

@@ -56,12 +56,16 @@ describe('axios_utils', () => {
         expect(mock.history.get[0].headers['X-GitLab-Organization-ID']).toBe(undefined);
       });
 
-      it('does not add X-GitLab-Organization-ID header when baseURL is cross-origin', async () => {
-        mock.onAny('https://other.example.com/ok').reply(HTTP_STATUS_OK);
+      describe('when baseURL is cross-origin', () => {
+        beforeEach(async () => {
+          mock.onAny('https://other.example.com/ok').reply(HTTP_STATUS_OK);
 
-        await axios.get('/ok', { baseURL: 'https://other.example.com' });
+          await axios.get('/ok', { baseURL: 'https://other.example.com' });
+        });
 
-        expect(mock.history.get[0].headers['X-GitLab-Organization-ID']).toBe(undefined);
+        it('does not add X-GitLab-Organization-ID header', () => {
+          expect(mock.history.get[0].headers['X-GitLab-Organization-ID']).toBe(undefined);
+        });
       });
     });
 
@@ -131,12 +135,16 @@ describe('axios_utils', () => {
         expect(await getBackgroundHeader('https://other.example.com/ok')).toBeUndefined();
       });
 
-      it('is not added when baseURL is cross-origin', async () => {
-        mock.onGet('https://other.example.com/ok').reply(HTTP_STATUS_OK);
+      describe('when baseURL is cross-origin', () => {
+        beforeEach(() => {
+          mock.onGet('https://other.example.com/ok').reply(HTTP_STATUS_OK);
+        });
 
-        expect(
-          await getBackgroundHeader('/ok', { baseURL: 'https://other.example.com' }),
-        ).toBeUndefined();
+        it('is not added', async () => {
+          expect(
+            await getBackgroundHeader('/ok', { baseURL: 'https://other.example.com' }),
+          ).toBeUndefined();
+        });
       });
     });
   });

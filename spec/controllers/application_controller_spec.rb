@@ -87,6 +87,25 @@ RSpec.describe ApplicationController, feature_category: :shared do
       end
     end
 
+    context 'when X-GitLab-Organization-ID header names no organization' do
+      it 'returns 404 instead of falling back to the user organization' do
+        request.headers['X-GitLab-Organization-ID'] = non_existing_record_id.to_s
+
+        get :index, format: :html
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(Current.organization_assigned).to be_falsey
+      end
+
+      it 'does not send the error to error tracking' do
+        request.headers['X-GitLab-Organization-ID'] = non_existing_record_id.to_s
+
+        expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+
+        get :index, format: :html
+      end
+    end
+
     context 'when set_data_context also runs on the same request' do
       let_it_be(:header_organization) { create(:organization) }
 
@@ -523,6 +542,29 @@ RSpec.describe ApplicationController, feature_category: :shared do
     end
   end
 
+  context 'when usage stats consent is required', :request_store do
+    controller(described_class) do
+      def index
+        render html: 'authenticated'
+      end
+    end
+
+    before do
+      stub_env('IN_MEMORY_APPLICATION_SETTINGS', 'false')
+      allow_next_found_instance_of(User) do |found_user|
+        allow(found_user).to receive(:requires_usage_stats_consent?).and_return(true)
+      end
+      sign_in user
+      Gitlab::CurrentSettings.current_application_settings.update!(usage_ping_enabled: false)
+      ApplicationSetting.current_without_cache.update!(usage_ping_enabled: true)
+    end
+
+    it 'disables usage ping over the newer saved value' do
+      expect { get :index }
+        .to change { ApplicationSetting.current_without_cache.usage_ping_enabled }.from(true).to(false)
+    end
+  end
+
   context 'terms' do
     controller(described_class) do
       def index
@@ -560,6 +602,48 @@ RSpec.describe ApplicationController, feature_category: :shared do
         get :index
 
         expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+  end
+
+  describe '#set_usage_stats_consent_flag' do
+    controller(described_class) do
+      def index
+        render html: 'authenticated'
+      end
+    end
+
+    let_it_be(:setting) { create(:application_setting, usage_ping_enabled: true, version_check_enabled: true) }
+
+    before do
+      stub_env('IN_MEMORY_APPLICATION_SETTINGS', 'false')
+      sign_in user
+      allow(controller).to receive(:current_user).and_return(user)
+    end
+
+    context 'when the user requires usage stats consent' do
+      before do
+        allow(user).to receive(:requires_usage_stats_consent?).and_return(true)
+      end
+
+      it 'disables usage stats in the application settings' do
+        get :index
+
+        expect(session[:ask_for_usage_stats_consent]).to be(true)
+        expect(setting.reload).to have_attributes(usage_ping_enabled: false, version_check_enabled: false)
+      end
+    end
+
+    context 'when the user does not require usage stats consent' do
+      before do
+        allow(user).to receive(:requires_usage_stats_consent?).and_return(false)
+      end
+
+      it 'does not change the application settings' do
+        get :index
+
+        expect(session[:ask_for_usage_stats_consent]).to be(false)
+        expect(setting.reload).to have_attributes(usage_ping_enabled: true, version_check_enabled: true)
       end
     end
   end
@@ -1026,7 +1110,7 @@ RSpec.describe ApplicationController, feature_category: :shared do
   end
 
   describe '.endpoint_id_for_action' do
-    controller(described_class) {}
+    controller(described_class) { nil }
 
     it 'returns an expected endpoint id' do
       expect(controller.class.endpoint_id_for_action('hello')).to eq('AnonymousController#hello')
@@ -1198,7 +1282,11 @@ RSpec.describe ApplicationController, feature_category: :shared do
           expect(metrics).to increment(:user_csrf_token_invalid_counter)
         end
 
-        expect { described_class.new.handle_unverified_request }
+        # Rails 8.2 reads the request to build the warning message
+        controller = described_class.new
+        controller.set_request!(ActionDispatch::TestRequest.create)
+
+        expect { controller.handle_unverified_request }
           .to raise_error(ActionController::InvalidAuthenticityToken)
       end
     end
@@ -1371,9 +1459,11 @@ RSpec.describe ApplicationController, feature_category: :shared do
           end
         end
 
-        context 'when the remember me cookie is present' do
+        context 'when a valid remember me cookie is present' do
           before do
-            cookies[:remember_user_token] = 'token'
+            user.update!(remember_created_at: 1.minute.ago)
+            user.remember_me!
+            cookies.signed['remember_user_token'] = User.serialize_into_cookie(user)
           end
 
           it 'extends the session' do
@@ -1388,6 +1478,30 @@ RSpec.describe ApplicationController, feature_category: :shared do
             it 'skips the session commit' do
               expect(skip_flag_after(:get, :json)).to be(true)
             end
+          end
+
+          context 'when the remember me tokens were revoked' do
+            before do
+              user.invalidate_all_remember_tokens!
+            end
+
+            it 'skips the session commit' do
+              expect(skip_flag_after(:get, :json)).to be(true)
+            end
+          end
+        end
+
+        context 'when a remember me cookie for another user is present' do
+          let(:other_user) { create(:user, remember_created_at: 1.minute.ago) }
+
+          before do
+            user.update!(remember_created_at: 1.minute.ago)
+            other_user.remember_me!
+            cookies.signed['remember_user_token'] = User.serialize_into_cookie(other_user)
+          end
+
+          it 'skips the session commit' do
+            expect(skip_flag_after(:get, :json)).to be(true)
           end
         end
 

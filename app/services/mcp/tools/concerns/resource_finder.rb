@@ -5,6 +5,7 @@ module Mcp
     module Concerns
       module ResourceFinder
         include Gitlab::ResourceLookup
+        include GovernedLookups
 
         ResourceNotFoundError = Class.new(StandardError)
         ResourceForbiddenError = Class.new(StandardError)
@@ -24,7 +25,8 @@ module Mcp
         def find_project(project_id)
           raise ArgumentError, "project_id must be a string" unless project_id.is_a?(String)
 
-          lookup_project(decode_identifier(project_id))
+          identifier = decode_identifier(project_id)
+          governed_record(::Project, identifier) { lookup_project(identifier) }
         end
 
         def find_group!(group_id, ability: :read_group)
@@ -38,7 +40,8 @@ module Mcp
         end
 
         def find_group(group_id)
-          lookup_group(decode_identifier(group_id))
+          identifier = decode_identifier(group_id)
+          governed_record(::Group, identifier) { lookup_group(identifier) }
         end
 
         def decode_identifier(value)

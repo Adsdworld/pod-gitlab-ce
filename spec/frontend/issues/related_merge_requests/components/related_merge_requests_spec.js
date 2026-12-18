@@ -33,7 +33,7 @@ const mockData = {
               title: ':star: hello world',
               createdAt: '2023-03-03T12:25:40Z',
               mergedAt: '2023-04-27T12:01:04Z',
-              webUrl: 'http://gdk.test:3000/gitlab-org/gitlab-test/-/merge_requests/18',
+              webPath: '/gitlab-org/gitlab-test/-/merge_requests/18',
               milestone: {
                 expired: false,
                 id: 'gid://gitlab/Milestone/5',
@@ -59,7 +59,7 @@ const mockData = {
               title: 'Draft: :parrot: Title with custom emoji',
               createdAt: '2022-09-23T14:33:32Z',
               mergedAt: null,
-              webUrl: 'http://gdk.test:3000/gitlab-org/gitlab-test/-/merge_requests/10',
+              webPath: '/gitlab-org/gitlab-test/-/merge_requests/10',
               milestone: {
                 expired: false,
                 id: 'gid://gitlab/Milestone/5',
@@ -147,6 +147,17 @@ describe('RelatedMergeRequests', () => {
       expect(props.state).toEqual(data.state);
       expect(props.createdAt).toEqual(data.createdAt);
       expect(props.displayReference).toEqual('gitlab-org!10');
+    });
+
+    it('links each merge request with its `webPath`', () => {
+      const paths = wrapper
+        .findAllComponents(RelatedIssuableItem)
+        .wrappers.map((w) => w.props('path'));
+
+      expect(paths).toEqual([
+        '/gitlab-org/gitlab-test/-/merge_requests/18',
+        '/gitlab-org/gitlab-test/-/merge_requests/10',
+      ]);
     });
   });
 });

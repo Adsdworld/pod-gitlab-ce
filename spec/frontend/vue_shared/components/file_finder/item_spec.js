@@ -36,39 +36,59 @@ describe('File finder item spec', () => {
       expect(wrapper.classes()).toContain('is-focused');
     });
 
-    it('does not have is-focused class when not focused', () => {
-      createComponent({ focused: false });
+    describe('when not focused', () => {
+      beforeEach(() => {
+        createComponent({ focused: false });
+      });
 
-      expect(wrapper.classes()).not.toContain('is-focused');
+      it('does not have is-focused class', () => {
+        expect(wrapper.classes()).not.toContain('is-focused');
+      });
     });
   });
 
   describe('changed file icon', () => {
-    it('does not render when not a changed or temp file', () => {
-      createComponent();
+    describe('when not a changed or temp file', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(wrapper.find('.diff-changed-stats').exists()).toBe(false);
+      it('does not render the changed file icon', () => {
+        expect(wrapper.find('.diff-changed-stats').exists()).toBe(false);
+      });
     });
 
-    it('renders when a changed file', () => {
-      createComponent({ file: { changed: true } });
+    describe('when a changed file', () => {
+      beforeEach(() => {
+        createComponent({ file: { changed: true } });
+      });
 
-      expect(wrapper.find('.diff-changed-stats').exists()).toBe(true);
+      it('renders the changed file icon', () => {
+        expect(wrapper.find('.diff-changed-stats').exists()).toBe(true);
+      });
     });
 
-    it('renders when a temp file', () => {
-      createComponent({ file: { tempFile: true } });
+    describe('when a temp file', () => {
+      beforeEach(() => {
+        createComponent({ file: { tempFile: true } });
+      });
 
-      expect(wrapper.find('.diff-changed-stats').exists()).toBe(true);
+      it('renders the changed file icon', () => {
+        expect(wrapper.find('.diff-changed-stats').exists()).toBe(true);
+      });
     });
   });
 
-  it('emits event when clicked', async () => {
-    createComponent();
+  describe('when clicked', () => {
+    beforeEach(async () => {
+      createComponent();
 
-    await wrapper.find('*').trigger('click');
+      await wrapper.find('*').trigger('click');
+    });
 
-    expect(wrapper.emitted('click')[0]).toStrictEqual([wrapper.props('file')]);
+    it('emits the click event', () => {
+      expect(wrapper.emitted('click')[0]).toStrictEqual([wrapper.props('file')]);
+    });
   });
 
   describe('path', () => {

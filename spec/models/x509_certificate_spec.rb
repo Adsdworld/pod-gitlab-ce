@@ -19,7 +19,7 @@ RSpec.describe X509Certificate, feature_category: :source_code_management do
     let_it_be(:project) { create(:project) }
 
     let(:subject_key_identifier) { 'CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD' }
-    let(:subject) { 'CN=gitlab@example.com,OU=Example,O=World' }
+    let(:certificate_subject) { 'CN=gitlab@example.com,OU=Example,O=World' }
     let(:email) { 'gitlab@example.com' }
     let(:serial_number) { '123456789' }
     let(:issuer) { create(:x509_issuer) }
@@ -27,7 +27,7 @@ RSpec.describe X509Certificate, feature_category: :source_code_management do
     let(:attributes) do
       {
         subject_key_identifier: subject_key_identifier,
-        subject: subject,
+        subject: certificate_subject,
         email: email,
         serial_number: serial_number,
         x509_issuer_id: issuer.id,
@@ -43,7 +43,7 @@ RSpec.describe X509Certificate, feature_category: :source_code_management do
       certificate = described_class.safe_create!(attributes)
 
       expect(certificate.subject_key_identifier).to eq(subject_key_identifier)
-      expect(certificate.subject).to eq(subject)
+      expect(certificate.subject).to eq(certificate_subject)
       expect(certificate.email).to eq(email)
     end
 

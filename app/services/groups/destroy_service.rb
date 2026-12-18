@@ -7,8 +7,12 @@ module Groups
 
     DestroyError = Class.new(StandardError)
 
-    # Deleted by the EE `before_group_destroy`. Without EE the tables stay empty.
-    handles_removal_of :workforce_hierarchies, :workforce_people
+    # Deleted by EE. Without EE the tables stay empty.
+    handles_removal_of :workforce_hierarchies, :workforce_people, :workforce_units, :workforce_unit_memberships,
+      :workforce_hierarchy_sync_defects, by: :delete_workforce_records
+    handles_removal_of :ai_catalog_item_consumer_variables, by: :destroy_ai_catalog_item_consumer_variables
+    handles_removal_of :ai_model_boundaries, by: :delete_model_boundaries
+    handles_removal_of :organization_linked_groups, by: :unlink_from_organization
 
     def async_execute
       return UnauthorizedError unless authorize_group_deletion
@@ -16,7 +20,12 @@ module Groups
       mark_deletion_in_progress
 
       job_id = GroupDestroyWorker.perform_async(group.id, current_user.id)
-      Gitlab::AppLogger.info("User #{current_user.id} scheduled a deletion of group ID #{group.id} with job ID #{job_id}")
+      Gitlab::AppLogger.info(
+        message: "User scheduled a deletion of group ID with job ID",
+        Labkit::Fields::GL_USER_ID => current_user.id,
+        group_id: group.id,
+        jid: job_id
+      )
     end
 
     # rubocop: disable CodeReuse/ActiveRecord
@@ -53,6 +62,7 @@ module Groups
 
       destroy_associated_users
       ::Import::BulkImports::RemoveExportUploadsService.new(group).execute
+      unlink_from_organization
       before_group_destroy
 
       # Not dead code: closes a silent-failure path where a before_destroy
@@ -73,13 +83,20 @@ module Groups
 
     private
 
+    # A deleted group stops granting its members access to the Organization that linked it.
+    def unlink_from_organization
+      return unless group.root?
+
+      ::Organizations::LinkedGroup.delete_for_root_group(group)
+    end
+
     # Overridden in EE
     def before_group_destroy; end
 
     def authorize_group_deletion
       raise DestroyError, "You can't delete this group because you're blocked." if current_user.blocked?
 
-      can?(current_user, :remove_group, group)
+      Ability.allowed?(current_user, :remove_group, group)
     end
 
     def mark_deletion_in_progress

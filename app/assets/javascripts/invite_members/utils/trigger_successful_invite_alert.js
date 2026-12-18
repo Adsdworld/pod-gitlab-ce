@@ -23,9 +23,11 @@ export function displaySuccessfulInvitationAlert() {
   };
 
   for (const [localStorageKey, successMessage] of Object.entries(successMessages)) {
-    if (localStorage.getItem(localStorageKey)) {
+    const storedValue = localStorage.getItem(localStorageKey);
+
+    if (storedValue) {
       localStorage.removeItem(localStorageKey);
-      messages.push(successMessage);
+      messages.push(storedValue === 'true' ? successMessage : storedValue);
     }
   }
 
@@ -34,9 +36,9 @@ export function displaySuccessfulInvitationAlert() {
   }
 }
 
-export function reloadOnMemberInvitationSuccess() {
+export function reloadOnMemberInvitationSuccess(message) {
   if (AccessorUtilities.canUseLocalStorage()) {
-    localStorage.setItem(MEMBER_INVITE_LOCALSTORAGE_KEY, 'true');
+    localStorage.setItem(MEMBER_INVITE_LOCALSTORAGE_KEY, message || 'true');
   }
   window.location.reload();
 }

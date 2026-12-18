@@ -15,6 +15,7 @@ import {
   EVENT_LABEL_VIEWER,
   CODEOWNERS_FILE_NAME,
   BLAME_COLUMN_DEFAULT_WIDTH,
+  MAX_CONCURRENT_BLAME_REQUESTS,
 } from './constants';
 import Chunk from './components/chunk.vue';
 import BlameColumnResizer from './components/blame_column_resizer.vue';
@@ -34,9 +35,6 @@ export default {
     GlResizeObserver: GlResizeObserverDirective,
   },
   mixins: [Tracking.mixin()],
-  i18n: {
-    blameErrorMessage: __('Unable to load blame information. Please try again.'),
-  },
   props: {
     blob: {
       type: Object,
@@ -69,7 +67,6 @@ export default {
   emits: ['content-rendered'],
   data() {
     return {
-      lineHighlighter: new LineHighlighter(),
       blameData: [],
       renderedChunks: [],
       loadingChunks: [], // Which chunks are currently fetching blame data (e.g., [0, 1, 2])
@@ -129,6 +126,7 @@ export default {
           });
           this.requestBlameInfoForRenderedChunks();
         } else {
+          this.blameQueue = [];
           this.loadingChunks = [];
           this.blameData = [];
         }
@@ -150,11 +148,17 @@ export default {
     },
   },
   mounted() {
+    // `.file-holder` is not in the document yet while `data()` runs during client-side
+    // navigation, so the click listeners must be bound once the component is mounted.
+    this.lineHighlighter = new LineHighlighter({ router: this.$router });
     this.selectLine();
     this.measureContent();
   },
   created() {
     this.pendingChunks = new Set();
+    this.blameQueue = [];
+    this.blameChunksInFlight = new Set();
+    this.chunksOutOfView = new Set();
     this.buildBlameSlices = createBlameSliceBuilder();
     this.processPendingChunks = debounce(() => {
       this.pendingChunks.forEach((index) => this.handleChunkAppear(index));
@@ -164,25 +168,54 @@ export default {
     this.track(EVENT_ACTION, { label: EVENT_LABEL_VIEWER, property: this.blob.language });
     addBlobLinksTracking();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.pendingChunks.clear();
+    this.blameQueue = [];
     this.processPendingChunks.cancel?.();
     this.debouncedMeasureContent.cancel?.();
   },
   methods: {
     requestBlameInfoForRenderedChunks() {
-      this.renderedChunks.forEach(async (chunkIndex) => {
+      this.renderedChunks.forEach((chunkIndex) => {
         const chunk = this.chunks[chunkIndex];
         if (chunk && !hasBlameDataForChunk(this.blameData, chunk)) {
-          await this.requestBlameInfo(chunkIndex);
+          this.queueBlameRequest(chunkIndex);
+        } else {
+          this.loadingChunks = this.loadingChunks.filter((id) => id !== chunkIndex);
         }
-        this.loadingChunks = this.loadingChunks.filter((id) => id !== chunkIndex);
       });
     },
-    async handleChunkAppear(chunkIndex, handleOverlappingChunk = true) {
+    queueBlameRequest(chunkIndex) {
+      if (this.blameQueue.includes(chunkIndex) || this.blameChunksInFlight.has(chunkIndex)) return;
+
+      this.blameQueue.push(chunkIndex);
+      this.drainBlameQueue();
+    },
+    drainBlameQueue() {
+      while (
+        this.blameQueue.length &&
+        this.blameChunksInFlight.size < MAX_CONCURRENT_BLAME_REQUESTS
+      ) {
+        this.sendQueuedBlameRequest(this.blameQueue.shift());
+      }
+    },
+    async sendQueuedBlameRequest(chunkIndex) {
+      this.blameChunksInFlight.add(chunkIndex);
+      await this.requestBlameInfo(chunkIndex);
+      this.blameChunksInFlight.delete(chunkIndex);
+      this.loadingChunks = this.loadingChunks.filter((id) => id !== chunkIndex);
+      this.drainBlameQueue();
+    },
+    dropQueuedBlameRequests(chunkIndexes = this.blameQueue) {
+      const dropped = this.blameQueue.filter((id) => chunkIndexes.includes(id));
+      if (!dropped.length) return;
+      this.blameQueue = this.blameQueue.filter((id) => !dropped.includes(id));
+      this.loadingChunks = this.loadingChunks.filter((id) => !dropped.includes(id));
+    },
+    handleChunkAppear(chunkIndex, handleOverlappingChunk = true) {
       if (this.renderedChunks.includes(chunkIndex)) return;
 
-      if (chunkIndex > 0 && handleOverlappingChunk) {
+      if (chunkIndex > 0 && handleOverlappingChunk && !this.chunksOutOfView.has(chunkIndex - 1)) {
         // request the blame information for overlapping chunk in case it is visible in the DOM
         this.handleChunkAppear(chunkIndex - 1, false);
       }
@@ -190,9 +223,11 @@ export default {
       this.renderedChunks.push(chunkIndex);
       if (!this.showBlame) return; // the preload and showBlame watchers fetch rendered chunks
 
-      this.loadingChunks.push(chunkIndex);
-      await this.requestBlameInfo(chunkIndex);
-      this.loadingChunks = this.loadingChunks.filter((id) => id !== chunkIndex);
+      const chunk = this.chunks[chunkIndex];
+      if (!chunk || hasBlameDataForChunk(this.blameData, chunk)) return;
+
+      if (!this.loadingChunks.includes(chunkIndex)) this.loadingChunks.push(chunkIndex);
+      this.queueBlameRequest(chunkIndex);
     },
     async requestBlameInfo(chunkIndex) {
       const chunk = this.chunks[chunkIndex];
@@ -219,8 +254,14 @@ export default {
         // deliveries of the same group need no guard here.
         if (blameGroups) this.blameData.push(...blameGroups);
       } catch (error) {
+        // A failure such as the blame rate limit is likely to hit every queued chunk too.
+        this.dropQueuedBlameRequests();
+        if (this.hasReportedBlameError) return;
+        this.hasReportedBlameError = true;
+
         const errorMessage =
-          error.graphQLErrors?.[0]?.message || this.$options.i18n.blameErrorMessage;
+          error.graphQLErrors?.[0]?.message ||
+          __('Unable to load blame information. Please try again.');
         createAlert({
           message: errorMessage,
           parent: this.$refs.fileContent?.parentElement,
@@ -236,12 +277,16 @@ export default {
     },
     handleAppear(chunkIndex) {
       // Queue visible chunks to prevent skipping during rapid scrolling
+      this.chunksOutOfView.delete(chunkIndex);
       this.pendingChunks.add(chunkIndex);
       this.processPendingChunks();
     },
     handleDisappear(chunkIndex) {
       // Prevent chunk from processing if it's not visible in the DOM
       this.pendingChunks.delete(chunkIndex);
+      this.chunksOutOfView.add(chunkIndex);
+      this.renderedChunks = this.renderedChunks.filter((id) => id !== chunkIndex);
+      this.dropQueuedBlameRequests([chunkIndex]);
     },
     async measureContent() {
       await this.$nextTick();
@@ -282,7 +327,7 @@ export default {
       <div
         ref="scrollContainer"
         v-gl-resize-observer="debouncedMeasureContent"
-        class="file-content code code-syntax-highlight-theme js-syntax-highlight blob-content blob-viewer source-viewer-file-content gl-grid gl-w-full gl-overflow-auto focus-visible:gl-focus-inset"
+        class="file-content code code-syntax-highlight-theme js-syntax-highlight blob-content blob-viewer source-viewer-file-content gl-grid gl-w-full gl-overflow-x-auto gl-overflow-y-hidden focus-visible:gl-focus-inset"
         role="region"
         :aria-label="__('File contents')"
         tabindex="0"
@@ -309,6 +354,7 @@ export default {
           :starting-from="chunk.startingFrom"
           :blame-path="blob.blamePath"
           :blob-path="blob.path"
+          :project-path="projectPath"
           :is-blame-active="showBlame"
           :blame-groups="blameGroupsByChunk[index]"
           :is-blame-loading="loadingChunks.includes(index)"

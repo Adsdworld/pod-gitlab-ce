@@ -120,12 +120,16 @@ describe('CreateItemDropdown', () => {
       expect($($itemEls.get(DROPDOWN_ITEM_DATA.length)).text()).toEqual(NEW_ITEM_TEXT);
     });
 
-    it('should not duplicate an item when trying to create an existing item', () => {
-      createItemAndClearInput(DROPDOWN_ITEM_DATA[0].text);
+    describe('when trying to create an existing item', () => {
+      beforeEach(() => {
+        createItemAndClearInput(DROPDOWN_ITEM_DATA[0].text);
+      });
 
-      const $itemEls = $wrapperEl.find('.js-dropdown-content a');
+      it('should not duplicate an item', () => {
+        const $itemEls = $wrapperEl.find('.js-dropdown-content a');
 
-      expect($itemEls).toHaveLength(DROPDOWN_ITEM_DATA.length);
+        expect($itemEls).toHaveLength(DROPDOWN_ITEM_DATA.length);
+      });
     });
   });
 

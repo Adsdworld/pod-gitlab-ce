@@ -2,6 +2,7 @@
 
 # This uses rules from project root `.yamllint`.
 lint-yaml:
+  description: "Catches invalid YAML in docs samples, fixtures and data files that no spec parses"
   extends:
     - .yaml-lint:rules
     - .lint-base
@@ -15,6 +16,7 @@ lint-yaml:
 # Docs: https://yamllint.readthedocs.io/en/stable/configuration.html#custom-configuration-without-a-config-file
 
 lint-pipeline-yaml:
+  description: "Catches style drift and duplicate keys in CI config, CI templates and data files"
   extends:
     - .lint-pipeline-yaml:rules
     - .lint-base

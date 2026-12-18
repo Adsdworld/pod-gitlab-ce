@@ -19,6 +19,9 @@ module Resolvers
       ActiveRecord::Associations::Preloader.new(records: nodes.filter_map(&:project),
         associations: [:namespace, :organization]).call
       ::Ability.preload_for_batch_checks(current_user, nodes)
+      # The batch checks can replace each issue's namespace with its project's, which drops the
+      # route the lookahead preloaded for `reference`. Preloads nothing when the routes are still loaded.
+      ActiveRecord::Associations::Preloader.new(records: nodes, associations: { namespace: :route }).call
     end
 
     # https://gitlab.com/gitlab-org/gitlab/-/issues/235681

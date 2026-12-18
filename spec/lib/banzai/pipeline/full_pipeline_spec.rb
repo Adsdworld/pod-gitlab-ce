@@ -106,6 +106,53 @@ RSpec.describe Banzai::Pipeline::FullPipeline, feature_category: :markdown do
     end
   end
 
+  describe 'grid tables' do
+    let(:doc) { described_class.call(markdown, project: project)[:output] }
+    let(:markdown) do
+      <<~MARKDOWN
+        +-----------------+-----------------+-----------------+
+        | Left            | Centre          | Right           |
+        +:================+:===============:+================:+
+        | - [ ] a task    | spans two rows                    |
+        | - [x] done      | and two columns                   |
+        +-----------------+                                   |
+        | #{issue.to_reference.ljust(15)} |                                   |
+        +=================+=================+=================+
+        | foot            | foot            | foot            |
+        +=================+=================+=================+
+      MARKDOWN
+    end
+
+    it 'keeps the table structure through sanitization' do
+      expect(doc.css('table > thead > tr > th').map(&:text)).to eq(%w[Left Centre Right])
+      expect(doc.css('table > tfoot > tr > td').map(&:text)).to eq(%w[foot foot foot])
+
+      spanning = doc.at_css('table > tbody td[colspan="2"][rowspan="2"]')
+      expect(spanning.text.squish).to eq('spans two rows and two columns')
+    end
+
+    it 'keeps column widths' do
+      expect(doc.css('table > colgroup > col').pluck('style')).to eq(['width: 17ch'] * 3)
+    end
+
+    it 'keeps column alignment' do
+      expect(doc.css('table > thead th').pluck('align')).to eq(%w[left center right])
+    end
+
+    it 'renders task lists in cells' do
+      checkboxes = doc.css('table > tbody td li.task-list-item > input.task-list-item-checkbox')
+
+      expect(checkboxes.map { |checkbox| checkbox.key?('checked') }).to eq([false, true])
+      expect(checkboxes.pluck('data-checkbox-sourcepos')).to eq(%w[4:6-4:6 5:6-5:6])
+    end
+
+    it 'resolves references in cells' do
+      link = doc.at_css('table > tbody td a.gfm-issue')
+
+      expect(link['data-issue']).to eq(issue.id.to_s)
+    end
+  end
+
   describe 'footnotes' do
     let(:doc)        { described_class.call(footnote_markdown, project: project)[:output] }
     let(:identifier) { doc.to_html[/fnref-1-(\d+)/, 1] }
@@ -218,6 +265,31 @@ RSpec.describe Banzai::Pipeline::FullPipeline, feature_category: :markdown do
     context 'with [toc] as tag' do
       it_behaves_like 'table of contents tag', '[toc]', '[toc]'
       it_behaves_like 'table of contents tag', '[TOC]', '[TOC]'
+    end
+  end
+
+  describe 'description term anchors' do
+    let(:output) do
+      described_class.call(<<~MARKDOWN, project: project)[:output]
+        [[_TOC_]]
+
+        Setup
+        : Details
+
+        # Setup
+      MARKDOWN
+    end
+
+    it 'gives the term an id' do
+      expect(output.at_css('dt')['id']).to eq('user-content-setup')
+    end
+
+    it 'numbers a later heading with the same text after the term' do
+      expect(output.at_css('h1')['id']).to eq('user-content-setup-1')
+    end
+
+    it 'links the table of contents to the heading' do
+      expect(output.css('ul.section-nav a').pluck('href')).to eq(['#setup-1'])
     end
   end
 
@@ -374,6 +446,84 @@ RSpec.describe Banzai::Pipeline::FullPipeline, feature_category: :markdown do
       it "when using '#{input}' as input" do
         result = described_class.call(input, project: nil)[:output]
         expect(result.css('a').first).to be_nil
+      end
+    end
+  end
+
+  describe 'attribute lists' do
+    def render(markdown)
+      described_class.call(markdown, project: nil)[:output]
+    end
+
+    def html(name, content = nil, **attributes)
+      Nokogiri::HTML::Document.new.create_element(name, content, attributes).to_html
+    end
+
+    def attributes_of(node)
+      node.attribute_nodes.to_h { |attr| [attr.name, attr.value] }.except('data-sourcepos')
+    end
+
+    context 'when following an image' do
+      let(:img) { render(%(![](example.jpg){width=50% .float-right\nheight=100 style="x" onerror="y"})).at_css('img') }
+
+      it 'keeps the allowed attributes' do
+        expect(attributes_of(img)).to include('width' => '50%', 'height' => '100')
+        expect(img.classes).to include('glfm-float-right')
+      end
+
+      it 'drops the rest' do
+        expect(img.attribute_nodes.map(&:name)).not_to include('style', 'onerror')
+      end
+    end
+
+    context 'when followed by text with braces' do
+      let(:paragraph) { render('![](example.jpg){width=10} see {here} ok').at_css('p') }
+
+      it 'applies the attribute list' do
+        expect(attributes_of(paragraph.at_css('img'))).to include('width' => '10')
+      end
+
+      it 'keeps the text' do
+        expect(paragraph.text).to eq(' see {here} ok')
+      end
+    end
+
+    context 'when the attribute list has a syntax error' do
+      let(:paragraph) { render('![](example.jpg){width=100 foo}').at_css('p') }
+
+      it 'does not apply it' do
+        expect(attributes_of(paragraph.at_css('img'))).not_to include('width')
+      end
+
+      it 'leaves it as text' do
+        expect(paragraph.text).to eq('{width=100 foo}')
+      end
+    end
+
+    describe 'equivalence with HTML' do
+      where(:markdown, :name, :content, :attributes, :selector, :applied) do
+        '![](example.jpg){width=50% height=100 .float-right .other}' | 'img' | nil |
+          { src: 'example.jpg', alt: '', width: '50%', height: '100', class: 'float-right other' } | 'img' |
+          { 'width' => '50%', 'height' => '100' }
+        '![](audio.mp3){controlslist=nodownload}' | 'img' | nil |
+          { src: 'audio.mp3', alt: '', controlslist: 'nodownload' } | 'audio' |
+          { 'controlslist' => 'nodownload' }
+        '[link](https://example.com){.anchor title=t k=v}' | 'a' | 'link' |
+          { href: 'https://example.com', class: 'anchor', title: 't', k: 'v' } | 'a' |
+          { 'title' => 't', 'class' => 'anchor' }
+      end
+
+      with_them do
+        let(:from_markdown) { render(markdown).at_css(selector) }
+        let(:from_html) { render(html(name, content, **attributes)).at_css(selector) }
+
+        it 'applies the attributes' do
+          expect(attributes_of(from_markdown)).to include(applied)
+        end
+
+        it 'renders the same element as HTML' do
+          expect(attributes_of(from_markdown)).to eq(attributes_of(from_html))
+        end
       end
     end
   end

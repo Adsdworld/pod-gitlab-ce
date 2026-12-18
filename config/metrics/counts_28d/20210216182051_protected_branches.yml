@@ -3,9 +3,9 @@ data_category: operational
 key_path: usage_activity_by_stage_monthly.create.protected_branches
 description: Count of users creating projects with repositories making use of at least
   one protected branch in last 28 days.
-product_group: source_code
+product_group: repository_services
 product_categories:
-- source_code_management
+- repository_services
 value_type: number
 status: active
 time_frame: 28d

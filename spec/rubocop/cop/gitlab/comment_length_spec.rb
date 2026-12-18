@@ -42,6 +42,12 @@ RSpec.describe RuboCop::Cop::Gitlab::CommentLength, feature_category: :tooling d
       # @raise [ArgumentError]
       # @return [void]
       # @see Foo#bar
+      # @api private
+      # @deprecated Use Foo#baz instead.
+      # @overload foo(bar)
+      # @!attribute [r] name
+      # @note Secondary emails are checked last.
+      # @todo https://gitlab.com/gitlab-org/gitlab/-/issues/1
       # @example
       #   foo('bar')
       #
@@ -49,6 +55,12 @@ RSpec.describe RuboCop::Cop::Gitlab::CommentLength, feature_category: :tooling d
       # Two.
       # Three.
       # rubocop:disable Style/Foo -- reason
+      # rubocop:enable Style/Foo
+      # rubocop:todo Style/Bar
+      # rubocop:push -Style/Baz
+      # rubocop:pop
+      # rubocop:next -Style/Qux
+      # noinspection RubyResolve -- reason
       def foo(bar, opts); end
     RUBY
   end
@@ -90,13 +102,35 @@ RSpec.describe RuboCop::Cop::Gitlab::CommentLength, feature_category: :tooling d
     RUBY
   end
 
-  it 'counts free-text YARD tags and lines that start with an instance variable' do
+  it 'counts misspelled YARD tags as prose' do
     expect_offense(<<~RUBY)
-      # @note One.
-      #   Two.
-      # @params are memoized.
+      # @params bar [String]
+      # @returns [void]
+      # One.
+      # Two.
+      ^^^^^^ Comment has 4 lines of prose, more than 3.[...]
+      def foo; end
+    RUBY
+  end
+
+  it 'counts prose that ends in a directive' do
+    expect_offense(<<~RUBY)
+      # One.
+      # Two.
+      # Three. # rubocop:disable Style/Foo
       # Four.
       ^^^^^^^ Comment has 4 lines of prose, more than 3.[...]
+      def foo; end
+    RUBY
+  end
+
+  it 'counts prose that starts with rubocop: but is not a directive' do
+    expect_offense(<<~RUBY)
+      # rubocop: One.
+      # rubocop:disabled Two.
+      # rubocop: Three.
+      # rubocop: Four.
+      ^^^^^^^^^^^^^^^^ Comment has 4 lines of prose, more than 3.[...]
       def foo; end
     RUBY
   end

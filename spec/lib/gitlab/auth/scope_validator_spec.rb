@@ -11,6 +11,89 @@ RSpec.describe Gitlab::Auth::ScopeValidator, feature_category: :system_access do
 
   let(:validator) { described_class.new(user, authenticator) }
 
+  describe '#valid_for?' do
+    before do
+      allow(authenticator).to receive(:valid_access_token?).and_return(true)
+    end
+
+    it 'validates the token once per permitted scope set' do
+      3.times { validator.valid_for?(%i[api read_api]) }
+      3.times { validator.valid_for?(%i[api read_api ai_workflows]) }
+
+      expect(authenticator).to have_received(:valid_access_token?).twice
+    end
+
+    it 'returns the memoized result for each permitted scope set' do
+      answers = { %i[api] => [false, true], %i[api read_api] => [true, false] }
+      allow(authenticator).to receive(:valid_access_token?) { |scopes:| answers[scopes.map(&:name)].shift }
+
+      2.times do
+        expect(validator.valid_for?(%i[api])).to be(false)
+        expect(validator.valid_for?(%i[api read_api])).to be(true)
+      end
+    end
+
+    context 'when the token is not valid for the scopes' do
+      before do
+        allow(authenticator).to receive(:valid_access_token?).and_return(false)
+      end
+
+      it 'memoizes the negative result too' do
+        expect(validator.valid_for?(%i[api])).to be(false)
+        expect(validator.valid_for?(%i[api])).to be(false)
+
+        expect(authenticator).to have_received(:valid_access_token?).once
+      end
+    end
+
+    context 'without an API user' do
+      let(:validator) { described_class.new(nil, authenticator) }
+
+      it 'does not validate the token' do
+        expect(validator.valid_for?(%i[api])).to be(true)
+        expect(authenticator).not_to have_received(:valid_access_token?)
+      end
+    end
+
+    context 'with no permitted scopes' do
+      it 'does not validate the token' do
+        expect(validator.valid_for?([])).to be(true)
+        expect(authenticator).not_to have_received(:valid_access_token?)
+      end
+    end
+
+    context 'when the validator is not request scoped' do
+      let(:validator) { described_class.new(user, authenticator, request_scoped: false) }
+
+      it 'validates the token on every call' do
+        3.times { expect(validator.valid_for?(%i[api])).to be(true) }
+
+        expect(authenticator).to have_received(:valid_access_token?).thrice
+      end
+    end
+
+    context 'when the memoize_token_scope_validation feature flag is disabled' do
+      before do
+        stub_feature_flags(memoize_token_scope_validation: false)
+      end
+
+      it 'validates the token on every call' do
+        3.times { expect(validator.valid_for?(%i[api])).to be(true) }
+
+        expect(authenticator).to have_received(:valid_access_token?).thrice
+      end
+
+      it 'reads the flag once per validator' do
+        allow(Feature).to receive(:enabled?).and_call_original
+
+        3.times { validator.valid_for?(%i[api]) }
+
+        expect(Feature).to have_received(:enabled?)
+          .with(:memoize_token_scope_validation, Feature.current_request).once
+      end
+    end
+  end
+
   describe '#ai_workflow_request?' do
     context 'when current_token_scopes includes ai_workflows' do
       it 'returns true' do

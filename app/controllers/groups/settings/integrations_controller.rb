@@ -5,11 +5,10 @@ module Groups
     class IntegrationsController < Groups::ApplicationController
       include ::Integrations::Actions
 
-      before_action :authorize_admin_integrations!
-
-      before_action only: [:edit] do
-        push_frontend_feature_flag(:finer_filters_for_integrations, group)
-      end
+      before_action :authorize_read_integration!, only: :index
+      # rubocop:disable Rails/LexicallyScopedActionFilter -- update, test and reset are defined in Integrations::Actions
+      before_action :authorize_update_integration!, only: [:edit, :update, :test, :reset]
+      # rubocop:enable Rails/LexicallyScopedActionFilter
 
       feature_category :integrations
 
@@ -19,6 +18,7 @@ module Groups
         @hide_search_settings = true
         @integrations = Integration
           .find_or_initialize_all_non_project_specific(Integration.for_group(group))
+          .select { |integration| integration.class.available_for_group?(group) }
           .sort_by { |integration| integration.title.downcase }
       end
 
@@ -31,7 +31,7 @@ module Groups
       private
 
       def find_or_initialize_non_project_specific_integration(name)
-        Integration.find_or_initialize_non_project_specific_integration(name, group_id: group.id)
+        group.find_or_initialize_integration(name)
       end
     end
   end

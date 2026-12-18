@@ -5,10 +5,12 @@ require 'google/protobuf/well_known_types'
 module Authn
   module IamService
     class AcceptLoginChallengeService
-      def initialize(challenge:, user:, client_id: nil, client: GrpcClient.new)
+      # @note signed_in_at is sent when it is later than current_sign_in_at, which is saved at most once an hour.
+      def initialize(challenge:, user:, client_id: nil, signed_in_at: nil, client: GrpcClient.new)
         @challenge = challenge
         @user = user
         @client_id = client_id
+        @signed_in_at = [signed_in_at, user.current_sign_in_at].compact.max
         @client = client
       end
 
@@ -24,8 +26,8 @@ module Authn
 
         ServiceResponse.success(payload: { redirect_to: redirect_to })
       rescue GrpcClient::RequestError => e
-        log_failure(reason: 'grpc_error')
-        ServiceResponse.error(message: e.message, reason: :service_unavailable)
+        log_failure(reason: GrpcClient.error_label(e))
+        ServiceResponse.error(message: e.message, reason: e.expected? ? :invalid_request : :service_unavailable)
       end
 
       private
@@ -41,10 +43,9 @@ module Authn
       end
 
       def auth_time
-        signed_in_at = @user.current_sign_in_at
-        return unless signed_in_at
+        return unless @signed_in_at
 
-        Google::Protobuf::Timestamp.from_time(signed_in_at)
+        Google::Protobuf::Timestamp.from_time(@signed_in_at)
       end
 
       # IAM decides whether the user can skip the consent screen. Only gitlab-rails
@@ -66,7 +67,7 @@ module Authn
       def reauthenticate_response
         Gitlab::AuthLogger.info(
           message: 'IAM login challenge asks for a new sign-in',
-          auth_time: @user.current_sign_in_at&.iso8601(6),
+          auth_time: @signed_in_at&.iso8601(6),
           Labkit::Fields::GL_USER_ID => @user.id
         )
         ServiceResponse.success(payload: { reauthenticate: true })

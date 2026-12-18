@@ -116,6 +116,51 @@ describe('WorkItemDisplaySettingsGroupBy', () => {
     });
   });
 
+  describe('when none can be selected', () => {
+    it('offers None and Status in an enabled Group by dropdown', () => {
+      createComponent({ props: { canSelectNone: true, selectedGroupBy: 'status' } });
+
+      expect(findGroupByListbox().props()).toMatchObject({
+        disabled: false,
+        toggleText: 'Status',
+        selected: 'status',
+        items: [
+          { text: 'None', value: 'none' },
+          { text: 'Status', value: 'status' },
+        ],
+      });
+    });
+
+    it('emits group-by-change when a different grouping is selected', () => {
+      createComponent({ props: { canSelectNone: true, selectedGroupBy: 'status' } });
+
+      findGroupByListbox().vm.$emit('select', 'status');
+      findGroupByListbox().vm.$emit('select', 'none');
+
+      expect(wrapper.emitted('group-by-change')).toEqual([['none']]);
+    });
+
+    describe('when None is selected', () => {
+      beforeEach(async () => {
+        createComponent({ props: { canSelectNone: true, selectedGroupBy: 'none' } });
+        await waitForPromises();
+      });
+
+      it('shows None in the Group by dropdown', () => {
+        expect(findGroupByListbox().props()).toMatchObject({
+          toggleText: 'None',
+          selected: 'none',
+        });
+      });
+
+      it('does not show the group sort or the groups, or fetch them', () => {
+        expect(findSortListbox().exists()).toBe(false);
+        expect(findSearchBox().exists()).toBe(false);
+        expect(groupByValuesHandler).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   describe('while the group values query is in flight', () => {
     beforeEach(() => {
       // Never resolves within this test, so the query stays in its loading state.

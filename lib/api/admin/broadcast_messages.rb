@@ -18,6 +18,9 @@ module API
         desc 'List all broadcast messages' do
           detail 'Lists all broadcast messages for the instance.'
           success Entities::System::BroadcastMessage
+          failure [
+            { code: 400, message: 'Bad request' }
+          ]
           is_array true
           tags ['broadcast_messages']
         end
@@ -32,25 +35,34 @@ module API
         end
 
         desc 'Create a broadcast message' do
-          detail 'Creates a broadcast message.'
+          detail 'Creates a broadcast message. Broadcast messages are publicly accessible through the API ' \
+            'regardless of targeting settings. Do not include sensitive or confidential information.'
           success Entities::System::BroadcastMessage
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' }
+          ]
           tags ['broadcast_messages']
         end
         params do
           requires :message, type: String, desc: 'Message to display.'
-          optional :starts_at, type: DateTime, desc: 'Starting time, in UTC. When creating a message, defaults to the current time.', default: -> { Time.zone.now }
-          optional :ends_at, type: DateTime, desc: 'Ending time, in UTC. When creating a message, defaults to one hour after the current time.', default: -> { 1.hour.from_now }
+          optional :starts_at, type: DateTime, desc: 'Starting time, in UTC. When creating a message, defaults to the current time.', default: -> { Time.zone.now }, documentation: { example: '2015-12-24T15:51:21.880Z' }
+          optional :ends_at, type: DateTime, desc: 'Ending time, in UTC. When creating a message, defaults to one hour after the current time.', default: -> { 1.hour.from_now }, documentation: { example: '2015-12-24T16:51:21.880Z' }
           optional :color, type: String, desc: 'Background color hex code. Deprecated. Use `theme` instead.'
           optional :font, type: String, desc: 'Foreground color hex code. Deprecated. Use `theme` instead.'
           optional :target_access_levels,
             type: Array[Integer],
             coerce_with: Validations::Types::CommaSeparatedToIntegerArray.coerce,
             values: System::BroadcastMessage::ALLOWED_TARGET_ACCESS_LEVELS,
-            desc: 'Target access levels (roles) of the broadcast message.'
+            desc: 'Target access levels (roles) of the broadcast message. Possible values: `10` (Guest), `15` (Planner), ' \
+              '`20` (Reporter), `30` (Developer), `40` (Maintainer), `50` (Owner).'
           optional :target_path, type: String, desc: 'Target path of the broadcast message.'
           optional :broadcast_type, type: String, values: System::BroadcastMessage.broadcast_types.keys, desc: 'Appearance type of the broadcast message.', default: 'banner'
           optional :dismissable, type: Boolean, desc: 'If `true`, the user can dismiss the message.'
-          optional :theme, type: String, values: System::BroadcastMessage.themes.keys, desc: 'Color theme for the broadcast message. Applies only to banners.'
+          optional :theme, type: String, values: System::BroadcastMessage.themes.keys, default: 'indigo',
+            desc: 'Color theme for the broadcast message. Applies only to banners. ' \
+              '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/498900) in GitLab 17.6.'
         end
         route_setting :authorization, permissions: :create_broadcast_message, boundary_type: :instance,
           assignable_when: [:admin]
@@ -69,6 +81,10 @@ module API
         desc 'Retrieve a broadcast message' do
           detail 'Retrieves a specified broadcast message.'
           success Entities::System::BroadcastMessage
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['broadcast_messages']
         end
         params do
@@ -82,8 +98,15 @@ module API
         end
 
         desc 'Update a broadcast message' do
-          detail 'Updates a specified broadcast message.'
+          detail 'Updates a specified broadcast message. Broadcast messages are publicly accessible through the API ' \
+            'regardless of targeting settings. Do not include sensitive or confidential information.'
           success Entities::System::BroadcastMessage
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['broadcast_messages']
         end
         params do
@@ -97,12 +120,15 @@ module API
             type: Array[Integer],
             coerce_with: Validations::Types::CommaSeparatedToIntegerArray.coerce,
             values: System::BroadcastMessage::ALLOWED_TARGET_ACCESS_LEVELS,
-            desc: 'Target access levels (roles) of the broadcast message.'
+            desc: 'Target access levels (roles) of the broadcast message. Possible values: `10` (Guest), `15` (Planner), ' \
+              '`20` (Reporter), `30` (Developer), `40` (Maintainer), `50` (Owner).'
           optional :target_path, type: String, desc: 'Target path of the broadcast message.'
           optional :broadcast_type, type: String, values: System::BroadcastMessage.broadcast_types.keys,
             desc: 'Appearance type of the broadcast message.'
           optional :dismissable, type: Boolean, desc: 'If `true`, the user can dismiss the message.'
-          optional :theme, type: String, values: System::BroadcastMessage.themes.keys, desc: 'Color theme for the broadcast message. Applies only to banners.'
+          optional :theme, type: String, values: System::BroadcastMessage.themes.keys,
+            desc: 'Color theme for the broadcast message. Applies only to banners. ' \
+              '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/498900) in GitLab 17.6.'
         end
         route_setting :authorization, permissions: :update_broadcast_message, boundary_type: :instance,
           assignable_when: [:admin]
@@ -121,6 +147,13 @@ module API
         desc 'Delete a broadcast message' do
           detail 'Deletes a specified broadcast message.'
           success Entities::System::BroadcastMessage
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' },
+            { code: 412, message: 'Precondition failed' }
+          ]
           tags ['broadcast_messages']
         end
         params do

@@ -63,10 +63,9 @@ describe('MRWidgetMerged', () => {
 
   let mergeSourceHandler;
 
-  const createComponent = (customMrFields = {}, { glFeatures = {} } = {}) => {
+  const createComponent = (customMrFields = {}) => {
     wrapper = mount(MergedComponent, {
       apolloProvider: createMockApollo([[mergeSourceQuery, mergeSourceHandler]]),
-      provide: { glFeatures },
       propsData: {
         mr: {
           ...mr,
@@ -179,18 +178,9 @@ describe('MRWidgetMerged', () => {
   describe('merge source', () => {
     const findMergeSource = () => wrapper.find('[data-testid="merge-source"]');
     const mrFields = { targetProjectFullPath: 'root/nautilus', iid: 2 };
-    const withFlag = { glFeatures: { mergeRequestWidgetMergeSource: true } };
-
-    it('does not query the merge source when the feature flag is disabled', async () => {
-      createComponent(mrFields);
-      await waitForPromises();
-
-      expect(mergeSourceHandler).not.toHaveBeenCalled();
-      expect(findMergeSource().exists()).toBe(false);
-    });
 
     it('shows nothing when the merge request was merged in GitLab', async () => {
-      createComponent(mrFields, withFlag);
+      createComponent(mrFields);
       await waitForPromises();
 
       expect(mergeSourceHandler).toHaveBeenCalledWith({ projectPath: 'root/nautilus', iid: '2' });
@@ -208,7 +198,7 @@ describe('MRWidgetMerged', () => {
           },
         }),
       );
-      createComponent(mrFields, withFlag);
+      createComponent(mrFields);
       await waitForPromises();
 
       expect(findMergeSource().text()).toBe('Commits included in !3');
@@ -224,7 +214,7 @@ describe('MRWidgetMerged', () => {
           mergeRequest: null,
         }),
       );
-      createComponent(mrFields, withFlag);
+      createComponent(mrFields);
       await waitForPromises();
 
       expect(findMergeSource().text()).toBe('Commits included in a direct push to foo (8dd2c021)');
@@ -234,7 +224,7 @@ describe('MRWidgetMerged', () => {
       mergeSourceHandler.mockResolvedValue(
         mergeSourceResponse({ commitSha: null, mergeRequest: null }),
       );
-      createComponent(mrFields, withFlag);
+      createComponent(mrFields);
       await waitForPromises();
 
       expect(findMergeSource().text()).toBe(

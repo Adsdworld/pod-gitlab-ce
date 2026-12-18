@@ -28,43 +28,57 @@ The reviewer's responsibility is to verify ClickHouse-specific changes and ensur
 
 ### Ensuring Database Schema Consistency
 
-The current ClickHouse database schema is stored in a single [`main.sql`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/db/click_house/main.sql?ref_type=heads) file. This file is automatically updated when migrations are executed, similar to ActiveRecord migrations.
+The ClickHouse schema is stored in [`main.sql`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/db/click_house/main.sql?ref_type=heads).
+Migrations update this file.
 
-Sometimes, the `main.sql` file is not updated or committed in a merge request, leading to inconsistencies between the schema built from migrations and the committed schema file.
-To detect this issue, a CI job (`clickhouse:check-schema`) runs during the **test** stage. This job compares the newly built schema with `main.sql` and fails if discrepancies are found.
+The `clickhouse:check-schema` CI job fails the pipeline when `main.sql` does not match the schema built from migrations. If it fails:
 
-- This job is not allowed to fail. If it fails, the MR pipeline fails.
-- As a reviewer, always check the job logs. If it fails, inspect the differences carefully. Non-whitespace related differences should be discussed with the MR author.
-- In cases of false positives (for example, differences caused by ClickHouse version mismatches), add the `pipeline:skip-check-clickhouse-schema` label to the MR to skip this check.
+- Check the job logs.
+- For false positives, such as ClickHouse version mismatches, add the `pipeline:skip-check-clickhouse-schema` label and open a follow-up issue to discuss the differences.
+- To fix valid differences, run:
 
-A second CI job, [`clickhouse:migrate:multi-version-upgrade`](multi_version_upgrade_job.md),
-replays migrations from the latest required upgrade stop against populated
-tables, in the same two phases a real upgrade uses. Check its logs when
-reviewing a migration that swaps a table, rebuilds a projection, or drops a
-column, because those behave differently with rows present. The job is allowed
-to fail for now, so check its logs even when the pipeline passes.
+  ```shell
+  bundle exec rake gitlab:clickhouse:migrate; bundle exec rake gitlab:clickhouse:schema:dump
+  ```
 
-To resolve legitimate schema differences, the author may try to ensure that all migrations are executed and dump the schema:
+The [`clickhouse:migrate:multi-version-upgrade`](multi_version_upgrade_job.md) job runs migrations on tables with data.
+Check its logs for migrations that swap a table, rebuild a projection, or drop a column.
+The job is allowed to fail, so check its logs even when the pipeline passes.
 
-```shell
-bundle exec rake gitlab:clickhouse:migrate; bundle exec rake gitlab:clickhouse:schema:dump
-```
+### Schema changes in post-deployment migrations
+
+Application code builds some queries from the committed schema cache (`db/click_house/schema_cache/`),
+not from the live database.
+Post-deployment migrations run after the new code is deployed.
+
+Verify that schema changes the code depends on, such as new tables or columns, are in regular migrations.
+Use post-deployment migrations for changes that the code doesn't depend on, such as dropping unused columns or adding non-critical projections.
+See [choose an appropriate migration type](../../migration_style_guide.md#choose-an-appropriate-migration-type).
 
 ### Order of `ALTER` statements in migrations
 
 Verify that each migration follows the rules in
 [Order `ALTER` statements around background mutations](clickhouse_within_gitlab.md#order-alter-statements-around-background-mutations):
 
-- Statements that start a background mutation, such as `MATERIALIZE PROJECTION` or
-  `DROP PROJECTION` with `mutations_sync = 0`, are the last statements on their table where
-  possible.
-- Every `ALTER` that runs after a background mutation on the same table uses `execute_when_idle`.
+- Statements that start a background mutation, such as `MATERIALIZE PROJECTION`,
+  `DROP PROJECTION`, or `DROP INDEX`, are the last statements in `up` or `down` where possible.
+- When any statement runs after a background mutation, every `ALTER` in the same `up` or `down`
+  method, and in the helper methods it calls, uses `execute_when_idle`.
+- Every `ALTER` on a table that an earlier migration left with a background mutation uses
+  `execute_when_idle`.
   This includes later migrations in the same merge request.
-  It also includes migrations on a table that a recent migration left with a background mutation.
 - Every `ADD` and `DROP` statement uses `IF EXISTS` or `IF NOT EXISTS`, because a failed migration
   reruns from the start.
 - A passing pipeline does not prove the order is safe.
   CI/CD runs a single ClickHouse server, not ClickHouse Cloud, so read the statement order yourself.
+- The `Migration/ClickHouseAlterDuringMutation` RuboCop cop checks the order in each migration.
+  Check these cases yourself, because the cop does not detect them:
+  - A mutation from an earlier migration
+  - A `MODIFY COLUMN` that changes a column type, a `DROP COLUMN`, or a lightweight `DELETE FROM`
+  - SQL that is not passed to `execute` as a string literal, such as SQL in a constant or a local
+    variable, or SQL sent with `connection.execute`
+- The cop treats `if` and `else` branches as if they run one after the other, so it can flag a
+  migration where only one branch runs.
 
 ## Database Query Review
 

@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
+require_relative '../lib/tooling/domains'
+
 module Docs
   # EventStore event docs sit in the same code root as the event class:
   # data/events/ for app/events/ and ee/app/events/, and
   # domains/<name>/data/events/ for both halves of a domain.
   module EventDocPaths
     DOC_GLOB = '{,domains/*/}data/events/**/*.yml'
-    EVENT_PATH = %r{(?<![^/])(?<domain>domains/[^/]+/)?(?:ee/)?app/events/(?<rest>.+)\.rb\z}
+    EVENT_PATH = %r{(?<![^/])(?<domain>#{Tooling::Domains::ROOT})?(?:ee/)?app/events/(?<rest>.+)\.rb\z}
     DOC_PATH = %r{data/events/(?<rest>.+)\z}
 
     # Returns the doc path for an event class file, keeping any root prefix of the input.

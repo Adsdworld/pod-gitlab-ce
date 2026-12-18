@@ -3,6 +3,6 @@
 FactoryBot.define do
   factory :issue_user_mention do
     association :issue
-    association :note
+    note { association(:note, noteable: issue, project: issue.project) }
   end
 end

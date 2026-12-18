@@ -51,7 +51,7 @@ export default {
 <template>
   <tr class="tree-item">
     <td
-      v-gl-tooltip.left.viewport
+      v-gl-tooltip.left
       :title="__('Go to parent directory')"
       colspan="3"
       class="tree-item-file-name"

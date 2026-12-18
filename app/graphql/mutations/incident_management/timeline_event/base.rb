@@ -9,8 +9,6 @@ module Mutations
           null: true,
           description: 'Timeline event.'
 
-        authorize :admin_incident_management_timeline_event
-
         private
 
         def response(result)

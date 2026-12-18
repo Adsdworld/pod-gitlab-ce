@@ -22,9 +22,6 @@ import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 
 export default {
   name: 'UserSelect',
-  i18n: {
-    unassigned: __('Unassigned'),
-  },
   components: {
     GlDropdownForm,
     GlDropdown,
@@ -381,7 +378,7 @@ export default {
             @click.stop="unassign"
           >
             <span :class="selectedIsEmpty ? 'gl-pl-0' : 'gl-pl-6'" class="gl-font-bold">{{
-              $options.i18n.unassigned
+              __('Unassigned')
             }}</span>
           </gl-dropdown-item>
         </template>
@@ -389,9 +386,8 @@ export default {
         <gl-dropdown-item
           v-for="item in selectedFiltered"
           :key="item.id"
-          v-gl-tooltip.left.viewport
+          v-gl-tooltip.left
           :title="tooltipText(item)"
-          boundary="viewport"
           is-checked
           is-check-centered
           data-testid="selected-participant"
@@ -423,9 +419,8 @@ export default {
         <gl-dropdown-item
           v-for="unselectedUser in unselectedFiltered"
           :key="unselectedUser.id"
-          v-gl-tooltip.left.viewport
+          v-gl-tooltip.left
           :title="tooltipText(unselectedUser)"
-          boundary="viewport"
           :disabled="unselectedUser.isDisabled"
           data-testid="unselected-participant"
           @click.stop="!unselectedUser.isDisabled && selectAssignee(unselectedUser)"

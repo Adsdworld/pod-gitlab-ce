@@ -8,6 +8,7 @@ class UserDetail < ApplicationRecord
   belongs_to :bot_namespace, class_name: 'Namespace', optional: true, inverse_of: :bot_user_details
   belongs_to :provisioned_by_group, class_name: 'Group', optional: true, inverse_of: :provisioned_user_details
   belongs_to :provisioned_by_project, class_name: 'Project', optional: true, inverse_of: :provisioned_user_details
+  belongs_to :provisioned_by_user, class_name: 'User', optional: true, inverse_of: :provisioned_agent_details
 
   scope :project_provisioned, -> { where.not(provisioned_by_project_id: nil) }
 
@@ -21,6 +22,7 @@ class UserDetail < ApplicationRecord
 
   validate :bot_namespace_user_type, if: :bot_namespace_id_changed?
   validate :provisioning_source_mutually_exclusive
+  validate :personal_agent_owner, if: :provisioned_by_user_id_changed?
 
   ignore_column :email_reset_offered_at, remove_after: '2026-01-16', remove_with: '18.8'
 
@@ -194,9 +196,21 @@ class UserDetail < ApplicationRecord
   end
 
   def provisioning_source_mutually_exclusive
-    return unless provisioned_by_group_id.present? && provisioned_by_project_id.present?
+    return unless [provisioned_by_group_id, provisioned_by_project_id, provisioned_by_user_id].compact.size > 1
 
-    errors.add(:base, _('User cannot be provisioned by both group and project'))
+    errors.add(:base, _('User can only be provisioned by one group, project, or user'))
+  end
+
+  def personal_agent_owner
+    return if provisioned_by_user_id.nil?
+
+    if provisioned_by_user_id == user_id
+      errors.add(:base, _('User cannot be provisioned by themselves'))
+    elsif !user&.service_account?
+      errors.add(:base, _('Only service accounts can be provisioned by a user'))
+    elsif !provisioned_by_user&.human?
+      errors.add(:base, _('Service accounts can only be provisioned by a human user'))
+    end
   end
 end
 

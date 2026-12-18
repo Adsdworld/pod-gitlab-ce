@@ -909,6 +909,7 @@ Payload example:
 {{< history >}}
 
 - Webhook event for when setting or canceling auto-merge [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/515530) in GitLab 19.2.
+- Webhook event for when a thread is unresolved on a merge request [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/349623) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -921,10 +922,17 @@ Merge request events are triggered when:
 - A merge request is set to auto-merge, or auto-merge is canceled.
 - A commit is added in the source branch.
 - All threads are resolved on the merge request.
+- A thread is unresolved on a merge request that previously had all threads resolved.
 
 Merge request events can be triggered even if the `changes` field is empty.
 Webhook receivers should always inspect the content of the `changes` field for the
 actual changes in a merge request.
+
+For both thread events, `blocking_discussions_resolved` reflects the thread state only
+when the {{< ui text="MergeChecks|All threads must be resolved" >}} setting is turned on for the project.
+Otherwise, the payload is the same whether the threads were resolved or reopened, and
+you can use the [merge requests API](../../../api/merge_requests.md) to check the
+thread state.
 
 ### Payload structure
 
@@ -1028,7 +1036,7 @@ It includes the following fields:
 | `merge_when_pipeline_succeeds`  | Boolean | Whether auto-merge is enabled. |
 | `milestone_id`                  | Integer | The ID of the milestone. |
 | `oldrev`                        | String  | The old commit SHA (only present for push-related events). |
-| `prepared_at`                   | String  | Timestamp of when the merge request was prepared. This field populates one time, only after all the [preparation steps](../../../api/merge_requests.md#preparation-steps) complete, and is not updated if more changes are added. |
+| `prepared_at`                   | String  | Timestamp of when the merge request was prepared. This field populates one time, after the [preparation steps](../../../api/merge_requests.md#preparation-steps) are complete or scheduled, and is not updated if more changes are added. |
 | `reviewer_ids`                  | Array   | Array of reviewer IDs. |
 | `source_branch`                 | String  | The source branch name. |
 | `source`                        | Object  | Source project details. For example, name and description. |
@@ -1922,6 +1930,12 @@ Payload example:
 
 ## Job events
 
+{{< history >}}
+
+- `build_status_changed_at` and `build_status_changed_at_iso` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266428) in GitLab 19.7.
+
+{{< /history >}}
+
 Job events are triggered when the status of a job changes. Trigger jobs are excluded.
 
 The `commit.id` in the payload is the ID of the pipeline, not the ID of the commit.
@@ -1932,6 +1946,15 @@ When the `sidekiq_concurrency_limit_use_free_slots_Ci::ExecuteBuildHooksWorker` 
 The flag is disabled by default.
 Under high load, an event for a later status can arrive before an event for an earlier status of the same job.
 The `build_status` field describes the job's status when the event occurred, not necessarily its current status.
+
+The `build_status_changed_at` and `build_status_changed_at_iso` fields contain the time
+of the status change in `build_status`.
+For `success`, `failed`, and `canceled` jobs, this is the same time as `build_finished_at`.
+For statuses without a recorded time, such as `skipped`, `manual`, or `preparing`, these fields contain the time the job was last updated.
+If the job is no longer in one of these statuses, these fields are `null`.
+Use these fields to order job events chronologically, because
+webhooks can be delivered out of order or after a delay.
+Events with `null` in these fields cannot be ordered this way.
 
 Request header:
 
@@ -1953,12 +1976,14 @@ Payload example:
   "build_name": "test",
   "build_stage": "test",
   "build_status": "created",
+  "build_status_changed_at": "2021-02-23T02:41:37.886Z",
   "build_created_at": "2021-02-23T02:41:37.886Z",
   "build_started_at": null,
   "build_finished_at": null,
   "build_created_at_iso": "2021-02-23T02:41:37Z",
   "build_started_at_iso": null,
   "build_finished_at_iso": null,
+  "build_status_changed_at_iso": "2021-02-23T02:41:37Z",
   "build_duration": null,
   "build_queued_duration": 1095.588715,
   "build_allow_failure": false,

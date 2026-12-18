@@ -3,8 +3,13 @@
 module Environments
   class ResetAutoStopService < ::BaseService
     def execute(environment)
-      return error(_('Failed to cancel auto stop because you do not have permission to update the environment.')) unless can_update_environment?(environment)
-      return error(_('Failed to cancel auto stop because the environment is not set as auto stop.')) unless environment.auto_stop_at?
+      unless can_update_environment?(environment)
+        return error(_('Failed to cancel auto stop because you do not have permission to update the environment.'))
+      end
+
+      unless environment.auto_stop_at?
+        return error(_('Failed to cancel auto stop because the environment is not set as auto stop.'))
+      end
 
       if environment.reset_auto_stop
         success
@@ -16,7 +21,7 @@ module Environments
     private
 
     def can_update_environment?(environment)
-      can?(current_user, :update_environment, environment)
+      Ability.allowed?(current_user, :update_environment, environment)
     end
   end
 end

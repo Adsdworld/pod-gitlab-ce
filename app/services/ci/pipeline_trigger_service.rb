@@ -6,6 +6,29 @@ module Ci
     include Services::ReturnServiceResponses
     include Ci::DownstreamPipelineHelpers
 
+    PAYLOAD_VARIABLE_KEY = 'TRIGGER_PAYLOAD'
+    REQUEST_BODY_VARIABLE_KEY = 'TRIGGER_REQUEST_BODY'
+
+    # @param project [Project]
+    # @return [Array<String>] keys of the variables that this service generates
+    def self.generated_variable_keys(project)
+      return [PAYLOAD_VARIABLE_KEY] unless request_body_variable_enabled?(project)
+
+      [PAYLOAD_VARIABLE_KEY, REQUEST_BODY_VARIABLE_KEY]
+    end
+
+    # @param project [Project]
+    # @return [Boolean]
+    def self.request_body_variable_enabled?(project)
+      Feature.enabled?(:ci_trigger_request_body_variable, project)
+    end
+
+    # @param request_body [Hash, nil] the parsed JSON body of the request
+    def initialize(project, user = nil, params = {}, request_body: nil)
+      super(project, user, params)
+      @request_body = request_body
+    end
+
     def execute
       if trigger_from_token
         set_application_context_from_trigger(trigger_from_token)
@@ -21,13 +44,15 @@ module Ci
 
     private
 
-    PAYLOAD_VARIABLE_KEY = 'TRIGGER_PAYLOAD'
+    attr_reader :request_body
+
     PAYLOAD_VARIABLE_HIDDEN_PARAMS = %i[token].freeze
 
     def create_pipeline_from_trigger(trigger)
       # this check is to not leak the presence of the project if user cannot read it
       return unless trigger.project == project
-      return unless can?(trigger.owner, :read_project, project)
+      return unless Ability.allowed?(trigger.owner, :read_project, project)
+      return reserved_variable_error if reserved_variable_passed?
 
       response = Ci::CreatePipelineService
         .new(project, trigger.owner, ref: params[:ref], variables_attributes: variables)
@@ -55,7 +80,8 @@ module Ci
 
     def create_pipeline_from_job(job)
       # this check is to not leak the presence of the project if user cannot read it
-      return unless can?(job.user, :read_project, project)
+      return unless Ability.allowed?(job.user, :read_project, project)
+      return reserved_variable_error if reserved_variable_passed?
 
       response = Ci::CreatePipelineService
         .new(project, job.user, ref: params[:ref], variables_attributes: variables)
@@ -84,7 +110,7 @@ module Ci
     end
 
     def variables
-      param_variables + [payload_variable]
+      param_variables + [payload_variable, request_body_variable].compact
     end
 
     def param_variables
@@ -99,6 +125,31 @@ module Ci
         variable_type: :file,
         raw: true }
     end
+
+    def request_body_variable
+      return unless request_body_variable_enabled?
+      return unless request_body.is_a?(Hash)
+
+      { key: REQUEST_BODY_VARIABLE_KEY,
+        value: Gitlab::Json.dump(request_body.except(*PAYLOAD_VARIABLE_HIDDEN_PARAMS.map(&:to_s))),
+        variable_type: :file,
+        raw: true }
+    end
+
+    # @note Without a JSON body the variable is not generated, so a user-set value would skip the
+    #   pipeline variables permission check that exempts generated variables.
+    def reserved_variable_passed?
+      request_body_variable_enabled? && params[:variables].to_h.key?(REQUEST_BODY_VARIABLE_KEY)
+    end
+
+    def reserved_variable_error
+      error("#{REQUEST_BODY_VARIABLE_KEY} is a reserved variable name", :bad_request)
+    end
+
+    def request_body_variable_enabled?
+      self.class.request_body_variable_enabled?(project)
+    end
+    strong_memoize_attr :request_body_variable_enabled?
 
     def set_application_context_from_trigger(trigger)
       Gitlab::ApplicationContext.push(

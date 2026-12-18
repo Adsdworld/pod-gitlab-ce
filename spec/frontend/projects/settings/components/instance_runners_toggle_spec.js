@@ -22,7 +22,6 @@ describe('InstanceRunnersToggle', () => {
       propsData: {
         isEnabled: false,
         isDisabledAndUnoverridable: false,
-        isLoading: false,
         updatePath: TEST_UPDATE_PATH,
         ...props,
       },

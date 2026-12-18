@@ -17,7 +17,7 @@ describe('~/ml/model_registry/utils', () => {
           ciJob: {
             mergeRequest: {
               iid: 1,
-              path: 'path/to/mr',
+              path: '/path/to/mr',
               title: 'Merge Request 1',
             },
             name: 'build:linux',
@@ -25,7 +25,7 @@ describe('~/ml/model_registry/utils', () => {
             user: {
               avatar: 'path/to/avatar',
               name: 'User 1',
-              path: 'path/to/user/1',
+              path: '/path/to/user/1',
               username: 'user1',
             },
           },

@@ -113,7 +113,8 @@ RSpec.describe 'Test coverage of the Project Import', feature_category: :importe
     case item
     when Hash
       item.each do |k, v|
-        next unless (v.is_a?(Array) || v.is_a?(Hash)) && v.present?
+        next unless v.is_a?(Array) || v.is_a?(Hash)
+        next unless v.present?
 
         new_path = path + [k]
         res << new_path

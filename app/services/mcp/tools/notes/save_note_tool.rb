@@ -9,6 +9,7 @@ module Mcp
         include Mcp::Tools::Concerns::UrlParser
         include Mcp::Tools::Concerns::MergeRequestResolution
 
+        CREATE_DISCUSSION_QUERY = load_graphql('notes/create_discussion.mutation.graphql')
         CREATE_NOTE_QUERY = load_graphql('notes/create_note.mutation.graphql')
         # discussionToggleResolve is noteable-agnostic, so the merge request operation is reused as-is.
         TOGGLE_RESOLVE_QUERY = load_graphql('merge_requests/discussion_toggle_resolve.mutation.graphql')
@@ -16,15 +17,29 @@ module Mcp
         register_version VERSIONS[:v0_1_0], {}
 
         def graphql_operation
-          resolve_discussion? ? TOGGLE_RESOLVE_QUERY : CREATE_NOTE_QUERY
+          return TOGGLE_RESOLVE_QUERY if resolve_discussion?
+
+          params[:resolvable] ? CREATE_DISCUSSION_QUERY : CREATE_NOTE_QUERY
         end
 
         def operation_name
-          resolve_discussion? ? 'discussionToggleResolve' : 'createNote'
+          return 'discussionToggleResolve' if resolve_discussion?
+
+          params[:resolvable] ? 'createDiscussion' : 'createNote'
+        end
+
+        def governed_containers
+          return [] if resolve_discussion?
+
+          [resolve_noteable.resource_parent]
         end
 
         def build_variables
           return build_resolve_variables if resolve_discussion?
+
+          if params[:resolvable] && !resolve_noteable.is_a?(::MergeRequest)
+            raise ArgumentError, 'resolvable: true is only supported for merge requests'
+          end
 
           validate_no_quick_actions!(params[:body], field_name: 'note body')
 
@@ -43,7 +58,7 @@ module Mcp
 
         def build_note_input
           {
-            noteableId: resolve_noteable_id,
+            noteableId: resolve_noteable.to_global_id.to_s,
             body: params[:body],
             internal: params[:internal],
             discussionId: (discussion_global_id if params[:discussion_id].present?)
@@ -57,13 +72,17 @@ module Mcp
           ::Gitlab::GlobalId.build(model_name: 'Discussion', id: raw).to_s
         end
 
-        def resolve_noteable_id
-          return resolve_noteable_from_url(params[:url]) if params[:url]
+        def resolve_noteable
+          @resolve_noteable ||= resolve_noteable_from_params
+        end
+
+        def resolve_noteable_from_params
+          return resolve_noteable_from_url(params[:url].to_s) if params[:url]
 
           if params[:merge_request_iid] && params[:work_item_iid]
             raise ArgumentError, 'Provide only one of merge_request_iid or work_item_iid'
           elsif params[:merge_request_iid]
-            resolve_merge_request!(params).to_global_id.to_s
+            resolve_merge_request!(params)
           elsif params[:work_item_iid]
             resolve_work_item_from_params
           else
@@ -73,9 +92,9 @@ module Mcp
         end
 
         def resolve_noteable_from_url(url)
-          return resolve_merge_request!(params).to_global_id.to_s if ::MergeRequest.link_reference_pattern.match(url)
+          return resolve_merge_request!(params) if ::MergeRequest.link_reference_pattern.match(url)
 
-          return resolve_work_item_from_url(url) if extract_path_from_url(url).match?(WORK_ITEM_URL_PATTERN)
+          return find_work_item_from_url(url) if extract_path_from_url(url).match?(WORK_ITEM_URL_PATTERN)
 
           raise ArgumentError, 'URL must be a merge request URL (.../-/merge_requests/<iid>), a work item URL ' \
             '(.../-/work_items/<iid>), an issue URL (.../-/issues/<iid>, project-scoped), or an epic URL ' \
@@ -88,14 +107,16 @@ module Mcp
           raise ArgumentError, 'Provide project_id or group_id with work_item_iid' unless identifier
 
           parent = find_parent_by_id_or_path!(parent_type, identifier)
-          find_work_item_in_parent!(parent, params[:work_item_iid]).to_global_id.to_s
+          find_work_item_in_parent!(parent, params[:work_item_iid])
         end
 
         def process_result(result)
           processed_result = super
           return processed_result if processed_result[:isError] || !resolve_discussion?
 
+          # Response.success always normalizes structuredContent to a Hash.
           discussion = processed_result[:structuredContent]['discussion']
+          return mutation_response_without_details('Operation returned no data') unless discussion.is_a?(Hash)
 
           structured_content = {
             'method' => 'resolve_discussion',

@@ -332,39 +332,44 @@ describe('init markdown', () => {
           expect(textArea.value).toEqual(expected);
         });
 
-        it.each`
+        describe.each`
           text                                                       | add_at | expected
           ${'1. one\n2. two\n3. three'}                              | ${13}  | ${'1. one\n2. two\n3. \n4. three'}
           ${'108. item\n     5. second\n     6. six\n     7. seven'} | ${36}  | ${'108. item\n     5. second\n     6. six\n     7. \n     8. seven'}
-        `(
-          'adds correct numbered continuation characters when in middle of list',
-          ({ text, add_at, expected }) => {
+        `('when the cursor is in the middle of a list', ({ text, add_at, expected }) => {
+          beforeEach(() => {
             textArea.value = text;
             textArea.setSelectionRange(add_at, add_at);
 
             textArea.dispatchEvent(enterEvent);
+          });
 
+          it('adds correct numbered continuation characters', () => {
             expect(textArea.value).toEqual(expected);
-          },
-        );
+          });
+        });
 
         // As the enter does not actually get propagated the line does not get deleted in the test.
         // Check that the selection start and end is on the part which gets removed when the Enter gets propagated.
-        it.each`
+        describe.each`
           text                                                            | addAt | expectedSelectionStart | expected
           ${'1. one\n2. \n3. one\n4. two'}                                | ${10} | ${7}                   | ${'1. one\n2. \n1. one\n2. two'}
           ${'108. item\n     1. one\n     2. \n     3. one\n     4. two'} | ${30} | ${22}                  | ${'108. item\n     1. one\n     2. \n     1. one\n     2. two'}
         `(
-          'updates correct numbered continuation characters when breaking up existing list',
+          'when breaking up an existing list',
           ({ text, addAt, expectedSelectionStart, expected }) => {
-            textArea.value = text;
-            textArea.setSelectionRange(addAt, addAt);
+            beforeEach(() => {
+              textArea.value = text;
+              textArea.setSelectionRange(addAt, addAt);
 
-            textArea.dispatchEvent(enterEvent);
+              textArea.dispatchEvent(enterEvent);
+            });
 
-            expect(textArea.value).toEqual(expected);
-            expect(textArea.selectionStart).toEqual(expectedSelectionStart);
-            expect(textArea.selectionEnd).toEqual(addAt);
+            it('updates correct numbered continuation characters', () => {
+              expect(textArea.value).toEqual(expected);
+              expect(textArea.selectionStart).toEqual(expectedSelectionStart);
+              expect(textArea.selectionEnd).toEqual(addAt);
+            });
           },
         );
 
@@ -418,7 +423,7 @@ describe('init markdown', () => {
           expect(textArea.selectionStart).toBe(expected.length);
         });
 
-        it('does nothing if user preference disabled', () => {
+        it('does not continue the list if user preference disabled', () => {
           const text = '- test';
 
           gon.markdown_automatic_lists = false;
@@ -672,68 +677,84 @@ describe('init markdown', () => {
         $textArea.off('keydown', keypressNoteText);
       });
 
-      describe('when text is selected', () => {
+      describe('with text selected', () => {
         describe('when Tab is pressed', () => {
-          it('indents by delegating to indentLines', () => {
+          let tabEvent;
+
+          beforeEach(() => {
             const text = 'line one\nline two';
             textArea.value = text;
             textArea.setSelectionRange(0, text.length);
 
-            const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+            tabEvent = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
             textArea.dispatchEvent(tabEvent);
+          });
 
+          it('indents by delegating to indentLines', () => {
             expect(textArea.value).toBe('  line one\n  line two');
             expect(tabEvent.defaultPrevented).toBe(true);
           });
         });
 
         describe('when Shift+Tab is pressed', () => {
-          it('outdents by delegating to outdentLines', () => {
+          let shiftTabEvent;
+
+          beforeEach(() => {
             const text = '  line one\n  line two';
             textArea.value = text;
             textArea.setSelectionRange(0, text.length);
 
-            const shiftTabEvent = new KeyboardEvent('keydown', {
+            shiftTabEvent = new KeyboardEvent('keydown', {
               key: 'Tab',
               shiftKey: true,
               cancelable: true,
             });
             textArea.dispatchEvent(shiftTabEvent);
+          });
 
+          it('outdents by delegating to outdentLines', () => {
             expect(textArea.value).toBe('line one\nline two');
             expect(shiftTabEvent.defaultPrevented).toBe(true);
           });
         });
       });
 
-      describe('when no text is selected', () => {
+      describe('without text selected', () => {
         describe('when Tab is pressed', () => {
-          it('does not indent and does not prevent default', () => {
-            const text = 'line one\nline two';
+          const text = 'line one\nline two';
+          let tabEvent;
+
+          beforeEach(() => {
             textArea.value = text;
             textArea.setSelectionRange(4, 4);
 
-            const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+            tabEvent = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
             textArea.dispatchEvent(tabEvent);
+          });
 
+          it('does not indent and does not prevent default', () => {
             expect(textArea.value).toBe(text);
             expect(tabEvent.defaultPrevented).toBe(false);
           });
         });
 
         describe('when Shift+Tab is pressed', () => {
-          it('does not outdent and does not prevent default', () => {
-            const text = '  line one\n  line two';
+          const text = '  line one\n  line two';
+          let shiftTabEvent;
+
+          beforeEach(() => {
             textArea.value = text;
             textArea.setSelectionRange(2, 2);
 
-            const shiftTabEvent = new KeyboardEvent('keydown', {
+            shiftTabEvent = new KeyboardEvent('keydown', {
               key: 'Tab',
               shiftKey: true,
               cancelable: true,
             });
             textArea.dispatchEvent(shiftTabEvent);
+          });
 
+          it('does not outdent and does not prevent default', () => {
             expect(textArea.value).toBe(text);
             expect(shiftTabEvent.defaultPrevented).toBe(false);
           });
@@ -793,53 +814,115 @@ describe('init markdown', () => {
       });
 
       describe('preserves selection', () => {
-        it.each([{ tag: '**' }, { tag: '_' }, { tag: '~~' }, { tag: '`' }])(
-          "when removing '$tag' with selection containing the tag",
+        describe.each([{ tag: '**' }, { tag: '_' }, { tag: '~~' }, { tag: '`' }])(
+          "when removing '$tag' with the selection containing the tag",
           ({ tag }) => {
-            const initialValue = `${tag}${text}${tag}`;
-            textArea.value = initialValue;
-            textArea.setSelectionRange(0, initialValue.length);
+            beforeEach(() => {
+              const initialValue = `${tag}${text}${tag}`;
+              textArea.value = initialValue;
+              textArea.setSelectionRange(0, initialValue.length);
 
-            insertMarkdownText({
-              textArea,
-              text: textArea.value,
-              tag,
-              blockTag: null,
-              selected: initialValue,
-              wrap: true,
+              insertMarkdownText({
+                textArea,
+                text: textArea.value,
+                tag,
+                blockTag: null,
+                selected: initialValue,
+                wrap: true,
+              });
             });
 
-            expect(textArea.value).toEqual(text);
-            expect(textArea.selectionStart).toBe(0);
-            expect(textArea.selectionEnd).toBe(text.length);
+            it('preserves the selection', () => {
+              expect(textArea.value).toEqual(text);
+              expect(textArea.selectionStart).toBe(0);
+              expect(textArea.selectionEnd).toBe(text.length);
+            });
           },
         );
 
-        it.each([{ tag: '**' }, { tag: '_' }, { tag: '~~' }])(
-          "when removing '$tag' with selection inside the tag",
+        describe.each([{ tag: '**' }, { tag: '_' }, { tag: '~~' }])(
+          "when removing '$tag' with the selection inside the tag",
           ({ tag }) => {
-            const initialValue = `${tag}${text}${tag}`;
-            textArea.value = initialValue;
-            textArea.setSelectionRange(tag.length, initialValue.length - tag.length);
+            beforeEach(() => {
+              const initialValue = `${tag}${text}${tag}`;
+              textArea.value = initialValue;
+              textArea.setSelectionRange(tag.length, initialValue.length - tag.length);
 
-            insertMarkdownText({
-              textArea,
-              text: textArea.value,
-              tag,
-              blockTag: null,
-              selected: text,
-              wrap: true,
+              insertMarkdownText({
+                textArea,
+                text: textArea.value,
+                tag,
+                blockTag: null,
+                selected: text,
+                wrap: true,
+              });
             });
 
-            expect(textArea.value).toEqual(text);
-            expect(textArea.selectionStart).toBe(0);
-            expect(textArea.selectionEnd).toBe(text.length);
+            it('preserves the selection', () => {
+              expect(textArea.value).toEqual(text);
+              expect(textArea.selectionStart).toBe(0);
+              expect(textArea.selectionEnd).toBe(text.length);
+            });
           },
         );
 
-        it.each([{ tag: '**' }, { tag: '_' }, { tag: '~~' }, { tag: '`' }])(
-          "with created tags when adding '$tag'",
+        describe.each([{ tag: '**' }, { tag: '_' }, { tag: '~~' }, { tag: '`' }])(
+          "when adding '$tag'",
           ({ tag }) => {
+            beforeEach(() => {
+              textArea.value = text;
+              textArea.setSelectionRange(0, text.length);
+
+              insertMarkdownText({
+                textArea,
+                text: textArea.value,
+                tag,
+                blockTag: null,
+                selected: text,
+                wrap: true,
+              });
+            });
+
+            it('selects the text with the created tags', () => {
+              const expectedValue = `${tag}${text}${tag}`;
+              expect(textArea.value).toEqual(expectedValue);
+              expect(textArea.selectionStart).toBe(0);
+              expect(textArea.selectionEnd).toBe(expectedValue.length);
+            });
+          },
+        );
+      });
+
+      describe('removes selection and moves cursor to end of selection', () => {
+        describe.each([{ prefix: '> ' }, { prefix: '  >' }, { prefix: '>' }])(
+          "when removing the selection with prefix '$prefix'",
+          ({ prefix }) => {
+            beforeEach(() => {
+              const tag = '> ';
+              const initialValue = `${prefix}${text}`;
+              textArea.value = initialValue;
+              textArea.setSelectionRange(0, initialValue.length);
+
+              insertMarkdownText({
+                textArea,
+                text: textArea.value,
+                tag,
+                blockTag: null,
+                selected: initialValue,
+                wrap: false,
+              });
+            });
+
+            it('removes the prefix and moves the cursor to the end of the selection', () => {
+              expect(textArea.value).toEqual(text);
+              expect(textArea.selectionStart).toBe(text.length);
+              expect(textArea.selectionEnd).toBe(text.length);
+            });
+          },
+        );
+
+        describe.each([{ tag: '> ' }])("when adding '$tag'", ({ tag }) => {
+          beforeEach(() => {
             textArea.value = text;
             textArea.setSelectionRange(0, text.length);
 
@@ -849,58 +932,16 @@ describe('init markdown', () => {
               tag,
               blockTag: null,
               selected: text,
-              wrap: true,
-            });
-
-            const expectedValue = `${tag}${text}${tag}`;
-            expect(textArea.value).toEqual(expectedValue);
-            expect(textArea.selectionStart).toBe(0);
-            expect(textArea.selectionEnd).toBe(expectedValue.length);
-          },
-        );
-      });
-
-      describe('removes selection and moves cursor to end of selection', () => {
-        it.each([{ prefix: '> ' }, { prefix: '  >' }, { prefix: '>' }])(
-          "when removing selection with prefix '$prefix'",
-          ({ prefix }) => {
-            const tag = '> ';
-            const initialValue = `${prefix}${text}`;
-            textArea.value = initialValue;
-            textArea.setSelectionRange(0, initialValue.length);
-
-            insertMarkdownText({
-              textArea,
-              text: textArea.value,
-              tag,
-              blockTag: null,
-              selected: initialValue,
               wrap: false,
             });
-
-            expect(textArea.value).toEqual(text);
-            expect(textArea.selectionStart).toBe(text.length);
-            expect(textArea.selectionEnd).toBe(text.length);
-          },
-        );
-
-        it.each([{ tag: '> ' }])("when adding '$tag'", ({ tag }) => {
-          textArea.value = text;
-          textArea.setSelectionRange(0, text.length);
-
-          insertMarkdownText({
-            textArea,
-            text: textArea.value,
-            tag,
-            blockTag: null,
-            selected: text,
-            wrap: false,
           });
 
-          const expectedValue = `${tag}${text}`;
-          expect(textArea.value).toEqual(expectedValue);
-          expect(textArea.selectionStart).toBe(expectedValue.length);
-          expect(textArea.selectionEnd).toBe(expectedValue.length);
+          it('adds the tag and moves the cursor to the end of the text', () => {
+            const expectedValue = `${tag}${text}`;
+            expect(textArea.value).toEqual(expectedValue);
+            expect(textArea.selectionStart).toBe(expectedValue.length);
+            expect(textArea.selectionEnd).toBe(expectedValue.length);
+          });
         });
       });
 
@@ -922,7 +963,7 @@ describe('init markdown', () => {
           const $textArea = $(textArea);
           $textArea.on('keydown', keypressNoteText);
         });
-        it.each`
+        describe.each`
           key    | expected
           ${'['} | ${`[${selected}]`}
           ${'*'} | ${`**${selected}**`}
@@ -933,19 +974,21 @@ describe('init markdown', () => {
           ${'{'} | ${`{${selected}}`}
           ${'('} | ${`(${selected})`}
           ${'<'} | ${`<${selected}>`}
-        `('generates $expected when $key is pressed', ({ key, expected }) => {
-          const event = new KeyboardEvent('keydown', { key });
-          gon.markdown_surround_selection = true;
+        `('when $key is pressed', ({ key, expected }) => {
+          beforeEach(() => {
+            const event = new KeyboardEvent('keydown', { key });
+            gon.markdown_surround_selection = true;
 
-          textArea.dispatchEvent(event);
+            textArea.dispatchEvent(event);
+          });
 
-          expect(textArea.value).toEqual(text.replace(selected, expected));
-
-          // cursor placement should be after selection + 2 tag lengths
-          expect(textArea.selectionStart).toBe(selectedIndex + expected.length);
+          it(`generates ${expected} and places the cursor after it`, () => {
+            expect(textArea.value).toEqual(text.replace(selected, expected));
+            expect(textArea.selectionStart).toBe(selectedIndex + expected.length);
+          });
         });
 
-        it('does nothing if user preference disabled', () => {
+        it('does not surround the selection if user preference disabled', () => {
           const event = new KeyboardEvent('keydown', { key: '[' });
           gon.markdown_surround_selection = false;
 
@@ -954,7 +997,7 @@ describe('init markdown', () => {
           expect(textArea.value).toEqual(text);
         });
 
-        it('does nothing if meta is set', () => {
+        it('does not surround the selection if meta is set', () => {
           const event = new KeyboardEvent('keydown', { key: '[', metaKey: true });
 
           textArea.dispatchEvent(event);
@@ -1004,26 +1047,30 @@ describe('init markdown', () => {
           expect(textArea.value).toEqual(expectedText);
         });
 
-        it.each([{ linePrefix: '> ' }, { linePrefix: '  >' }, { linePrefix: '>' }])(
-          "removes quotes correctly when line prefix '$linePrefix'",
+        describe.each([{ linePrefix: '> ' }, { linePrefix: '  >' }, { linePrefix: '>' }])(
+          "when the line prefix is '$linePrefix'",
           ({ linePrefix }) => {
-            const initialValue = `${linePrefix}> aaa\n${linePrefix}bbb\n${linePrefix}ccc`;
-            textArea.value = initialValue;
-            textArea.setSelectionRange(0, initialValue.length);
-            const tag = '> ';
+            beforeEach(() => {
+              const initialValue = `${linePrefix}> aaa\n${linePrefix}bbb\n${linePrefix}ccc`;
+              textArea.value = initialValue;
+              textArea.setSelectionRange(0, initialValue.length);
+              const tag = '> ';
 
-            insertMarkdownText({
-              textArea,
-              text: textArea.value,
-              tag,
-              blockTag: null,
-              selected: initialValue,
-              wrap: false,
+              insertMarkdownText({
+                textArea,
+                text: textArea.value,
+                tag,
+                blockTag: null,
+                selected: initialValue,
+                wrap: false,
+              });
             });
 
-            const expectedText = '> aaa\nbbb\nccc';
+            it('removes the quotes', () => {
+              const expectedText = '> aaa\nbbb\nccc';
 
-            expect(textArea.value).toEqual(expectedText);
+              expect(textArea.value).toEqual(expectedText);
+            });
           },
         );
       });
@@ -1076,26 +1123,32 @@ describe('init markdown', () => {
           expect(textArea.selectionEnd).toEqual(expectedText.indexOf(select) + select.length);
         });
 
-        it('selects the right text when multiple tags are present', () => {
-          const initialValue = `${tag} ${tag} ${selected}`;
-          textArea.value = initialValue;
-          selectedIndex = initialValue.indexOf(selected);
-          textArea.setSelectionRange(selectedIndex, selectedIndex + selected.length);
-          insertMarkdownText({
-            textArea,
-            text: textArea.value,
-            tag,
-            blockTag: null,
-            selected,
-            wrap: false,
-            select,
+        describe('when multiple tags are present', () => {
+          let initialValue;
+
+          beforeEach(() => {
+            initialValue = `${tag} ${tag} ${selected}`;
+            textArea.value = initialValue;
+            selectedIndex = initialValue.indexOf(selected);
+            textArea.setSelectionRange(selectedIndex, selectedIndex + selected.length);
+            insertMarkdownText({
+              textArea,
+              text: textArea.value,
+              tag,
+              blockTag: null,
+              selected,
+              wrap: false,
+              select,
+            });
           });
 
-          const expectedText = initialValue.replace(selected, `[${selected}](url)`);
+          it('selects the right text', () => {
+            const expectedText = initialValue.replace(selected, `[${selected}](url)`);
 
-          expect(textArea.value).toEqual(expectedText);
-          expect(textArea.selectionStart).toEqual(expectedText.lastIndexOf(select));
-          expect(textArea.selectionEnd).toEqual(expectedText.lastIndexOf(select) + select.length);
+            expect(textArea.value).toEqual(expectedText);
+            expect(textArea.selectionStart).toEqual(expectedText.lastIndexOf(select));
+            expect(textArea.selectionEnd).toEqual(expectedText.lastIndexOf(select) + select.length);
+          });
         });
 
         it('should support selected urls', () => {
@@ -1284,7 +1337,10 @@ describe('init markdown', () => {
             ${'[_text_](url)'}    | ${'just text'} | ${'[text](url)'}    | ${false}       | ${'[just text](url)'}
             ${'[text](_url_)'}    | ${'just text'} | ${'[text](url)'}    | ${false}       | ${'[text](just text)'}
             ${'[s_ubtext_](url)'} | ${'just text'} | ${'[subtext](url)'} | ${false}       | ${'[sjust text](url)'}
-          `('handlePaste inserts nothing, and does not prevent default', pasteMatchesExpectation);
+          `(
+            'handlePaste does not insert the pasted text, and does not prevent default',
+            pasteMatchesExpectation,
+          );
         });
       });
     });
@@ -1302,11 +1358,11 @@ describe('init markdown', () => {
         <p><a href="${imageAbsoluteUrl}"><img src="${imageAbsoluteUrl}"></a></p>
         `,
         });
+        textArea.value = `image ${imageMarkdown}`;
+        textArea.setSelectionRange(8, 8);
       });
 
       it('returns the image absolute URL, markdown, and filename', async () => {
-        textArea.value = `image ${imageMarkdown}`;
-        textArea.setSelectionRange(8, 8);
         expect(await resolveSelectedImage(textArea, markdownPreviewPath)).toEqual({
           imageURL: imageAbsoluteUrl,
           imageMarkdown,
@@ -1315,25 +1371,30 @@ describe('init markdown', () => {
       });
     });
 
-    describe('when textarea cursor is not positioned on an image', () => {
-      it.each`
-        markdown                    | selectionRange
-        ${`image ${imageMarkdown}`} | ${[4, 4]}
-        ${`!2 (issue)`}             | ${[2, 2]}
-      `('returns null', async ({ markdown, selectionRange }) => {
+    describe.each`
+      markdown                    | selectionRange
+      ${`image ${imageMarkdown}`} | ${[4, 4]}
+      ${`!2 (issue)`}             | ${[2, 2]}
+    `('when textarea cursor is not positioned on an image', ({ markdown, selectionRange }) => {
+      beforeEach(() => {
         textArea.value = markdown;
         textArea.setSelectionRange(...selectionRange);
+      });
+
+      it('returns null', async () => {
         expect(await resolveSelectedImage(textArea, markdownPreviewPath)).toBe(null);
       });
     });
 
     describe('when textarea cursor is positioned between images', () => {
-      it('returns null', async () => {
+      beforeEach(() => {
         const position = imageMarkdown.length + 1;
 
         textArea.value = `${imageMarkdown}\n\n${imageMarkdown}`;
         textArea.setSelectionRange(position, position);
+      });
 
+      it('returns null', async () => {
         expect(await resolveSelectedImage(textArea, markdownPreviewPath)).toBe(null);
       });
     });
@@ -1410,37 +1471,45 @@ describe('init markdown', () => {
       expect(editor.replaceSelectedText).toHaveBeenCalledWith(`${selected}\n`, undefined);
     });
 
-    it('uses editor to navigate back tag length when nothing is selected', () => {
-      editor.getSelection = jest.fn().mockReturnValue({
-        startLineNumber: 1,
-        startColumn: 1,
-        endLineNumber: 1,
-        endColumn: 1,
+    describe('when no text is selected', () => {
+      beforeEach(() => {
+        editor.getSelection = jest.fn().mockReturnValue({
+          startLineNumber: 1,
+          startColumn: 1,
+          endLineNumber: 1,
+          endColumn: 1,
+        });
+
+        insertMarkdownText({
+          text: editor.getValue,
+          tag: '*',
+          blockTag: null,
+          selected: '',
+          wrap: true,
+          editor,
+        });
       });
 
-      insertMarkdownText({
-        text: editor.getValue,
-        tag: '*',
-        blockTag: null,
-        selected: '',
-        wrap: true,
-        editor,
+      it('uses editor to navigate back tag length', () => {
+        expect(editor.moveCursor).toHaveBeenCalledWith(-1);
       });
-
-      expect(editor.moveCursor).toHaveBeenCalledWith(-1);
     });
 
-    it('editor does not navigate back when there is selected text', () => {
-      insertMarkdownText({
-        text: editor.getValue,
-        tag: '*',
-        blockTag: null,
-        selected: 'foobar',
-        wrap: true,
-        editor,
+    describe('when there is selected text', () => {
+      beforeEach(() => {
+        insertMarkdownText({
+          text: editor.getValue,
+          tag: '*',
+          blockTag: null,
+          selected: 'foobar',
+          wrap: true,
+          editor,
+        });
       });
 
-      expect(editor.selectWithinSelection).not.toHaveBeenCalled();
+      it('does not navigate the editor back', () => {
+        expect(editor.selectWithinSelection).not.toHaveBeenCalled();
+      });
     });
   });
 

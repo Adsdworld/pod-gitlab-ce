@@ -99,7 +99,6 @@ export default {
           fullPath: this.workItemFullpath,
           after: this.after,
           pageSize: DEFAULT_PAGE_SIZE_EMOJIS,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -202,7 +201,6 @@ export default {
           fullPath: this.workItemFullpath,
           iid: this.workItemIid,
           pageSize: DEFAULT_PAGE_SIZE_EMOJIS,
-          useWorkItemFeatures: true,
         },
       };
 

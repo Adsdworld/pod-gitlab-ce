@@ -732,27 +732,9 @@ RSpec.describe Issue, feature_category: :team_planning do
         end
       end
     end
-
-    context 'when read_relative_positions_from_work_item_positions is disabled' do
-      before do
-        stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-      end
-
-      it 'orders by issues.relative_position without joining work_item_positions' do
-        sql = project.issues.order_by_relative_position.to_sql
-
-        expect(sql).not_to include('work_item_positions')
-        expect(sql).to include('ORDER BY "issues"."relative_position" ASC NULLS LAST')
-      end
-
-      it 'still returns the ordered list' do
-        expect(project.issues.order_by_relative_position)
-          .to match [issue3, issue4, issue1, issue2]
-      end
-    end
   end
 
-  describe '.with_null_relative_position / .with_non_null_relative_position' do
+  describe '.with_null_relative_position' do
     let_it_be(:project) { create(:project) }
     let_it_be(:positioned)   { create(:issue, project: project, relative_position: 10) }
     let_it_be(:unpositioned) { create(:issue, project: project, relative_position: nil) }
@@ -760,24 +742,6 @@ RSpec.describe Issue, feature_category: :team_planning do
     it 'returns issues without a paired work_item_positions row as null', :aggregate_failures do
       expect(described_class.with_null_relative_position).to include(unpositioned)
       expect(described_class.with_null_relative_position).not_to include(positioned)
-    end
-
-    it 'returns issues with a populated work_item_positions row as non-null', :aggregate_failures do
-      expect(described_class.with_non_null_relative_position).to include(positioned)
-      expect(described_class.with_non_null_relative_position).not_to include(unpositioned)
-    end
-
-    context 'when read_relative_positions_from_work_item_positions is disabled' do
-      before do
-        stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-      end
-
-      it 'filters on issues.relative_position instead of work_item_positions', :aggregate_failures do
-        expect(described_class.with_null_relative_position).to include(unpositioned)
-        expect(described_class.with_null_relative_position).not_to include(positioned)
-        expect(described_class.with_non_null_relative_position).to include(positioned)
-        expect(described_class.with_null_relative_position.to_sql).not_to include('work_item_positions')
-      end
     end
   end
 
@@ -1357,7 +1321,7 @@ RSpec.describe Issue, feature_category: :team_planning do
   end
 
   it_behaves_like 'a Taskable' do
-    let(:subject) { create(:issue, project: reusable_project) }
+    subject { create(:issue, project: reusable_project) }
   end
 
   describe '.to_branch_name' do
@@ -1731,33 +1695,7 @@ RSpec.describe Issue, feature_category: :team_planning do
       let(:default_params) { { project: project } }
     end
 
-    describe 'sibling-shift query with the read flag on' do
-      before do
-        stub_feature_flags(write_relative_positions_to_work_item_positions: false)
-      end
-
-      it 'filters the range on work_item_positions.relative_position, not issues' do
-        left = create(:issue, project: project, relative_position: 99)
-        right = create(:issue, project: project, relative_position: 100)
-        create(:issue, project: project, relative_position: 100)
-        middle = create(:issue, project: project, relative_position: nil)
-
-        recorder = ActiveRecord::QueryRecorder.new do
-          middle.move_between(left, right)
-          middle.save!
-        end
-
-        # Rails 8 writes `update_all` over a join as `UPDATE ... FROM` instead of
-        # an `IN (SELECT ...)` subquery.
-        shift = recorder.log.find { |q| q.match?(/UPDATE "issues".*(IN \(SELECT|FROM).*work_item_positions/m) }
-
-        expect(shift).to be_present
-        expect(shift).to match(/"work_item_positions"\."relative_position" (=|BETWEEN)/)
-        expect(shift).not_to match(/AND "issues"\."relative_position" (=|BETWEEN)/)
-      end
-    end
-
-    describe 'sibling-shift write with the write flag on' do
+    describe 'sibling-shift write' do
       it 'shifts the siblings on work_item_positions, not issues' do
         left = create(:issue, project: project, relative_position: 99)
         right = create(:issue, project: project, relative_position: 100)
@@ -1776,7 +1714,7 @@ RSpec.describe Issue, feature_category: :team_planning do
       end
     end
 
-    describe 'single-item move write with the write flag on' do
+    describe 'single-item move write' do
       it 'persists the moved position to work_item_positions and leaves issues untouched' do
         left = create(:issue, project: project, relative_position: 100)
         right = create(:issue, project: project, relative_position: 200)
@@ -1796,7 +1734,53 @@ RSpec.describe Issue, feature_category: :team_planning do
       end
     end
 
-    describe 'move_nulls write with the write flag on' do
+    describe 'create-time write' do
+      it 'writes the position to work_item_positions and leaves issues.relative_position null' do
+        issue = create(:issue, project: project, relative_position: 100)
+
+        expect(issue.relative_position).to eq(100)
+        expect(issue).not_to be_changed
+        expect(issue.reload.relative_position).to eq(100)
+        expect(described_class.where(id: issue.id).pick(Arel.sql('issues.relative_position'))).to be_nil
+      end
+
+      it 'stores a position outside the int4 range' do
+        issue = create(:issue, project: project, relative_position: Gitlab::Database::MAX_INT_VALUE + 1)
+        issue.update!(title: 'Updated')
+
+        expect(issue.reload.relative_position).to eq(Gitlab::Database::MAX_INT_VALUE + 1)
+      end
+
+      it 'creates the row without a position when none is set' do
+        issue = create(:issue, project: project, relative_position: nil)
+
+        expect(WorkItems::Position.find_by!(work_item_id: issue.id)).to have_attributes(relative_position: nil)
+      end
+    end
+
+    describe 'position range' do
+      it 'places an issue after one at the int4 maximum' do
+        create(:issue, project: project, relative_position: Gitlab::Database::MAX_INT_VALUE)
+        issue = create(:issue, project: project, relative_position: nil)
+
+        issue.move_to_end
+        issue.save!
+
+        expect(issue.reload.relative_position).to be > Gitlab::Database::MAX_INT_VALUE
+      end
+
+      it 'rejects a position outside the active bucket', :aggregate_failures do
+        bucket = Gitlab::RelativePositioning::ACTIVE_BUCKET
+
+        expect(build(:issue, project: project, relative_position: bucket.end)).to be_valid
+        expect(build(:issue, project: project, relative_position: bucket.begin)).to be_valid
+        expect(build(:issue, project: project, relative_position: bucket.end + 1)).to be_invalid
+        expect(build(:issue, project: project, relative_position: bucket.begin - 1)).to be_invalid
+        expect(build(:issue, project: project, relative_position: (bucket.end + 1).to_f)).to be_invalid
+      end
+    end
+
+    describe 'move_nulls write' do
       it 'bulk-writes positions to work_item_positions and leaves issues untouched' do
         a = create(:issue, project: project, relative_position: nil)
         b = create(:issue, project: project, relative_position: nil)
@@ -1814,53 +1798,11 @@ RSpec.describe Issue, feature_category: :team_planning do
       end
     end
 
-    describe '.write_relative_positions_to_work_item_positions?' do
-      it 'is true when both the read and write flags are enabled' do
-        stub_feature_flags(
-          read_relative_positions_from_work_item_positions: true,
-          write_relative_positions_to_work_item_positions: true
-        )
-
-        expect(described_class.write_relative_positions_to_work_item_positions?(group)).to be(true)
-      end
-
-      it 'evaluates the flags with a nil namespace' do
-        stub_feature_flags(
-          read_relative_positions_from_work_item_positions: true,
-          write_relative_positions_to_work_item_positions: true
-        )
-
-        expect(described_class.write_relative_positions_to_work_item_positions?(nil)).to be(true)
-      end
-
-      it 'returns false when the read flag is disabled' do
-        stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-
-        expect(described_class.write_relative_positions_to_work_item_positions?(group)).to be(false)
-      end
-    end
-
     describe '.assign_relative_positions' do
-      before do
-        stub_feature_flags(
-          read_relative_positions_from_work_item_positions: true,
-          write_relative_positions_to_work_item_positions: true
-        )
-      end
-
       it 'is a no-op for an empty mapping' do
         expect(WorkItems::Position).not_to receive(:upsert_all)
 
         expect { described_class.send(:assign_relative_positions, {}) }.not_to raise_error
-      end
-
-      it 'falls back to super when the write flag is off' do
-        stub_feature_flags(write_relative_positions_to_work_item_positions: false)
-        issue = create(:issue, project: project, relative_position: nil)
-
-        described_class.send(:assign_relative_positions, { issue => { relative_position: 120 } })
-
-        expect(described_class.where(id: issue.id).pick(Arel.sql('issues.relative_position'))).to eq(120)
       end
 
       it 'updates a loaded association in memory' do
@@ -1891,20 +1833,7 @@ RSpec.describe Issue, feature_category: :team_planning do
         described_class.send(:preload_positioning_associations, [])
       end
 
-      it 'does not preload when the read flag is disabled' do
-        stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-        issue = create(:issue, project: project)
-
-        expect(ActiveRecord::Associations::Preloader).not_to receive(:new)
-
-        described_class.send(:preload_positioning_associations, [issue])
-      end
-
-      it 'preloads work_item_position when the write flag is enabled' do
-        stub_feature_flags(
-          read_relative_positions_from_work_item_positions: true,
-          write_relative_positions_to_work_item_positions: true
-        )
+      it 'preloads work_item_position' do
         issue = create(:issue, project: project)
 
         described_class.send(:preload_positioning_associations, [issue])
@@ -1914,11 +1843,7 @@ RSpec.describe Issue, feature_category: :team_planning do
     end
 
     describe 'persisting a position update to work_item_positions' do
-      it 'writes to work_item_positions on an update when the write flag is on' do
-        stub_feature_flags(
-          read_relative_positions_from_work_item_positions: true,
-          write_relative_positions_to_work_item_positions: true
-        )
+      it 'writes to work_item_positions on an update' do
         issue = create(:issue, project: project, relative_position: 10)
 
         issue.update!(relative_position: 20)
@@ -1928,11 +1853,7 @@ RSpec.describe Issue, feature_category: :team_planning do
     end
 
     describe '#relative_position getter' do
-      it 'serves the stored position from work_item_positions when the write flag is on' do
-        stub_feature_flags(
-          read_relative_positions_from_work_item_positions: true,
-          write_relative_positions_to_work_item_positions: true
-        )
+      it 'serves the stored position from work_item_positions' do
         issue = create(:issue, project: project, relative_position: 500)
         issue.work_item_position.update!(relative_position: 777)
         issue.association(:work_item_position).reset
@@ -1941,29 +1862,10 @@ RSpec.describe Issue, feature_category: :team_planning do
       end
 
       it 'returns the pending in-memory change before it is saved' do
-        stub_feature_flags(
-          read_relative_positions_from_work_item_positions: true,
-          write_relative_positions_to_work_item_positions: true
-        )
         issue = create(:issue, project: project, relative_position: 500)
         issue.relative_position = 999
 
         expect(issue.relative_position).to eq(999)
-      end
-
-      it 'falls back to the issues column when the write flag is off' do
-        stub_feature_flags(write_relative_positions_to_work_item_positions: false)
-        issue = create(:issue, project: project, relative_position: 500)
-
-        expect(issue.relative_position).to eq(500)
-      end
-
-      it 'does not serve from work_item_positions when namespace_id is nil' do
-        issue = build(:issue, project: project, relative_position: 500)
-        issue.namespace_id = nil
-
-        expect(issue.send(:serve_relative_position_from_work_item_positions?)).to be(false)
-        expect(issue.relative_position).to eq(500)
       end
     end
 
@@ -2009,63 +1911,21 @@ RSpec.describe Issue, feature_category: :team_planning do
         expect(scope).not_to include(other_group_issue)
       end
 
-      context 'when read_relative_positions_from_work_item_positions is enabled' do
-        it 'joins work_item_positions and scopes by the positioning root column' do
-          sql = described_class.relative_positioning_query_base(project_issue).to_sql
+      it 'joins work_item_positions and scopes by the positioning root column' do
+        sql = described_class.relative_positioning_query_base(project_issue).to_sql
 
-          expect(sql).to include('INNER JOIN "work_item_positions"')
-          expect(sql).to include('"work_item_positions"."relative_positioning_namespace_id" =')
-          expect(sql).not_to include('"issues"."namespace_id" IN')
-        end
-      end
-
-      context 'when read_relative_positions_from_work_item_positions is disabled' do
-        before do
-          stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-        end
-
-        it 'does not join work_item_positions' do
-          sql = described_class.relative_positioning_query_base(project_issue).to_sql
-
-          expect(sql).not_to include('work_item_positions')
-          expect(sql).to include('"issues"."namespace_id" IN')
-        end
-
-        it 'still scopes to the root namespace hierarchy' do
-          scope = described_class.relative_positioning_query_base(project_issue)
-
-          expect(scope).to include(project_issue, subgroup_project_issue)
-          expect(scope).not_to include(other_group_issue)
-        end
+        expect(sql).to include('INNER JOIN "work_item_positions"')
+        expect(sql).to include('"work_item_positions"."relative_positioning_namespace_id" =')
+        expect(sql).not_to include('"issues"."namespace_id" IN')
       end
     end
 
     describe '.relative_positioning_column' do
       let_it_be(:issue) { create(:issue, project: project, relative_position: 100) }
 
-      context 'when read_relative_positions_from_work_item_positions is enabled' do
-        it 'resolves to the joined work_item_positions.relative_position column' do
-          expect(described_class.relative_positioning_column(issue))
-            .to eq(WorkItems::Position.arel_table[:relative_position])
-        end
-      end
-
-      context 'when read_relative_positions_from_work_item_positions is disabled' do
-        before do
-          stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-        end
-
-        it 'resolves to issues.relative_position' do
-          expect(described_class.relative_positioning_column(issue))
-            .to eq(described_class.arel_table[:relative_position])
-        end
-      end
-
-      it 'resolves to issues.relative_position when called without an object' do
-        stub_feature_flags(read_relative_positions_from_work_item_positions: false)
-
-        expect(described_class.relative_positioning_column)
-          .to eq(described_class.arel_table[:relative_position])
+      it 'resolves to the joined work_item_positions.relative_position column' do
+        expect(described_class.relative_positioning_column(issue))
+          .to eq(WorkItems::Position.arel_table[:relative_position])
       end
     end
   end
@@ -2220,7 +2080,7 @@ RSpec.describe Issue, feature_category: :team_planning do
     let(:issue) { build(:issue, project: project, labels: labels.first(2)) }
 
     before do
-      stub_const('Issue::MAX_NUMBER_OF_LABELS', 2)
+      stub_const('Issuable::MAX_NUMBER_OF_LABELS', 2)
     end
 
     it 'is true only when the set grows past the limit' do
@@ -2439,6 +2299,48 @@ RSpec.describe Issue, feature_category: :team_planning do
         issue.work_item_type
 
         expect(issue.association(:project)).not_to be_loaded
+      end
+    end
+
+    context 'when the type changes in the database' do
+      it 'returns the new type after reload' do
+        issue = described_class.find(project_issue.id)
+        task_type = build(:work_item_system_defined_type, :task)
+
+        expect(issue.work_item_type).to eq(build(:work_item_system_defined_type, :issue))
+
+        described_class.where(id: issue.id).update_all(work_item_type_id: task_type.id)
+
+        expect(issue.reload.work_item_type).to eq(task_type)
+      end
+    end
+
+    context 'when the type is changed and saved' do
+      it 'returns the new type' do
+        issue = described_class.find(project_issue.id)
+        incident_type = build(:work_item_system_defined_type, :incident)
+
+        expect(issue.work_item_type).to eq(build(:work_item_system_defined_type, :issue))
+
+        issue.update!(work_item_type: incident_type)
+
+        expect(issue.work_item_type).to eq(incident_type)
+        expect(described_class.find(issue.id).work_item_type).to eq(incident_type)
+      end
+    end
+
+    context 'when the issue becomes a work item' do
+      it 'resolves the type of the shared attributes' do
+        issue = described_class.find(project_issue.id)
+        task_type = build(:work_item_system_defined_type, :task)
+
+        expect(issue.work_item_type).to eq(build(:work_item_system_defined_type, :issue))
+
+        work_item = issue.becomes(WorkItem) # rubocop:disable Cop/AvoidBecomes -- the spec covers becomes itself
+        work_item.work_item_type_id = task_type.id
+
+        expect(work_item.work_item_type).to eq(task_type)
+        expect(issue.work_item_type).to eq(task_type)
       end
     end
   end
@@ -2719,16 +2621,6 @@ RSpec.describe Issue, feature_category: :team_planning do
       it { is_expected.to be result }
     end
 
-    context 'when work_item_ticket_migration feature flag is disabled' do
-      let(:issue) { build_stubbed(:issue, :ticket) }
-
-      before do
-        stub_feature_flags(work_item_ticket_migration: false)
-      end
-
-      it { is_expected.to be false }
-    end
-
     context 'when work_item_type is nil' do
       let(:issue) { build_stubbed(:issue, work_item_type: nil, project: reusable_project) }
 
@@ -2752,16 +2644,6 @@ RSpec.describe Issue, feature_category: :team_planning do
       let(:issue) { build_stubbed(*Array(factory)) }
 
       it { is_expected.to be result }
-    end
-
-    context 'when work_item_ticket_migration feature flag is disabled' do
-      let(:issue) { build_stubbed(:issue, :ticket) }
-
-      before do
-        stub_feature_flags(work_item_ticket_migration: false)
-      end
-
-      it { is_expected.to be false }
     end
 
     context 'when work_item_type is nil' do
@@ -2788,16 +2670,6 @@ RSpec.describe Issue, feature_category: :team_planning do
       let(:issue) { build_stubbed(*Array(factory)) }
 
       it { is_expected.to be result }
-    end
-
-    context 'when work_item_ticket_migration feature flag is disabled' do
-      let(:issue) { build_stubbed(:issue, :ticket) }
-
-      before do
-        stub_feature_flags(work_item_ticket_migration: false)
-      end
-
-      it { is_expected.to be true }
     end
 
     context 'when work_item_type is nil' do

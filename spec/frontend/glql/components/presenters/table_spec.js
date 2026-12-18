@@ -7,6 +7,10 @@ import IssuablePresenter from '~/glql/components/presenters/issuable.vue';
 import ProjectPresenter from '~/glql/components/presenters/project.vue';
 import StatePresenter from '~/glql/components/presenters/state.vue';
 import TablePresenter from '~/glql/components/presenters/table.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 import HtmlPresenter from '~/glql/components/presenters/html.vue';
 import UserPresenter from '~/glql/components/presenters/user.vue';
 import { useMockLocationHelper } from 'helpers/mock_window_location_helper';
@@ -750,6 +754,27 @@ describe('TablePresenter', () => {
 
       expect(wrapper.emitted('error')[0][0].message).toBe(message);
       expect(findTableWrapper().classes()).not.toContain(FIXED_LAYOUT_CLASS);
+    });
+  });
+
+  describe.each`
+    style        | highlights
+    ${'classic'} | ${false}
+    ${'modern'}  | ${true}
+  `('in the $style style', ({ style, highlights }) => {
+    beforeEach(() =>
+      createWrapper({
+        data: MOCK_ISSUES,
+        fields: MOCK_FIELDS,
+        provide: { [CHART_STYLER_INJECTION_KEY]: createStyler(style) },
+      }),
+    );
+
+    it(`${highlights ? 'highlights' : 'does not highlight'} a row under the pointer`, () => {
+      const row = wrapper.findByTestId('table-row-0');
+
+      expect(row.classes('gl-group')).toBe(highlights);
+      expect(row.find('td').classes('group-hover:gl-bg-subtle')).toBe(highlights);
     });
   });
 });

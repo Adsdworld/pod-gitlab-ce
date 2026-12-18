@@ -18,13 +18,6 @@ import {
 
 export default {
   name: 'OrganizationsActivityApp',
-  i18n: {
-    emptyStateTitle: __('No activities found'),
-    eventsErrorMessage: s__(
-      'Organization|An error occurred loading the activity. Please refresh the page to try again.',
-    ),
-    contributionType: __('Contribution type'),
-  },
   components: {
     FilteredSearchBar,
     ContributionEvents,
@@ -69,7 +62,7 @@ export default {
     availableTokens() {
       return [
         {
-          title: this.$options.i18n.contributionType,
+          title: __('Contribution type'),
           icon: 'comparison',
           type: CONTRIBUTION_TYPE_FILTER_TYPE,
           token: GlFilteredSearchToken,
@@ -109,7 +102,13 @@ export default {
         this.currentOffset = offset;
         this.events = events;
       } catch (error) {
-        createAlert({ message: this.$options.i18n.eventsErrorMessage, error, captureError: true });
+        createAlert({
+          message: s__(
+            'Organization|An error occurred loading the activity. Please refresh the page to try again.',
+          ),
+          error,
+          captureError: true,
+        });
       } finally {
         this.eventsLoading = false;
       }
@@ -154,7 +153,7 @@ export default {
 
     <gl-empty-state
       v-else-if="showEmptyState"
-      :title="$options.i18n.emptyStateTitle"
+      :title="__('No activities found')"
       :svg-path="$options.EMPTY_STATE_SVG_URL"
     />
   </div>

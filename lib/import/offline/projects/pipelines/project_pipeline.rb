@@ -29,7 +29,8 @@ module Import
             track_start_project_import(context.entity)
 
             project.importing = true
-            project.default_branch = data['default_branch'] if data['default_branch']
+            # Repository import runs in another worker, so the desired branch must survive a reload.
+            project.build_or_assign_import_data(data: data.slice('default_branch')) if data['default_branch']
             project.reconcile_shared_runners_setting!
 
             project.save!

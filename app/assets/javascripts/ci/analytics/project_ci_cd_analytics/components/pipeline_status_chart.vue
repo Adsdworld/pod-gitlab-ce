@@ -7,6 +7,7 @@ import {
   DATA_VIZ_BLUE_500,
 } from '@gitlab/ui/src/tokens/build/js/tokens';
 import { s__ } from '~/locale';
+import { newDate } from '~/lib/utils/datetime/date_calculation_utility';
 import { localeDateFormat } from '~/lib/utils/datetime/locale_dateformat';
 
 export default {
@@ -56,7 +57,7 @@ export default {
   methods: {
     formatDate(isoDateStr) {
       if (isoDateStr) {
-        return localeDateFormat.asDate.format(new Date(isoDateStr));
+        return localeDateFormat.asDate.format(newDate(isoDateStr));
       }
       return '';
     },
@@ -70,7 +71,7 @@ export default {
     <template #body>
       <gl-stacked-column-chart
         x-axis-type="category"
-        :x-axis-title="s__('Pipelines|Time')"
+        :x-axis-title="__('Date (UTC)')"
         :y-axis-title="s__('Pipelines|Number of Pipelines')"
         :custom-palette="$options.palette"
         :group-by="groupBy"

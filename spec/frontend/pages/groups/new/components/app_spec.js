@@ -25,7 +25,7 @@ describe('App component', () => {
     expect(findNewNamespacePage().props('initialBreadcrumbs')).toEqual([
       { href: '/', text: 'Your work' },
       { href: '/dashboard/groups', text: 'Groups' },
-      { href: '#', text: 'New group' },
+      { href: '#index', text: 'New group' },
     ]);
     expect(findCreateGroupPanel().title).toBe('Create group');
   });
@@ -42,7 +42,7 @@ describe('App component', () => {
 
     expect(findNewNamespacePage().props('initialBreadcrumbs')).toEqual([
       { href: '/parent', text: 'parent' },
-      { href: '#', text: 'New subgroup' },
+      { href: '#index', text: 'New subgroup' },
     ]);
     expect(findCreateGroupPanel().title).toBe('Create subgroup');
     expect(findCreateGroupPanel().detailProps).toEqual(detailProps);

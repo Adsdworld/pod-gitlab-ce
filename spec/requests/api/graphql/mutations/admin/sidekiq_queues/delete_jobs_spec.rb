@@ -70,6 +70,23 @@ RSpec.describe 'Deleting Sidekiq jobs', :clean_gitlab_redis_queues, feature_cate
           post_graphql_mutation(mutation, token: { personal_access_token: pat })
         end
       end
+
+      context 'with a granular token that authorizes dropping Sidekiq jobs' do
+        let(:pat) do
+          create(:granular_pat, user: admin, boundary: ::Authz::Boundary.for(:instance),
+            permissions: [::Authz::PermissionGroups::Assignable.preferred_for_permission(:drop_sidekiq_job).name])
+        end
+
+        it 'returns info about the deleted jobs', :aggregate_failures do
+          add_job(admin, [1])
+          add_job(create(:user), [2])
+
+          post_graphql_mutation(mutation, token: { personal_access_token: pat })
+
+          expect_graphql_errors_to_be_empty
+          expect(mutation_response['result']).to eq('completed' => true, 'deletedJobs' => 1, 'queueSize' => 1)
+        end
+      end
     end
 
     context 'when no required params are provided' do

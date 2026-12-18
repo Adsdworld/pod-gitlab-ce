@@ -9,7 +9,7 @@ RSpec.describe 'Protected Branches', :js, feature_category: :source_code_managem
   let_it_be_with_reload(:admin) { create(:admin) }
   let_it_be_with_reload(:project) { create(:project, :repository) }
 
-  context 'logged in as developer' do
+  context 'when logged in as developer' do
     before_all do
       project.add_developer(user)
     end
@@ -30,12 +30,12 @@ RSpec.describe 'Protected Branches', :js, feature_category: :source_code_managem
         find('input[data-testid="branch-search"]').set('fix')
         find('input[data-testid="branch-search"]').native.send_keys(:enter)
 
-        expect(page).not_to have_button('Delete protected branch')
+        expect(page).to have_no_button('Delete protected branch')
       end
     end
   end
 
-  context 'logged in as maintainer' do
+  context 'when logged in as maintainer' do
     before_all do
       project.add_maintainer(user)
     end
@@ -47,7 +47,7 @@ RSpec.describe 'Protected Branches', :js, feature_category: :source_code_managem
     it_behaves_like 'setting project protected branches'
   end
 
-  context 'logged in as admin' do
+  context 'when logged in as admin' do
     before do
       sign_in(admin)
       enable_admin_mode!(admin)

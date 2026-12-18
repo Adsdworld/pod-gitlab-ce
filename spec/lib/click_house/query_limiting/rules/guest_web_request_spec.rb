@@ -3,6 +3,20 @@
 require 'spec_helper'
 
 RSpec.describe ClickHouse::QueryLimiting::Rules::GuestWebRequest, feature_category: :database do
+  describe '.type' do
+    it 'identifies the guest web request rule' do
+      expect(described_class.type).to eq('guest_web_request')
+    end
+  end
+
+  describe '.settings' do
+    it 'sets read and execution limits for guest queries' do
+      expect(described_class.settings).to include(
+        max_rows_to_read: 10_000_000, max_bytes_to_read: 1.gigabyte, max_execution_time: 5, readonly: 2
+      )
+    end
+  end
+
   describe '.applies?' do
     let(:user) { build_stubbed(:user) }
     let(:puma) { true }

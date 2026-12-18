@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::Error, feature_category: :observability do
+RSpec.describe ErrorTracking::Error, feature_category: :incident_management do
   let_it_be_with_reload(:error) { create(:error_tracking_error) }
 
   describe 'relationships' do
@@ -33,7 +33,7 @@ RSpec.describe ErrorTracking::Error, feature_category: :observability do
       )
 
       expect(reported_error.id).to eq(error.id)
-      expect(reported_error.last_seen_at).to eq(timestamp)
+      expect(reported_error.last_seen_at).to be_like_time(timestamp)
       expect(reported_error.description).to eq('Lorem ipsum')
     end
   end

@@ -96,7 +96,7 @@ RSpec.describe Projects::MirrorsController, feature_category: :source_code_manag
       end
     end
 
-    context 'setting up SSH public-key authentication' do
+    context 'when setting up SSH public-key authentication' do
       let(:ssh_mirror_attributes) do
         {
           'auth_method' => 'ssh_public_key',
@@ -129,7 +129,7 @@ RSpec.describe Projects::MirrorsController, feature_category: :source_code_manag
       sign_in(project.first_owner)
     end
 
-    context 'With valid URL for a push' do
+    context 'with valid URL for a push' do
       let(:remote_mirror_attributes) do
         { "0" => { "enabled" => "0", url: 'https://updated.example.com' } }
       end
@@ -158,7 +158,7 @@ RSpec.describe Projects::MirrorsController, feature_category: :source_code_manag
       end
     end
 
-    context 'With invalid URL for a push' do
+    context 'with invalid URL for a push' do
       let(:remote_mirror_attributes) do
         { "0" => { "enabled" => "0", url: 'ftp://invalid.invalid' } }
       end
@@ -260,7 +260,7 @@ RSpec.describe Projects::MirrorsController, feature_category: :source_code_manag
       end
     end
 
-    context 'invalid URLs' do
+    context 'with invalid URLs' do
       ['', 'INVALID', 'git@example.com:foo/bar.git', 'ssh://git@example.com:foo/bar.git',
         'ssh://127.0.0.1/foo/bar.git'].each do |url|
         it "returns an error with a 400 response for URL #{url.inspect}" do
@@ -272,7 +272,7 @@ RSpec.describe Projects::MirrorsController, feature_category: :source_code_manag
       end
     end
 
-    context 'no data in cache' do
+    context 'with no data in cache' do
       it 'requests the cache to be filled and returns a 204 response' do
         expect(ExternalServiceReactiveCachingWorker).to receive(:perform_async).with(cache.class.name, cache.id).at_least(:once)
 
@@ -282,7 +282,7 @@ RSpec.describe Projects::MirrorsController, feature_category: :source_code_manag
       end
     end
 
-    context 'error in the cache' do
+    context 'with error in the cache' do
       it 'returns the error with a 400 response' do
         stub_reactive_cache(cache, error: 'An error')
 
@@ -293,7 +293,7 @@ RSpec.describe Projects::MirrorsController, feature_category: :source_code_manag
       end
     end
 
-    context 'data in the cache' do
+    context 'with data in the cache' do
       let(:ssh_key) { 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf' }
       let(:ssh_fp) { { type: 'ed25519', bits: 256, fingerprint: '2e:65:6a:c8:cf:bf:b2:8b:9a:bd:6d:9f:11:5c:12:16', fingerprint_sha256: 'SHA256:eUXGGm1YGsMAS7vkcx6JOJdOGHPem5gQp4taiCfCLB8', index: 0 } }
 

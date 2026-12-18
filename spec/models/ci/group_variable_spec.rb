@@ -10,6 +10,39 @@ RSpec.describe Ci::GroupVariable, feature_category: :pipeline_composition do
   it_behaves_like "CI variable"
   it_behaves_like 'includes Limitable concern'
 
+  it_behaves_like 'includes Ci::SizeLimitedVariable concern', feature_flag: :ci_group_variable_limits do
+    let(:limit_owner) { group }
+
+    def build_variable(**attrs)
+      build(:ci_group_variable, group: group, **attrs)
+    end
+  end
+
+  it_behaves_like 'includes Ci::CountLimitedVariable concern',
+    feature_flag: :ci_group_variable_limits, limit_name: :ci_group_variables_count do
+    let(:limit_owner) { group }
+
+    def build_variable(**attrs)
+      build(:ci_group_variable, group: group, **attrs)
+    end
+  end
+
+  context 'with a subgroup' do
+    let_it_be(:subgroup) { create(:group, parent: group) }
+
+    it_behaves_like 'includes Ci::CountLimitedVariable concern',
+      feature_flag: :ci_group_variable_limits, limit_name: :ci_group_variables_count do
+      let(:limit_owner) { subgroup }
+      let(:other_owner_variables) do
+        [create(:ci_group_variable, key: 'OTHER'), create(:ci_group_variable, group: group, key: 'PARENT')]
+      end
+
+      def build_variable(**attrs)
+        build(:ci_group_variable, group: subgroup, **attrs)
+      end
+    end
+  end
+
   it { is_expected.to include_module(Presentable) }
   it { is_expected.to include_module(Ci::Maskable) }
   it { is_expected.to include_module(Ci::HidableVariable) }

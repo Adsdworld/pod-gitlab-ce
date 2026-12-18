@@ -44,7 +44,7 @@ module Integrations
     end
 
     def data_fields
-      zentao_tracker_data || self.build_zentao_tracker_data
+      zentao_tracker_data || build_zentao_tracker_data
     end
 
     alias_method :project_url, :url

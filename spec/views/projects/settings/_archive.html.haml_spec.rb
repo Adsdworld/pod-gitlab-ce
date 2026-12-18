@@ -20,18 +20,18 @@ RSpec.describe 'projects/settings/_archive.html.haml', feature_category: :groups
         it 'renders #js-archive-settings' do
           render 'projects/settings/archive', project: project
 
-          expect(rendered).to have_selector('#js-archive-settings')
-          expect(rendered).to have_selector('[data-resource-type="project"]')
-          expect(rendered).to have_selector("[data-resource-id='#{project.id}']")
-          expect(rendered).to have_selector("[data-resource-path='/#{project.full_path}']")
+          expect(rendered).to have_css('#js-archive-settings')
+          expect(rendered).to have_css('[data-resource-type="project"]')
+          expect(rendered).to have_css("[data-resource-id='#{project.id}']")
+          expect(rendered).to have_css("[data-resource-path='/#{project.full_path}']")
           expect(rendered)
-            .to have_selector("[data-help-path='/help/user/project/working_with_projects.md#archive-a-project']")
+            .to have_css("[data-help-path='/help/user/project/working_with_projects.md#archive-a-project']")
         end
 
         it 'does not render #js-unarchive-settings' do
           render 'projects/settings/archive', project: project
 
-          expect(rendered).not_to have_selector('#js-unarchive-settings')
+          expect(rendered).to have_no_css('#js-unarchive-settings')
         end
       end
 
@@ -43,19 +43,19 @@ RSpec.describe 'projects/settings/_archive.html.haml', feature_category: :groups
         it 'renders #js-unarchive-settings' do
           render 'projects/settings/archive', project: project
 
-          expect(rendered).to have_selector('#js-unarchive-settings')
-          expect(rendered).to have_selector('[data-resource-type="project"]')
-          expect(rendered).to have_selector("[data-resource-id='#{project.id}']")
-          expect(rendered).to have_selector("[data-resource-path='/#{project.full_path}']")
-          expect(rendered).to have_selector('[data-ancestors-archived="false"]')
+          expect(rendered).to have_css('#unarchive-settings > #js-unarchive-settings')
+          expect(rendered).to have_css('[data-resource-type="project"]')
+          expect(rendered).to have_css("[data-resource-id='#{project.id}']")
+          expect(rendered).to have_css("[data-resource-path='/#{project.full_path}']")
+          expect(rendered).to have_css('[data-ancestors-archived="false"]')
           expect(rendered)
-            .to have_selector("[data-help-path='/help/user/project/working_with_projects.md#unarchive-a-project']")
+            .to have_css("[data-help-path='/help/user/project/working_with_projects.md#unarchive-a-project']")
         end
 
         it 'does not render #js-archive-settings' do
           render 'projects/settings/archive', project: project
 
-          expect(rendered).not_to have_selector('#js-archive-settings')
+          expect(rendered).to have_no_css('#js-archive-settings')
         end
       end
     end
@@ -68,19 +68,19 @@ RSpec.describe 'projects/settings/_archive.html.haml', feature_category: :groups
       it 'renders #js-unarchive-settings' do
         render 'projects/settings/archive', project: project
 
-        expect(rendered).to have_selector('#js-unarchive-settings')
-        expect(rendered).to have_selector('[data-resource-type="project"]')
-        expect(rendered).to have_selector("[data-resource-id='#{project.id}']")
-        expect(rendered).to have_selector("[data-resource-path='/#{project.full_path}']")
-        expect(rendered).to have_selector('[data-ancestors-archived="true"]')
+        expect(rendered).to have_css('#unarchive-settings > #js-unarchive-settings')
+        expect(rendered).to have_css('[data-resource-type="project"]')
+        expect(rendered).to have_css("[data-resource-id='#{project.id}']")
+        expect(rendered).to have_css("[data-resource-path='/#{project.full_path}']")
+        expect(rendered).to have_css('[data-ancestors-archived="true"]')
         expect(rendered)
-          .to have_selector("[data-help-path='/help/user/project/working_with_projects.md#unarchive-a-project']")
+          .to have_css("[data-help-path='/help/user/project/working_with_projects.md#unarchive-a-project']")
       end
 
       it 'does not render #js-archive-settings' do
         render 'projects/settings/archive', project: project
 
-        expect(rendered).not_to have_selector('#js-archive-settings')
+        expect(rendered).to have_no_css('#js-archive-settings')
       end
     end
   end

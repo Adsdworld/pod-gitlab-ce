@@ -191,19 +191,19 @@ RSpec.describe Gitlab::Database::BackgroundMigration::BatchedJob, type: :model, 
       end
 
       context 'with Sidekiq::Shutdown' do
-        it 'decrements job attemts' do
+        it 'decrements job attempts' do
           job.update!(attempts: 2)
 
           expect { job.failure!(error: Sidekiq::Shutdown.new) }.to change { job.reload.attempts }.by(-1)
         end
 
-        it 'does not decrement job attemts if less than or equal to 1' do
+        it 'does not decrement job attempts if less than or equal to 1' do
           job.update!(attempts: 1)
 
           expect { job.failure!(error: Sidekiq::Shutdown.new) }.not_to change { job.reload.attempts }
         end
 
-        it 'does not decrement job attemts if there are more than MAX_SIDEKIQ_SHUTDOWN_FAILURES' do
+        it 'does not decrement job attempts if there are more than MAX_SIDEKIQ_SHUTDOWN_FAILURES' do
           job.update!(attempts: 2)
 
           stub_const("#{described_class}::MAX_SIDEKIQ_SHUTDOWN_FAILURES", 3)
@@ -217,7 +217,7 @@ RSpec.describe Gitlab::Database::BackgroundMigration::BatchedJob, type: :model, 
       end
 
       context 'with other exception' do
-        it 'does not update job attemts' do
+        it 'does not update job attempts' do
           job.update!(attempts: 2)
 
           expect { job.failure!(error: RuntimeError.new) }.not_to change { job.reload.attempts }
@@ -256,7 +256,7 @@ RSpec.describe Gitlab::Database::BackgroundMigration::BatchedJob, type: :model, 
   end
 
   describe 'scopes' do
-    let_it_be(:fixed_time) { Time.new(2021, 04, 27, 10, 00, 00, 00) }
+    let_it_be(:fixed_time) { Time.new(2021, 4, 27, 10, 0, 0, 0) }
 
     let_it_be(:pending_job) { create(:batched_background_migration_job, :pending, created_at: fixed_time - 2.days, updated_at: fixed_time) }
     let_it_be(:running_job) { create(:batched_background_migration_job, :running, created_at: fixed_time - 2.days, updated_at: fixed_time) }

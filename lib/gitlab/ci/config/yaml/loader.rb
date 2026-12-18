@@ -53,6 +53,7 @@ module Gitlab
               content,
               max_documents: MAX_DOCUMENTS,
               additional_permitted_classes: AVAILABLE_TAGS,
+              allowed_leading_directives: ['%YAML 1.1'],
               reject_empty: true,
               filename: filename
             ).load!

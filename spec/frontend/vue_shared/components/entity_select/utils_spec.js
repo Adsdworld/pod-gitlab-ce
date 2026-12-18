@@ -37,7 +37,7 @@ describe('entity_select utils', () => {
       ${{ value: 'foo', text: 'Bar' }} | ${true}
       ${{ text: 'Bar' }}               | ${false}
       ${{ value: 'foo' }}              | ${false}
-    `('returns $expected when value is $value', ({ value, expected }) => {
+    `('returns $expected for the value $value', ({ value, expected }) => {
       expect(initialSelectionPropValidator(value)).toBe(expected);
     });
   });

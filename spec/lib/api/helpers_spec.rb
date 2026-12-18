@@ -148,6 +148,252 @@ RSpec.describe API::Helpers, feature_category: :api do
         end
       end
     end
+
+    context 'when called more than once in the same request' do
+      let(:declared_calls) { [] }
+
+      let(:app) do
+        calls = declared_calls
+
+        Class.new(Grape::API::Instance) do
+          helpers API::Helpers
+          helpers do
+            define_method(:declared) do |passed_params, **options|
+              calls << options
+              super(passed_params, **options)
+            end
+          end
+          format :json
+
+          helpers do
+            params :shared do
+              optional :endpoint_param, type: String
+              optional :not, type: Hash do
+                optional :nested_param, type: String
+              end
+            end
+          end
+
+          params { use :shared }
+          get 'twice' do
+            { first: declared_params, second: declared_params }
+          end
+
+          params { use :shared }
+          get 'mutated' do
+            mutable = declared_params
+            mutable[:endpoint_param] = 'mutated'
+            mutable[:not][:nested_param] = 'mutated'
+
+            declared_params
+          end
+
+          params { use :shared }
+          get 'params_rewritten' do
+            before = declared_params[:endpoint_param]
+            params[:endpoint_param] = 'rewritten'
+
+            { before: before, after: declared_params[:endpoint_param] }
+          end
+
+          params { use :shared }
+          get 'nested_params_rewritten' do
+            before = declared_params[:not][:nested_param]
+            params[:not][:nested_param] = 'rewritten'
+
+            { before: before, after: declared_params[:not][:nested_param] }
+          end
+
+          params { use :shared }
+          get 'nested_params_rewritten_repeatedly' do
+            reads = (1..500).map do |i|
+              params[:not][:nested_param] = "rewrite-#{i}"
+
+              declared_params[:not][:nested_param]
+            end
+
+            { stale: reads.reject.with_index(1) { |value, i| value == "rewrite-#{i}" } }
+          end
+
+          params { use :shared }
+          get 'nested_key_isolation' do
+            declared_params
+            snapshot = instance_variable_get(:@declared_params).each_key.first.last
+
+            { shares_nested_container: snapshot[:not].equal?(params[:not]) }
+          end
+
+          params { use :shared }
+          get 'params_rewritten_repeatedly' do
+            rewrites = (1..4).map do |i|
+              params[:endpoint_param] = "rewrite-#{i}"
+
+              [declared_params[:endpoint_param], instance_variable_get(:@declared_params).size]
+            end
+
+            { rewrites: rewrites }
+          end
+
+          params { use :shared }
+          get 'two_option_sets' do
+            { all: declared_params, passed_only: declared_params(include_missing: false) }
+          end
+
+          params { use :shared }
+          get 'value_identity' do
+            value = declared_params[:endpoint_param]
+
+            { same_object: value.equal?(params[:endpoint_param]) }
+          end
+        end
+      end
+
+      def get_json(path)
+        get "#{path}?endpoint_param=set&not[nested_param]=nested"
+
+        Gitlab::Json.parse(last_response.body)
+      end
+
+      it 'builds the declared hash once' do
+        expect(get_json('/twice')).to eq(
+          'first' => { 'endpoint_param' => 'set', 'not' => { 'nested_param' => 'nested' } },
+          'second' => { 'endpoint_param' => 'set', 'not' => { 'nested_param' => 'nested' } }
+        )
+
+        expect(declared_calls.size).to eq(1)
+      end
+
+      it 'returns a copy a caller can mutate without affecting the next call' do
+        expect(get_json('/mutated')).to eq(
+          'endpoint_param' => 'set',
+          'not' => { 'nested_param' => 'nested' }
+        )
+      end
+
+      it 'rebuilds the hash when the endpoint rewrites params' do
+        expect(get_json('/params_rewritten')).to eq('before' => 'set', 'after' => 'rewritten')
+
+        expect(declared_calls.size).to eq(2)
+      end
+
+      it 'rebuilds the hash when the endpoint rewrites a nested param in place' do
+        expect(get_json('/nested_params_rewritten')).to eq('before' => 'nested', 'after' => 'rewritten')
+
+        expect(declared_calls.size).to eq(2)
+      end
+
+      it 'does not share the nested containers of params with the memo key' do
+        expect(get_json('/nested_key_isolation')).to eq('shares_nested_container' => false)
+      end
+
+      it 'never serves a stale result when the endpoint rewrites a nested param repeatedly' do
+        expect(get_json('/nested_params_rewritten_repeatedly')).to eq('stale' => [])
+      end
+
+      it 'drops the memo once it holds more results than the limit' do
+        expect(API::Helpers::DECLARED_PARAMS_MEMO_LIMIT).to eq(3)
+
+        expect(get_json('/params_rewritten_repeatedly')).to eq(
+          'rewrites' => [['rewrite-1', 1], ['rewrite-2', 2], ['rewrite-3', 3], ['rewrite-4', 1]]
+        )
+
+        expect(declared_calls.size).to eq(4)
+      end
+
+      it 'hands out the value objects from params rather than copies of them' do
+        expect(get_json('/value_identity')).to eq('same_object' => true)
+      end
+
+      it 'evaluates the feature flag once per request' do
+        allow(Feature).to receive(:enabled?).and_call_original
+        expect(Feature).to receive(:enabled?).with(:api_memoize_declared_params, anything).once.and_call_original
+
+        get_json('/twice')
+      end
+
+      it 'keeps a separate result per options hash' do
+        expect(get_json('/two_option_sets')).to eq(
+          'all' => { 'endpoint_param' => 'set', 'not' => { 'nested_param' => 'nested' } },
+          'passed_only' => { 'endpoint_param' => 'set', 'not' => { 'nested_param' => 'nested' } }
+        )
+
+        expect(declared_calls).to match([
+          { include_parent_namespaces: false },
+          { include_parent_namespaces: false, include_missing: false }
+        ])
+      end
+
+      context 'when the api_memoize_declared_params feature flag is disabled' do
+        before do
+          stub_feature_flags(api_memoize_declared_params: false)
+        end
+
+        it 'builds the declared hash on every call' do
+          expect(get_json('/twice')).to eq(
+            'first' => { 'endpoint_param' => 'set', 'not' => { 'nested_param' => 'nested' } },
+            'second' => { 'endpoint_param' => 'set', 'not' => { 'nested_param' => 'nested' } }
+          )
+
+          expect(declared_calls.size).to eq(2)
+        end
+
+        it 'returns a hash a caller can mutate without affecting the next call' do
+          expect(get_json('/mutated')).to eq(
+            'endpoint_param' => 'set',
+            'not' => { 'nested_param' => 'nested' }
+          )
+        end
+
+        it 'reflects params the endpoint rewrote' do
+          expect(get_json('/params_rewritten')).to eq('before' => 'set', 'after' => 'rewritten')
+          expect(get_json('/nested_params_rewritten')).to eq('before' => 'nested', 'after' => 'rewritten')
+        end
+
+        it 'hands out the value objects from params rather than copies of them' do
+          expect(get_json('/value_identity')).to eq('same_object' => true)
+        end
+      end
+
+      context 'when Grape writes its defaults into the options hash it is given' do
+        # Grape 2.x takes the options positionally and runs `reverse_merge!` on the caller's
+        # hash, so the hash handed to `declared` must not be the one used as the memo key.
+        let(:app) do
+          calls = declared_calls
+
+          Class.new(Grape::API::Instance) do
+            helpers API::Helpers
+            helpers do
+              define_method(:declared) do |passed_params, options = {}|
+                calls << options
+                options.reverse_merge!(include_missing: true, evaluate_given: false)
+
+                super(passed_params, **options)
+              end
+            end
+            format :json
+
+            params do
+              optional :endpoint_param, type: String
+            end
+            get 'twice' do
+              { first: declared_params, second: declared_params }
+            end
+          end
+        end
+
+        it 'still builds the declared hash once' do
+          get '/twice?endpoint_param=set'
+
+          expect(Gitlab::Json.parse(last_response.body)).to eq(
+            'first' => { 'endpoint_param' => 'set' },
+            'second' => { 'endpoint_param' => 'set' }
+          )
+
+          expect(declared_calls.size).to eq(1)
+          expect(declared_calls.first).to include(include_missing: true, evaluate_given: false)
+        end
+      end
+    end
   end
 
   describe '#find_project' do
@@ -222,6 +468,74 @@ RSpec.describe API::Helpers, feature_category: :api do
 
         expect(helper.find_project(hidden_project.id)).to be_nil
       end
+    end
+  end
+
+  describe 'reusing lookups recorded by MCP governance' do
+    let_it_be(:project) { create(:project) }
+    let_it_be(:other_project) { create(:project) }
+    let_it_be(:group) { create(:group) }
+    let_it_be(:other_group) { create(:group) }
+
+    let(:lookups) { Mcp::Tools::Concerns::GovernedLookups::Store.new }
+    let(:env) { { Mcp::Tools::Concerns::GovernedLookups::ENV_KEY => lookups } }
+
+    before do
+      allow(helper).to receive(:env).and_return(env)
+    end
+
+    it 'returns the project governance recorded instead of looking it up again' do
+      lookups.record(::Project, project.id, other_project)
+
+      expect(helper.find_project(project.id)).to eq(other_project)
+    end
+
+    it 'treats a recorded miss as not found, even when the project exists' do
+      lookups.record(::Project, project.full_path, nil)
+
+      expect(helper.find_project(project.full_path)).to be_nil
+    end
+
+    it 'looks up a project governance did not record' do
+      expect(helper.find_project(project.id)).to eq(project)
+    end
+
+    it 'returns the group governance recorded instead of looking it up again' do
+      lookups.record(::Group, group.full_path, other_group)
+
+      expect(helper.find_group(group.full_path)).to eq(other_group)
+    end
+
+    it 'returns the namespace governance recorded for an id' do
+      lookups.record(::Namespace, group.id, other_group)
+
+      expect(helper.find_namespace(group.id)).to eq(other_group)
+    end
+
+    it 'finds the project namespace by id when governance recorded no namespace for it' do
+      lookups.record(::Namespace, project.project_namespace.id, nil)
+
+      expect(helper.find_namespace(project.project_namespace.id, allow_project_namespaces: true))
+        .to eq(project.project_namespace)
+    end
+
+    it 'returns the namespace governance recorded for a path' do
+      lookups.record(::Namespace, group.full_path, other_group)
+
+      expect(helper.find_namespace_by_path(group.full_path)).to eq(other_group)
+    end
+
+    it 'finds the project namespace when governance recorded no namespace for the path' do
+      lookups.record(::Namespace, project.full_path, nil)
+
+      expect(helper.find_namespace_by_path(project.full_path, allow_project_namespaces: true))
+        .to eq(project.project_namespace)
+    end
+
+    it 'ignores the recorded group when the lookup is scoped to an organization' do
+      lookups.record(::Group, group.full_path, other_group)
+
+      expect(helper.find_group(group.full_path, organization: group.organization)).to eq(group)
     end
   end
 
@@ -441,6 +755,7 @@ RSpec.describe API::Helpers, feature_category: :api do
 
         context "when route settings don't exist" do
           before do
+            allow(helper).to receive(:respond_to?).and_call_original
             allow(helper).to receive(:respond_to?).with(:route_setting).and_return(false)
           end
 
@@ -1149,9 +1464,9 @@ RSpec.describe API::Helpers, feature_category: :api do
           let_it_be(:non_member_user) { create(:user) }
           let(:current_user) { non_member_user }
 
-          it 'renders project not found' do
+          it 'renders namespace not found' do
             allow(helper).to receive(:authenticate_non_public?).and_return(false)
-            expect(helper).to receive(:not_found!).with('Project').and_return(nil)
+            expect(helper).to receive(:not_found!).with('Namespace').and_return(nil)
 
             helper.find_namespace!(project.project_namespace.id, allow_project_namespaces: true)
           end
@@ -1225,6 +1540,41 @@ RSpec.describe API::Helpers, feature_category: :api do
     end
   end
 
+  describe '#namespace_path_boundary' do
+    let_it_be(:group) { create(:group, :private) }
+    let_it_be(:project) { create(:project, :private, group: group) }
+
+    subject(:boundary) { helper.namespace_path_boundary }
+
+    before do
+      allow(helper).to receive(:params).and_return({ id: path })
+    end
+
+    context 'with a path that does not exist' do
+      let(:path) { "#{group.full_path}/missing" }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a user namespace path' do
+      let(:path) { create(:user_namespace).full_path }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a project path' do
+      let(:path) { project.full_path }
+
+      it { is_expected.to eq(project) }
+    end
+
+    context 'with a group path' do
+      let(:path) { group.full_path }
+
+      it { is_expected.to eq(group) }
+    end
+  end
+
   describe '#find_namespace_by_path!' do
     context 'when namespace is a project namespace' do
       let_it_be(:project) { create(:project, :private) }
@@ -1259,9 +1609,9 @@ RSpec.describe API::Helpers, feature_category: :api do
           let_it_be(:non_member_user) { create(:user) }
           let(:current_user) { non_member_user }
 
-          it 'renders project not found' do
+          it 'renders namespace not found' do
             allow(helper).to receive(:authenticate_non_public?).and_return(false)
-            expect(helper).to receive(:not_found!).with('Project').and_return(nil)
+            expect(helper).to receive(:not_found!).with('Namespace').and_return(nil)
 
             helper.find_namespace_by_path!(project.full_path, allow_project_namespaces: true)
           end
@@ -1994,7 +2344,15 @@ RSpec.describe API::Helpers, feature_category: :api do
         end
 
         context 'with checksum headers' do
-          let(:extra_response_headers) { { 'X-Checksum-SHA256' => 'abc123def456' } }
+          let(:extra_response_headers) { { 'X-Checksum-SHA256' => 'abc123def456', 'X-Blank' => '' } }
+          let(:response_headers) { {} }
+
+          before do
+            allow(helper).to receive(:header) do |key = nil, value = nil|
+              key ? response_headers[key] = value : response_headers
+            end
+            allow(helper).to receive(:redirect)
+          end
 
           it 'sends a redirect without checksum in URL parameters (not supported by object storage)' do
             expect(helper).to receive(:redirect) do |url|
@@ -2002,6 +2360,27 @@ RSpec.describe API::Helpers, feature_category: :api do
             end
 
             subject
+          end
+
+          it 'sets the checksum header on the redirect response', :aggregate_failures do
+            subject
+
+            expect(response_headers).to include('X-Checksum-SHA256' => 'abc123def456')
+            expect(response_headers).not_to have_key('X-Blank')
+          end
+
+          context 'when requested with HEAD for an AWS-backed file' do
+            before do
+              allow(helper).to receive(:request).and_return(instance_double(Rack::Request, head?: true))
+            end
+
+            it 'sets the checksum header on the redirect to the signed HEAD URL' do
+              expect(ObjectStorage::S3).to receive(:signed_head_url).with(artifact.file).and_call_original
+
+              subject
+
+              expect(response_headers).to include('X-Checksum-SHA256' => 'abc123def456')
+            end
           end
         end
 
@@ -2452,6 +2831,22 @@ RSpec.describe API::Helpers, feature_category: :api do
     end
   end
 
+  describe '#set_exception_on_request_log' do
+    let(:env) { {} }
+
+    before do
+      allow(helper).to receive(:env).and_return(env)
+    end
+
+    it 'stores the exception in the request environment' do
+      exception = StandardError.new('Request failed')
+
+      helper.set_exception_on_request_log(exception)
+
+      expect(env[described_class::API_EXCEPTION_ENV]).to equal(exception)
+    end
+  end
+
   describe '#render_api_error!' do
     before do
       allow(helper).to receive_messages(env: {}, header: {})
@@ -2770,6 +3165,28 @@ RSpec.describe API::Helpers, feature_category: :api do
       end
     end
 
+    context 'when boundaries include callable entries' do
+      let(:other_project) { create(:project) }
+
+      before do
+        callable_project = other_project
+
+        allow(helper).to receive_messages(project: project, authorization_settings: {
+          boundaries: [
+            { boundary: -> { callable_project }, boundary_type: :project },
+            { boundary: -> {}, boundary_type: :project },
+            { boundary_type: :project }
+          ]
+        })
+      end
+
+      it 'evaluates each callable and resolves the other entries from the request' do
+        boundary = helper.send(:boundaries_for_endpoint)
+
+        expect(boundary.map(&:boundary)).to eq([other_project, project])
+      end
+    end
+
     context 'when project boundary returns nil' do
       before do
         allow(helper).to receive_messages(
@@ -2877,7 +3294,7 @@ RSpec.describe API::Helpers, feature_category: :api do
   end
 
   describe '#authorize_granular_token?' do
-    let(:token) { instance_double(PersonalAccessToken) }
+    let(:token) { instance_double(PersonalAccessToken, scopes: []) }
 
     before do
       allow(helper).to receive_messages(
@@ -2911,7 +3328,7 @@ RSpec.describe API::Helpers, feature_category: :api do
 
       context 'when token is not subject to granular enforcement (legacy OAuth token)' do
         let(:token) do
-          instance_double(OauthAccessToken,
+          instance_double(OauthAccessToken, scopes: [],
             granular?: false, subject_to_granular_enforcement?: false, subject_to_granular_authorization?: false)
         end
 
@@ -3054,40 +3471,86 @@ RSpec.describe API::Helpers, feature_category: :api do
     end
   end
 
-  describe '#save_mcp_request_origin' do
-    let(:token) { build(:personal_access_token, scopes: [:mcp]) }
+  describe '#check_mcp_request_origin!' do
+    let(:user) { build(:user) }
+    let(:token) { build(:personal_access_token, user: user, scopes: [:mcp]) }
+    let(:request_env) { {} }
+    let(:mcp_settings) { { tool_name: :list_pipelines } }
     let(:helper) do
+      request_env = self.request_env
+      mcp_settings = self.mcp_settings
+
       Class.new do
         include API::Helpers
 
-        def env
-          {}
-        end
+        define_method(:env) { request_env }
 
         def sudo?
           false
         end
 
-        def route_setting(_key)
-          { tool_name: :list_pipelines }
+        def request
+          nil
         end
 
+        define_method(:route_setting) { |_key| mcp_settings }
+
         def scopes_registered_for_endpoint
-          [API::Scope.new(:mcp)]
+          [API::Scope.new(:mcp), API::Scope.new(:api)]
         end
+
+        def save_auth_failure_in_application_context(*); end
       end.new
     end
 
-    before do
-      ::Current.token_info = { token_scopes: [:mcp] }
+    subject(:check) { helper.send(:check_mcp_request_origin!, token) }
+
+    it 'rejects a request the MCP server did not dispatch, naming the tool and the other scopes' do
+      expect { check }.to raise_error(Gitlab::Auth::InsufficientScopeError) { |error|
+        expect(error.scopes).to eq([:api])
+        expect(error.description).to eq(
+          "The mcp scope allows this endpoint only through the MCP server at #{Gitlab.config.gitlab.url}/api/v4/mcp: " \
+            "call its list_pipelines tool. To call it directly, use a token with one of the scopes listed in scope."
+        )
+      }
+      expect(::Current.token_info).to include(mcp_request_origin: 'external')
     end
 
-    it 'logs the origin when mcp is the only scope registered for the route' do
-      expect(AccessTokenValidationService).not_to receive(:new)
+    context 'when the route is served by an aggregated tool' do
+      let(:mcp_settings) { { tool_name: :gitlab_search_in_instance, aggregators: [Mcp::Tools::Search::SearchService] } }
 
-      helper.send(:save_mcp_request_origin, token)
+      it 'names the aggregated tool' do
+        expect { check }.to raise_error(Gitlab::Auth::InsufficientScopeError) { |error|
+          expect(error.description).to include('call its search tool.')
+        }
+      end
+    end
 
-      expect(::Current.token_info).to include(mcp_request_origin: 'external')
+    context 'when the MCP server dispatched the request' do
+      let(:request_env) { { Mcp::Tools::Base::ApiTool::DISPATCH_ENV_KEY => true } }
+
+      it 'allows it and logs the origin' do
+        expect { check }.not_to raise_error
+        expect(::Current.token_info).to include(mcp_request_origin: 'mcp_server')
+      end
+    end
+
+    context 'when another scope of the token authorizes the route' do
+      let(:token) { build(:personal_access_token, user: user, scopes: [:mcp, :api]) }
+
+      it 'allows the request without logging the origin' do
+        expect { check }.not_to raise_error
+        expect(::Current.token_info.to_h).not_to have_key(:mcp_request_origin)
+      end
+    end
+
+    context 'without a token' do
+      let(:token) { nil }
+
+      it 'allows the request without logging the origin' do
+        expect { check }.not_to raise_error
+        expect(::Current.token_info.to_h).not_to have_key(:mcp_request_origin)
+      end
     end
   end
 end

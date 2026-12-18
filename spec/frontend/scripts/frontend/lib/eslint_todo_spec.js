@@ -121,7 +121,7 @@ describe('eslint_todo', () => {
       expect(addIndexExport(index, 'rule-ab')).toBe(`${index}\n${ruleAb}`);
     });
 
-    it('leaves the index unchanged when the export exists', () => {
+    it('leaves the index unchanged for an existing export', () => {
       expect(addIndexExport(index, 'rule-a')).toBe(index);
     });
   });

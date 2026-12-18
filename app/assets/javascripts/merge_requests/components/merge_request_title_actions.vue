@@ -12,10 +12,36 @@ import CodeDropdown from '~/merge_requests/components/code_dropdown.vue';
 import MrMoreDropdown from '~/vue_shared/components/mr_more_dropdown.vue';
 import TodoWidget from '~/sidebar/components/todo_toggle/sidebar_todo_widget.vue';
 import SubscriptionsWidget from '~/sidebar/components/subscriptions/sidebar_subscriptions_widget.vue';
+import MergeRequest from '~/merge_request';
+import titleSubscription from '../queries/title.subscription.graphql';
 
 export default {
   name: 'MergeRequestTitleActions',
   TYPE_MERGE_REQUEST,
+  apollo: {
+    $subscribe: {
+      // The server pushes this on every draft status change: quick actions, buttons, other tabs.
+      // eslint-disable-next-line @gitlab/vue-no-undef-apollo-properties
+      title: {
+        query: titleSubscription,
+        variables() {
+          return { issuableId: this.issuableGraphqlId };
+        },
+        result({ data: { mergeRequestMergeStatusUpdated } }) {
+          // TODO: Remove this null check. Subscriptions no longer start with a null payload.
+          // https://gitlab.com/gitlab-org/gitlab/-/work_items/629373
+          if (!mergeRequestMergeStatusUpdated) return;
+
+          const { title, titleHtml, draft } = mergeRequestMergeStatusUpdated;
+          // Pipelines, approvals, and threads push too: skip those so the heading is not rewritten.
+          if (titleHtml === this.lastTitleHtml) return;
+
+          this.lastTitleHtml = titleHtml;
+          MergeRequest.updateDraftStatus(title, !draft, titleHtml);
+        },
+      },
+    },
+  },
   components: {
     GlButton,
     PanelActionsPortal,
@@ -66,6 +92,11 @@ export default {
       default: () => ({}),
     },
   },
+  data() {
+    return {
+      lastTitleHtml: null,
+    };
+  },
   computed: {
     issuableGraphqlId() {
       return convertToGraphQLId(TYPENAME_MERGE_REQUEST, this.id);
@@ -84,7 +115,6 @@ export default {
     },
   },
   i18n: {
-    edit: __('Edit'),
     editDescription: __('Edit merge request'),
   },
 };
@@ -105,7 +135,7 @@ export default {
       class="js-issuable-edit gl-shrink-0"
       data-testid="edit-title-button"
     >
-      {{ $options.i18n.edit }}
+      {{ __('Edit') }}
     </gl-button>
     <template v-if="isSignedIn">
       <todo-widget

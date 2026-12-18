@@ -16,7 +16,7 @@ RSpec.describe Gitlab::Harbor::Client, feature_category: :container_registry do
       end
     end
 
-    context 'integration is provided' do
+    context 'when integration is provided' do
       it 'is initialized successfully' do
         expect { client }.not_to raise_error
       end

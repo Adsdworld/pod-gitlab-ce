@@ -54,7 +54,9 @@
         {
           "username": "root",
           "avatarUrl": "/url",
-          "name": "root"
+          "name": "root",
+          "webUrl": "http://test.host/root",
+          "webPath": "/root"
         }
       ]
     },
@@ -103,7 +105,9 @@
         {
           "username": "root",
           "avatarUrl": "/url",
-          "name": "root"
+          "name": "root",
+          "webUrl": "http://test.host/root",
+          "webPath": "/root"
         }
       ]
     },

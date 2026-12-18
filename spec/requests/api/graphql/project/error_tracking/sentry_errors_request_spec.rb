@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'sentry errors requests', feature_category: :observability do
+RSpec.describe 'sentry errors requests', feature_category: :incident_management do
   include GraphqlHelpers
 
   let_it_be_with_reload(:project) { create(:project) }
@@ -66,32 +66,6 @@ RSpec.describe 'sentry errors requests', feature_category: :observability do
 
         expect(graphql_errors).to be_nil
         expect(service_class).to have_received(:new).with(*field_service_call).exactly(limit).times
-      end
-    end
-
-    context 'when the feature flag is disabled' do
-      before do
-        stub_feature_flags(error_tracking_graphql_field_call_limit: false)
-      end
-
-      it 'resolves every alias' do
-        post_graphql(query, current_user: current_user)
-
-        expect(graphql_errors).to be_nil
-        expect(service_class).to have_received(:new).with(*field_service_call).exactly(limit + 1).times
-      end
-    end
-
-    context 'when the feature flag is enabled for another project only' do
-      before do
-        stub_feature_flags(error_tracking_graphql_field_call_limit: create(:project))
-      end
-
-      it 'resolves every alias' do
-        post_graphql(query, current_user: current_user)
-
-        expect(graphql_errors).to be_nil
-        expect(service_class).to have_received(:new).with(*field_service_call).exactly(limit + 1).times
       end
     end
   end
@@ -217,6 +191,39 @@ RSpec.describe 'sentry errors requests', feature_category: :observability do
         expect(error_data).to be_nil
       end
     end
+
+    context 'when authenticated with a granular personal access token' do
+      let(:user) { current_user }
+      let(:boundary_object) { project }
+      let(:detailed_fields) { 'id tags { level } frequency { count }' }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+      before do
+        stub_setting_for(:issue_details, issue: sentry_detailed_error)
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_sentry_issue]
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+        let(:parent_data_path) { %i[project] }
+        let(:field_data_path) { %i[project sentry_errors] }
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) { %i[project sentry_errors detailed_error id] }
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) { %i[project sentry_errors detailed_error tags level] }
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) { [:project, :sentry_errors, :detailed_error, :frequency, 0, :count] }
+      end
+    end
   end
 
   describe 'getting an errors list' do
@@ -324,6 +331,27 @@ RSpec.describe 'sentry errors requests', feature_category: :observability do
         expect(error_data).to be_nil
       end
     end
+
+    context 'when authenticated with a granular personal access token' do
+      let(:user) { current_user }
+      let(:boundary_object) { project }
+      let(:fields) { 'errors { nodes { id frequency { count } } }' }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+      before do
+        stub_setting_for(:list_sentry_issues, issues: [sentry_error], pagination: pagination)
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) { [:project, :sentry_errors, :errors, :nodes, 0, :id] }
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) { [:project, :sentry_errors, :errors, :nodes, 0, :frequency, 0, :count] }
+      end
+    end
   end
 
   describe 'getting a stack trace' do
@@ -399,6 +427,34 @@ RSpec.describe 'sentry errors requests', feature_category: :observability do
 
       it 'is expected to handle the error and return nil' do
         expect(stack_trace_data).to be_nil
+      end
+    end
+
+    context 'when authenticated with a granular personal access token' do
+      let(:user) { current_user }
+      let(:boundary_object) { project }
+      let(:stack_trace_fields) { 'issueId stackTraceEntries { line traceContext { line } }' }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+      before do
+        stub_setting_for(:issue_latest_event, latest_event: sentry_stack_trace)
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) { %i[project sentry_errors error_stack_trace issue_id] }
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) { [:project, :sentry_errors, :error_stack_trace, :stack_trace_entries, 0, :line] }
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_sentry_issue] do
+        let(:skipped_data_path) do
+          [:project, :sentry_errors, :error_stack_trace, :stack_trace_entries, 0, :trace_context, 0, :line]
+        end
       end
     end
   end

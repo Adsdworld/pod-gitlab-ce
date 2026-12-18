@@ -264,9 +264,9 @@ describe('test report widget extension utils', () => {
       new_failures: [test('new', { recent_failures: { count: 2, base_branch: 'main' } })],
       new_errors: [test('errored')],
       existing_failures: [test('existing')],
-      existing_errors: [],
+      existing_errors: [test('existing errored')],
       resolved_failures: [test('fixed')],
-      resolved_errors: [],
+      resolved_errors: [test('fixed errored')],
     };
 
     it('builds a section for each suite with its tests grouped as new, existing and fixed', () => {
@@ -285,7 +285,9 @@ describe('test report widget extension utils', () => {
           },
           { text: 'errored', icon: { name: 'failed' }, badge: { text: 'New' } },
           { text: 'existing', icon: { name: 'failed' } },
+          { text: 'existing errored', icon: { name: 'failed' } },
           { text: 'fixed', icon: { name: 'success' }, badge: { text: 'Fixed' } },
+          { text: 'fixed errored', icon: { name: 'success' }, badge: { text: 'Fixed' } },
         ],
       });
 

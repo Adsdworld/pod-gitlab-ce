@@ -36,7 +36,7 @@ module QA
         Page::Project::Settings::Repository.perform(&:expand_branch_rules)
 
         Page::Project::Settings::BranchRules.perform do |rules|
-          expect(rules).to have_content(branch_name)
+          expect(rules).to have_text(branch_name)
           rules.navigate_to_branch_rules_details(branch_name)
         end
 

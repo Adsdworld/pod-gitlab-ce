@@ -257,7 +257,7 @@ describe('FormUrlApp', () => {
       await submitForm();
 
       expect(findUrlInputGroup().attributes('state')).toBe(state);
-      expect(findUrlInputGroup().attributes('invalid-feedback')).toBe('A URL is required.');
+      expect(findUrlInputGroup().props('invalidFeedback')).toBe('A URL is required.');
       expect(scrollToElement).toHaveBeenCalledTimes(scrollToElementCalls);
     });
 

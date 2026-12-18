@@ -64,7 +64,7 @@ describe('newDate', () => {
     ${new Date('2022-03-22T00:00')}    | ${new Date('2022-03-22T00:00:00.000Z')}
     ${null}                            | ${null}
     ${undefined}                       | ${undefined}
-  `('returns $expected given $string when timezone=GMT', ({ string, expected }) => {
+  `('returns $expected given $string in the GMT timezone', ({ string, expected }) => {
     expect(newDate(string)).toEqual(expected);
   });
 });
@@ -389,10 +389,16 @@ describe('cloneDate', () => {
     expect(copiedDate.getTime()).not.toBe(initialDate.getTime());
   });
 
-  it('returns date instance when provided date param is not of type date or is undefined', () => {
-    const initialDate = cloneDate();
+  describe('when provided date param is not of type date or is undefined', () => {
+    let initialDate;
 
-    expect(initialDate instanceof Date).toBe(true);
+    beforeEach(() => {
+      initialDate = cloneDate();
+    });
+
+    it('returns date instance', () => {
+      expect(initialDate instanceof Date).toBe(true);
+    });
   });
 });
 
@@ -442,7 +448,7 @@ describe('isValidDate', () => {
     ${false}                                  | ${false}
     ${undefined}                              | ${false}
     ${null}                                   | ${false}
-  `('returns $expectedReturnValue when called with $dateToCheck', ({ valueToCheck, isValid }) => {
+  `('returns $isValid for $valueToCheck', ({ valueToCheck, isValid }) => {
     expect(isValidDate(valueToCheck)).toBe(isValid);
   });
 });
@@ -559,19 +565,25 @@ describe('date addition/subtraction methods', () => {
     const expectedLocalResult = '2019-03-10T23:00:00.000Z';
     const expectedUTCResult = '2019-03-11T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | options           | expectedAsString
       ${input}      | ${undefined}      | ${expectedLocalResult}
       ${input}      | ${{}}             | ${expectedLocalResult}
       ${input}      | ${{ utc: false }} | ${expectedLocalResult}
       ${input}      | ${{ utc: true }}  | ${expectedUTCResult}
     `(
-      'when the provided date is $inputAsString and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString and the options parameter is $options',
       ({ inputAsString, options, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = dayAfter(inputDate, options);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = dayAfter(inputDate, options);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
 
@@ -585,7 +597,7 @@ describe('date addition/subtraction methods', () => {
   describe('nDaysAfter', () => {
     const input = '2019-07-16T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | numberOfDays | options           | expectedAsString
       ${input}      | ${1}         | ${undefined}      | ${'2019-07-17T00:00:00.000Z'}
       ${input}      | ${-1}        | ${undefined}      | ${'2019-07-15T00:00:00.000Z'}
@@ -596,12 +608,18 @@ describe('date addition/subtraction methods', () => {
       ${input}      | ${120}       | ${{ utc: false }} | ${'2019-11-13T01:00:00.000Z'}
       ${input}      | ${120}       | ${{ utc: true }}  | ${'2019-11-13T00:00:00.000Z'}
     `(
-      'when the provided date is $inputAsString, numberOfDays is $numberOfDays, and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString, numberOfDays is $numberOfDays, and the options parameter is $options',
       ({ inputAsString, numberOfDays, options, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = nDaysAfter(inputDate, numberOfDays, options);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = nDaysAfter(inputDate, numberOfDays, options);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
   });
@@ -609,7 +627,7 @@ describe('date addition/subtraction methods', () => {
   describe('nDaysBefore', () => {
     const input = '2019-07-16T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | numberOfDays | options           | expectedAsString
       ${input}      | ${1}         | ${undefined}      | ${'2019-07-15T00:00:00.000Z'}
       ${input}      | ${-1}        | ${undefined}      | ${'2019-07-17T00:00:00.000Z'}
@@ -620,12 +638,18 @@ describe('date addition/subtraction methods', () => {
       ${input}      | ${180}       | ${{ utc: false }} | ${'2019-01-17T01:00:00.000Z'}
       ${input}      | ${180}       | ${{ utc: true }}  | ${'2019-01-17T00:00:00.000Z'}
     `(
-      'when the provided date is $inputAsString, numberOfDays is $numberOfDays, and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString, numberOfDays is $numberOfDays, and the options parameter is $options',
       ({ inputAsString, numberOfDays, options, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = nDaysBefore(inputDate, numberOfDays, options);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = nDaysBefore(inputDate, numberOfDays, options);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
   });
@@ -633,7 +657,7 @@ describe('date addition/subtraction methods', () => {
   describe('nHoursAfter', () => {
     const input = '2024-12-23T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | numberOfHours | expectedAsString
       ${input}      | ${1}          | ${'2024-12-23T01:00:00.000Z'}
       ${input}      | ${3}          | ${'2024-12-23T03:00:00.000Z'}
@@ -643,12 +667,18 @@ describe('date addition/subtraction methods', () => {
       ${input}      | ${18}         | ${'2024-12-23T18:00:00.000Z'}
       ${input}      | ${48}         | ${'2024-12-25T00:00:00.000Z'}
     `(
-      'when the provided date is $inputAsString, numberOfHours is $numberOfHours, and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString, numberOfHours is $numberOfHours',
       ({ inputAsString, numberOfHours, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = nHoursAfter(inputDate, numberOfHours);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = nHoursAfter(inputDate, numberOfHours);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
   });
@@ -656,7 +686,7 @@ describe('date addition/subtraction methods', () => {
   describe('nWeeksAfter', () => {
     const input = '2021-07-16T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | numberOfWeeks | options           | expectedAsString
       ${input}      | ${1}          | ${undefined}      | ${'2021-07-23T00:00:00.000Z'}
       ${input}      | ${3}          | ${undefined}      | ${'2021-08-06T00:00:00.000Z'}
@@ -668,12 +698,18 @@ describe('date addition/subtraction methods', () => {
       ${input}      | ${18}         | ${{ utc: false }} | ${'2021-11-19T01:00:00.000Z'}
       ${input}      | ${18}         | ${{ utc: true }}  | ${'2021-11-19T00:00:00.000Z'}
     `(
-      'when the provided date is $inputAsString, numberOfWeeks is $numberOfWeeks, and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString, numberOfWeeks is $numberOfWeeks, and the options parameter is $options',
       ({ inputAsString, numberOfWeeks, options, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = nWeeksAfter(inputDate, numberOfWeeks, options);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = nWeeksAfter(inputDate, numberOfWeeks, options);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
   });
@@ -681,7 +717,7 @@ describe('date addition/subtraction methods', () => {
   describe('nWeeksBefore', () => {
     const input = '2021-07-16T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | numberOfWeeks | options           | expectedAsString
       ${input}      | ${1}          | ${undefined}      | ${'2021-07-09T00:00:00.000Z'}
       ${input}      | ${3}          | ${undefined}      | ${'2021-06-25T00:00:00.000Z'}
@@ -693,12 +729,18 @@ describe('date addition/subtraction methods', () => {
       ${input}      | ${20}         | ${{ utc: false }} | ${'2021-02-26T01:00:00.000Z'}
       ${input}      | ${20}         | ${{ utc: true }}  | ${'2021-02-26T00:00:00.000Z'}
     `(
-      'when the provided date is $inputAsString, numberOfWeeks is $numberOfWeeks, and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString, numberOfWeeks is $numberOfWeeks, and the options parameter is $options',
       ({ inputAsString, numberOfWeeks, options, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = nWeeksBefore(inputDate, numberOfWeeks, options);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = nWeeksBefore(inputDate, numberOfWeeks, options);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
   });
@@ -715,7 +757,7 @@ describe('date addition/subtraction methods', () => {
     // November 1, 2020 was the day Daylight Saving Time ended in 2020 (in the US)
     const oct2020 = '2020-10-15T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | numberOfMonths | options           | expectedAsString
       ${feb2019}    | ${1}           | ${undefined}      | ${'2019-03-14T23:00:00.000Z'}
       ${feb2020}    | ${1}           | ${undefined}      | ${'2020-03-14T23:00:00.000Z'}
@@ -730,12 +772,18 @@ describe('date addition/subtraction methods', () => {
       ${oct2020}    | ${1}           | ${{ utc: false }} | ${'2020-11-15T01:00:00.000Z'}
       ${oct2020}    | ${1}           | ${{ utc: true }}  | ${'2020-11-15T00:00:00.000Z'}
     `(
-      'when the provided date is $inputAsString, numberOfMonths is $numberOfMonths, and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString, numberOfMonths is $numberOfMonths, and the options parameter is $options',
       ({ inputAsString, numberOfMonths, options, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = nMonthsAfter(inputDate, numberOfMonths, options);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = nMonthsAfter(inputDate, numberOfMonths, options);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
   });
@@ -787,7 +835,7 @@ describe('date addition/subtraction methods', () => {
     // November 1, 2020 was the day Daylight Saving Time ended in 2020 (in the US)
     const nov2020 = '2020-11-15T00:00:00.000Z';
 
-    it.each`
+    describe.each`
       inputAsString | numberOfMonths | options           | expectedAsString
       ${march2019}  | ${1}           | ${undefined}      | ${'2019-02-15T01:00:00.000Z'}
       ${march2020}  | ${1}           | ${undefined}      | ${'2020-02-15T01:00:00.000Z'}
@@ -802,12 +850,18 @@ describe('date addition/subtraction methods', () => {
       ${nov2020}    | ${1}           | ${{ utc: false }} | ${'2020-10-14T23:00:00.000Z'}
       ${nov2020}    | ${1}           | ${{ utc: true }}  | ${'2020-10-15T00:00:00.000Z'}
     `(
-      'when the provided date is $inputAsString, numberOfMonths is $numberOfMonths, and the options parameter is $options, returns $expectedAsString',
+      'when the provided date is $inputAsString, numberOfMonths is $numberOfMonths, and the options parameter is $options',
       ({ inputAsString, numberOfMonths, options, expectedAsString }) => {
-        const inputDate = new Date(inputAsString);
-        const actual = nMonthsBefore(inputDate, numberOfMonths, options);
+        let actual;
 
-        expect(actual.toISOString()).toBe(expectedAsString);
+        beforeEach(() => {
+          const inputDate = new Date(inputAsString);
+          actual = nMonthsBefore(inputDate, numberOfMonths, options);
+        });
+
+        it(`returns ${expectedAsString}`, () => {
+          expect(actual.toISOString()).toBe(expectedAsString);
+        });
       },
     );
   });
@@ -977,7 +1031,7 @@ describe('getStartOfDay', () => {
     timezoneMock.unregister();
   });
 
-  it.each`
+  describe.each`
     inputAsString                      | options           | expectedAsString
     ${'2021-01-29T18:08:23.014Z'}      | ${undefined}      | ${'2021-01-29T05:00:00.000Z'}
     ${'2021-01-29T13:08:23.014-05:00'} | ${undefined}      | ${'2021-01-29T05:00:00.000Z'}
@@ -987,12 +1041,18 @@ describe('getStartOfDay', () => {
     ${'2021-01-28T18:08:23.014-10:00'} | ${{ utc: false }} | ${'2021-01-28T05:00:00.000Z'}
     ${'2021-01-28T18:08:23.014-10:00'} | ${{ utc: true }}  | ${'2021-01-29T00:00:00.000Z'}
   `(
-    'when the provided date is $inputAsString and the options parameter is $options, returns $expectedAsString',
+    'when the provided date is $inputAsString and the options parameter is $options',
     ({ inputAsString, options, expectedAsString }) => {
-      const inputDate = new Date(inputAsString);
-      const actual = getStartOfDay(inputDate, options);
+      let actual;
 
-      expect(actual.toISOString()).toEqual(expectedAsString);
+      beforeEach(() => {
+        const inputDate = new Date(inputAsString);
+        actual = getStartOfDay(inputDate, options);
+      });
+
+      it(`returns ${expectedAsString}`, () => {
+        expect(actual.toISOString()).toEqual(expectedAsString);
+      });
     },
   );
 });
@@ -1006,7 +1066,7 @@ describe('getStartOfWeek', () => {
     timezoneMock.unregister();
   });
 
-  it.each`
+  describe.each`
     inputAsString                      | options           | expectedAsString
     ${'2021-01-29T18:08:23.014Z'}      | ${undefined}      | ${'2021-01-25T05:00:00.000Z'}
     ${'2021-01-29T13:08:23.014-05:00'} | ${undefined}      | ${'2021-01-25T05:00:00.000Z'}
@@ -1016,12 +1076,18 @@ describe('getStartOfWeek', () => {
     ${'2021-01-28T18:08:23.014-10:00'} | ${{ utc: false }} | ${'2021-01-25T05:00:00.000Z'}
     ${'2021-01-28T18:08:23.014-10:00'} | ${{ utc: true }}  | ${'2021-01-26T00:00:00.000Z'}
   `(
-    'when the provided date is $inputAsString and the options parameter is $options, returns $expectedAsString',
+    'when the provided date is $inputAsString and the options parameter is $options',
     ({ inputAsString, options, expectedAsString }) => {
-      const inputDate = new Date(inputAsString);
-      const actual = getStartOfWeek(inputDate, options);
+      let actual;
 
-      expect(actual.toISOString()).toEqual(expectedAsString);
+      beforeEach(() => {
+        const inputDate = new Date(inputAsString);
+        actual = getStartOfWeek(inputDate, options);
+      });
+
+      it(`returns ${expectedAsString}`, () => {
+        expect(actual.toISOString()).toEqual(expectedAsString);
+      });
     },
   );
 });

@@ -154,8 +154,9 @@ RSpec.describe QA::Tools::Ci::QaChanges, feature_category: :tooling do
           instance_double(QA::Tools::Ci::CodePathsMapping, import: nil)
         end
 
-        it "does not throw an error" do
-          expect(qa_changes.qa_tests(from_code_path_mapping: true)).to be_empty
+        it "raises a mapping error" do
+          expect { qa_changes.qa_tests(from_code_path_mapping: true) }
+            .to raise_error(QA::Tools::Ci::E2eTestSelector::MappingUnavailableError)
         end
       end
 
@@ -227,6 +228,190 @@ RSpec.describe QA::Tools::Ci::QaChanges, feature_category: :tooling do
             )
             expect(result.uniq.length).to eq(result.length)
           end
+        end
+      end
+    end
+  end
+
+  describe "#only_mappable_changes?" do
+    let(:mr_diff) { paths.map { |path| { path: path, diff: "" } } }
+
+    let(:repo_root) { File.expand_path("..", QA::Runtime::Path.qa_root) }
+    let(:runtime_ruby) { "def run\nend\n" }
+    let(:files) do
+      mr_diff.reject { |change| change[:deleted_file] }.to_h { |change| [change[:path], runtime_ruby] }
+    end
+
+    def repo_path(file)
+      file.to_s.delete_prefix("#{repo_root}/") if file.to_s.start_with?("#{repo_root}/")
+    end
+
+    before do
+      stub_env("FRONTEND_SELECTIVE_EXECUTION", "true")
+
+      %i[file? exist?].each do |method|
+        allow(File).to receive(method).and_wrap_original do |original, file|
+          path = repo_path(file)
+          path ? files.key?(path) : original.call(file)
+        end
+      end
+
+      allow(File).to receive(:read).and_wrap_original do |original, file, *args, **kwargs|
+        path = repo_path(file)
+        next original.call(file, *args, **kwargs) unless path
+
+        files.fetch(path) { raise Errno::ENOENT, file.to_s }
+      end
+    end
+
+    context "with mapped code and files that never run in GitLab" do
+      let(:paths) do
+        %w[
+          app/models/user.rb ee/lib/ee/api/search.rb app/assets/javascripts/issues/show.vue
+          ee/app/assets/javascripts/ai/index.js spec/models/user_spec.rb ee/spec/frontend/ai/app_spec.js
+          doc/user/index.md ee/config/feature_flags/beta/my_flag.yml db/docs/users.yml locale/gitlab.pot
+        ]
+      end
+
+      it { expect(qa_changes.only_mappable_changes?).to be(true) }
+    end
+
+    %w[
+      app/views/projects/show.html.haml ee/app/assets/javascripts/ai/queries/get.query.graphql
+      config/authz/roles/maintainer.yml db/migrate/20261118111622_add_column.rb db/structure.sql
+      locale/de/gitlab.po lib/tasks/gitlab/db.rake .gitlab/ci/qa.gitlab-ci.yml scripts/rspec_helpers.sh
+      qa/qa/page/main/menu.rb Gemfile.lock spec/contracts/consumer/internal/yarn.lock
+    ].each do |path|
+      context "with #{path}" do
+        let(:paths) { ["app/models/user.rb", path] }
+
+        it { expect(qa_changes.only_mappable_changes?).to be(false) }
+      end
+    end
+
+    context "with an empty diff" do
+      let(:paths) { [] }
+
+      it { expect(qa_changes.only_mappable_changes?).to be(false) }
+    end
+
+    context "when frontend selection is off" do
+      before do
+        stub_env("FRONTEND_SELECTIVE_EXECUTION", "false")
+      end
+
+      context "with frontend code" do
+        let(:paths) { ["app/assets/javascripts/issues/show.vue"] }
+
+        it { expect(qa_changes.only_mappable_changes?).to be(false) }
+      end
+
+      context "with backend code" do
+        let(:paths) { ["app/models/user.rb"] }
+
+        it { expect(qa_changes.only_mappable_changes?).to be(true) }
+      end
+    end
+
+    context "with a renamed file" do
+      let(:mr_diff) { [{ path: "app/models/new_name.rb", diff: "", renamed_file: true }] }
+
+      it { expect(qa_changes.only_mappable_changes?).to be(false) }
+    end
+
+    context "with Ruby that only declares things" do
+      let(:paths) { ["app/models/declared.rb"] }
+      let(:files) { { "app/models/declared.rb" => lines.join } }
+
+      context "with exposures and fields" do
+        let(:lines) do
+          ["# def in a comment\n", "class Declared < Grape::Entity\n",
+            "  expose :id, documentation: { type: 'Integer' }\n", "  field :name, GraphQL::Types::String\n", "end\n"]
+        end
+
+        it { expect(qa_changes.only_mappable_changes?).to be(false) }
+      end
+
+      context "with runtime words only inside strings" do
+        let(:lines) do
+          ["class Declared < ApplicationRecord\n", "  validates :name, message: 'what users can do'\n",
+            "  enum :state, { open: \"def -> proc\" }\n", "end\n"]
+        end
+
+        it { expect(qa_changes.only_mappable_changes?).to be(false) }
+      end
+
+      context "with boot-only blocks and trailing comments" do
+        let(:lines) do
+          ["module Declared\n", "  included do\n", "    has_many :widgets # do not remove\n", "  end\n",
+            "  validates :name, format: \"#\" # def\n", "end\n"]
+        end
+
+        it { expect(qa_changes.only_mappable_changes?).to be(false) }
+      end
+
+      context "with runtime words only inside a heredoc" do
+        let(:lines) do
+          ["class Declared < ApplicationRecord\n", "  HELP = <<~TEXT\n", "    Use def to define -> things\n",
+            "  TEXT\n", "  validates :name\n", "end\n"]
+        end
+
+        it { expect(qa_changes.only_mappable_changes?).to be(false) }
+      end
+
+      context "with a block inside string interpolation" do
+        let(:lines) { ["class Declared < ApplicationRecord\n", "  NAME = \"\#{%w[a].map { |x| x }}\"\n", "end\n"] }
+
+        it { expect(qa_changes.only_mappable_changes?).to be(true) }
+      end
+
+      context "with a block" do
+        let(:lines) { ["class Declared < ApplicationRecord\n", "  after_save do |record|\n", "  end\n", "end\n"] }
+
+        it { expect(qa_changes.only_mappable_changes?).to be(true) }
+      end
+    end
+
+    %w[
+      app/graphql/types/project_type.rb ee/app/graphql/ee/types/project_type.rb lib/api/entities/project.rb
+      ee/lib/ee/api/entities/project.rb app/serializers/merge_request_widget_entity.rb
+    ].each do |path|
+      context "with response shape file #{path}" do
+        let(:paths) { [path] }
+
+        it { expect(qa_changes.only_mappable_changes?).to be(false) }
+      end
+    end
+
+    context "with a GraphQL mutation" do
+      let(:paths) { ["app/graphql/mutations/issues/create.rb"] }
+
+      it { expect(qa_changes.only_mappable_changes?).to be(true) }
+    end
+
+    context "with a deleted file" do
+      let(:mr_diff) { [{ path: "app/models/removed_model.rb", diff: "", deleted_file: true }] }
+
+      it { expect(qa_changes.only_mappable_changes?).to be(false) }
+    end
+
+    context "with new files" do
+      let(:mr_diff) { [{ path: path, diff: "", new_file: true }] }
+
+      let(:files) { super().merge("app/assets/javascripts/shared.js" => "") }
+
+      {
+        "app/services/projects/create_service.rb" => true,
+        "ee/app/assets/javascripts/ai/new.vue" => true,
+        "ee/app/models/ee/project.rb" => false,
+        "ee/lib/ee/gitlab/cleanup/remote_uploads.rb" => false,
+        "app/assets/javascripts/pages/projects/new_page/index.js" => false,
+        "ee/app/assets/javascripts/shared.js" => false
+      }.each do |new_path, mappable|
+        context "with #{new_path}" do
+          let(:path) { new_path }
+
+          it { expect(qa_changes.only_mappable_changes?).to be(mappable) }
         end
       end
     end

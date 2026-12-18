@@ -6,7 +6,7 @@ module Import
       BATCH_LIMIT = 500
 
       def initialize(import_source:, import_uid:)
-        super(import_source: import_source, import_uid: import_uid)
+        super
 
         @processed_count = 0
         @error_count = 0

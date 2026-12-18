@@ -20,7 +20,7 @@ describe('IntegrationSectionAppleAppStore', () => {
     });
 
     wrapper = shallowMount(IntegrationSectionAppleAppStore, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

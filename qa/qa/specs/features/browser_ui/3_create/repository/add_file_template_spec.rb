@@ -33,9 +33,9 @@ module QA
           form.commit_changes_through_modal
 
           aggregate_failures "indications of file created" do
-            expect(form).to have_content(template_file_name)
+            expect(form).to have_text(template_file_name)
             expect(form).to have_normalized_ws_text(content[0..100])
-            expect(form).to have_content('Add new file')
+            expect(form).to have_text('Add new file')
           end
         end
       end

@@ -7,11 +7,6 @@ import { __ } from '~/locale';
 
 export default {
   name: 'NamespaceSelect',
-  i18n: {
-    headerText: __('Namespaces'),
-    searchPlaceholder: __('Search for Namespace'),
-    reset: __('Clear'),
-  },
   components: {
     GlCollapsibleListbox,
   },
@@ -116,10 +111,10 @@ export default {
     />
     <gl-collapsible-listbox
       :items="namespaceOptions"
-      :header-text="$options.i18n.headerText"
-      :reset-button-label="$options.i18n.reset"
+      :header-text="__('Namespaces')"
+      :reset-button-label="__('Clear')"
       :toggle-text="toggleText"
-      :search-placeholder="$options.i18n.searchPlaceholder"
+      :search-placeholder="__('Search for Namespace')"
       :searching="isLoading"
       :selected="selectedNamespaceId"
       toggle-class="gl-w-full gl-flex-col !gl-items-stretch"

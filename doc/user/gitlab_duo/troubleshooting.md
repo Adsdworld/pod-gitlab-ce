@@ -18,7 +18,7 @@ For more information on troubleshooting GitLab Duo, see:
 
 If the health check does not resolve your problem, review these troubleshooting steps.
 
-## GitLab Duo features do not work on self-managed
+## GitLab Duo features do not work on GitLab Self-Managed
 
 In addition to [ensuring GitLab Duo features are turned on](turn_on_off.md),
 you can also do the following:
@@ -180,7 +180,8 @@ you can also do the following:
 
 - If you have GitLab Duo Core, verify that you have:
   - A Premium or Ultimate subscription.
-  - [Turned on IDE features](turn_on_off.md#turn-gitlab-duo-core-on-or-off).
+  - [Turned on GitLab Duo Core](turn_on_off.md#turn-gitlab-duo-core-on-or-off) for the instance,
+    or turned on {{< ui text="DuoAgentPlatform|Seatless access" >}} for the top-level group.
   > [!note]
   > GitLab Duo Non-Agentic Chat is not available for GitLab Duo Core users.
 - If you have GitLab Duo Pro or Enterprise:

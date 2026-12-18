@@ -13,7 +13,7 @@ module Projects
       end
 
       def execute(after_export_strategy = nil)
-        unless project.template_source? || can?(current_user, :admin_project, project)
+        unless project.template_source? || Ability.allowed?(current_user, :admin_project, project)
           raise ::Gitlab::ImportExport::Error.permission_error(current_user, project)
         end
 
@@ -50,9 +50,7 @@ module Projects
       def execute_after_export_action(after_export_strategy)
         return unless after_export_strategy
 
-        unless after_export_strategy.execute(current_user, project)
-          notify_error
-        end
+        notify_error unless after_export_strategy.execute(current_user, project)
       end
 
       def save_all!

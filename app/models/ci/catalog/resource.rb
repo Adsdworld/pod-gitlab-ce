@@ -33,6 +33,14 @@ module Ci
       scope :search, ->(query) { pg_full_text_search_in_model(query) }
 
       scope :for_verification_level, ->(level) { where(verification_level: level) }
+
+      # @note `verification_level` is nullable, and a plain `!=` would also drop the NULL rows.
+      scope :excluding_verification_level, ->(level) {
+        level_value = type_for_attribute(:verification_level).serialize(level)
+
+        where(arel_table[:verification_level].is_distinct_from(level_value))
+      }
+
       scope :order_by_created_at_desc, -> { reorder(created_at: :desc) }
       scope :order_by_created_at_asc, -> { reorder(created_at: :asc) }
       scope :order_by_name_desc, -> { reorder(arel_table[:name].desc.nulls_last) }

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe UsersStatistics do
+RSpec.describe UsersStatistics, feature_category: :user_management do
   let(:users_statistics) { build(:users_statistics) }
 
   describe 'scopes' do

@@ -145,6 +145,21 @@ describe('edit_form_data_utils', () => {
       });
     });
 
+    it('includes start_sha when creating a new branch from a commit SHA', () => {
+      const sha = 'b83d6e391c22777fca1ed3012fce84f633d7fed0';
+      const result = prepareDataForApiEdit({
+        branch_name: 'feature-branch',
+        original_branch: sha,
+        commit_message: 'Add new feature',
+      });
+
+      expect(result).toEqual({
+        branch: 'feature-branch',
+        commit_message: 'Add new feature',
+        start_sha: sha,
+      });
+    });
+
     it('uses branch_name over original_branch when both are provided', () => {
       const originalFormData = {
         branch_name: 'develop',

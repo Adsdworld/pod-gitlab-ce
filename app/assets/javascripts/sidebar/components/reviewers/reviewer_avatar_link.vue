@@ -33,7 +33,7 @@ export default {
       return getIdFromGraphQLId(this.user.id);
     },
     reviewerUrl() {
-      return this.user.webUrl;
+      return this.user.webPath;
     },
   },
 };

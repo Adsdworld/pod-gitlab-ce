@@ -3,8 +3,6 @@
 module Terraform
   module StateProtectionRules
     class UpdateRuleService
-      include Gitlab::Allowable
-
       ALLOWED_ATTRIBUTES = %i[
         state_name
         minimum_access_level_for_write
@@ -22,7 +20,7 @@ module Terraform
       end
 
       def execute
-        unless can?(current_user, :update_terraform_state_protection_rule, protection_rule.project)
+        unless Ability.allowed?(current_user, :update_terraform_state_protection_rule, protection_rule.project)
           return service_response_error(
             message: _('Unauthorized to update a Terraform state protection rule')
           )

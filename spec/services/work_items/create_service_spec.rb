@@ -170,7 +170,7 @@ RSpec.describe WorkItems::CreateService, feature_category: :team_planning do
             let_it_be(:parent) { create(:work_item, :task, **container_args) }
 
             it_behaves_like 'fails creating work item and returns errors' do
-              let(:error_message) { "it's not allowed to add this type of parent item" }
+              let(:error_message) { "Task items cannot have Issue items as children" }
             end
           end
         end
@@ -330,6 +330,25 @@ RSpec.describe WorkItems::CreateService, feature_category: :team_planning do
         expect(work_item).to be_persisted
         expect(work_item).to be_opened
         expect(work_item.description).to eq("please fix\n/close")
+      end
+    end
+
+    context 'with the /type Ticket quick action in the description' do
+      let_it_be(:project) { create(:project) }
+      let_it_be(:user) { create(:user, reporter_of: project) }
+
+      let(:params) { { title: 'Awesome work_item', description: "please fix\n/type Ticket" } }
+      let(:widget_params) { {} }
+
+      before do
+        allow(::ServiceDesk).to receive(:enabled?).with(project).and_return(true)
+      end
+
+      it 'does not change the work item type to ticket', :aggregate_failures do
+        service_result = service.execute
+
+        expect(service_result[:status]).to be(:success)
+        expect(service_result[:work_item].work_item_type).not_to be_ticket
       end
     end
   end

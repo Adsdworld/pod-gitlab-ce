@@ -5,11 +5,7 @@ require 'spec_helper'
 RSpec.describe Groups::GroupLinksController, feature_category: :groups_and_projects do
   let_it_be(:shared_with_group) { create(:group, :private) }
   let_it_be(:shared_group) { create(:group, :private) }
-  let_it_be(:user) { create(:user) }
-
-  before_all do
-    shared_group.add_owner(user)
-  end
+  let_it_be(:user) { create(:user, owner_of: shared_group) }
 
   before do
     sign_in(user)

@@ -544,20 +544,30 @@ describe('AdminRunnersApp', () => {
       expect(badge.props('jobStatus')).toBe(mockRunners[0].jobExecutionStatus);
     });
 
-    it('When runner is paused or unpaused, some data is refetched', () => {
+    it('fetches count data on load', () => {
       expect(mockRunnersCountHandler).toHaveBeenCalledTimes(COUNT_QUERIES);
-
-      findRunnerActionsCell().vm.$emit('toggled-paused');
-
-      expect(mockRunnersCountHandler).toHaveBeenCalledTimes(COUNT_QUERIES * 2);
-      expect(showToast).toHaveBeenCalledTimes(0);
     });
 
-    it('When runner is deleted, data is refetched and a toast message is shown', () => {
-      findRunnerActionsCell().vm.$emit('deleted', { message: 'Runner deleted' });
+    describe('when runner is paused or unpaused', () => {
+      beforeEach(() => {
+        findRunnerActionsCell().vm.$emit('toggled-paused');
+      });
 
-      expect(showToast).toHaveBeenCalledTimes(1);
-      expect(showToast).toHaveBeenCalledWith('Runner deleted');
+      it('refetches some data', () => {
+        expect(mockRunnersCountHandler).toHaveBeenCalledTimes(COUNT_QUERIES * 2);
+        expect(showToast).toHaveBeenCalledTimes(0);
+      });
+    });
+
+    describe('when runner is deleted', () => {
+      beforeEach(() => {
+        findRunnerActionsCell().vm.$emit('deleted', { message: 'Runner deleted' });
+      });
+
+      it('shows a toast message', () => {
+        expect(showToast).toHaveBeenCalledTimes(1);
+        expect(showToast).toHaveBeenCalledWith('Runner deleted');
+      });
     });
   });
 
@@ -728,10 +738,14 @@ describe('AdminRunnersApp', () => {
       expect(updateHistory).not.toHaveBeenCalled();
     });
 
-    it('does not add a browser history entry when the url spells out a default value', async () => {
-      await navigateInHistory(`?runner_type[]=${INSTANCE_TYPE}&sort=${DEFAULT_SORT}`);
+    describe('when the url spells out a default value', () => {
+      beforeEach(async () => {
+        await navigateInHistory(`?runner_type[]=${INSTANCE_TYPE}&sort=${DEFAULT_SORT}`);
+      });
 
-      expect(updateHistory).not.toHaveBeenCalled();
+      it('does not add a browser history entry', () => {
+        expect(updateHistory).not.toHaveBeenCalled();
+      });
     });
 
     it('adds a browser history entry for the next change by the user', async () => {
@@ -750,34 +764,47 @@ describe('AdminRunnersApp', () => {
       });
     });
 
-    it('disables the group filter when the url has a project filter', async () => {
-      const getGroupToken = () =>
-        findRunnerFilteredSearchBar()
-          .props('tokens')
-          .find((t) => t?.type === PARAM_KEY_GROUP);
+    const getGroupToken = () =>
+      findRunnerFilteredSearchBar()
+        .props('tokens')
+        .find((t) => t?.type === PARAM_KEY_GROUP);
 
+    it('does not disable the group filter', () => {
       expect(getGroupToken().disabled).toBe(false);
+    });
 
-      await navigateInHistory(`?${PARAM_KEY_PROJECT}[]=toolBox`);
+    describe('when the url has a project filter', () => {
+      beforeEach(async () => {
+        await navigateInHistory(`?${PARAM_KEY_PROJECT}[]=toolBox`);
+      });
 
-      expect(getGroupToken().disabled).toBe(true);
+      it('disables the group filter', () => {
+        expect(getGroupToken().disabled).toBe(true);
+      });
     });
   });
 
-  it('removes the popstate listener when destroyed', async () => {
-    const addEventListenerSpy = jest.spyOn(window, 'addEventListener');
-    const removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
+  describe('when destroyed', () => {
+    let removeEventListenerSpy;
+    let onPopState;
 
-    await createComponent();
+    beforeEach(async () => {
+      const addEventListenerSpy = jest.spyOn(window, 'addEventListener');
+      removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
 
-    const [, onPopState] = addEventListenerSpy.mock.calls.find(([type]) => type === 'popstate');
+      await createComponent();
 
-    wrapper.destroy();
+      [, onPopState] = addEventListenerSpy.mock.calls.find(([type]) => type === 'popstate');
 
-    expect(removeEventListenerSpy).toHaveBeenCalledWith('popstate', onPopState);
+      wrapper.destroy();
+    });
+
+    it('removes the popstate listener', () => {
+      expect(removeEventListenerSpy).toHaveBeenCalledWith('popstate', onPopState);
+    });
   });
 
-  it('when runners have not loaded, shows a loading state', () => {
+  it('shows a loading state before the runners have loaded', () => {
     createComponent();
     expect(findRunnerList().props('loading')).toBe(true);
     expect(findRunnerPagination().attributes('disabled')).toBeDefined();

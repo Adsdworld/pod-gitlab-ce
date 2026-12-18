@@ -89,7 +89,10 @@ module Resolvers
       def decode_cursor(cursor)
         return if cursor.blank?
 
-        Base64.strict_decode64(cursor)
+        tag_name = Base64.strict_decode64(cursor).force_encoding(Encoding::UTF_8)
+        raise ArgumentError unless tag_name.valid_encoding?
+
+        tag_name
       rescue ArgumentError
         raise Gitlab::Graphql::Errors::ArgumentError, "Invalid page token: #{cursor}"
       end

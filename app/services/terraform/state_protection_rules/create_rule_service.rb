@@ -10,7 +10,7 @@ module Terraform
       ].freeze
 
       def execute
-        unless can?(current_user, :create_terraform_state_protection_rule, project)
+        unless Ability.allowed?(current_user, :create_terraform_state_protection_rule, project)
           return service_response_error(message: _('Unauthorized to create a Terraform state protection rule'))
         end
 

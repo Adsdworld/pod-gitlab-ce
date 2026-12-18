@@ -44,7 +44,7 @@ class GroupSeeder
   end
 
   def seed
-    raise 'User must belong to the organization' unless @organization.user?(@user)
+    raise 'User must belong to the organization' unless Organizations::OrganizationUser.member?(@organization, @user)
 
     create_groups
 

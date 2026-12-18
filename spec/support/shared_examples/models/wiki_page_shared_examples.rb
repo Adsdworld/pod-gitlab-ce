@@ -50,6 +50,56 @@ RSpec.shared_examples 'wiki_page' do |container_type|
     subject { persisted_page }
   end
 
+  describe '#collaborative_editing_eligible?' do
+    let(:front_matter) { "---\ntitle: Saved title\n---\n" }
+
+    load_content_modes = [true, false]
+
+    [32767, 32768, 32769].each do |size|
+      context "with #{size} saved source bytes" do
+        let(:content) do
+          body_bytes = size - front_matter.bytesize
+          "#{front_matter}#{'é' * (body_bytes / 2)}#{'x' * (body_bytes % 2)}"
+        end
+
+        let!(:saved_page) { create_wiki_page(container, content: content) }
+
+        load_content_modes.each do |load_content|
+          it "uses the saved blob size with load_content: #{load_content}" do
+            page = wiki.find_page(saved_page.slug, load_content: load_content)
+
+            expect(page.page.size).to eq(size)
+            expect(page.collaborative_editing_eligible?).to eq(size <= 32768)
+          end
+        end
+
+        it 'does not use unsaved content to change admission' do
+          saved_page.attributes[:content] = 'Unsaved'
+
+          expect(saved_page.collaborative_editing_eligible?).to eq(size <= 32768)
+        end
+      end
+    end
+
+    it 'excludes new pages' do
+      expect(build_wiki_page(container)).not_to be_collaborative_editing_eligible
+    end
+
+    it 'excludes non-Markdown pages' do
+      expect(create_wiki_page(container, format: :rdoc)).not_to be_collaborative_editing_eligible
+    end
+
+    it 'admits empty saved pages' do
+      expect(create_wiki_page(container, content: '')).to be_collaborative_editing_eligible
+    end
+
+    it 'excludes pages with unknown saved size' do
+      page = WikiPage.new(wiki, Gitlab::Git::WikiPage.new(url_path: 'unknown', format: :markdown))
+
+      expect(page).not_to be_collaborative_editing_eligible
+    end
+  end
+
   describe '#find_or_create_meta' do
     let(:wiki_page) { create(:wiki_page, container: container, content: 'test content') }
 

@@ -32,7 +32,7 @@ describe('ImportArtifactZone', () => {
   const subfolderInput = () => wrapper.findComponentByTestId('subfolderId');
   const subfolderLabel = () => wrapper.findByTestId('subfolderLabel');
   const subfolderLabelOptional = () => wrapper.findByTestId('subfolderLabelOptional');
-  const subfolderGroup = () => wrapper.findByTestId('subfolderGroup');
+  const subfolderGroup = () => wrapper.findComponentByTestId('subfolderGroup');
   const alert = () => wrapper.findComponent(GlAlert);
   const cancelButton = (ix = 0) => wrapper.findComponentByTestId(`cancel-button-${ix}`);
   const clearButton = () => wrapper.findComponentByTestId(`clear-button`);
@@ -187,9 +187,7 @@ describe('ImportArtifactZone', () => {
 
         expect(subfolderInput().attributes('value')).toBe(subfolder);
         expect(subfolderGroup().attributes('description')).toBe('');
-        expect(subfolderGroup().attributes('invalid-feedback')).toBe(
-          'Subfolder cannot contain spaces',
-        );
+        expect(subfolderGroup().props('invalidFeedback')).toBe('Subfolder cannot contain spaces');
         expect(subfolderGroup().attributes('state')).toBe(undefined);
       },
     );

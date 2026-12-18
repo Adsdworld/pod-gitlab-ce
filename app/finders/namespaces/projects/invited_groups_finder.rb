@@ -15,7 +15,6 @@ module Namespaces
   module Projects
     class InvitedGroupsFinder
       include Namespaces::GroupsFilter
-      include Gitlab::Allowable
 
       def initialize(project, current_user = nil, params = {})
         @project = project
@@ -24,7 +23,7 @@ module Namespaces
       end
 
       def execute
-        return Group.none unless can?(current_user, :read_project, project)
+        return Group.none unless Ability.allowed?(current_user, :read_project, project)
 
         groups = group_links(include_relations).public_or_visible_to_user(current_user)
         groups = apply_filters(groups)

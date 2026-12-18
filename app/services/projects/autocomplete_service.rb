@@ -50,7 +50,7 @@ module Projects
 
     def wikis
       wiki = Wiki.for_container(project, current_user)
-      return [] unless can?(current_user, :read_wiki, wiki.container)
+      return [] unless Ability.allowed?(current_user, :read_wiki, wiki.container)
 
       wiki
         .list_pages(limit: 5000, load_content: true, size_limit: 512)

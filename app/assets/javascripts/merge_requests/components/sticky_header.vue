@@ -13,8 +13,6 @@ import { __ } from '~/locale';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import { keyboardShortcutsDisabled } from '~/behaviors/shortcuts/shortcuts_disabled';
 import { sanitize, titleInLinkSafeHtmlConfig } from '~/lib/dompurify';
-import { TYPENAME_MERGE_REQUEST } from '~/graphql_shared/constants';
-import { convertToGraphQLId } from '~/graphql_shared/utils';
 import StatusBadge from '~/issuable/components/status_badge.vue';
 import ImportedBadge from '~/vue_shared/components/imported_badge.vue';
 import { TYPE_MERGE_REQUEST } from '~/issues/constants';
@@ -24,37 +22,11 @@ import SubmitReviewButton from '~/batch_comments/components/submit_review_button
 import { badgeState } from '~/merge_requests/badge_state';
 import { useMrNotes } from '~/mr_notes/store/legacy_mr_notes';
 import { useNotes } from '~/notes/store/legacy_notes';
-import titleSubscription from '../queries/title.subscription.graphql';
 import { EVENT_MR_TITLE_UPDATED } from '../constants';
 
 export default {
   name: 'StickyHeader',
   TYPE_MERGE_REQUEST,
-  apollo: {
-    $subscribe: {
-      // eslint-disable-next-line @gitlab/vue-no-undef-apollo-properties
-      title: {
-        query() {
-          return titleSubscription;
-        },
-        variables() {
-          return {
-            issuableId: this.issuableId,
-          };
-        },
-        skip() {
-          return !this.issuableId;
-        },
-        result({ data: { mergeRequestMergeStatusUpdated } }) {
-          // TODO: Remove this null check. Subscriptions no longer start with a null payload.
-          // https://gitlab.com/gitlab-org/gitlab/-/work_items/629373
-          if (mergeRequestMergeStatusUpdated) {
-            this.titleHtml = mergeRequestMergeStatusUpdated.titleHtml;
-          }
-        },
-      },
-    },
-  },
   components: {
     SubmitReviewButton,
     GlIntersectionObserver,
@@ -117,9 +89,6 @@ export default {
     badgeState() {
       return badgeState;
     },
-    issuableId() {
-      return convertToGraphQLId(TYPENAME_MERGE_REQUEST, this.getNoteableData.id);
-    },
     isForked() {
       return this.projectPath !== this.sourceProjectPath;
     },
@@ -150,7 +119,7 @@ export default {
   mounted() {
     document.addEventListener(EVENT_MR_TITLE_UPDATED, this.handleTitleUpdated);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener(EVENT_MR_TITLE_UPDATED, this.handleTitleUpdated);
   },
   methods: {
@@ -195,7 +164,7 @@ export default {
             v-safe-html:[$options.titleInLinkSafeHtmlConfig]="titleHtml"
             href="#top"
             data-testid="sticky-header-title"
-            class="gl-my-0 gl-ml-1 gl-mr-2 gl-overflow-hidden gl-text-ellipsis gl-whitespace-nowrap gl-font-bold gl-text-default"
+            class="gl-my-0 gl-ml-1 gl-mr-2 gl-overflow-hidden gl-text-ellipsis gl-whitespace-nowrap gl-font-bold gl-text-heading"
           ></a>
           <div class="gl-flex gl-items-center">
             <gl-sprintf :message="__('%{source} %{copyButton} into %{target} %{targetCopyButton}')">

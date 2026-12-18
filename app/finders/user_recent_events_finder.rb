@@ -9,25 +9,30 @@
 #   - limit: Number of items that to be returned. Defaults to 20 and limited to 100.
 #   - offset: The page of events to return
 #   - organization: Organizations::Organization to filter events by
+# - include_agent_contributions: Also list the user's personal agents' events when the user chose to show them
 class UserRecentEventsFinder
   prepend FinderWithCrossProjectAccess
   include FinderMethods
-  include Gitlab::Allowable
 
   requires_cross_project_access
 
-  attr_reader :current_user, :target_user, :params, :event_filter, :organization, :exclude_transferred_events
+  attr_reader :current_user, :target_user, :params, :event_filter, :organization, :exclude_transferred_events,
+    :include_agent_contributions
 
   DEFAULT_LIMIT = 20
   MAX_LIMIT = 100
 
-  def initialize(current_user, target_user, event_filter, params = {}, exclude_transferred_events: false)
+  def initialize(
+    current_user, target_user, event_filter, params = {},
+    exclude_transferred_events: false, include_agent_contributions: false
+  )
     @current_user = current_user
     @target_user = target_user
     @organization = params[:organization]
     @params = params.except(:organization)
     @event_filter = event_filter || EventFilter.new(EventFilter::ALL)
     @exclude_transferred_events = exclude_transferred_events
+    @include_agent_contributions = include_agent_contributions
   end
 
   def execute
@@ -41,7 +46,10 @@ class UserRecentEventsFinder
   private
 
   def execute_single
-    return Event.none unless can?(current_user, :read_user_profile, target_user)
+    return Event.none unless Ability.allowed?(current_user, :read_user_profile, target_user)
+
+    author_ids = include_agent_contributions ? ::Users::PersonalAgents.contribution_author_ids(target_user) : []
+    return events_by_authors(author_ids).with_associations if author_ids.size > 1
 
     events = filter_transferred_events(target_events)
 
@@ -53,15 +61,21 @@ class UserRecentEventsFinder
 
   # rubocop: disable CodeReuse/ActiveRecord
   def execute_multi
-    users = []
+    author_ids = []
     @target_user.each do |user|
-      users.append(user.id) if can?(current_user, :read_user_profile, user)
+      author_ids.append(user.id) if Ability.allowed?(current_user, :read_user_profile, user)
     end
 
-    return Event.none if users.empty?
+    return Event.none if author_ids.empty?
 
+    events_by_authors(author_ids)
+  end
+
+  # The in-operator optimization applies the event filter inside the index, so an author with
+  # millions of events and no matching ones does not scan their whole history.
+  def events_by_authors(author_ids)
     array_data = {
-      scope_ids: users,
+      scope_ids: author_ids,
       scope_model: User,
       mapping_column: :author_id
     }

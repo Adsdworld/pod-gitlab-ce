@@ -63,9 +63,7 @@ module Gitlab
       end
 
       def assignee
-        if assigned?
-          @assignee ||= UserFormatter.new(client, raw_assignee, project, source_user_mapper)
-        end
+        @assignee ||= UserFormatter.new(client, raw_assignee, project, source_user_mapper) if assigned?
       end
 
       def assignee_id

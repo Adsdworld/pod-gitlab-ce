@@ -9,7 +9,7 @@ RSpec.describe Resolvers::MergeRequests::StackResolver, feature_category: :code_
   let_it_be(:current_user) { create(:user, developer_of: project) }
 
   def create_merge_request(source_branch:, target_branch:)
-    create(:merge_request, source_project: project, target_project: project,
+    create(:merge_request, :skip_diff_creation, source_project: project, target_project: project,
       source_branch: source_branch, target_branch: target_branch,
       skip_branch_existence_check: true)
   end

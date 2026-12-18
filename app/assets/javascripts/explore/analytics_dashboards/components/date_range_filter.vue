@@ -3,13 +3,14 @@ import {
   GlBadge,
   GlCollapsibleListbox,
   GlDaterangePicker,
-  GlFormGroup,
   GlIcon,
   GlTooltipDirective,
 } from '@gitlab/ui';
 import { getCurrentUtcDate, nDaysBefore } from '~/lib/utils/datetime_utility';
 import { createDateTimeFormat, n__ } from '~/locale';
 import { dateRangeFilterToUtc, dateRangeOptionToFilter, getDateRangeOption } from './utils';
+import DashboardFilterToggle from './dashboard_filter_toggle.vue';
+import dashboardFilterThemeMixin from './dashboard_filter_theme_mixin';
 import {
   TODAY,
   DATE_RANGE_OPTIONS,
@@ -22,14 +23,15 @@ export default {
   name: 'AnalyticsDashboardsDateRangeFilter',
   components: {
     GlBadge,
+    DashboardFilterToggle,
     GlCollapsibleListbox,
     GlDaterangePicker,
-    GlFormGroup,
     GlIcon,
   },
   directives: {
     GlTooltip: GlTooltipDirective,
   },
+  mixins: [dashboardFilterThemeMixin],
   props: {
     defaultOption: {
       type: String,
@@ -153,10 +155,14 @@ export default {
 <template>
   <div
     data-testid="dashboard-filters-date-range"
-    class="gl-flex gl-w-full gl-gap-3 @sm/panel:gl-w-auto @sm/panel:gl-flex-row @sm/panel:gl-items-end"
-    :class="{ 'gl-flex-col': selectedItem.showDateRangePicker }"
+    class="gl-flex gl-w-full gl-gap-3 @sm/panel:gl-w-auto @sm/panel:gl-flex-row"
+    :class="{
+      'gl-flex-col': selectedItem.showDateRangePicker,
+      '@sm/panel:gl-items-start': softChrome,
+      '@sm/panel:gl-items-end': !softChrome,
+    }"
   >
-    <gl-form-group class="gl-mb-0">
+    <component :is="filterWrapper" class="gl-mb-0">
       <template #label>
         {{ s__('AnalyticsDashboards|Date range') }}
         <gl-icon
@@ -171,8 +177,16 @@ export default {
         :items="dropdownItems"
         :selected="selectedItem.key"
         @select="selectItem($event)"
-      />
-    </gl-form-group>
+      >
+        <template v-if="softChrome" #toggle="{ accessibilityAttributes }">
+          <dashboard-filter-toggle
+            :label="s__('AnalyticsDashboards|Period')"
+            :value="selectedItem.text"
+            :accessibility-attributes="accessibilityAttributes"
+          />
+        </template>
+      </gl-collapsible-listbox>
+    </component>
     <gl-daterange-picker
       v-if="selectedItem.showDateRangePicker"
       v-model="dateRange"
@@ -183,6 +197,7 @@ export default {
       :max-date-range="dateRangeLimit"
       :to-label="__('To')"
       :from-label="__('From')"
+      :label-class="softChrome ? 'gl-sr-only' : ''"
       start-picker-class="gl-flex-col @sm:gl-gap-y-0"
       end-picker-class="gl-flex-col @sm:gl-gap-y-0"
       same-day-selection
@@ -192,6 +207,14 @@ export default {
       class="gl-flex gl-min-h-7 gl-flex-wrap gl-items-center gl-gap-3"
     >
       <span v-if="dateRangeText" data-testid="date-range-text">{{ dateRangeText }}</span>
+      <gl-icon
+        v-if="softChrome"
+        v-gl-tooltip
+        :title="s__('Analytics|Dates and times are displayed in the UTC timezone.')"
+        name="information-o"
+        variant="subtle"
+        data-testid="date-range-utc-icon"
+      />
       <gl-badge v-if="showDateRangeLimit" variant="info" icon="information-o">
         {{ dateRangeLimitText }}
       </gl-badge>
